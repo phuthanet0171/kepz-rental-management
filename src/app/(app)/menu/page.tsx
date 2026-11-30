@@ -1,4 +1,4 @@
-import { BarChart3, Building2, ChevronRight, CircleUser, FileSignature, LogOut, Settings, UserCog, Wallet } from "lucide-react";
+import { BarChart3, Building2, ChevronRight, CircleUser, FileSignature, IdCard, LogOut, Settings, UserCog, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/payments", label: "ใบเสร็จ", desc: "ใบเสร็จรับเงินทั้งหมด แยกตามเดือน", icon: Wallet, ownerOnly: true },
   { href: "/reports", label: "รายงาน", desc: "รายได้ ยอดค้าง อัตราการเช่า ส่งออก CSV", icon: BarChart3, ownerOnly: true },
   { href: "/branches", label: "สาขา", desc: "เพิ่มสาขา จัดการห้องและผังสถานที่", icon: Building2, ownerOnly: true },
+  { href: "/staff", label: "พนักงาน", desc: "ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน", icon: IdCard, ownerOnly: true },
   { href: "/users", label: "ผู้ใช้งาน", desc: "เพิ่มบัญชี กำหนดสิทธิ์ ปิดการใช้งาน", icon: UserCog, ownerOnly: true },
   { href: "/settings", label: "ตั้งค่า", desc: "ข้อมูลกิจการ สัญญา เอกสาร ลายน้ำ", icon: Settings, ownerOnly: true },
   { href: "/account", label: "บัญชีของฉัน", desc: "ชื่อที่แสดงและเปลี่ยนรหัสผ่าน", icon: CircleUser },

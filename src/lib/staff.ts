@@ -1,0 +1,209 @@
+/**
+ * ข้อมูลพนักงาน (ต้นแบบหน้าจอ): เก็บในเครื่องผู้ใช้ชั่วคราว ยังไม่บันทึกเข้าฐานข้อมูล
+ * ข้อมูลส่วนบุคคล (รูปบัตรประชาชน ที่อยู่ เงินเดือน) หน้าที่ใช้ต้องเปิดได้เฉพาะเจ้าของ
+ */
+
+export type WorkHistory = { place: string; role: string; period: string };
+export type OtEntry = { id: string; date: string; hours: number; rate: number; note: string };
+export type Advance = { id: string; date: string; amount: number; reason: string; deductMonth: string };
+export type AttendanceType = "absent" | "sick" | "personal" | "vacation" | "late";
+export type Attendance = { id: string; date: string; type: AttendanceType; minutes: number; note: string };
+export type Evaluation = { id: string; date: string; period: string; scores: Record<string, number>; comment: string };
+
+export type Employee = {
+  id: string;
+  photo: string | null;
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  position: string;
+  nationality: string;
+  age: number | null;
+  address: string;
+  idCardPhoto: string | null;
+  history: WorkHistory[];
+  startDate: string;
+  salary: number;
+  ot: OtEntry[];
+  advances: Advance[];
+  attendance: Attendance[];
+  evaluations: Evaluation[];
+  /** เดือนที่จ่ายเงินเดือนแล้ว เช่น "2026-11" */
+  paidMonths: string[];
+};
+
+export const NATIONALITIES = ["ไทย", "เมียนมา", "ลาว", "กัมพูชา", "เวียดนาม"];
+
+export const ATTENDANCE_LABEL: Record<AttendanceType, string> = {
+  absent: "ขาดงาน",
+  sick: "ลาป่วย",
+  personal: "ลากิจ",
+  vacation: "ลาพักร้อน",
+  late: "มาสาย",
+};
+
+/** หัวข้อในแบบฟอร์มประเมิน (คะแนน 1–5) */
+export const EVAL_CRITERIA = [
+  { key: "responsibility", label: "ความรับผิดชอบต่องาน" },
+  { key: "punctuality", label: "ความตรงต่อเวลา" },
+  { key: "quality", label: "คุณภาพของงาน" },
+  { key: "service", label: "การบริการผู้เช่าและลูกค้า" },
+  { key: "teamwork", label: "การทำงานร่วมกับผู้อื่น" },
+  { key: "honesty", label: "ความซื่อสัตย์ ดูแลทรัพย์สิน" },
+];
+
+export const SCORE_LABEL = ["", "ต้องปรับปรุง", "พอใช้", "ดี", "ดีมาก", "ดีเยี่ยม"];
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+export function emptyEmployee(): Employee {
+  return {
+    id: uid(),
+    photo: null,
+    firstName: "",
+    lastName: "",
+    nickname: "",
+    position: "",
+    nationality: "ไทย",
+    age: null,
+    address: "",
+    idCardPhoto: null,
+    history: [
+      { place: "", role: "", period: "" },
+      { place: "", role: "", period: "" },
+      { place: "", role: "", period: "" },
+    ],
+    startDate: "",
+    salary: 0,
+    ot: [],
+    advances: [],
+    attendance: [],
+    evaluations: [],
+    paidMonths: [],
+  };
+}
+
+/** ค่าแรง OT ต่อชั่วโมงตั้งต้น: (เงินเดือน ÷ 30 ÷ 8) × 1.5 */
+export function defaultOtRate(salary: number) {
+  return Math.round((salary / 30 / 8) * 1.5 * 100) / 100;
+}
+
+export const monthOf = (date: string) => date.slice(0, 7);
+
+/** สรุปเงินเดือนของเดือนหนึ่ง: เงินเดือน + OT − เบิกล่วงหน้าที่หักเดือนนี้ */
+export function payroll(e: Employee, month: string) {
+  const ot = e.ot.filter((o) => monthOf(o.date) === month);
+  const otHours = ot.reduce((a, o) => a + o.hours, 0);
+  const otPay = ot.reduce((a, o) => a + o.hours * o.rate, 0);
+  const advances = e.advances.filter((a) => a.deductMonth === month).reduce((a, x) => a + x.amount, 0);
+  return { base: e.salary, otHours, otPay, advances, net: e.salary + otPay - advances, paid: e.paidMonths.includes(month) };
+}
+
+export function attendanceCount(e: Employee, month?: string) {
+  const list = month ? e.attendance.filter((a) => monthOf(a.date) === month) : e.attendance;
+  const c: Record<AttendanceType, number> = { absent: 0, sick: 0, personal: 0, vacation: 0, late: 0 };
+  for (const a of list) c[a.type]++;
+  return c;
+}
+
+export function fullName(e: Pick<Employee, "firstName" | "lastName">) {
+  return `${e.firstName} ${e.lastName}`.trim();
+}
+
+/* ===== เก็บในเครื่อง ===== */
+
+const KEY = "kepz:staff";
+
+/** ตัวอย่างสมมติ (ไม่ใช่ข้อมูลคนจริง) ให้เห็นหน้าตาตอนเปิดครั้งแรก */
+function seed(): Employee[] {
+  const a = emptyEmployee();
+  Object.assign(a, {
+    firstName: "สมศรี",
+    lastName: "ตัวอย่าง",
+    nickname: "ศรี",
+    position: "ผู้ดูแลหอพัก",
+    age: 38,
+    address: "99/1 ถนนตัวอย่าง แขวงตัวอย่าง เขตตัวอย่าง กรุงเทพฯ",
+    history: [
+      { place: "อพาร์ตเมนต์ตัวอย่าง", role: "แม่บ้าน", period: "2560–2564" },
+      { place: "ร้านอาหารตัวอย่าง", role: "พนักงานเสิร์ฟ", period: "2557–2560" },
+      { place: "", role: "", period: "" },
+    ],
+    startDate: "2024-03-01",
+    salary: 15000,
+    ot: [
+      { id: uid(), date: "2026-11-08", hours: 3, rate: defaultOtRate(15000), note: "ซ่อมท่อน้ำตึก A" },
+      { id: uid(), date: "2026-11-22", hours: 2, rate: defaultOtRate(15000), note: "ตรวจห้องผู้เช่าย้ายออก" },
+    ],
+    advances: [{ id: uid(), date: "2026-11-15", amount: 2000, reason: "ค่ารักษาพยาบาล", deductMonth: "2026-11" }],
+    attendance: [
+      { id: uid(), date: "2026-11-04", type: "late", minutes: 20, note: "รถติด" },
+      { id: uid(), date: "2026-11-18", type: "sick", minutes: 0, note: "มีใบรับรองแพทย์" },
+    ],
+    evaluations: [
+      {
+        id: uid(),
+        date: "2026-06-30",
+        period: "ครึ่งปีแรก 2569",
+        scores: { responsibility: 5, punctuality: 4, quality: 4, service: 5, teamwork: 4, honesty: 5 },
+        comment: "ดูแลผู้เช่าดีมาก ควรระวังเรื่องมาสาย",
+      },
+    ],
+    paidMonths: ["2026-10"],
+  });
+  const b = emptyEmployee();
+  Object.assign(b, {
+    firstName: "ชาย",
+    lastName: "ตัวอย่าง",
+    nickname: "ชาย",
+    position: "ช่างซ่อมบำรุง",
+    nationality: "ลาว",
+    age: 29,
+    address: "12 หมู่ 3 ตำบลตัวอย่าง อำเภอตัวอย่าง นนทบุรี",
+    startDate: "2025-07-15",
+    salary: 13000,
+    ot: [{ id: uid(), date: "2026-11-12", hours: 4, rate: defaultOtRate(13000), note: "เปลี่ยนสายไฟลานจอด" }],
+    attendance: [{ id: uid(), date: "2026-11-25", type: "personal", minutes: 0, note: "ต่อวีซ่า" }],
+  });
+  return [a, b];
+}
+
+export function loadStaff(): Employee[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw) as Employee[];
+  } catch {}
+  return seed();
+}
+
+/** บันทึกลงเครื่อง คืน false เมื่อพื้นที่เต็ม (รูปใหญ่เกิน) */
+export function saveStaff(list: Employee[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** ย่อรูปที่แนบให้ด้านยาวไม่เกิน max px (ไฟล์เล็ก เก็บในเครื่องได้) */
+export function shrinkImage(file: File, max = 720): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("เปิดรูปนี้ไม่ได้ ลองเลือกไฟล์ .jpg หรือ .png"));
+    };
+    img.src = url;
+  });
+}

@@ -5,6 +5,7 @@ import {
   BarChart3,
   Building2,
   FileSignature,
+  IdCard,
   LayoutDashboard,
   Menu,
   ReceiptText,
@@ -30,6 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/payments", label: "ใบเสร็จ", icon: Wallet, ownerOnly: true, group: "daily" },
   { href: "/reports", label: "รายงาน", icon: BarChart3, ownerOnly: true, group: "manage" },
   { href: "/branches", label: "สาขา", icon: Building2, ownerOnly: true, group: "manage" },
+  { href: "/staff", label: "พนักงาน", icon: IdCard, ownerOnly: true, group: "manage" },
   { href: "/users", label: "ผู้ใช้งาน", icon: UserCog, ownerOnly: true, group: "manage" },
   { href: "/settings", label: "ตั้งค่า", icon: Settings, ownerOnly: true, group: "manage" },
 ];
@@ -44,7 +46,7 @@ const MOBILE_ITEMS: Omit<NavItem, "group">[] = [
   { href: "/menu", label: "เมนู", icon: Menu },
 ];
 
-const MENU_SECTIONS = ["/contracts", "/payments", "/reports", "/branches", "/users", "/settings", "/account", "/menu"];
+const MENU_SECTIONS = ["/contracts", "/payments", "/reports", "/branches", "/staff", "/users", "/settings", "/account", "/menu"];
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";

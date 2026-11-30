@@ -1,0 +1,454 @@
+"use client";
+
+import clsx from "clsx";
+import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, IdCard, Plus, Trash2, UserRound } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Alert, Card, CardHeader, Field, PageHeader } from "@/components/ui";
+import { baht, thDate, thMonth } from "@/lib/format";
+import {
+  attendanceCount,
+  emptyEmployee,
+  fullName,
+  loadStaff,
+  NATIONALITIES,
+  payroll,
+  saveStaff,
+  shrinkImage,
+  type Employee,
+} from "@/lib/staff";
+import { AdvanceTab, AttendanceTab, EvaluationTab, OtTab, SalaryTab } from "./staff-records";
+
+type Tab = "resume" | "salary" | "ot" | "advance" | "attendance" | "evaluation";
+const TABS: { key: Tab; label: string }[] = [
+  { key: "resume", label: "ประวัติ" },
+  { key: "salary", label: "เงินเดือน" },
+  { key: "ot", label: "OT" },
+  { key: "advance", label: "เบิกล่วงหน้า" },
+  { key: "attendance", label: "ขาด ลา สาย" },
+  { key: "evaluation", label: "ประเมิน" },
+];
+
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+/** หน้าพนักงาน: รายชื่อ → เปิดดูทีละคน (แท็บ ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน) */
+export function StaffApp() {
+  const [list, setList] = useState<Employee[] | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<Tab>("resume");
+  const [full, setFull] = useState(false);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านข้อมูลในเครื่องได้หลัง mount เท่านั้น
+  useEffect(() => setList(loadStaff()), []);
+
+  const commit = (next: Employee[]) => {
+    setList(next);
+    setFull(!saveStaff(next));
+  };
+  const update = (e: Employee) => list && commit(list.map((x) => (x.id === e.id ? e : x)));
+
+  if (!list) return <div className="h-40" />;
+
+  const open = list.find((e) => e.id === openId);
+
+  if (adding) {
+    return (
+      <>
+        <PageHeader title="เพิ่มพนักงาน" back={{ href: "/staff", label: "พนักงาน" }} />
+        <ResumeForm
+          initial={emptyEmployee()}
+          submitLabel="บันทึกพนักงาน"
+          onCancel={() => setAdding(false)}
+          onSave={(e) => {
+            commit([...list, e]);
+            setAdding(false);
+            setOpenId(e.id);
+            setTab("resume");
+          }}
+        />
+      </>
+    );
+  }
+
+  if (open) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpenId(null)}
+          className="-ml-1 mb-2 inline-flex items-center gap-0.5 rounded-lg px-1 py-0.5 text-sm text-muted hover:text-ink"
+        >
+          <ChevronLeft className="size-4" /> พนักงานทั้งหมด
+        </button>
+        <ProfileHead e={open} />
+        {full && <StorageFull />}
+        <nav className="no-scrollbar -mx-4 my-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="ข้อมูลพนักงาน">
+          <div className="inline-flex gap-1 rounded-xl bg-line/50 p-1" role="tablist">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                onClick={() => setTab(t.key)}
+                className={clsx(
+                  "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition",
+                  tab === t.key ? "bg-ink text-white shadow-sm" : "text-muted hover:text-ink",
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+        {tab === "resume" && (
+          <ResumeForm
+            key={open.id}
+            initial={open}
+            submitLabel="บันทึกการแก้ไข"
+            onSave={update}
+            onDelete={() => {
+              if (!confirm(`ลบข้อมูลของ ${fullName(open)} ทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
+              commit(list.filter((x) => x.id !== open.id));
+              setOpenId(null);
+            }}
+          />
+        )}
+        {tab === "salary" && <SalaryTab e={open} onChange={update} />}
+        {tab === "ot" && <OtTab e={open} onChange={update} />}
+        {tab === "advance" && <AdvanceTab e={open} onChange={update} />}
+        {tab === "attendance" && <AttendanceTab e={open} onChange={update} />}
+        {tab === "evaluation" && <EvaluationTab e={open} onChange={update} />}
+      </>
+    );
+  }
+
+  const m = thisMonth();
+  return (
+    <>
+      <PageHeader
+        title="พนักงาน"
+        subtitle="ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาด ลา สาย และการประเมิน (เห็นเฉพาะเจ้าของ)"
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+            <Plus className="size-4" /> เพิ่มพนักงาน
+          </button>
+        }
+      />
+      <Alert tone="warn" className="mb-4">
+        หน้านี้เป็นตัวอย่าง ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น ยังไม่บันทึกเข้าระบบ
+      </Alert>
+      {full && <StorageFull />}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((e) => {
+          const p = payroll(e, m);
+          const c = attendanceCount(e, m);
+          return (
+            <li key={e.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenId(e.id);
+                  setTab("resume");
+                }}
+                className="card flex w-full items-center gap-3.5 p-4 text-left transition hover:border-ink/25 hover:shadow-sm"
+              >
+                <Avatar e={e} className="size-14" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">
+                    {fullName(e) || "ยังไม่ใส่ชื่อ"}
+                    {e.nickname && <span className="font-normal text-muted"> ({e.nickname})</span>}
+                  </span>
+                  <span className="block truncate text-sm text-muted">{e.position || "ยังไม่ระบุตำแหน่ง"}</span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    <Pill>เงินเดือน {baht(e.salary)}</Pill>
+                    {p.otHours > 0 && <Pill>OT {p.otHours} ชม.</Pill>}
+                    {c.absent + c.late > 0 && <Pill tone="warn">ขาด/สาย {c.absent + c.late}</Pill>}
+                  </span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {list.length === 0 && (
+        <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงาน กด &quot;เพิ่มพนักงาน&quot; เพื่อเริ่ม</Card>
+      )}
+      <p className="mt-3 text-xs text-muted">ตัวเลข OT และขาด/สายบนการ์ด เป็นของเดือน {thMonth(m)}</p>
+    </>
+  );
+}
+
+function StorageFull() {
+  return (
+    <Alert tone="bad" className="mb-4">
+      บันทึกไม่ได้ พื้นที่ในเครื่องเต็ม ลองใช้รูปที่เล็กลง หรือลบรูปที่ไม่จำเป็น
+    </Alert>
+  );
+}
+
+export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "warn" }) {
+  return (
+    <span className={clsx("rounded-full px-2 py-0.5", tone === "warn" ? "bg-warn-soft text-warn" : "bg-canvas text-ink-2")}>
+      {children}
+    </span>
+  );
+}
+
+function Avatar({ e, className }: { e: Pick<Employee, "photo" | "firstName">; className?: string }) {
+  return e.photo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={e.photo} alt="" className={clsx("shrink-0 rounded-2xl object-cover", className)} />
+  ) : (
+    <span className={clsx("grid shrink-0 place-items-center rounded-2xl bg-brand text-xl font-bold text-ink", className)}>
+      {e.firstName.charAt(0) || <UserRound className="size-6" />}
+    </span>
+  );
+}
+
+function ProfileHead({ e }: { e: Employee }) {
+  return (
+    <header className="flex items-center gap-4">
+      <Avatar e={e} className="size-20" />
+      <div className="min-w-0">
+        <h1 className="truncate text-2xl font-bold tracking-tight">
+          {fullName(e)}
+          {e.nickname && <span className="text-lg font-normal text-muted"> ({e.nickname})</span>}
+        </h1>
+        <p className="text-sm text-muted">
+          {e.position || "ยังไม่ระบุตำแหน่ง"}
+          {e.startDate && ` · เริ่มงาน ${thDate(e.startDate)}`}
+        </p>
+        <p className="tabular mt-0.5 text-sm font-semibold">เงินเดือนตามสัญญา {baht(e.salary)}</p>
+      </div>
+    </header>
+  );
+}
+
+/* ===== ประวัติย่อ (เจ้าของเป็นคนกรอก) ===== */
+
+function ResumeForm({
+  initial,
+  submitLabel,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  initial: Employee;
+  submitLabel: string;
+  onSave: (e: Employee) => void;
+  onCancel?: () => void;
+  onDelete?: () => void;
+}) {
+  const [f, setF] = useState(initial);
+  const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const set = (patch: Partial<Employee>) => {
+    setF((x) => ({ ...x, ...patch }));
+    setSaved(false);
+  };
+  const otherNationality = !NATIONALITIES.includes(f.nationality);
+
+  const submit = () => {
+    if (!f.firstName.trim() || !f.lastName.trim()) return setErr("กรุณาใส่ชื่อและนามสกุล");
+    if (!(f.salary > 0)) return setErr("กรุณาใส่เงินเดือนตามสัญญา");
+    setErr(null);
+    onSave(f);
+    setSaved(true);
+  };
+
+  return (
+    <form
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        submit();
+      }}
+      className="space-y-4"
+    >
+      <Card>
+        <CardHeader title="ข้อมูลส่วนตัว" />
+        <div className="grid gap-4 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-5">
+          <PhotoInput label="รูปพนักงาน" value={f.photo} onChange={(photo) => set({ photo })} onError={setErr} square />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="ชื่อ" required>
+              <input className="input" value={f.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+            </Field>
+            <Field label="นามสกุล" required>
+              <input className="input" value={f.lastName} onChange={(e) => set({ lastName: e.target.value })} />
+            </Field>
+            <Field label="ชื่อเล่น">
+              <input className="input" value={f.nickname} onChange={(e) => set({ nickname: e.target.value })} />
+            </Field>
+            <Field label="สัญชาติ">
+              <select
+                className="input"
+                value={otherNationality ? "other" : f.nationality}
+                onChange={(e) => set({ nationality: e.target.value === "other" ? "" : e.target.value })}
+              >
+                {NATIONALITIES.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+                <option value="other">อื่นๆ</option>
+              </select>
+              {otherNationality && (
+                <input
+                  className="input mt-2"
+                  placeholder="ระบุสัญชาติ"
+                  value={f.nationality}
+                  onChange={(e) => set({ nationality: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="อายุ (ปี)">
+              <input
+                className="input tabular"
+                inputMode="numeric"
+                value={f.age ?? ""}
+                onChange={(e) => set({ age: e.target.value ? Math.min(99, Number(e.target.value.replace(/\D/g, ""))) : null })}
+              />
+            </Field>
+            <Field label="ตำแหน่ง">
+              <input className="input" placeholder="เช่น ผู้ดูแลหอพัก" value={f.position} onChange={(e) => set({ position: e.target.value })} />
+            </Field>
+            <Field label="ที่อยู่ปัจจุบัน (ที่อยู่จริง)" className="sm:col-span-3">
+              <textarea className="input min-h-0" rows={2} value={f.address} onChange={(e) => set({ address: e.target.value })} />
+            </Field>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="รูปบัตรประชาชน" description="ข้อมูลสำคัญ แสดงแบบเบลอไว้ก่อน กดเพื่อดู" />
+        <div className="p-4 sm:p-5">
+          <PhotoInput label="รูปถ่ายบัตรประชาชน" value={f.idCardPhoto} onChange={(idCardPhoto) => set({ idCardPhoto })} onError={setErr} secret />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="ประวัติการทำงาน" description="ที่ทำงานเดิม 3 แห่งล่าสุด" />
+        <div className="space-y-3 p-4 sm:p-5">
+          {f.history.map((h, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9rem]">
+              <input
+                className="input"
+                placeholder={`${i + 1}. สถานที่ทำงาน`}
+                value={h.place}
+                onChange={(e) => set({ history: f.history.map((x, j) => (j === i ? { ...x, place: e.target.value } : x)) })}
+              />
+              <input
+                className="input"
+                placeholder="ตำแหน่ง"
+                value={h.role}
+                onChange={(e) => set({ history: f.history.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)) })}
+              />
+              <input
+                className="input"
+                placeholder="ปี เช่น 2560–2564"
+                value={h.period}
+                onChange={(e) => set({ history: f.history.map((x, j) => (j === i ? { ...x, period: e.target.value } : x)) })}
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="การจ้างงาน" />
+        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+          <Field label="วันเริ่มงาน">
+            <input type="date" className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+          </Field>
+          <Field label="เงินเดือนตามสัญญา (บาท)" required>
+            <input
+              className="input tabular"
+              inputMode="decimal"
+              value={f.salary || ""}
+              onChange={(e) => set({ salary: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })}
+            />
+          </Field>
+        </div>
+      </Card>
+
+      {err && <Alert tone="bad">{err}</Alert>}
+      {saved && !err && <Alert tone="ok">บันทึกแล้ว</Alert>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" className="btn btn-primary max-sm:flex-1">
+          {submitLabel}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn btn-outline max-sm:flex-1" onClick={onCancel}>
+            ยกเลิก
+          </button>
+        )}
+        {onDelete && (
+          <button type="button" className="btn btn-danger ml-auto" onClick={onDelete}>
+            <Trash2 className="size-4" /> ลบพนักงาน
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** แนบรูป: ย่อขนาดก่อนเก็บ · secret = เบลอไว้จนกว่าจะกดดู (รูปบัตรประชาชน) */
+function PhotoInput({
+  label,
+  value,
+  onChange,
+  onError,
+  square,
+  secret,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  onError: (m: string) => void;
+  square?: boolean;
+  secret?: boolean;
+}) {
+  const [show, setShow] = useState(false);
+  const pick = async (file?: File) => {
+    if (!file) return;
+    try {
+      onChange(await shrinkImage(file));
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  return (
+    <div>
+      <span className="label">{label}</span>
+      <div
+        className={clsx(
+          "relative overflow-hidden rounded-2xl border-2 border-dashed border-line bg-canvas",
+          square ? "aspect-square w-36" : "aspect-[1.59] w-full max-w-sm",
+        )}
+      >
+        {value ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={value} alt={label} className={clsx("size-full object-cover transition", secret && !show && "blur-lg")} />
+            <div className="absolute inset-x-2 bottom-2 flex gap-1.5">
+              {secret && (
+                <button type="button" className="btn btn-sm bg-white/90" onClick={() => setShow((s) => !s)}>
+                  {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  {show ? "ซ่อน" : "ดูรูป"}
+                </button>
+              )}
+              <button type="button" className="btn btn-sm bg-white/90 text-bad" onClick={() => onChange(null)}>
+                <Trash2 className="size-3.5" /> ลบรูป
+              </button>
+            </div>
+          </>
+        ) : (
+          <label className="flex size-full cursor-pointer flex-col items-center justify-center gap-1.5 text-center text-sm text-muted hover:text-ink">
+            {secret ? <IdCard className="size-7" /> : <Camera className="size-7" />}
+            แนบรูป
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+          </label>
+        )}
+      </div>
+    </div>
+  );
+}
