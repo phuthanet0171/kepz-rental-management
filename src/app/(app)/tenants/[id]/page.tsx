@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { Badge, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
+import { getBranches } from "@/lib/data";
 import { baht, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
@@ -34,6 +35,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
     ? await supabase.rpc("purge_preview", { p_kind: "tenant", p_id: id }).single<PurgePreview>()
     : { data: null };
   const t = tenantData as Tenant;
+  const branchOptions = (await getBranches({ activeOnly: true })).map((b) => ({ id: b.id, name: b.name }));
   const contracts = (contractData ?? []) as ContractView[];
   const invoices = (invoiceData ?? []) as InvoiceView[];
   const outstanding = contracts.reduce((a, c) => a + Number(c.outstanding), 0);
@@ -57,7 +59,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
         }
         actions={
           <>
-            <EditTenantButton tenant={t} />
+            <EditTenantButton tenant={t} branches={branchOptions} />
             <Link href={`/contracts/new?tenant=${t.id}`} className="btn btn-primary">
               <FileSignature className="size-4" /> ทำสัญญาใหม่
             </Link>

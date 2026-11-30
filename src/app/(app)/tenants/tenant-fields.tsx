@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Field } from "@/components/ui";
 import type { Tenant } from "@/lib/types";
 
-export function TenantFields({ tenant }: { tenant?: Tenant }) {
+export type BranchOption = { id: string; name: string };
+
+/** branches = สาขาให้เลือกว่าผู้เช่าอยู่สาขาไหน (มีสาขาเดียวเลือกไว้ให้แล้ว) */
+export function TenantFields({ tenant, branches = [] }: { tenant?: Tenant; branches?: BranchOption[] }) {
   const [type, setType] = useState(tenant?.tenant_type ?? "individual");
   const company = type === "company";
 
@@ -33,6 +36,26 @@ export function TenantFields({ tenant }: { tenant?: Tenant }) {
           </label>
         ))}
       </div>
+
+      {branches.length > 0 && (
+        <Field label="สาขา" required>
+          <select
+            name="branch_id"
+            required
+            defaultValue={tenant?.branch_id ?? (branches.length === 1 ? branches[0].id : "")}
+            className="input"
+          >
+            <option value="" disabled>
+              เลือกสาขาที่จะเพิ่มผู้เช่า
+            </option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={company ? "ชื่อบริษัท" : "ชื่อ-นามสกุล"} required className="sm:col-span-2">

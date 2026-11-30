@@ -180,12 +180,22 @@ export async function updateContractInfo(_: ActionState, fd: FormData): Promise<
     }
   }
 
-  const { error } = await supabase
+  const info = { purpose: purpose ? purpose.slice(0, 200) : null, note: str(fd, "note") };
+  const billDate = str(fd, "bill_date");
+  if (billDate && !isDate(billDate)) return { error: "วันวางบิลไม่ถูกต้อง" };
+  let { error } = await supabase
     .from("contracts")
-    .update({ purpose: purpose ? purpose.slice(0, 200) : null, note: str(fd, "note") })
+    .update(billDate ? { ...info, bill_date: billDate } : info)
     .eq("id", id);
+  // ยังไม่ได้รัน 0017 (ไม่มีคอลัมน์ bill_date): บันทึกข้อความอื่นไปก่อน แล้วบอกให้รันไฟล์
+  let billPending = false;
+  if (error && (error.code === "PGRST204" || error.code === "42703") && error.message?.includes("bill_date")) {
+    ({ error } = await supabase.from("contracts").update(info).eq("id", id));
+    billPending = true;
+  }
   if (error) return { error: thaiError(error, "บันทึกไม่สำเร็จ") };
   revalidatePath("/", "layout");
+  if (billPending) return { ok: true, message: "บันทึกแล้ว แต่วันวางบิลยังบันทึกไม่ได้ ต้องรันไฟล์ 0017_branch_and_bill_date.sql ใน Supabase ก่อน" };
   if (!reissued) return { ok: true, message: "บันทึกแล้ว" };
   return {
     ok: true,

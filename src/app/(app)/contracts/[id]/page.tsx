@@ -42,6 +42,9 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const renewals = (renData ?? []) as ContractRenewal[];
   const nextBill = dueData as BillingDue | null;
   const today = todayTH();
+  // วันวางบิล (ต้องรัน 0017 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ ใช้วันเริ่มสัญญาแทน)
+  const { data: billRow } = await supabase.from("contracts").select("bill_date").eq("id", id).maybeSingle();
+  const billDate = (billRow as { bill_date: string | null } | null)?.bill_date ?? null;
   const daysLeft = daysBetween(today, c.end_date);
   const active = c.status === "active";
   const purpose = (extra?.purpose as string | null) ?? null;
@@ -210,6 +213,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     units={editUnits}
                     tenants={editTenants}
                     openBills={openBills.map((i) => i.invoice_no)}
+                    billDate={billDate}
                   />
                   <RenewContractButton contract={c} />
                   <EndContractButton contract={c} today={today} />

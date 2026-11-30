@@ -4,9 +4,9 @@ import { Pencil } from "lucide-react";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import type { Tenant } from "@/lib/types";
 import { updateTenant } from "../actions";
-import { TenantFields } from "../tenant-fields";
+import { TenantFields, type BranchOption } from "../tenant-fields";
 
-export function EditTenantButton({ tenant }: { tenant: Tenant }) {
+export function EditTenantButton({ tenant, branches }: { tenant: Tenant; branches: BranchOption[] }) {
   return (
     <Sheet
       title="แก้ไขข้อมูลผู้เช่า"
@@ -19,7 +19,7 @@ export function EditTenantButton({ tenant }: { tenant: Tenant }) {
       {(close) => (
         <ActionForm action={updateTenant} onSuccess={close}>
           <input type="hidden" name="id" value={tenant.id} />
-          <TenantFields tenant={tenant} />
+          <TenantFields tenant={tenant} branches={branches} />
           <SubmitButton className="btn btn-primary w-full">บันทึก</SubmitButton>
         </ActionForm>
       )}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
+import { getBranches } from "@/lib/data";
 import { NewTenantForm } from "./new-tenant-form";
 
 export const metadata: Metadata = { title: "เพิ่มผู้เช่า" };
@@ -7,13 +8,14 @@ export const metadata: Metadata = { title: "เพิ่มผู้เช่า
 export default async function NewTenantPage({ searchParams }: PageProps<"/tenants/new">) {
   const sp = await searchParams;
   const returnTo = typeof sp.return === "string" && sp.return.startsWith("/contracts/new") ? sp.return : null;
+  const branches = (await getBranches({ activeOnly: true })).map((b) => ({ id: b.id, name: b.name }));
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title="เพิ่มผู้เช่า"
         back={returnTo ? { href: returnTo, label: "กลับไปทำสัญญา" } : { href: "/tenants", label: "ผู้เช่า" }}
       />
-      <NewTenantForm returnTo={returnTo} />
+      <NewTenantForm returnTo={returnTo} branches={branches} />
     </div>
   );
 }

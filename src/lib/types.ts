@@ -111,6 +111,8 @@ export interface Tenant {
   emergency_contact_phone: string | null;
   note: string | null;
   created_at: string;
+  /** สาขาที่ผู้เช่าสังกัด (ต้องรัน 0017 ก่อน · ยังไม่รัน = ไม่มีค่า) */
+  branch_id?: string | null;
 }
 
 export interface ContractView {

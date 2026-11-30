@@ -222,10 +222,13 @@ export function EditContractInfoButton({
   units = [],
   tenants = [],
   openBills = [],
+  billDate = null,
 }: {
   contract: ContractView;
   purpose: string | null;
   isParking: boolean;
+  /** วันวางบิลที่ตั้งไว้ (null = ใช้วันเริ่มสัญญา) */
+  billDate?: string | null;
   /** ยังไม่มีการรับชำระ แก้ผู้เช่า ห้อง ยอดเงิน วันที่ได้ */
   canEditCore: boolean;
   units?: EditUnitOption[];
@@ -253,6 +256,7 @@ export function EditContractInfoButton({
           units={units}
           tenants={tenants}
           openBills={openBills}
+          billDate={billDate}
           onDone={close}
         />
       )}
@@ -268,8 +272,10 @@ function EditContractForm({
   units,
   tenants,
   openBills,
+  billDate,
   onDone,
 }: {
+  billDate: string | null;
   contract: ContractView;
   purpose: string | null;
   isParking: boolean;
@@ -286,6 +292,13 @@ function EditContractForm({
   const [start, setStart] = useState(c.start_date);
   const [end, setEnd] = useState(c.end_date);
   const [cycle, setCycle] = useState<string>(c.billing_cycle);
+  const [bill, setBill] = useState(billDate ?? c.start_date);
+  // วันวางบิล: ถึงวันนี้ของทุกรอบ ห้องบนผังขึ้นป้าย ฿ จนกว่าบิลรอบนั้นจะชำระ
+  const billField = (
+    <Field label="วันวางบิล" required hint="ถึงวันนี้ของทุกรอบ ห้องขึ้นป้าย ฿ เตือนออกบิล">
+      <input name="bill_date" type="date" required value={bill} onChange={(e) => setBill(e.target.value)} className="input" />
+    </Field>
+  );
   const changed =
     unitId !== c.unit_id ||
     tenantId !== c.tenant_id ||
@@ -387,13 +400,16 @@ function EditContractForm({
               />
             </Field>
           </div>
-          <Field label="รอบการชำระ" required>
-            <select name="billing_cycle" required value={cycle} onChange={(e) => setCycle(e.target.value)} className="input">
-              <option value="monthly">รายเดือน</option>
-              <option value="semiannual">ราย 6 เดือน</option>
-              <option value="annual">รายปี</option>
-            </select>
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="รอบการชำระ" required>
+              <select name="billing_cycle" required value={cycle} onChange={(e) => setCycle(e.target.value)} className="input">
+                <option value="monthly">รายเดือน</option>
+                <option value="semiannual">ราย 6 เดือน</option>
+                <option value="annual">รายปี</option>
+              </select>
+            </Field>
+            {billField}
+          </div>
           {changed && (
             <Alert tone="warn">
               {openBills.length
@@ -404,9 +420,10 @@ function EditContractForm({
         </>
       ) : (
         <Alert tone="info">
-          สัญญานี้รับชำระแล้ว แก้ได้เฉพาะข้อความด้านล่าง ถ้าผู้เช่า ห้อง หรือยอดเงินผิด ให้ยกเลิกใบเสร็จที่หน้าใบวางบิลก่อน แล้วกลับมาแก้ที่นี่
+          สัญญานี้รับชำระแล้ว แก้ได้เฉพาะวันวางบิลและข้อความด้านล่าง ถ้าผู้เช่า ห้อง หรือยอดเงินผิด ให้ยกเลิกใบเสร็จที่หน้าใบวางบิลก่อน แล้วกลับมาแก้ที่นี่
         </Alert>
       )}
+      {!canEditCore && billField}
       <Field label={isParking ? "ทะเบียนรถ" : "เพื่อใช้เก็บ"}>
         <input name="purpose" maxLength={200} defaultValue={purpose ?? ""} className="input" />
       </Field>

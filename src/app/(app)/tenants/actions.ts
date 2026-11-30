@@ -19,11 +19,24 @@ function readTenant(fd: FormData) {
     emergency_contact_name: str(fd, "emergency_contact_name"),
     emergency_contact_phone: str(fd, "emergency_contact_phone"),
     note: str(fd, "note"),
+    // มีเฉพาะเมื่อฟอร์มส่งช่องสาขามา (ตาราง tenants ต้องมีคอลัมน์ branch_id จาก 0017)
+    ...(fd.has("branch_id") ? { branch_id: str(fd, "branch_id") } : {}),
   };
+}
+
+/** ยังไม่ได้รัน 0017 = ยังไม่มีคอลัมน์ branch_id: บันทึกข้อมูลอื่นต่อได้ตามปกติ */
+function missingBranchColumn(error: { code?: string; message?: string } | null) {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && !!error.message?.includes("branch_id");
+}
+function withoutBranch<T extends { branch_id?: string | null }>(t: T) {
+  const rest = { ...t };
+  delete rest.branch_id;
+  return rest;
 }
 
 function validate(t: ReturnType<typeof readTenant>): string | null {
   if (!t.full_name) return t.tenant_type === "company" ? "กรุณากรอกชื่อบริษัท" : "กรุณากรอกชื่อ-นามสกุล";
+  if ("branch_id" in t && !t.branch_id) return "กรุณาเลือกสาขา";
   if (!t.phone) return "กรุณากรอกเบอร์โทร";
   if (!/^[0-9+\-\s()]{6,20}$/.test(t.phone)) return "รูปแบบเบอร์โทรไม่ถูกต้อง";
   if (t.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.email)) return "รูปแบบอีเมลไม่ถูกต้อง";
@@ -40,8 +53,9 @@ export async function createTenant(_: ActionState, fd: FormData): Promise<Action
   if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("tenants").insert(t).select("id").single();
-  if (error) return { error: thaiError(error, "บันทึกผู้เช่าไม่สำเร็จ") };
+  let { data, error } = await supabase.from("tenants").insert(t).select("id").single();
+  if (missingBranchColumn(error)) ({ data, error } = await supabase.from("tenants").insert(withoutBranch(t)).select("id").single());
+  if (error || !data) return { error: thaiError(error, "บันทึกผู้เช่าไม่สำเร็จ") };
 
   revalidatePath("/", "layout");
   const returnTo = str(fd, "return_to");
@@ -59,7 +73,8 @@ export async function updateTenant(_: ActionState, fd: FormData): Promise<Action
   if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
 
   const supabase = await createClient();
-  const { error } = await supabase.from("tenants").update(t).eq("id", id);
+  let { error } = await supabase.from("tenants").update(t).eq("id", id);
+  if (missingBranchColumn(error)) ({ error } = await supabase.from("tenants").update(withoutBranch(t)).eq("id", id));
   if (error) return { error: thaiError(error, "บันทึกข้อมูลผู้เช่าไม่สำเร็จ") };
 
   revalidatePath("/", "layout");
