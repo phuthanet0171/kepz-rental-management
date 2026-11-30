@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { Branch, UnitView } from "@/lib/types";
 import { PurgeButton, type PurgePreview } from "@/components/purge-button";
 import { EditBranchButton } from "./branch-actions";
+import { BranchPhoto } from "./branch-photo";
+import { isOwner } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "รายละเอียดสาขา" };
 
@@ -25,7 +27,14 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
     getUnitTypes(id),
   ]);
   if (!branch) notFound();
-  const b = branch as Branch;
+  const b = branch as Branch & { photo_path?: string | null };
+  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ photo_path)
+  const [owner, photo] = await Promise.all([
+    isOwner(),
+    b.photo_path
+      ? supabase.storage.from("branch-photos").createSignedUrl(b.photo_path, 60 * 60).then(({ data }) => data?.signedUrl ?? null)
+      : Promise.resolve(null),
+  ]);
 
   const active = units.filter((u) => u.status !== "inactive");
   const count = (st: string) => active.filter((u) => u.status === st).length;
@@ -63,6 +72,8 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
         }
         actions={<EditBranchButton branch={b} unitTypes={unitTypes} />}
       />
+
+      <BranchPhoto branchId={b.id} url={photo} canEdit={owner} />
 
       <Card className="mb-4 p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

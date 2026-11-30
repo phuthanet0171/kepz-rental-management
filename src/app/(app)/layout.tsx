@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { Logo } from "@/components/shell/logo";
+import { BellButton } from "@/components/shell/bell";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { getOpenTasks } from "@/lib/tasks";
 
 /** ปุ่มบัญชีมุมขวาบนของมือถือ: วงกลมเหลืองอักษรแรกของชื่อ */
 async function MobileAccount() {
@@ -26,6 +28,12 @@ async function MobileAccount() {
       </span>
     </Link>
   );
+}
+
+/** กระดิ่งแจ้งเตือนงานค้าง (ค้างชำระ ถึงวันวางบิล สัญญาใกล้หมด) */
+async function NotificationBell() {
+  const groups = await getOpenTasks();
+  return <BellButton groups={groups} dark />;
 }
 
 /** บัญชีถูกปิดการใช้งาน/ถูกลบสิทธิ์ระหว่างที่ยังล็อกอินค้างอยู่ → ออกจากระบบทันที แทนที่จะเห็นหน้าว่าง */
@@ -56,10 +64,15 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink px-3 py-5 lg:flex">
-        <Link href="/" className="mb-6 px-3">
-          <Logo dark className="text-3xl" />
-          <span className="block text-xs text-white/50">Storage Management</span>
-        </Link>
+        <div className="mb-6 flex items-start justify-between gap-2 px-3">
+          <Link href="/">
+            <Logo dark className="text-3xl" />
+            <span className="block text-xs text-white/50">Storage Management</span>
+          </Link>
+          <Suspense fallback={null}>
+            <NotificationBell />
+          </Suspense>
+        </div>
         <Suspense
           fallback={
             <div className="flex-1">
@@ -85,9 +98,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" aria-label="หน้าภาพรวม">
             <Logo dark className="text-2xl" />
           </Link>
-          <Suspense fallback={null}>
-            <MobileAccount />
-          </Suspense>
+          <div className="flex items-center gap-1">
+            <Suspense fallback={null}>
+              <NotificationBell />
+            </Suspense>
+            <Suspense fallback={null}>
+              <MobileAccount />
+            </Suspense>
+          </div>
         </div>
       </header>
 

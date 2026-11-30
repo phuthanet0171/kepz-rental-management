@@ -107,3 +107,35 @@ export async function updateBranch(_: ActionState, fd: FormData): Promise<Action
   return { ok: true };
 }
 
+/**
+ * รูปสาขา (แสดงบนการ์ดในหน้าภาพรวม) เก็บใน bucket "branch-photos"
+ * ต้องรัน 0018_branch_photo.sql ก่อน ยังไม่รัน = แจ้งให้รันไฟล์
+ */
+export async function uploadBranchPhoto(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const id = reqStr(fd, "id");
+  const file = fd.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "กรุณาเลือกรูป" };
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return { error: "ใช้ได้เฉพาะรูป .jpg .png หรือ .webp" };
+  if (file.size > 3 * 1024 * 1024) return { error: "รูปใหญ่เกิน 3 MB" };
+
+  const supabase = await createClient();
+  const path = `${id}/${Date.now()}.jpg`;
+  const { error: upErr } = await supabase.storage.from("branch-photos").upload(path, file, { contentType: file.type, upsert: false });
+  if (upErr) {
+    if (/bucket not found/i.test(upErr.message)) return { error: "ยังเพิ่มรูปสาขาไม่ได้ กรุณารันไฟล์ 0018_branch_photo.sql ใน Supabase ก่อน" };
+    return { error: "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  }
+  const { data: old } = await supabase.from("branches").select("photo_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("branches").update({ photo_path: path }).eq("id", id);
+  if (error) {
+    await supabase.storage.from("branch-photos").remove([path]);
+    if (error.code === "PGRST204" || error.code === "42703") return { error: "ยังเพิ่มรูปสาขาไม่ได้ กรุณารันไฟล์ 0018_branch_photo.sql ใน Supabase ก่อน" };
+    return { error: thaiError(error, "บันทึกรูปสาขาไม่สำเร็จ") };
+  }
+  const prev = (old as { photo_path: string | null } | null)?.photo_path;
+  if (prev) await supabase.storage.from("branch-photos").remove([prev]);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "บันทึกรูปสาขาแล้ว" };
+}

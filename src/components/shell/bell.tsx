@@ -1,0 +1,112 @@
+"use client";
+
+import clsx from "clsx";
+import { Bell, CheckCircle2, ChevronRight, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { TaskGroup, TaskTone } from "@/lib/tasks";
+
+const PILL: Record<TaskTone, string> = {
+  bad: "bg-bad-soft text-bad",
+  warn: "bg-warn-soft text-warn",
+  brand: "bg-brand text-ink",
+};
+const DOT: Record<TaskTone, string> = { bad: "bg-bad", warn: "bg-warn", brand: "bg-brand-strong" };
+
+/** กระดิ่งแจ้งเตือน: จุดแดงเมื่อมีงานค้าง กดแล้วเห็นรายการ ค้างชำระ / ถึงวันวางบิล / สัญญาใกล้หมด */
+export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const total = groups.reduce((a, g) => a + g.count, 0);
+
+  // ปิดเมื่อเปลี่ยนหน้า กด Esc หรือแตะนอกกล่อง
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- ปิดแผงเมื่อเปลี่ยนหน้า
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={total ? `งานที่ต้องจัดการ ${total} รายการ` : "ไม่มีงานค้าง"}
+        className={clsx(
+          "relative grid size-10 place-items-center rounded-full transition",
+          dark ? "text-white hover:bg-white/10" : "text-ink hover:bg-ink/5",
+        )}
+      >
+        <Bell className="size-5" />
+        {total > 0 && (
+          <span className="tabular absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] leading-5 font-bold text-white ring-2 ring-ink">
+            {total > 99 ? "99+" : total}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="งานที่ต้องจัดการ"
+          className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 max-h-[75dvh] overflow-y-auto rounded-2xl border border-line bg-surface text-ink shadow-xl lg:absolute lg:inset-x-auto lg:top-12 lg:left-0 lg:w-[24rem]"
+        >
+          <div className="sticky top-0 flex items-center justify-between border-b border-line bg-surface px-4 py-3">
+            <b>งานที่ต้องจัดการ</b>
+            <button type="button" onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-canvas" aria-label="ปิด">
+              <X className="size-4" />
+            </button>
+          </div>
+          {total === 0 ? (
+            <p className="flex items-center gap-2 px-4 py-6 text-sm text-ink-2">
+              <CheckCircle2 className="size-5 text-ok" /> ไม่มีงานค้าง
+            </p>
+          ) : (
+            groups
+              .filter((g) => g.count > 0)
+              .map((g) => (
+                <section key={g.key} className="border-b border-line last:border-0">
+                  <Link href={g.href} className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-sm font-semibold hover:underline">
+                    <span className={clsx("size-2 rounded-full", DOT[g.tone])} />
+                    {g.title}
+                    <span className="tabular ml-auto text-xs text-muted">ดูทั้งหมด {g.count}</span>
+                  </Link>
+                  <ul>
+                    {g.items.map((r) => (
+                      <li key={r.key}>
+                        <Link href={r.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-canvas">
+                          <span className="grid h-9 w-16 shrink-0 place-items-center rounded-lg bg-canvas px-1 text-xs font-bold">
+                            <span className="truncate">{r.code}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{r.title}</span>
+                            <span className="block truncate text-xs text-muted">{r.sub}</span>
+                          </span>
+                          <span className="flex shrink-0 flex-col items-end gap-0.5">
+                            {r.amount && <span className={clsx("tabular text-xs font-semibold", r.tone === "bad" && "text-bad")}>{r.amount}</span>}
+                            <span className={clsx("rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap", PILL[r.tone])}>{r.pill}</span>
+                          </span>
+                          <ChevronRight className="size-4 shrink-0 text-muted" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
