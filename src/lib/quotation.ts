@@ -1,0 +1,23 @@
+/** ใบเสนอราคาค่าเช่าสำหรับลูกค้าใหม่ (ยังไม่บันทึกในฐานข้อมูล: ส่งข้อมูลจากฟอร์มไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์) */
+export type Quotation = {
+  no: string;
+  issueDate: string;
+  validUntil: string;
+  customerName: string;
+  customerPhone: string;
+  branchName: string;
+  unitLabel: string;
+  monthlyRent: number;
+  deposit: number;
+  months: number;
+  startDate: string;
+  note: string;
+};
+
+export const QUOTE_KEY = "kepz:quotation";
+
+/** เลขที่ใบเสนอราคาจากวันเวลา เช่น QT2569-1130-1425 */
+export function quoteNo(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `QT${d.getFullYear() + 543}-${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
