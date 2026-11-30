@@ -45,10 +45,10 @@ export function FloorPlanLegend({ className }: { className?: string }) {
     <div className={clsx("flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted", className)}>
       {TILE_LEGEND.map((l) => (
         <Fragment key={l.state}>
-          {/* รอชำระ อยู่ก่อน ค้างชำระเกินกำหนด */}
+          {/* วันวางบิล (฿) อยู่ก่อน ค้างชำระ */}
           {l.state === "overdue" && (
             <span className="inline-flex items-center gap-1.5">
-              <PendingBadge size={14} /> รอชำระ
+              <PendingBadge size={14} /> วันวางบิล
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
@@ -84,18 +84,18 @@ export function OverdueBadge({ size = 18, className }: { size?: number; classNam
   );
 }
 
-/** ป้ายสีส้ม มุมขวาบนของห้องที่มีบิลรอชำระ (ยังไม่เลยกำหนด) */
+/** ป้าย ฿ วงกลมเหลือง มุมขวาบนของห้องที่ถึงวันวางบิล (จนกว่าบิลรอบนั้นจะชำระ) */
 export function PendingBadge({ size = 18, className }: { size?: number; className?: string }) {
   return (
     <span
-      aria-label="รอชำระ"
+      aria-label="วันวางบิล"
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-[#f97316] leading-none font-black text-white ring-2 ring-white",
+        "inline-flex shrink-0 items-center justify-center rounded-full border border-brand-strong bg-brand leading-none font-black text-ink ring-2 ring-white",
         className,
       )}
-      style={{ width: size, height: size, fontSize: size * 0.7 }}
+      style={{ width: size, height: size, fontSize: size * 0.62 }}
     >
-      !
+      ฿
     </span>
   );
 }
@@ -242,7 +242,7 @@ export function FloorPlanViewer({
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted max-lg:flex-nowrap">
             <span className="max-lg:hidden">แสดงสีตามที่จัดผังไว้ · แตะห้องเพื่อดูรายละเอียด</span>
             <span className="inline-flex items-center gap-1.5">
-              <PendingBadge size={14} /> รอชำระ
+              <PendingBadge size={14} /> วันวางบิล
             </span>
             <span className="inline-flex items-center gap-1.5">
               <OverdueBadge size={14} /> ค้างชำระเกินกำหนด
@@ -275,13 +275,11 @@ export function FloorPlanViewer({
                     e.preventDefault();
                     setPicked(u.id);
                   }}
-                  title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · รอชำระ" : ""}`}
+                  title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · วันวางบิล" : ""}`}
                   className={clsx(
                     "absolute flex flex-col items-center justify-center border-2 text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
                     p.shape === "circle" ? "rounded-full" : "rounded-md",
                     mode === "status" && TILE_CLASS[state],
-                    // รอชำระ: กรอบส้มรอบกล่องตามรูปทรง
-                    state !== "overdue" && u.has_unpaid && u.status === "occupied" && "ring-[3px] ring-[#f97316] ring-offset-1",
                   )}
                   style={{
                     left: (p.x - offX) * cell + 1,
@@ -377,7 +375,7 @@ function UnitQuickSheet({ unit: u, onClose }: { unit: PlanUnit; onClose: () => v
           </span>
           {pending && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#ffedd5] px-2.5 py-0.5 text-xs font-semibold text-[#c2410c]">
-              <PendingBadge size={14} /> รอชำระ
+              <PendingBadge size={14} /> วันวางบิล
             </span>
           )}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { Printer, X } from "lucide-react";
-import { useEffect } from "react";
+import { FileDown, ImageDown, Printer, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export function PrintToolbar({ title }: { title: string }) {
   // ?print=1 = เปิดหน้าต่างพิมพ์/บันทึก PDF ให้อัตโนมัติ (เช่น หลังบันทึกรับชำระ)
@@ -30,11 +30,46 @@ export function PrintToolbar({ title }: { title: string }) {
           >
             <X className="size-3.5" /> ปิด
           </button>
+          <SaveImageButton title={title} />
+          {/* บันทึก PDF ใช้หน้าต่างพิมพ์ของเครื่อง: เลือกปลายทาง "บันทึกเป็น PDF" */}
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()} title="เลือกปลายทาง บันทึกเป็น PDF">
+            <FileDown className="size-3.5" /> PDF
+          </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-            <Printer className="size-3.5" /> พิมพ์ / บันทึก PDF
+            <Printer className="size-3.5" /> พิมพ์
           </button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** บันทึกเอกสารเป็นรูป PNG (ส่งต่อทางแชทได้ทันที) */
+function SaveImageButton({ title }: { title: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const save = async () => {
+    const el = document.getElementById("doc-paper");
+    if (!el) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const { toPng } = await import("html-to-image");
+      await document.fonts.ready;
+      const url = await toPng(el, { pixelRatio: 2, backgroundColor: "#ffffff", cacheBust: true });
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.replace(/[\/:*?"<>|]/g, "-")}.png`;
+      a.click();
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="btn btn-outline btn-sm" onClick={save} disabled={busy} title={error ? "บันทึกรูปไม่สำเร็จ ลองอีกครั้ง" : undefined}>
+      <ImageDown className="size-3.5" /> {busy ? "กำลังบันทึก…" : error ? "ลองอีกครั้ง" : "รูปภาพ"}
+    </button>
   );
 }

@@ -10,7 +10,7 @@ export function unitTileState(u: Pick<UnitView, "status" | "is_expiring">) {
 
 const tileClass = {
   available: "border-ok bg-ok-soft text-ink hover:brightness-95",
-  occupied: "border-ink bg-ink text-white hover:bg-ink-2",
+  occupied: "tile-taken border-ok bg-ok-soft text-ink hover:brightness-95",
   overdue: "border-bad bg-bad text-white hover:brightness-95",
   expiring: "border-brand-strong bg-brand text-ink hover:bg-brand-strong",
   maintenance: "border-muted/40 bg-line text-muted",
@@ -35,9 +35,8 @@ export function UnitTile({ unit, overdue, pending }: { unit: UnitView; overdue?:
       className={clsx(
         "relative flex min-h-[4.25rem] flex-col justify-between rounded-xl border-2 px-2.5 py-2 transition active:scale-[0.97]",
         tileClass[state],
-        state !== "overdue" && pending && unit.status === "occupied" && "ring-[3px] ring-[#f97316] ring-offset-1",
       )}
-      title={`${unit.tenant_name ?? subLabel[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : pending ? " · รอชำระ" : ""}`}
+      title={`${unit.tenant_name ?? subLabel[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : pending ? " · วันวางบิล" : ""}`}
     >
       {state === "overdue" && <OverdueBadge size={20} className="absolute -top-2 -right-2" />}
       {state !== "overdue" && pending && unit.status === "occupied" && (
@@ -64,7 +63,7 @@ export function UnitGrid({ units, overdue, pending }: { units: UnitView[]; overd
 export function UnitLegend({ withOverdue = false }: { withOverdue?: boolean }) {
   const items = [
     { cls: "border-ok bg-ok-soft", label: "ว่าง" },
-    { cls: "border-ink bg-ink", label: "มีผู้เช่า" },
+    { cls: "tile-taken border-ok bg-ok-soft", label: "มีผู้เช่า" },
     { cls: "border-brand-strong bg-brand", label: "ใกล้หมดสัญญา" },
     { cls: "border-muted/40 bg-line", label: "ปิดปรับปรุง" },
   ];
@@ -78,7 +77,7 @@ export function UnitLegend({ withOverdue = false }: { withOverdue?: boolean }) {
       ))}
       {withOverdue && (
         <span className="inline-flex items-center gap-1.5">
-          <PendingBadge size={14} /> รอชำระ
+          <PendingBadge size={14} /> วันวางบิล
         </span>
       )}
       {withOverdue && (
@@ -86,7 +85,7 @@ export function UnitLegend({ withOverdue = false }: { withOverdue?: boolean }) {
           <span className="flex size-3.5 items-center justify-center rounded bg-bad text-[10px] leading-none font-black text-white">
             !
           </span>
-          ค้างชำระเกินกำหนด
+          ค้างชำระ
         </span>
       )}
     </div>

@@ -187,7 +187,6 @@ export function PlanScreen() {
                 className={clsx(
                   "seq-pop absolute flex flex-col items-center justify-center rounded-md border-2 text-center leading-snug",
                   TILE_CLASS[r.state],
-                  r.pending && "ring-[3px] ring-[#f97316] ring-offset-1",
                 )}
                 style={{ left: r.x * CELL + 1, top: r.y * CELL + 1, width: 3 * CELL - 2, height: 3 * CELL - 2, ["--i" as string]: Number(r.code) % 100 }}
               >

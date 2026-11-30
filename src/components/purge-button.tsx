@@ -15,7 +15,11 @@ export type PurgePreview = {
   units: number;
 };
 
-/** ลบถาวรพร้อมประวัติ (เฉพาะ Owner) ต้องพิมพ์ชื่อให้ตรงจึงจะลบได้ */
+/**
+ * ลบถาวร (เฉพาะ Owner)
+ * - ผู้เช่าที่ไม่มีประวัติสัญญา: กดปุ่มยืนยันได้เลย ไม่ต้องพิมพ์ชื่อ (ไม่มีเอกสารใดหายไปด้วย)
+ * - มีสัญญา/ใบวางบิล/ใบเสร็จ หรือเป็นสาขา: ต้องพิมพ์ชื่อให้ตรง เพราะเอกสารการเงินจะหายไปด้วย
+ */
 export function PurgeButton({
   kind,
   id,
@@ -29,6 +33,7 @@ export function PurgeButton({
 }) {
   const label = kind === "tenant" ? "ผู้เช่า" : "สาขา";
   const hasHistory = preview.contracts > 0;
+  const mustType = hasHistory || kind === "branch";
   const rows = [
     kind === "branch" && { label: "ห้องและที่จอด", value: `${preview.units} ห้อง` },
     { label: "สัญญาเช่า", value: `${preview.contracts} สัญญา${preview.active_contracts ? ` (ใช้งานอยู่ ${preview.active_contracts})` : ""}` },
@@ -75,9 +80,14 @@ export function PurgeButton({
           {hasHistory && (
             <p className="text-xs text-muted">แนะนำให้ส่งออก CSV จากหน้ารายงานเก็บไว้ก่อนลบ</p>
           )}
-          <Field label={<>พิมพ์ “{name}” เพื่อยืนยัน</>} required>
-            <input name="confirm_name" required autoComplete="off" className="input" />
-          </Field>
+          {mustType ? (
+            <Field label={<>พิมพ์ “{name}” เพื่อยืนยัน</>} required>
+              <input name="confirm_name" required autoComplete="off" className="input" />
+            </Field>
+          ) : (
+            // ไม่มีประวัติ: ส่งชื่อให้ระบบตรวจตามเดิม ผู้ใช้แค่กดปุ่มยืนยัน
+            <input type="hidden" name="confirm_name" value={name} />
+          )}
           <SubmitButton className="btn w-full bg-bad text-white hover:bg-bad/90" pendingText="กำลังลบ…">
             ลบ{label}ถาวร
           </SubmitButton>

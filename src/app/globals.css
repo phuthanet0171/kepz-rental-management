@@ -88,6 +88,17 @@ textarea.input {
   @apply min-h-9 rounded-lg px-3 text-xs;
 }
 
+/* ห้องที่มีผู้เช่า: พื้นเขียวขีดแดงทแยง (/) ตามแบบที่เจ้าของวาดไว้ */
+.tile-taken {
+  background-image: linear-gradient(
+    to top right,
+    transparent calc(50% - 1.5px),
+    rgb(220 38 38 / 0.8) calc(50% - 1.5px),
+    rgb(220 38 38 / 0.8) calc(50% + 1.5px),
+    transparent calc(50% + 1.5px)
+  );
+}
+
 .card {
   @apply rounded-card border border-line bg-surface;
 }

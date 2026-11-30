@@ -28,6 +28,11 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const inv = invData as InvoiceView;
   const items = (itemData ?? []) as InvoiceItem[];
   const payments = (payData ?? []) as Payment[];
+  // ที่อยู่ผู้เช่า แสดงในกรอบผู้เช่า (ชื่อ เบอร์ ที่อยู่ อยู่ที่เดียว)
+  const { data: tenantRow } = inv.tenant_id
+    ? await supabase.from("tenants").select("address").eq("id", inv.tenant_id).maybeSingle()
+    : { data: null };
+  const tenantAddress = (tenantRow as { address: string | null } | null)?.address ?? null;
 
   const slipPaths = payments.map((p) => p.slip_path).filter((p): p is string => Boolean(p));
   const slipUrls = new Map<string, string>();
@@ -59,7 +64,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             {inv.invoice_no} <InvoiceStatusBadge status={inv.status} overdue={inv.is_overdue} days={inv.days_overdue} />
           </span>
         }
-        subtitle={`${inv.unit_code} · ${inv.tenant_name} · ${inv.branch_name}`}
+        subtitle={inv.unit_code}
       />
 
       {inv.status === "void" && (
@@ -96,6 +101,11 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             <a href={`tel:${inv.tenant_phone}`} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 underline-offset-2 hover:underline">
               <Phone className="size-3.5" /> {inv.tenant_phone}
             </a>
+            {tenantAddress && (
+              <span className="mt-1 block text-xs leading-snug font-normal whitespace-pre-line text-muted">
+                ที่อยู่ {tenantAddress}
+              </span>
+            )}
           </InfoTile>
         </div>
         {inv.note && (

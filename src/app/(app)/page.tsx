@@ -107,6 +107,28 @@ export default async function DashboardPage() {
     .reduce((a, p) => a + Number(p.amount) - (depShare.get(p.id) ?? 0), 0);
   const change = revLastToDate > 0 ? ((rentThis - revLastToDate) / revLastToDate) * 100 : null;
 
+  // รายรับเดือนนี้แยกตามสาขา (ดูจากใบวางบิลของแต่ละการรับเงิน) · รวมค่าเช่าและเงินประกัน เท่ากับยอดใหญ่ในกรอบดำ
+  const activeBranches = branches.filter((b) => b.is_active);
+  const branchRevenue: { id: string; name: string; amount: number }[] = [];
+  if (owner && activeBranches.length > 1) {
+    const payThis = payments.filter((p) => p.paid_on.startsWith(thisMonth));
+    const invIds = [...new Set(payThis.map((p) => p.invoice_id))];
+    const invBranch = new Map<string, string>();
+    for (let i = 0; i < invIds.length; i += 150) {
+      const { data } = await supabase.from("v_invoices").select("id, branch_id").in("id", invIds.slice(i, i + 150));
+      for (const r of (data ?? []) as { id: string; branch_id: string }[]) invBranch.set(r.id, r.branch_id);
+    }
+    const sum = new Map<string, number>();
+    for (const p of payThis) {
+      const b = invBranch.get(p.invoice_id);
+      if (b) sum.set(b, (sum.get(b) ?? 0) + Number(p.amount));
+    }
+    for (const b of branches) {
+      if (b.is_active || sum.has(b.id)) branchRevenue.push({ id: b.id, name: b.name, amount: sum.get(b.id) ?? 0 });
+    }
+    branchRevenue.sort((a, b) => b.amount - a.amount);
+  }
+
   const mix = countMix(units);
   const occRate = mix.total ? Math.round((mix.occupied / mix.total) * 100) : 0;
   const outstanding = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
@@ -134,7 +156,7 @@ export default async function DashboardPage() {
         href: `/invoices/${i.id}`,
         code: i.unit_code,
         title: i.tenant_name,
-        sub: i.invoice_no,
+        sub: `${i.branch_name} · ${i.invoice_no}`,
         amount: money(i.outstanding),
         pill: `เกิน ${i.days_overdue} วัน`,
         tone: "bad",
@@ -152,7 +174,7 @@ export default async function DashboardPage() {
         href: `/invoices/new?contract=${d.contract_id}`,
         code: d.unit_code,
         title: d.tenant_name,
-        sub: `รอบ ${periodText(d.period_start, d.period_end)}`,
+        sub: `${d.branch_name} · รอบ ${periodText(d.period_start, d.period_end)}`,
         amount: money(Number(d.monthly_rent) * d.months),
         pill: "ออกบิล",
         tone: "brand",
@@ -172,7 +194,7 @@ export default async function DashboardPage() {
           href: `/contracts/${c.id}`,
           code: c.unit_code,
           title: c.tenant_name,
-          sub: `สิ้นสุด ${thDate(c.end_date)}`,
+          sub: `${c.branch_name} · สิ้นสุด ${thDate(c.end_date)}`,
           pill: d >= 0 ? `อีก ${d} วัน` : `หมดแล้ว ${-d} วัน`,
           tone: d < 0 ? "bad" : "warn",
         };
@@ -190,7 +212,13 @@ export default async function DashboardPage() {
         <section className="mb-3 overflow-hidden rounded-card bg-ink text-white" aria-label="รายรับ">
           <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end lg:gap-10">
             <div>
-              <div className="text-sm text-white/60">รายรับเดือน {thMonth(thisMonth)}</div>
+              <div className="text-sm text-white/60">
+                รายรับเดือน {thMonth(thisMonth)}
+                {/* บอกว่าเป็นเงินของสาขาไหน: หลายสาขา = รวมทุกสาขา (แยกด้านล่าง) · สาขาเดียว = ชื่อสาขา */}
+                <span className="ml-1.5 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-white">
+                  {activeBranches.length > 1 ? "รวมทุกสาขา" : (activeBranches[0]?.name ?? "")}
+                </span>
+              </div>
               <div className="tabular mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{baht(rentThis + depThis)}</div>
               {/* แยกที่มาของเงิน: ค่าเช่า (รายได้จริง) กับ เงินประกัน (ต้องคืนผู้เช่า) */}
               <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
@@ -210,6 +238,24 @@ export default async function DashboardPage() {
                   <div className="tabular text-xl font-bold">{baht(depThis)}</div>
                 </div>
               </div>
+              {branchRevenue.length > 0 && (
+                <ul className="mt-4 space-y-2 sm:max-w-md" aria-label="รายรับแยกตามสาขา">
+                  {branchRevenue.map((b) => {
+                    const top = branchRevenue[0].amount || 1;
+                    return (
+                      <li key={b.id}>
+                        <div className="flex justify-between gap-3 text-sm">
+                          <span className="truncate text-white/80">{b.name}</span>
+                          <span className="tabular shrink-0 font-semibold">{baht(b.amount)}</span>
+                        </div>
+                        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/10">
+                          <span className="block h-full rounded-full bg-brand" style={{ width: `${(b.amount / top) * 100}%` }} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
             <div>
               <div className="mb-2 text-xs text-white/40">ค่าเช่า 6 เดือนล่าสุด</div>

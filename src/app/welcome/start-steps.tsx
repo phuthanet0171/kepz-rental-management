@@ -178,7 +178,7 @@ const LEGEND: { label: string; cls: string; dot?: string }[] = [
   { label: "ว่าง", cls: TILE_CLASS.available },
   { label: "มีผู้เช่า", cls: TILE_CLASS.occupied },
   { label: "ใกล้หมดสัญญา", cls: TILE_CLASS.expiring },
-  { label: "รอชำระ", cls: "border-[#f97316] bg-[#f97316]" },
+  { label: "วันวางบิล", cls: "rounded-full border-brand-strong bg-brand" },
   { label: "ค้างชำระ", cls: TILE_CLASS.overdue },
   { label: "ปิดปรับปรุง", cls: TILE_CLASS.maintenance },
 ];
@@ -192,7 +192,6 @@ function PlanPreview() {
           className={clsx(
             "seq-pop tabular relative grid h-8 place-items-center rounded-md border-2 text-[9.5px] leading-none font-bold",
             TILE_CLASS[u.state],
-            u.pending && "ring-2 ring-[#f97316] ring-offset-1",
           )}
           style={{ ["--i" as string]: from + i } as CSSProperties}
         >

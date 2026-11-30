@@ -39,7 +39,7 @@ export function TenantFields({ tenant }: { tenant?: Tenant }) {
           <input name="full_name" required maxLength={200} defaultValue={tenant?.full_name} className="input" />
         </Field>
         <Field label="เบอร์โทร" required>
-          <input name="phone" type="tel" inputMode="tel" required defaultValue={tenant?.phone} className="input" />
+          <input name="phone" type="tel" inputMode="tel" required placeholder="เช่น 081-234-5678" defaultValue={tenant?.phone} className="input" />
         </Field>
         <Field label="LINE ID">
           <input name="line_id" defaultValue={tenant?.line_id ?? ""} className="input" />
@@ -55,6 +55,7 @@ export function TenantFields({ tenant }: { tenant?: Tenant }) {
             name="id_number"
             inputMode="numeric"
             maxLength={17}
+            placeholder={company ? "เช่น 0-1055-12345-67-8" : "เช่น 1-2345-67890-12-3"}
             defaultValue={tenant?.id_number ?? ""}
             className="input tabular"
           />

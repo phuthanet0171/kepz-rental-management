@@ -34,6 +34,7 @@ export async function Paper({ title, tone = "contract", children }: { title: str
       <PrintToolbar title={title} />
       <div className="overflow-x-auto px-2 py-4 print:p-0">
         <article
+          id="doc-paper"
           style={toneStyle(tone)}
           className="relative mx-auto w-[210mm] min-w-[210mm] bg-white p-[14mm] text-[14.5px] leading-relaxed text-ink shadow-sm [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:w-auto print:min-w-0 print:px-[14mm] print:py-0 print:shadow-none"
         >

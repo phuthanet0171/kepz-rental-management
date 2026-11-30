@@ -3,6 +3,19 @@ import { fetchAll } from "./data";
 import { createClient } from "./supabase/server";
 import type { FloorPlan, Placement, PlanObject, PlanUnit, UnitView } from "./types";
 
+/**
+ * ห้องที่ถึงวันวางบิลแล้ว (ระบบเตรียมรอบบิลใหม่ให้ออก) ของสาขา
+ * ป้าย ฿ บนผังแสดงตั้งแต่ถึงวันวางบิล จนกว่าบิลนั้นจะชำระ (ดูรวมกับบิลค้างที่ยังไม่เลยกำหนด)
+ */
+export async function billDueUnitIds(branchId: string, units: Pick<UnitView, "id" | "code">[]) {
+  const supabase = await createClient();
+  const due = await fetchAll<{ unit_code: string }>((a, b) =>
+    supabase.from("v_billing_due").select("unit_code").eq("branch_id", branchId).eq("is_due", true).order("contract_id").range(a, b),
+  );
+  const codes = new Set(due.map((d) => d.unit_code));
+  return new Set(units.filter((u) => codes.has(u.code)).map((u) => u.id));
+}
+
 /** โหลดผังทั้งหมดของสาขา พร้อมตำแหน่งห้องและสถานะห้องล่าสุด */
 export async function getBranchPlanData(branchId: string) {
   const supabase = await createClient();
@@ -10,7 +23,7 @@ export async function getBranchPlanData(branchId: string) {
   const [{ data: planData }, units, overdue] = await Promise.all([
     supabase.from("floor_plans").select("*").eq("branch_id", branchId).order("sort_order").order("created_at"),
     fetchAll<UnitView>((a, b) => supabase.from("v_units").select("*").eq("branch_id", branchId).order("id").range(a, b)),
-    // บิลที่ยังไม่ชำระครบ: เลยกำหนด = ค้างชำระ (แดง !) · ยังไม่ถึงกำหนด = รอชำระ (ส้ม)
+    // บิลที่ยังไม่ชำระครบ: เลยกำหนด = ค้างชำระ (แดง !) · ยังไม่ถึงกำหนด = วันวางบิล (฿)
     fetchAll<{ unit_id: string; is_overdue: boolean }>((a, b) =>
       supabase
         .from("v_invoices")
@@ -39,7 +52,8 @@ export async function getBranchPlanData(branchId: string) {
     : [[] as Placement[], [] as PlanObject[]];
 
   const overdueUnits = new Set(overdue.filter((o) => o.is_overdue).map((o) => o.unit_id));
-  const unpaidUnits = new Set(overdue.map((o) => o.unit_id));
+  // ฿ = ถึงวันวางบิลแล้ว (ยังไม่ออกบิล) หรือออกบิลแล้วแต่ยังไม่จ่าย (ยังไม่เลยกำหนด)
+  const unpaidUnits = new Set([...overdue.map((o) => o.unit_id), ...(await billDueUnitIds(branchId, units))]);
   const planUnits: PlanUnit[] = units.map((u) => ({
     id: u.id,
     code: u.code,

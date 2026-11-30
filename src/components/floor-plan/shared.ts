@@ -49,10 +49,10 @@ export function tileState(u: Pick<PlanUnit, "status" | "is_expiring" | "has_over
   return u.status;
 }
 
-/** ว่าง = เขียว · มีผู้เช่า = ดำ · ใกล้หมดสัญญา = เหลือง · ค้างชำระ = แดง · ปิดปรับปรุง = เทา */
+/** ว่าง = เขียว · มีผู้เช่า = เขียวขีดแดง · ใกล้หมดสัญญา = เหลือง · ค้างชำระ = แดง ! · ปิดปรับปรุง = เทา */
 export const TILE_CLASS: Record<TileState, string> = {
   available: "border-ok bg-ok-soft text-ok",
-  occupied: "border-ink bg-ink text-white",
+  occupied: "tile-taken border-ok bg-ok-soft text-ink",
   expiring: "border-brand-strong bg-brand text-ink",
   overdue: "border-bad bg-bad text-white",
   maintenance: "border-muted/40 bg-line text-muted",
@@ -63,7 +63,7 @@ export const TILE_LEGEND: { state: TileState; label: string }[] = [
   { state: "available", label: "ว่าง" },
   { state: "occupied", label: "มีผู้เช่า" },
   { state: "expiring", label: "ใกล้หมดสัญญา" },
-  { state: "overdue", label: "ค้างชำระเกินกำหนด" },
+  { state: "overdue", label: "ค้างชำระ" },
   { state: "maintenance", label: "ปิดปรับปรุง" },
 ];
 

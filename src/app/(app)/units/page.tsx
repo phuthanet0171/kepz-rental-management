@@ -1,3 +1,4 @@
+import { billDueUnitIds } from "@/lib/floor-plans";
 import clsx from "clsx";
 import { Building2, LayoutGrid, Map as MapIcon, Pencil, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
@@ -70,7 +71,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   // เปิดมาเห็นผังก่อน (ถ้าสาขานี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
   const view = sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !planCount ? "list" : "plan";
   const overdue = new Set(overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id));
-  const pending = new Set(overdueRows.map((r) => r.unit_id));
+  // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
+  const pending = new Set([...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))]);
 
   const counts: Record<string, number> = { all: all.length, available: 0, occupied: 0, expiring: 0, maintenance: 0 };
   for (const u of all) {
