@@ -311,6 +311,15 @@ export function FloorPlanEditor({
     return new Set([...count].filter(([c, n]) => n > 1 || !c).map(([c]) => c));
   }, [items, units]);
 
+  // มือถือ: ลากนิ้วเลื่อนผังจนสุดขอบแล้ว ไม่ให้แรงลากส่งต่อไปเลื่อนทั้งหน้า
+  // (ในเบราว์เซอร์ของแอปแชท ลากหน้าลงตอนอยู่บนสุด = ปิดหน้าต่างทั้งหน้า งานที่จัดค้างไว้จะหาย)
+  useEffect(() => {
+    const els = [document.documentElement, document.body];
+    const before = els.map((el) => el.style.overscrollBehavior);
+    els.forEach((el) => (el.style.overscrollBehavior = "none"));
+    return () => els.forEach((el, i) => (el.style.overscrollBehavior = before[i]));
+  }, []);
+
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -1093,7 +1102,7 @@ export function FloorPlanEditor({
         <div className="relative">
           <div
             ref={scrollRef}
-            className="overflow-auto rounded-xl border border-line bg-surface max-lg:h-[calc(100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:max-h-[calc(100dvh-14rem)]"
+            className="overflow-auto overscroll-contain rounded-xl border border-line bg-surface max-lg:h-[calc(100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:max-h-[calc(100dvh-14rem)]"
             style={{ touchAction: "pan-x pan-y", ...(mobileH ? { height: mobileH } : {}) }}
           >
             <div
