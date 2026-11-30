@@ -308,9 +308,10 @@ function Change({ value, small, sameDays, className }: { value: number | null; s
 
 function MoneyCard({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
   return (
-    <div className="card flex flex-col justify-center px-4 py-3.5">
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <span className="grid size-7 place-items-center rounded-lg bg-brand-soft text-ink">{icon}</span>
+    // การ์ดดำคู่กับการ์ดเหลือง (สีแบรนด์)
+    <div className="flex flex-col justify-center rounded-card bg-ink px-4 py-3.5 text-white">
+      <div className="flex items-center gap-2 text-sm text-white/65">
+        <span className="grid size-7 place-items-center rounded-lg bg-brand text-ink">{icon}</span>
         {label}
       </div>
       <div className="tabular mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">{baht(value)}</div>
