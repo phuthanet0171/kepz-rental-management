@@ -64,7 +64,7 @@ export function SidebarNav({ role }: { role: Role }) {
 export function SidebarNavView({ pathname, role }: { pathname: string; role: Role }) {
   const items = NAV_ITEMS.filter((i) => role === "owner" || !i.ownerOnly);
   return (
-    <nav className="space-y-5">
+    <nav className="space-y-4">
       {(["daily", "manage"] as const).map((g) => {
         const list = items.filter((i) => i.group === g);
         if (!list.length) return null;
@@ -79,7 +79,7 @@ export function SidebarNavView({ pathname, role }: { pathname: string; role: Rol
                     key={href}
                     href={href}
                     className={clsx(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
                       active ? "bg-brand text-ink" : "text-white/70 hover:bg-white/10 hover:text-white",
                     )}
                   >

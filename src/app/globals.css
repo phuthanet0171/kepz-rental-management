@@ -99,6 +99,12 @@ textarea.input {
   );
 }
 
+/* แถบเลื่อนเมนูซ้าย: บาง สีเข้ากับพื้นดำ (ไม่ใช่แถบขาวของระบบ) */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
 .card {
   @apply rounded-card border border-line bg-surface;
 }

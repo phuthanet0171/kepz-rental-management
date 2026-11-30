@@ -47,7 +47,7 @@ async function SidebarMenu() {
   const user = await getCurrentUser();
   return (
     <>
-      <div className="flex-1 overflow-y-auto">
+      <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
         <SidebarNav role={user?.role ?? "staff"} />
       </div>
       {user && (

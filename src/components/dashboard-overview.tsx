@@ -21,7 +21,7 @@ export function MonthPicker({ value, options }: { value: string; options: string
         aria-label="เลือกเดือน"
         value={value}
         onChange={(e) => start(() => router.push(e.target.value === options[0] ? "/" : `/?month=${e.target.value}`))}
-        className="h-11 appearance-none rounded-xl border border-line bg-surface pr-9 pl-9 text-sm font-semibold outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
+        className="h-10 appearance-none rounded-xl border border-line bg-surface pr-9 pl-9 text-sm font-semibold outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
       >
         {options.map((m) => (
           <option key={m} value={m}>
@@ -51,11 +51,11 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold">
           {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"} <span className="font-normal text-muted">(ย้อนหลัง 6 เดือน)</span>
         </h2>
-        <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-sm font-medium" role="tablist">
+        <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-[13px] font-medium" role="tablist">
           {(
             [
               ["revenue", "รายได้"],
@@ -77,14 +77,14 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
         {/* แกนตัวเลข */}
-        <div className="flex h-48 flex-col justify-between pb-6 text-right text-[11px] text-muted sm:h-56">
+        <div className="flex h-36 flex-col justify-between pb-6 text-right text-[11px] text-muted sm:h-40">
           {ticks.map((t) => (
             <span key={t} className="tabular -translate-y-1/2 leading-none first:translate-y-0 last:translate-y-0">
               {mode === "revenue" ? short(t) : `${t}%`}
             </span>
           ))}
         </div>
-        <div className="relative h-48 sm:h-56">
+        <div className="relative h-36 sm:h-40">
           {/* เส้นตาราง */}
           <div className="absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between" aria-hidden>
             {ticks.map((t) => (
@@ -141,7 +141,7 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
   ];
   let offset = 0;
   return (
-    <div className="relative size-36 shrink-0 sm:size-40">
+    <div className="relative size-28 shrink-0">
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r={r} fill="none" stroke="#efeee9" strokeWidth="12" />
         {total > 0 &&
@@ -166,8 +166,8 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="tabular text-3xl leading-none font-bold">{rate}%</div>
-          <div className="mt-1 text-xs text-muted">อัตราการเช่า</div>
+          <div className="tabular text-2xl leading-none font-bold">{rate}%</div>
+          <div className="mt-0.5 text-[11px] text-muted">อัตราการเช่า</div>
         </div>
       </div>
     </div>
