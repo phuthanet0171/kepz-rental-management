@@ -3,8 +3,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome"];
-/** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) */
-const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start"];
+/**
+ * หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลสมมติ เก็บในเครื่องผู้ใช้ชั่วคราว)
+ * เปิดได้เฉพาะตอนยังไม่ต่อฐานข้อมูล (เช่น Vercel ที่ยังไม่ใส่ค่า Supabase) ให้ลองหน้าตาได้ก่อน
+ * พอต่อฐานข้อมูลแล้ว /demo/... ไม่อยู่ใน PUBLIC_PATHS จึงต้องเข้าสู่ระบบเหมือนหน้าอื่น
+ */
+const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start", "/demo"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

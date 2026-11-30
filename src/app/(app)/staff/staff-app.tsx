@@ -54,7 +54,8 @@ export function StaffApp() {
   if (adding) {
     return (
       <>
-        <PageHeader title="เพิ่มพนักงาน" back={{ href: "/staff", label: "พนักงาน" }} />
+        <BackButton onClick={() => setAdding(false)}>พนักงานทั้งหมด</BackButton>
+        <PageHeader title="เพิ่มพนักงาน" />
         <ResumeForm
           initial={emptyEmployee()}
           submitLabel="บันทึกพนักงาน"
@@ -73,13 +74,7 @@ export function StaffApp() {
   if (open) {
     return (
       <>
-        <button
-          type="button"
-          onClick={() => setOpenId(null)}
-          className="-ml-1 mb-2 inline-flex items-center gap-0.5 rounded-lg px-1 py-0.5 text-sm text-muted hover:text-ink"
-        >
-          <ChevronLeft className="size-4" /> พนักงานทั้งหมด
-        </button>
+        <BackButton onClick={() => setOpenId(null)}>พนักงานทั้งหมด</BackButton>
         <ProfileHead e={open} />
         {full && <StorageFull />}
         <nav className="no-scrollbar -mx-4 my-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="ข้อมูลพนักงาน">
@@ -177,6 +172,19 @@ export function StaffApp() {
       )}
       <p className="mt-3 text-xs text-muted">ตัวเลข OT และขาด/สายบนการ์ด เป็นของเดือน {thMonth(m)}</p>
     </>
+  );
+}
+
+/** ย้อนกลับในหน้าเดียวกัน (ไม่เปลี่ยนที่อยู่เว็บ ใช้ได้ทั้ง /staff และหน้าทดลอง) */
+function BackButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-ml-1 mb-2 inline-flex items-center gap-0.5 rounded-lg px-1 py-0.5 text-sm text-muted hover:text-ink"
+    >
+      <ChevronLeft className="size-4" /> {children}
+    </button>
   );
 }
 
