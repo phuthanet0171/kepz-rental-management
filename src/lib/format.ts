@@ -66,6 +66,11 @@ export function thMonth(ym: string) {
   return monthFmt.format(parseDate(`${ym}-01`));
 }
 
+/** เดือนแบบสั้น "พ.ย. 2569" → "พ.ย. 69" (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์) */
+export function shortMonth(ym: string) {
+  return thMonth(ym).replace(/\s25(\d\d)$/, " $1");
+}
+
 export function thDateTime(ts: string | null | undefined) {
   if (!ts) return "-";
   return dateTimeFmt.format(new Date(ts));

@@ -7,10 +7,8 @@ import clsx from "clsx";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { baht, thMonth } from "@/lib/format";
+import { baht, shortMonth, thMonth } from "@/lib/format";
 
-/** "พ.ย. 2569" → "พ.ย. 69" */
-export const shortMonth = (ym: string) => thMonth(ym).replace(/\s25(\d\d)$/, " $1");
 
 /** เลือกเดือนที่ต้องการดู (ย้อนหลัง 12 เดือน) ตัวเลขทั้งหน้าเปลี่ยนตาม */
 export function MonthPicker({ value, options }: { value: string; options: string[] }) {

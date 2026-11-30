@@ -16,11 +16,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MonthPicker, OccupancyDonut, shortMonth, TrendChart } from "@/components/dashboard-overview";
+import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-overview";
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { fetchAll, getBranches } from "@/lib/data";
-import { addMonths, baht, thMonth, todayTH } from "@/lib/format";
+import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, UnitView } from "@/lib/types";
