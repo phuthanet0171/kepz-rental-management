@@ -1,3 +1,4 @@
+import { initialOf } from "@/lib/format";
 import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
@@ -71,7 +72,7 @@ export default async function UsersPage() {
             return (
               <li key={u.user_id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-semibold">
-                  {(u.display_name || u.email || "?").trim().charAt(0).toUpperCase()}
+                  {initialOf(u.display_name || u.email)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">

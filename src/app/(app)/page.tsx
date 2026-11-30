@@ -93,10 +93,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     dep.set(m, dep.get(m)! + d);
   }
   const total = (m: string) => (rent.get(m) ?? 0) + (dep.get(m) ?? 0);
+  // เดือนปัจจุบันยังไม่จบ: เทียบกับช่วงเดียวกันของเดือนก่อน (วันที่ 1 ถึงวันนี้) ไม่งั้นจะดูลดลงทุกครั้ง
+  const cutoff = isCurrent ? `${prevMonth}-${today.slice(8, 10)}` : null;
+  const inPrev = (paidOn: string) => paidOn.startsWith(prevMonth) && (!cutoff || paidOn <= cutoff);
+  const prevTotal = payments.filter((p) => inPrev(p.paid_on)).reduce((a, p) => a + Number(p.amount), 0);
   const change = (now: number, before: number) => (before > 0 ? ((now - before) / before) * 100 : null);
 
   // ---- รายได้แต่ละสาขา (ดูจากใบวางบิลของการรับเงิน) เดือนนี้กับเดือนก่อน ----
-  const pick = payments.filter((p) => p.paid_on.startsWith(month) || p.paid_on.startsWith(prevMonth));
+  const pick = payments.filter((p) => p.paid_on.startsWith(month) || inPrev(p.paid_on));
   const invIds = [...new Set(pick.map((p) => p.invoice_id))];
   const invBranch = new Map<string, string>();
   for (let i = 0; i < invIds.length; i += 150) {
@@ -149,7 +153,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   const scope = active.length > 1 ? "ทุกสาขา" : (active[0]?.name ?? "");
   const totalNow = total(month);
-  const totalChange = change(totalNow, total(prevMonth));
+  const totalChange = change(totalNow, prevTotal);
+  // การ์ดสาขาที่รายได้สูงสุดเดือนนี้ได้กรอบเหลือง
+  const topBranch = [...branchMoney.entries()].sort((a, b) => b[1].now - a[1].now)[0];
+  const topId = topBranch && topBranch[1].now > 0 ? topBranch[0] : null;
 
   return (
     <>
@@ -167,7 +174,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             <div className="col-span-2 rounded-card border-2 border-brand-strong bg-brand px-4 py-3.5 lg:col-span-1">
               <div className="text-xs font-semibold text-ink/75 sm:text-sm">รายได้รวม{active.length > 1 ? "ทุกสาขา" : ""}</div>
               <div className="tabular mt-0.5 text-3xl font-bold tracking-tight sm:text-[2rem]">{baht(totalNow)}</div>
-              <Change value={totalChange} className="mt-0.5" />
+              <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
             </div>
             <MoneyCard icon={<Coins className="size-4" />} label="ค่าเช่ารวม" value={rent.get(month) ?? 0} />
             <MoneyCard icon={<ShieldCheck className="size-4" />} label="เงินประกันรับ" value={dep.get(month) ?? 0} />
@@ -227,7 +234,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <MapPin className="size-4" /> {owner ? "รายได้รายสาขา" : "สาขา"} <span className="font-normal text-muted">({shortMonth(month)})</span>
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {active.map((b, i) => {
+        {active.map((b) => {
           const bu = units.filter((u) => u.branch_id === b.id);
           const taken = bu.filter((u) => u.status === "occupied").length;
           const m = branchMoney.get(b.id) ?? { now: 0, before: 0 };
@@ -238,7 +245,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 href={`/units?branch=${b.id}`}
                 className={clsx(
                   "card group block overflow-hidden transition hover:shadow-md",
-                  i === 0 && owner && m.now > 0 ? "border-2 border-brand-strong" : "hover:border-ink/25",
+                  owner && b.id === topId ? "border-2 border-brand-strong" : "hover:border-ink/25",
                 )}
               >
                 <div className="relative h-20 bg-ink">
@@ -280,7 +287,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   );
 }
 
-function Change({ value, small, className }: { value: number | null; small?: boolean; className?: string }) {
+function Change({ value, small, sameDays, className }: { value: number | null; small?: boolean; sameDays?: boolean; className?: string }) {
   if (value === null) return <span className={clsx("text-xs text-ink/50", className)}>ไม่มีข้อมูลเดือนก่อน</span>;
   const up = value >= 0;
   return (
@@ -294,7 +301,7 @@ function Change({ value, small, className }: { value: number | null; small?: boo
     >
       {up ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
       {up ? "+" : ""}
-      {value.toFixed(1)}%{!small && " จากเดือนก่อน"}
+      {value.toFixed(1)}%{!small && (sameDays ? " เทียบช่วงเดียวกันเดือนก่อน" : " จากเดือนก่อน")}
     </span>
   );
 }

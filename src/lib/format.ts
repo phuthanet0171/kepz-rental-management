@@ -156,3 +156,16 @@ export const DEPOSIT_TXN_LABEL: Record<DepositTxnType, string> = {
   refund: "คืนเงินประกัน",
   deduct: "หักเงินประกัน",
 };
+
+/**
+ * ตัวอักษรย่อสำหรับวงกลมชื่อ: ข้ามคำนำหน้า (คุณ นาย นาง บริษัท ร้าน…) และสระหน้า (เ แ โ ใ ไ)
+ * "คุณสมชาย" → "ส" · "เอกชัย" → "อ" · "บริษัท ตัวอย่าง จำกัด" → "ต"
+ */
+export function initialOf(name: string | null | undefined) {
+  const n = (name ?? "")
+    .trim()
+    .replace(/^(คุณ|นางสาว|นาย|นาง|น\.ส\.|บริษัท|บจก\.|ห้างหุ้นส่วนจำกัด|หจก\.|ร้าน)\s*/, "")
+    .replace(/^[เแโใไ]/, "");
+  return (n.charAt(0) || "?").toUpperCase();
+}
+

@@ -11,7 +11,7 @@ import { baht, shortMonth, thMonth } from "@/lib/format";
 
 
 /** เลือกเดือนที่ต้องการดู (ย้อนหลัง 12 เดือน) ตัวเลขทั้งหน้าเปลี่ยนตาม */
-export function MonthPicker({ value, options }: { value: string; options: string[] }) {
+export function MonthPicker({ value, options, basePath = "/" }: { value: string; options: string[]; basePath?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -20,8 +20,8 @@ export function MonthPicker({ value, options }: { value: string; options: string
       <select
         aria-label="เลือกเดือน"
         value={value}
-        onChange={(e) => start(() => router.push(e.target.value === options[0] ? "/" : `/?month=${e.target.value}`))}
-        className="h-10 appearance-none rounded-xl border border-line bg-surface pr-9 pl-9 text-sm font-semibold outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
+        onChange={(e) => start(() => router.push(e.target.value === options[0] ? basePath : `${basePath}?month=${e.target.value}`))}
+        className="h-10 w-full appearance-none rounded-xl border border-line bg-surface pr-9 pl-9 text-sm font-semibold outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
       >
         {options.map((m) => (
           <option key={m} value={m}>

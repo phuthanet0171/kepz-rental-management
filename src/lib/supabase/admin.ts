@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { createDemoClient } from "../demo/client";
+import { isDemo } from "../demo/mode";
 import { supabaseUrl } from "./env";
 
 /**
@@ -8,11 +10,15 @@ import { supabaseUrl } from "./env";
  */
 const secretKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 
-export const isAdminConfigured = Boolean(supabaseUrl && secretKey);
+export const isAdminConfigured = isDemo || Boolean(supabaseUrl && secretKey);
 
-export function createAdminClient() {
-  if (!isAdminConfigured) throw new Error("ยังไม่ได้ตั้งค่า SUPABASE_SECRET_KEY");
-  return createClient(supabaseUrl, secretKey, {
+const realClient = () =>
+  createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+export function createAdminClient(): ReturnType<typeof realClient> {
+  if (isDemo) return createDemoClient() as unknown as ReturnType<typeof realClient>;
+  if (!isAdminConfigured) throw new Error("ยังไม่ได้ตั้งค่า SUPABASE_SECRET_KEY");
+  return realClient();
 }

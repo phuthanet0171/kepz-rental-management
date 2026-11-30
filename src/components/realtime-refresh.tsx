@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isDemo } from "@/lib/demo/mode";
 import { createClient } from "@/lib/supabase/client";
 
 const TABLES = ["units", "contracts", "invoices", "payments", "floor_plans", "unit_placements"];
@@ -40,7 +41,7 @@ export function RealtimeRefresh({ enabled = true }: { enabled?: boolean }) {
     };
   }, [enabled, router]);
 
-  if (!enabled) return null;
+  if (!enabled || isDemo) return null;
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted" title={live ? "อัปเดตอัตโนมัติ" : "กำลังเชื่อมต่อ"}>
       <span className={`size-2 rounded-full ${live ? "animate-pulse bg-ok" : "bg-line"}`} />

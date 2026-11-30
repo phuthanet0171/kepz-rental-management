@@ -32,7 +32,7 @@ export function PageHeader({
           {subtitle && <div className="mt-2 text-sm text-muted">{subtitle}</div>}
         </div>
         {/* มือถือ: ปุ่มเต็มความกว้าง กดง่าย */}
-        {actions && <div className="flex w-full flex-wrap gap-2 *:flex-1 sm:w-auto sm:*:flex-none">{actions}</div>}
+        {actions && <div className="flex w-full flex-wrap gap-2 *:min-w-[9.5rem] *:flex-1 *:whitespace-nowrap sm:w-auto sm:*:min-w-0 sm:*:flex-none">{actions}</div>}
       </div>
     </header>
   );

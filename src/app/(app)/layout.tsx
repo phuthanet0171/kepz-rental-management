@@ -9,6 +9,8 @@ import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/componen
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { isDemo } from "@/lib/demo/mode";
+import { initialOf } from "@/lib/format";
 import { getOpenTasks } from "@/lib/tasks";
 
 /** ปุ่มบัญชีมุมขวาบนของมือถือ: วงกลมเหลืองอักษรแรกของชื่อ */
@@ -24,7 +26,7 @@ async function MobileAccount() {
     >
       <span className="max-w-[9rem] truncate text-xs text-white/70">{name}</span>
       <span className="grid size-8 place-items-center rounded-full bg-brand text-sm font-bold text-ink">
-        {name.trim().charAt(0).toUpperCase()}
+        {initialOf(name)}
       </span>
     </Link>
   );
@@ -109,6 +111,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
 
+      {isDemo && (
+        <div role="status" className="no-print bg-brand px-4 py-1.5 text-center text-xs font-semibold text-ink">
+          <span className="sm:hidden">โหมดทดลอง · ข้อมูลตัวอย่าง บันทึกไม่ได้</span>
+          <span className="max-sm:hidden">โหมดทดลอง · ข้อมูลทั้งหมดเป็นตัวอย่าง ดูได้ทุกหน้า แต่บันทึกหรือแก้ไขไม่ได้</span>
+        </div>
+      )}
       <main className="pb-nav mx-auto max-w-6xl overflow-x-clip px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
       <Suspense fallback={<BottomNavView pathname="" />}>
         <BottomNav />

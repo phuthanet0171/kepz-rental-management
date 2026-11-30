@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll } from "@/lib/data";
-import { money } from "@/lib/format";
+import { initialOf, money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, Tenant } from "@/lib/types";
 
@@ -75,7 +75,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                 <li key={t.id}>
                   <Link href={`/tenants/${t.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas/50 sm:px-5">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-semibold">
-                      {t.full_name.trim().charAt(0)}
+                      {initialOf(t.full_name)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">

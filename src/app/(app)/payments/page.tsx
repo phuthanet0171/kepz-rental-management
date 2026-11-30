@@ -1,10 +1,11 @@
+import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
 import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll } from "@/lib/data";
-import { money, PAYMENT_METHOD_LABEL, thDate, thMonth, todayTH } from "@/lib/format";
+import { PAYMENT_METHOD_LABEL, addMonths, money, thDate, thMonth, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
@@ -47,10 +48,12 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         title="ใบเสร็จ"
         subtitle={`ใบเสร็จเดือน ${thMonth(month)}`}
         actions={
-          <form className="flex gap-2" action="/payments">
-            <input type="month" name="month" defaultValue={month} className="input w-40" aria-label="เดือน" />
-            <button className="btn btn-outline">แสดง</button>
-          </form>
+          // เลือกเดือนเป็นภาษาไทย ย้อนหลัง 24 เดือน (เลือกแล้วแสดงทันที ไม่ต้องกดปุ่ม)
+          <MonthPicker
+            value={month}
+            basePath="/payments"
+            options={Array.from({ length: 24 }, (_, i) => addMonths(`${todayTH().slice(0, 7)}-01`, -i).slice(0, 7))}
+          />
         }
       />
 

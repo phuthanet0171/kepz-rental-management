@@ -1,12 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { createDemoClient } from "../demo/client";
+import { isDemo } from "../demo/mode";
 import { supabaseKey, supabaseUrl } from "./env";
 
-export async function createClient() {
-  // ข้อมูลผู้ใช้ต้องอ่านตอนมีคำขอจริงเท่านั้น (Supabase ใช้เวลาปัจจุบันตรวจ token) กัน error
-  // "Date.now() while prerendering" ของ Next 16 ตอน prefetch
-  await connection();
+async function realClient() {
   const cookieStore = await cookies();
 
   return createServerClient(supabaseUrl, supabaseKey, {
@@ -23,4 +22,13 @@ export async function createClient() {
       },
     },
   });
+}
+
+export async function createClient(): ReturnType<typeof realClient> {
+  // ข้อมูลผู้ใช้ต้องอ่านตอนมีคำขอจริงเท่านั้น (Supabase ใช้เวลาปัจจุบันตรวจ token) กัน error
+  // "Date.now() while prerendering" ของ Next 16 ตอน prefetch
+  await connection();
+  // โหมดทดลอง: ข้อมูลสมมติ ไม่ต่อฐานข้อมูลใดๆ
+  if (isDemo) return createDemoClient() as unknown as Awaited<ReturnType<typeof realClient>>;
+  return realClient();
 }

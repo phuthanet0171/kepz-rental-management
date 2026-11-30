@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Brand } from "@/components/print-kit";
 import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
@@ -19,6 +20,8 @@ const TITLES: Record<string, string> = {
 
 // ชื่อหน้า = ชื่อไฟล์ PDF ตอนกดบันทึก
 export async function generateMetadata({ params, searchParams }: PageProps<"/print/report/[kind]">): Promise<Metadata> {
+  // ชื่อไฟล์ใช้วันนี้: ต้องคำนวณตอนมีคำขอจริง (ไม่ใช่ตอนเตรียมหน้าไว้ล่วงหน้า)
+  await connection();
   const { kind } = await params;
   const sp = await searchParams;
   const year = parseYear(typeof sp.year === "string" ? sp.year : null);

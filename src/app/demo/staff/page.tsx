@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StaffApp } from "@/app/(app)/staff/staff-app";
 import { Logo } from "@/components/shell/logo";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isDemo } from "@/lib/demo/mode";
 
 export const metadata: Metadata = { title: "พนักงาน (ทดลอง)", robots: { index: false } };
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "พนักงาน (ทดลอ�
  * มีเฉพาะตอนยังไม่ต่อฐานข้อมูล พอต่อแล้วหน้านี้หายไป (ใช้ /staff ที่ต้องเป็นเจ้าของแทน)
  */
 export default function StaffDemoPage() {
-  if (isSupabaseConfigured) notFound();
+  if (!isDemo) notFound();
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="border-b-[3px] border-brand bg-ink px-4 py-3">
