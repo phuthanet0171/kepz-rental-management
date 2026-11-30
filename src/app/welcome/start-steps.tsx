@@ -41,7 +41,7 @@ export function StartSteps() {
     <section
       id="start"
       aria-labelledby="start-title"
-      className="scroll-mt-16 border-t-[3px] border-ink bg-brand [background-image:radial-gradient(rgb(27_26_23/0.09)_1.5px,transparent_1.5px)] [background-size:26px_26px]"
+      className="scroll-mt-16 border-t-[3px] border-ink bg-brand"
     >
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-20 pb-20 sm:pt-28 sm:pb-28 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
         <Reveal className="lg:col-start-1 lg:row-start-1">
@@ -111,7 +111,7 @@ function StartCta() {
     <div>
       {/* ข้อความ + ลูกศร อยู่กึ่งกลางเหนือปุ่ม ปลายลูกศรชี้ตรงกลางปุ่มพอดี */}
       <div className="inline-flex w-full max-w-xs flex-col items-center sm:w-auto sm:max-w-none">
-        <p className="hand text-lg leading-none">
+        <p className="hand text-lg leading-[1.6]">
           {/* ตัวอักษรไล่สีเป็นประกายวิ่งผ่าน */}
           <span className="shimmer-text">ขั้นที่ 1 เริ่มตรงนี้</span>
         </p>

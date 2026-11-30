@@ -25,7 +25,7 @@ export function CompareStory() {
   return (
     <section
       id="story"
-      className="scroll-mt-16 overflow-x-clip bg-canvas [background-image:radial-gradient(rgb(27_26_23/0.08)_1.5px,transparent_1.5px)] [background-size:26px_26px]"
+      className="scroll-mt-16 overflow-x-clip bg-white"
     >
       <div className="mx-auto max-w-3xl px-5 pt-20 pb-20 sm:pt-24 sm:pb-24">
         <Reveal className="text-center">

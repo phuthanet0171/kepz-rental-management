@@ -806,6 +806,7 @@ dialog::backdrop {
   color: #1b1a17;
   display: inline-block;
 }
+/* (สระบน/วรรณยุกต์ต้องไม่ถูกตัด: ดูระยะเผื่อด้านล่าง) */
 @media (prefers-reduced-motion: no-preference) {
   .shimmer-text {
     background: linear-gradient(100deg, #1b1a17 0%, #1b1a17 38%, #ffffff 47%, #fffbe6 50%, #ffffff 53%, #1b1a17 62%, #1b1a17 100%);
@@ -814,8 +815,9 @@ dialog::backdrop {
     -webkit-background-clip: text;
     color: transparent;
     animation: shimmer-text 2.8s linear infinite;
-    /* ลายมือเอียงออกนอกกรอบนิด เผื่อที่ไม่ให้ปลายตัวอักษรถูกตัด */
-    padding: 0.15em 0.2em 0.15em 0;
+    /* ตัวอักษรถูกระบายสีแค่ในกรอบของมันเอง: เผื่อที่ด้านบนให้สระบนและวรรณยุกต์ (ไม้เอก ไม้โท) และปลายลายมือที่เอียงออกขวา */
+    padding: 0.45em 0.25em 0.2em 0;
+    margin: -0.45em 0 -0.2em;
   }
   .point-nudge {
     animation: point-nudge 1.2s ease-in-out infinite;

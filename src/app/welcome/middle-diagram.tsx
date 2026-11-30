@@ -13,7 +13,7 @@ export function MiddleDiagram() {
     <section
       id="how"
       aria-labelledby="how-title"
-      className="relative scroll-mt-16 overflow-hidden bg-ink text-white [background-image:radial-gradient(rgb(255_255_255/0.07)_1.5px,transparent_1.5px)] [background-size:26px_26px]"
+      className="relative scroll-mt-16 overflow-hidden bg-ink text-white"
     >
       <div className="mx-auto max-w-6xl px-5 pt-20 pb-20 sm:pt-28 sm:pb-28">
         <Reveal className="mx-auto max-w-2xl text-center">
