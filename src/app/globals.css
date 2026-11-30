@@ -922,11 +922,13 @@ dialog::backdrop {
     linear-gradient(var(--shiny-cta-bg), var(--shiny-cta-bg)) padding-box,
     conic-gradient(
         from var(--gradient-angle),
-        #2a2a2a 0 55%,
-        #ffd21f 70%,
-        #ffffff 78%,
-        #ffd21f 86%,
-        #2a2a2a 100%
+        #ffd21f,
+        #ff8a3d,
+        #ff4d8d,
+        #a78bfa,
+        #38bdf8,
+        #34d399,
+        #ffd21f
       )
       border-box;
 }
@@ -941,13 +943,42 @@ dialog::backdrop {
   inset: -4px;
   z-index: -1;
   border-radius: 999px;
-  background: conic-gradient(from var(--gradient-angle), transparent 0 58%, #ffffff 76%, #fff6c8 84%, transparent 100%);
-  filter: blur(9px);
-  opacity: 0.9;
+  /* แสงสีรอบปุ่ม หมุนตามขอบ */
+  background: conic-gradient(from var(--gradient-angle), #ffd21f, #ff8a3d, #ff4d8d, #a78bfa, #38bdf8, #34d399, #ffd21f);
+  filter: blur(12px);
+  opacity: 0.75;
   animation: gradient-angle 2.6s linear infinite;
 }
+/* ประกายดาวหลากสีกะพริบรอบปุ่ม */
+.rainbow-glow::after {
+  content: "";
+  position: absolute;
+  inset: -14px -18px;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #fff 0 1.5px, transparent 2.5px) 6% 18% / 12px 12px no-repeat,
+    radial-gradient(circle, #ffd21f 0 2px, transparent 3px) 94% 12% / 14px 14px no-repeat,
+    radial-gradient(circle, #ff4d8d 0 1.5px, transparent 2.5px) 98% 82% / 12px 12px no-repeat,
+    radial-gradient(circle, #38bdf8 0 1.5px, transparent 2.5px) 3% 86% / 12px 12px no-repeat,
+    radial-gradient(circle, #fff 0 2px, transparent 3px) 52% 0% / 14px 14px no-repeat,
+    radial-gradient(circle, #a78bfa 0 1.5px, transparent 2.5px) 40% 100% / 12px 12px no-repeat;
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .rainbow-glow::before {
+  .rainbow-glow::before,
+  .rainbow-glow::after {
     animation: none;
   }
 }
