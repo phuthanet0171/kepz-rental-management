@@ -22,16 +22,22 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!claims?.sub) return null;
 
   // ลองซ้ำ 1 ครั้งถ้าเครือข่ายสะดุด เพื่อไม่ให้เมนูของ Owner หายไปชั่วคราว
+  let lastError: unknown = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data: row, error } = await supabase
       .from("app_users")
       .select("role, display_name, is_active")
       .eq("user_id", claims.sub)
       .maybeSingle();
-    if (error) continue;
+    if (error) {
+      lastError = error;
+      continue;
+    }
     if (!row || !row.is_active) return null;
     return { id: claims.sub, email: claims.email ?? "", role: row.role as Role, display_name: row.display_name };
   }
+  // เก็บข้อความจริงจาก Supabase ไว้ใน log ของเซิร์ฟเวอร์ (ผู้ใช้เห็นแค่ข้อความภาษาไทย)
+  console.error("[auth] อ่าน app_users ไม่สำเร็จ", JSON.stringify(lastError));
   throw new Error("โหลดข้อมูลผู้ใช้ไม่สำเร็จ กรุณาลองใหม่");
 });
 

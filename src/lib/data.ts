@@ -14,7 +14,10 @@ export async function fetchAll<T>(
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const res = await build(from, from + PAGE - 1);
-    if (res.error) throw new Error("โหลดข้อมูลไม่สำเร็จ");
+    if (res.error) {
+      console.error("[data] โหลดข้อมูลไม่สำเร็จ", JSON.stringify(res.error));
+      throw new Error("โหลดข้อมูลไม่สำเร็จ");
+    }
     const data = (res.data ?? []) as T[];
     rows.push(...data);
     if (!data || data.length < PAGE) break;
