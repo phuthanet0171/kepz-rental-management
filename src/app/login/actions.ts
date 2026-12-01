@@ -14,7 +14,7 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
 
   const supabase = await createClient();
   const { data: auth, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: thaiError(error, "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่") };
+  if (error) return { error: thaiError(error, "เข้าสู่ระบบไม่สำเร็จ") };
 
   // Owner มองเห็นบัญชีทุกคน จึงต้องระบุ user_id ของตัวเอง
   const { data: user, error: userError } = await supabase

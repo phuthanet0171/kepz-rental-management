@@ -1,4 +1,5 @@
 import "server-only";
+import { loadError } from "./app-errors";
 import { createClient } from "./supabase/server";
 import type { Branch, DocWatermark, Settings, UnitType } from "./types";
 
@@ -14,10 +15,7 @@ export async function fetchAll<T>(
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const res = await build(from, from + PAGE - 1);
-    if (res.error) {
-      console.error("[data] โหลดข้อมูลไม่สำเร็จ", JSON.stringify(res.error));
-      throw new Error("โหลดข้อมูลไม่สำเร็จ");
-    }
+    if (res.error) throw loadError("โหลดข้อมูล", res.error);
     const data = (res.data ?? []) as T[];
     rows.push(...data);
     if (!data || data.length < PAGE) break;
@@ -28,7 +26,7 @@ export async function fetchAll<T>(
 export async function getSettings(): Promise<Settings> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("settings").select("*").eq("id", 1).single();
-  if (error) throw new Error("โหลดการตั้งค่าไม่สำเร็จ");
+  if (error) throw loadError("โหลดการตั้งค่า", error);
   return data as Settings;
 }
 
@@ -56,7 +54,7 @@ export async function getUnitTypes(branchId?: string): Promise<UnitType[]> {
           .then(({ data: rows, error: e }) => (e ? [] : (rows ?? [])))
       : Promise.resolve([] as { unit_type_code: string; monthly_price: number; size_label: string | null }[]),
   ]);
-  if (error) throw new Error("โหลดประเภทห้องไม่สำเร็จ");
+  if (error) throw loadError("โหลดประเภทห้อง", error);
   const byCode = new Map(branchRows.map((r) => [r.unit_type_code, r]));
   return ((data ?? []) as UnitType[]).map((t) => {
     const b = byCode.get(t.code);
@@ -69,6 +67,6 @@ export async function getBranches({ activeOnly = false } = {}): Promise<Branch[]
   let q = supabase.from("branches").select("*").order("created_at");
   if (activeOnly) q = q.eq("is_active", true);
   const { data, error } = await q;
-  if (error) throw new Error("โหลดข้อมูลสาขาไม่สำเร็จ");
+  if (error) throw loadError("โหลดข้อมูลสาขา", error);
   return (data ?? []) as Branch[];
 }

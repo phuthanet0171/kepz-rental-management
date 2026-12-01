@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { loadError } from "./app-errors";
 import { createClient } from "./supabase/server";
 
 export type Role = "owner" | "staff";
@@ -36,9 +37,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     if (!row || !row.is_active) return null;
     return { id: claims.sub, email: claims.email ?? "", role: row.role as Role, display_name: row.display_name };
   }
-  // เก็บข้อความจริงจาก Supabase ไว้ใน log ของเซิร์ฟเวอร์ (ผู้ใช้เห็นแค่ข้อความภาษาไทย)
-  console.error("[auth] อ่าน app_users ไม่สำเร็จ", JSON.stringify(lastError));
-  throw new Error("โหลดข้อมูลผู้ใช้ไม่สำเร็จ กรุณาลองใหม่");
+  // ข้อความจริงจาก Supabase อยู่ใน log ของเซิร์ฟเวอร์ · หน้า error บอกผู้ใช้ว่าเป็นปัญหาประเภทไหน
+  throw loadError("โหลดข้อมูลผู้ใช้", lastError);
 });
 
 export async function isOwner() {

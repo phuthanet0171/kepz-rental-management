@@ -1,5 +1,7 @@
 "use client";
 
+import { explainDigest } from "@/lib/app-errors";
+
 /**
  * หน้า error สุดท้ายของทั้งเว็บ (เมื่อโครงหน้าหลักพัง หรือหน้านอกเมนูหลัก เช่น /start)
  * แทนที่ root layout ทั้งหมด จึงต้องมี <html> <body> และสไตล์ในตัว (ไม่มี globals.css)
@@ -7,6 +9,7 @@
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   const digest = error instanceof Error && "digest" in error ? String((error as { digest?: string }).digest ?? "") : "";
+  const e = explainDigest(digest);
   return (
     <html lang="th">
       <body
@@ -26,10 +29,12 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>
             kepz<span style={{ color: "#f5c400" }}>.</span>
           </div>
-          <h1 style={{ fontSize: 22, margin: "20px 0 8px" }}>โหลดหน้านี้ไม่สำเร็จ</h1>
-          <p style={{ margin: 0, color: "#555", lineHeight: 1.6 }}>
-            อาจเกิดจากสัญญาณอินเทอร์เน็ตหรือเซิร์ฟเวอร์สะดุดชั่วคราว ลองใหม่อีกครั้ง ถ้ายังไม่ได้ ส่งรหัสด้านล่างให้ผู้ดูแลระบบ
-          </p>
+          <h1 style={{ fontSize: 22, margin: "20px 0 8px" }}>{e.title}</h1>
+          <p style={{ margin: 0, color: "#555", lineHeight: 1.6 }}>{e.detail}</p>
+          <div style={{ marginTop: 16, background: "#fff", border: "1px solid #e5e3dc", borderRadius: 12, padding: "12px 16px", textAlign: "left", lineHeight: 1.6 }}>
+            <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#888" }}>ทำอย่างไรต่อ</span>
+            {e.action}
+          </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 20 }}>
             <button
               type="button"
@@ -47,7 +52,11 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
               หน้าแรก
             </a>
           </div>
-          {digest && <p style={{ marginTop: 24, fontSize: 12, color: "#888", fontFamily: "ui-monospace, monospace" }}>รหัสอ้างอิง {digest}</p>}
+          {e.ref && (
+            <p style={{ marginTop: 24, fontSize: 12, color: "#888", fontFamily: "ui-monospace, monospace" }}>
+              รหัสอ้างอิง {e.code} · {e.ref}
+            </p>
+          )}
         </main>
       </body>
     </html>
