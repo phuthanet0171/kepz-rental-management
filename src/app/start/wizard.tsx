@@ -3,8 +3,10 @@
 import clsx from "clsx";
 import { ArrowLeft, Check, CloudCheck } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { type Draft, clearDraft, emptyDraft, loadDraft, presetGroups, saveDraft } from "@/lib/onboarding";
+import { actionErrorText } from "@/lib/client-errors";
 import { finishOnboarding } from "./actions";
 import { Done } from "./done";
 import { Preview } from "./preview";
@@ -48,6 +50,7 @@ export function Wizard() {
   const [finishing, startFinish] = useTransition();
   const [finishError, setFinishError] = useState<string | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
   const step = draft.step;
 
   // โหลดร่างที่ค้างไว้ (กลับมาทำต่อจากขั้นเดิมได้)
@@ -99,8 +102,21 @@ export function Wizard() {
     // ขั้นสุดท้าย: บันทึกเข้าระบบจริง สำเร็จแล้วค่อยแสดงหน้าเสร็จ
     setFinishError(null);
     startFinish(async () => {
-      const res = await finishOnboarding(draft);
+      let res;
+      try {
+        res = await finishOnboarding(draft);
+      } catch (err) {
+        // เน็ตหลุดระหว่างบันทึก: แจ้งในหน้าเดิม ร่างยังอยู่ กดอีกครั้งได้
+        // (ถ้าบันทึกสำเร็จไปแล้วแต่คำตอบหาย กดซ้ำจะได้ "ตั้งค่าไปแล้ว" แล้วพาไปหน้าภาพรวม)
+        setFinishError(actionErrorText(err, "บันทึกการตั้งค่าไม่สำเร็จ"));
+        return;
+      }
       if (res?.error) {
+        if (res.error.startsWith("กิจการนี้ตั้งค่าไปแล้ว")) {
+          clearDraft();
+          router.push("/");
+          return;
+        }
         setFinishError(res.error);
         return;
       }

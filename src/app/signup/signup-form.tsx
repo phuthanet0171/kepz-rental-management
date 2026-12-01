@@ -5,11 +5,14 @@ import { Check, Eye, EyeOff } from "lucide-react";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui";
 import { emptyDraft, loadDraft, saveDraft } from "@/lib/onboarding";
+import { safeAction } from "@/lib/client-errors";
 import { signUp } from "./actions";
+
+const safeSignUp = safeAction(signUp, "สมัครไม่สำเร็จ");
 
 /** สมัครใช้งาน: สร้างบัญชีและกิจการใหม่จริง แล้วพาไปตั้งค่ากิจการ (เก็บชื่อไว้ในร่างให้ขั้นตั้งค่าใช้ต่อ ไม่เก็บรหัสผ่าน) */
 export function SignupForm() {
-  const [state, action, pending] = useActionState(signUp, null);
+  const [state, action, pending] = useActionState(safeSignUp, null);
   const [show, setShow] = useState(false);
   const [password, setPassword] = useState("");
   // คุมค่าเองเพื่อไม่ให้ช่องว่างลงเมื่อสมัครไม่สำเร็จ

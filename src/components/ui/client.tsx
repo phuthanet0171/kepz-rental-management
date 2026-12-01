@@ -17,6 +17,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal, useFormStatus } from "react-dom";
+import { safeAction } from "@/lib/client-errors";
 import type { ActionState } from "@/lib/types";
 
 const PendingContext = createContext(false);
@@ -131,7 +132,9 @@ export function ActionForm({
   /** ล้างฟอร์มหลังบันทึกสำเร็จ (ปิดสำหรับฟอร์มแก้ไขที่ต้องการคงค่าที่บันทึกไว้) */
   resetOnSuccess?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  // เน็ตหลุดหรือเซิร์ฟเวอร์ล้มระหว่างบันทึก: แสดงเป็นข้อความในฟอร์ม (ไม่ล้มทั้งหน้า ข้อมูลที่กรอกยังอยู่)
+  const [safe] = useState(() => safeAction(action));
+  const [state, formAction, pending] = useActionState(safe, null);
   const formRef = useRef<HTMLFormElement>(null);
   const firstInvalid = useRef(false);
   const onSuccessRef = useRef(onSuccess);

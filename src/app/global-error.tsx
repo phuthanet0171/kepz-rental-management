@@ -1,6 +1,6 @@
 "use client";
 
-import { explainDigest } from "@/lib/app-errors";
+import { explainError } from "@/lib/app-errors";
 
 /**
  * หน้า error สุดท้ายของทั้งเว็บ (เมื่อโครงหน้าหลักพัง หรือหน้านอกเมนูหลัก เช่น /start)
@@ -8,8 +8,7 @@ import { explainDigest } from "@/lib/app-errors";
  * รหัสอ้างอิง (digest) ใช้ค้นสาเหตุจริงใน Vercel > Logs
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
-  const digest = error instanceof Error && "digest" in error ? String((error as { digest?: string }).digest ?? "") : "";
-  const e = explainDigest(digest);
+  const e = explainError(error);
   return (
     <html lang="th">
       <body
@@ -55,6 +54,11 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           {e.ref && (
             <p style={{ marginTop: 24, fontSize: 12, color: "#888", fontFamily: "ui-monospace, monospace" }}>
               รหัสอ้างอิง {e.code} · {e.ref}
+            </p>
+          )}
+          {e.technical && (
+            <p style={{ marginTop: 24, fontSize: 12, color: "#888", fontFamily: "ui-monospace, monospace", overflowWrap: "anywhere" }}>
+              รายละเอียด: {e.technical}
             </p>
           )}
         </main>

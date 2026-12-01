@@ -4,6 +4,7 @@ import { Building2, Camera } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Alert, Card } from "@/components/ui";
+import { actionErrorText } from "@/lib/client-errors";
 import { shrinkImage } from "@/lib/image";
 import { uploadBranchPhoto } from "../actions";
 
@@ -30,7 +31,9 @@ export function BranchPhoto({ branchId, url, canEdit }: { branchId: string; url:
           router.refresh();
         }
       } catch (e) {
-        setMsg({ ok: false, text: (e as Error).message || "อัปโหลดรูปไม่สำเร็จ" });
+        // เปิดรูปไม่ได้ = ข้อความไทยจาก shrinkImage · อย่างอื่น (เช่น เน็ตหลุด) แปลเป็นคำอธิบาย
+        const m = (e as Error)?.message ?? "";
+        setMsg({ ok: false, text: /[฀-๿]/.test(m) ? m : actionErrorText(e, "อัปโหลดรูปไม่สำเร็จ") });
       }
     });
   };

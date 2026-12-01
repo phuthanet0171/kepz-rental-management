@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { safeAction } from "@/lib/client-errors";
 import {
   Ban,
   Check,
@@ -694,7 +695,7 @@ export function FloorPlanEditor({
     const entries = Object.entries(items);
     const rental = entries.filter(([, it]) => it.use);
     startSaving(async () => {
-      const res = await saveFloorPlan({
+      const res = await safeAction(saveFloorPlan, "บันทึกผังไม่สำเร็จ")({
         planId: plan.id,
         name,
         cols,

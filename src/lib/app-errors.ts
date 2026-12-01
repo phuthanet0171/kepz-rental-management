@@ -81,7 +81,7 @@ export function classify(err: unknown): ErrorCode {
     return "DB_OUTDATED";
   }
   if (["PGRST301", "PGRST302", "PGRST303"].includes(code) || /JWT|jwt expired|invalid claim|refresh token/i.test(msg)) return "SESSION";
-  if (/fetch failed|Failed to fetch|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|network|timeout|socket/i.test(msg)) return "NETWORK";
+  if (/fetch failed|Failed to fetch|Load failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|network|timeout|socket/i.test(msg)) return "NETWORK";
   if (e?.cause) return classify(e.cause);
   return "UNKNOWN";
 }
@@ -98,6 +98,20 @@ export function loadError(what: string, cause: unknown): Error & { digest: strin
   const err = new Error(`${what}ไม่สำเร็จ: ${EXPLAIN[code].title} · ${raw}`) as Error & { digest: string };
   err.digest = `${PREFIX}${code}:${Math.random().toString(36).slice(2, 10)}`;
   return err;
+}
+
+/**
+ * error ที่หน้า error ได้รับ → คำอธิบาย
+ * - มี digest ของเรา (KEPZ:...) = เซิร์ฟเวอร์แยกประเภทไว้แล้ว
+ * - มี digest อื่น = เซิร์ฟเวอร์พัง (ข้อความถูกซ่อน) ใช้ digest ค้น log
+ * - ไม่มี digest = พังในเบราว์เซอร์ ข้อความจริงอ่านได้ ใช้แยกประเภทและแสดงเป็นรายละเอียด
+ */
+export function explainError(error: unknown): Explanation & { code: ErrorCode; ref: string; technical: string } {
+  const digest = error && typeof error === "object" && "digest" in error ? String((error as { digest?: unknown }).digest ?? "") : "";
+  if (digest) return { ...explainDigest(digest), technical: "" };
+  const code = classify(error);
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return { ...EXPLAIN[code], code, ref: "", technical: message.slice(0, 300) };
 }
 
 /** digest จากหน้า error → คำอธิบาย และรหัสอ้างอิงที่ใช้ค้น log */

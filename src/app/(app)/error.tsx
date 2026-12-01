@@ -4,7 +4,7 @@ import { DatabaseZap, KeyRound, LogOut, RefreshCw, ServerCrash, Settings2, Trian
 import { useRouter } from "next/navigation";
 import { startTransition } from "react";
 import { Card } from "@/components/ui";
-import { explainDigest, type ErrorCode } from "@/lib/app-errors";
+import { explainError, type ErrorCode } from "@/lib/app-errors";
 
 const ICON: Record<ErrorCode, LucideIcon> = {
   DB_PERMISSION: KeyRound,
@@ -19,7 +19,7 @@ const ICON: Record<ErrorCode, LucideIcon> = {
 /** หน้า error ของเมนูหลัก: บอกว่าเกิดอะไรขึ้น สาเหตุ และต้องทำอะไรต่อ (ประเภทปัญหามาจาก digest ที่เซิร์ฟเวอร์ติดไว้) */
 export default function AppError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   const router = useRouter();
-  const e = explainDigest(error?.digest);
+  const e = explainError(error);
   const Icon = ICON[e.code];
   return (
     <Card className="mx-auto max-w-lg">
@@ -54,6 +54,7 @@ export default function AppError({ error, retry }: { error: Error & { digest?: s
           )}
         </div>
         {e.ref && <p className="mt-5 font-mono text-[11px] text-muted">รหัสอ้างอิง {e.code} · {e.ref}</p>}
+        {e.technical && <p className="mt-5 max-w-sm font-mono text-[11px] break-words text-muted">รายละเอียด: {e.technical}</p>}
       </div>
     </Card>
   );
