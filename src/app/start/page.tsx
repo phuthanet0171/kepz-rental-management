@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { sriracha } from "@/lib/hand-font";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -9,7 +10,18 @@ import { Wizard } from "./wizard";
 export const metadata: Metadata = { title: "ตั้งค่ากิจการ" };
 
 /** ตั้งค่ากิจการครั้งแรก: ต้องสมัคร/เข้าสู่ระบบก่อน · ตั้งค่าแล้ว (มีสาขา) ไปหน้าภาพรวม */
-export default async function StartPage() {
+export default function StartPage() {
+  return (
+    <div className={sriracha.variable}>
+      {/* ตรวจบัญชีตอนมีคำขอจริง (อยู่ใน Suspense ตามกติกาของ Next ไม่งั้น build ไม่ผ่าน) */}
+      <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
+        <Gate />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Gate() {
   // ยังไม่ต่อฐานข้อมูล: เปิดดูหน้าตาได้อย่างเดียว (กดบันทึกขั้นสุดท้ายแล้วจะแจ้งให้สมัครก่อน)
   if (!isSupabaseConfigured) return <Wizard />;
   const me = await getCurrentUser();
@@ -17,9 +29,5 @@ export default async function StartPage() {
   const supabase = await createClient();
   const { count } = await supabase.from("branches").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) redirect("/");
-  return (
-    <div className={sriracha.variable}>
-      <Wizard />
-    </div>
-  );
+  return <Wizard />;
 }
