@@ -1,11 +1,8 @@
-import { isSupabaseConfigured } from "../supabase/env";
-
 /**
  * โหมดทดลอง: ใช้ข้อมูลสมมติแทนฐานข้อมูล ไม่ต้องเข้าสู่ระบบ บันทึกอะไรไม่ได้
- * - เปิดเองเมื่อยังไม่ได้ต่อ Supabase (เช่น Vercel ที่ยังไม่ใส่ค่า)
- * - หรือตั้ง NEXT_PUBLIC_KEPZ_DEMO=1 เพื่อทดลองบนเครื่อง (ไม่แตะฐานข้อมูลจริงเลย แม้จะมีค่า Supabase อยู่)
+ * ปิดอยู่เสมอ เปิดเฉพาะเมื่อตั้ง NEXT_PUBLIC_KEPZ_DEMO=1 (ไม่แตะฐานข้อมูลจริงเลย แม้จะมีค่า Supabase อยู่)
  */
-export const isDemo = process.env.NEXT_PUBLIC_KEPZ_DEMO === "1" || !isSupabaseConfigured;
+export const isDemo = process.env.NEXT_PUBLIC_KEPZ_DEMO === "1";
 
 export const DEMO_USER = {
   id: "00000000-0000-4000-8000-000000000001",

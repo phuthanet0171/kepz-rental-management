@@ -1,9 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isDemo } from "@/lib/demo/mode";
-import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
+import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome"];
+/** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) เปิดได้แม้ยังไม่ต่อ Supabase */
+const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -13,6 +15,14 @@ export async function proxy(request: NextRequest) {
     // โหมดทดลอง (ไม่มีฐานข้อมูลจริงให้เข้าถึง): เปิดได้ทุกหน้าด้วยข้อมูลสมมติ ไม่ต้องเข้าสู่ระบบ
     if (pathname === "/login" || pathname === "/setup") return NextResponse.redirect(new URL("/", request.url));
     return NextResponse.next();
+  }
+
+  if (!isSupabaseConfigured) {
+    // ยังไม่ได้ต่อฐานข้อมูล: หน้าตัวอย่างยังเปิดได้ หน้าที่ต้องใช้ข้อมูลจริงพาไปหน้าแนะนำการตั้งค่า
+    if (pathname === "/") return NextResponse.redirect(new URL("/welcome", request.url));
+    if (PROTOTYPE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
+    if (pathname === "/setup") return NextResponse.next();
+    return NextResponse.redirect(new URL("/setup", request.url));
   }
 
   let response = NextResponse.next({ request });
