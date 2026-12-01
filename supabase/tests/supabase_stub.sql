@@ -5,8 +5,7 @@
 -- - role anon / authenticated / service_role
 -- - auth.users, auth.uid() (อ่าน user id จาก request.jwt.claim.sub แบบเดียวกับ Supabase)
 -- - storage.buckets, storage.objects (เปิด RLS), storage.foldername()
--- - สิทธิ์ตั้งต้นแบบ Supabase: ตาราง/ฟังก์ชัน/sequence ใหม่ใน public ให้ anon และ authenticated ใช้ได้
---   (ไฟล์ migration ถอนสิทธิ์เองในจุดที่ต้องการ เหมือนตอนรันบน Supabase)
+-- - สิทธิ์ตั้งต้นแบบ Supabase project ใหม่: ไม่มีสิทธิ์อัตโนมัติ (ไฟล์ migration ต้องให้สิทธิ์เอง)
 -- =====================================================================
 
 do $$
@@ -67,6 +66,6 @@ grant all on storage.objects, storage.buckets to authenticated, service_role;
 grant select on storage.objects to anon;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Supabase project ใหม่: ไม่ให้สิทธิ์ตาราง/ฟังก์ชันใหม่ใน public กับ anon และ authenticated อัตโนมัติ
+-- (จำลองแบบเข้มที่สุด: ฟังก์ชันใหม่ก็ไม่ให้ PUBLIC เรียกได้) ไฟล์ migration ต้องให้สิทธิ์เองให้ครบ
+alter default privileges in schema public revoke execute on functions from public;

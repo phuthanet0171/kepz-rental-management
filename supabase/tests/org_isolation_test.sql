@@ -359,7 +359,7 @@ begin
   end loop;
 
   -- มุมมอง (view): ห้ามมีค่าใดๆ ที่เป็น id ของ A
-  for t in select table_name from information_schema.views where table_schema = 'public' order by 1 loop
+  for t in select viewname::text from pg_views where schemaname = 'public' order by 1 loop
     perform kepz_test.zero('view ' || t || ': เห็นข้อมูลของ A',
       format('select count(*) from public.%I kz_row where exists (select 1 from jsonb_each_text(to_jsonb(kz_row)) e join kepz_test.a_uuids u on u.id = e.value)', t));
   end loop;
@@ -460,7 +460,7 @@ begin
     end if;
     perform kepz_test.attack(t || ': ลบ (ไม่ได้ล็อกอิน)', format('delete from public.%I', t));
   end loop;
-  for t in select table_name from information_schema.views where table_schema = 'public' loop
+  for t in select viewname::text from pg_views where schemaname = 'public' loop
     perform kepz_test.zero('view ' || t || ': อ่าน (ไม่ได้ล็อกอิน)', format('select count(*) from public.%I', t));
   end loop;
   perform kepz_test.zero('storage: อ่านไฟล์ (ไม่ได้ล็อกอิน)', 'select count(*) from storage.objects');
