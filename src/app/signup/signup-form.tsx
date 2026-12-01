@@ -2,43 +2,51 @@
 
 import clsx from "clsx";
 import { Check, Eye, EyeOff } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useActionState, useState } from "react";
+import { Alert } from "@/components/ui";
 import { emptyDraft, loadDraft, saveDraft } from "@/lib/onboarding";
+import { signUp } from "./actions";
 
-/**
- * ต้นแบบหน้าสมัคร: ยังไม่สร้างบัญชีจริง เก็บแค่ชื่อและอีเมลไว้ในร่าง (ไม่เก็บรหัสผ่าน) แล้วพาไปตั้งค่ากิจการ
- */
+/** สมัครใช้งาน: สร้างบัญชีและกิจการใหม่จริง แล้วพาไปตั้งค่ากิจการ (เก็บชื่อไว้ในร่างให้ขั้นตั้งค่าใช้ต่อ ไม่เก็บรหัสผ่าน) */
 export function SignupForm() {
-  const router = useRouter();
+  const [state, action, pending] = useActionState(signUp, null);
   const [show, setShow] = useState(false);
   const [password, setPassword] = useState("");
+  // คุมค่าเองเพื่อไม่ให้ช่องว่างลงเมื่อสมัครไม่สำเร็จ
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [tried, setTried] = useState(false);
-  const [pending, setPending] = useState(false);
 
   const longEnough = password.length >= 8;
   const hasNumber = /\d/.test(password);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
     setTried(true);
-    const fd = new FormData(e.currentTarget);
-    const name = String(fd.get("name") ?? "").trim();
-    const email = String(fd.get("email") ?? "").trim();
-    if (!name || !email || !longEnough || !hasNumber) return;
-    setPending(true);
+    if (!name.trim() || !email.trim() || !longEnough || !hasNumber) {
+      e.preventDefault();
+      return;
+    }
     const draft = loadDraft() ?? emptyDraft();
-    saveDraft({ ...draft, owner: { name, email } });
-    router.push("/start");
+    saveDraft({ ...draft, owner: { name: name.trim(), email: email.trim() } });
   }
 
   const pwBad = tried && (!longEnough || !hasNumber);
 
   return (
-    <form onSubmit={submit} noValidate={false} className="space-y-5">
+    <form action={action} onSubmit={submit} noValidate={false} className="space-y-5">
+      {state?.error && <Alert tone="bad">{state.error}</Alert>}
+      {state?.message && <Alert tone="ok">{state.message}</Alert>}
       <label className="block">
         <span className="label">ชื่อของคุณ</span>
-        <input name="name" required autoComplete="name" className="input h-12" placeholder="เช่น สมชาย ใจดี" />
+        <input
+          name="name"
+          required
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="input h-12"
+          placeholder="เช่น สมชาย ใจดี"
+        />
       </label>
       <label className="block">
         <span className="label">อีเมล</span>
@@ -47,6 +55,8 @@ export function SignupForm() {
           type="email"
           required
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           inputMode="email"
           autoCapitalize="none"
           spellCheck={false}

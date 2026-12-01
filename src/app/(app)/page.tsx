@@ -391,8 +391,11 @@ function Welcome({ owner }: { owner: boolean }) {
           action={
             owner && (
               <div className="flex flex-wrap justify-center gap-2">
-                <Link href="/branches/new" className="btn btn-primary">
-                  เพิ่มสาขาแรก
+                <Link href="/start" className="btn btn-primary">
+                  ตั้งค่ากิจการ (4 ขั้น)
+                </Link>
+                <Link href="/branches/new" className="btn btn-outline">
+                  เพิ่มสาขาเอง
                 </Link>
                 <Link href="/settings?section=business" className="btn btn-outline">
                   ตั้งค่ากิจการ

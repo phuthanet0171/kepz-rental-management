@@ -385,7 +385,7 @@ function GroupCard({
             <span className="mb-1.5 block text-sm text-muted">อักษรหน้ารหัส</span>
             <input
               value={g.prefix}
-              onChange={(ev) => onChange({ prefix: ev.target.value.toUpperCase().replace(/[^A-Z0-9ก-๙]/g, "").slice(0, 4) })}
+              onChange={(ev) => onChange({ prefix: ev.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) })}
               aria-invalid={Boolean(e("prefix")) || undefined}
               className="input h-12 text-center font-semibold uppercase"
             />

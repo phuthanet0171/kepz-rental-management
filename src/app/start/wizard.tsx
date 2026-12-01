@@ -3,8 +3,9 @@
 import clsx from "clsx";
 import { ArrowLeft, Check, CloudCheck } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { type Draft, emptyDraft, loadDraft, presetGroups, saveDraft } from "@/lib/onboarding";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { type Draft, clearDraft, emptyDraft, loadDraft, presetGroups, saveDraft } from "@/lib/onboarding";
+import { finishOnboarding } from "./actions";
 import { Done } from "./done";
 import { Preview } from "./preview";
 import { BillingStep, BranchStep, BusinessStep, UnitsStep, type Errors } from "./steps";
@@ -29,6 +30,7 @@ function validate(step: number, d: Draft): Errors {
     for (const g of d.groups) {
       if (!g.name.trim()) e[`g.${g.id}.name`] = "ใส่ชื่อ";
       if (!g.prefix.trim()) e[`g.${g.id}.prefix`] = "ใส่อักษรหน้ารหัส";
+      else if (!/^[A-Z0-9]{1,6}$/.test(g.prefix)) e[`g.${g.id}.prefix`] = "ใช้ได้เฉพาะ A–Z และตัวเลข";
       else if (seen.has(g.prefix)) e[`g.${g.id}.prefix`] = "ซ้ำกับแบบอื่น เปลี่ยนเป็นอักษรอื่น";
       seen.add(g.prefix);
       if (g.count < 1) e[`g.${g.id}.count`] = "อย่างน้อย 1";
@@ -43,6 +45,8 @@ export function Wizard() {
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saved, setSaved] = useState(false);
+  const [finishing, startFinish] = useTransition();
+  const [finishError, setFinishError] = useState<string | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const step = draft.step;
 
@@ -89,7 +93,18 @@ export function Wizard() {
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
       return;
     }
-    go(step + 1);
+    if (step < STEPS.length - 1) return go(step + 1);
+    // ขั้นสุดท้าย: บันทึกเข้าระบบจริง สำเร็จแล้วค่อยแสดงหน้าเสร็จ
+    setFinishError(null);
+    startFinish(async () => {
+      const res = await finishOnboarding(draft);
+      if (res?.error) {
+        setFinishError(res.error);
+        return;
+      }
+      go(step + 1);
+      clearDraft();
+    });
   }
 
   if (step >= STEPS.length) return <Done draft={draft} onEdit={() => go(STEPS.length - 1)} />;
@@ -131,12 +146,17 @@ export function Wizard() {
             {step === 1 && <BranchStep {...props} />}
             {step === 2 && <UnitsStep {...props} />}
             {step === 3 && <BillingStep {...props} />}
+            {finishError && (
+              <p role="alert" className="mt-6 rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
+                {finishError}
+              </p>
+            )}
 
             {/* ปุ่มบนคอม: อยู่ท้ายฟอร์ม */}
             <div className="mt-10 hidden items-center justify-between gap-3 lg:flex">
               <BackButton step={step} onBack={() => go(step - 1)} />
-              <button type="submit" className="btn btn-primary h-12 px-6 text-base">
-                {STEPS[step].next}
+              <button type="submit" disabled={finishing} className="btn btn-primary h-12 px-6 text-base">
+                {finishing ? "กำลังบันทึก…" : STEPS[step].next}
               </button>
             </div>
           </div>
@@ -151,8 +171,8 @@ export function Wizard() {
         <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 pb-3 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-2">
             <BackButton step={step} onBack={() => go(step - 1)} compact />
-            <button type="submit" className="btn btn-primary h-12 flex-1 text-base">
-              {STEPS[step].next}
+            <button type="submit" disabled={finishing} className="btn btn-primary h-12 flex-1 text-base">
+              {finishing ? "กำลังบันทึก…" : STEPS[step].next}
             </button>
           </div>
         </div>

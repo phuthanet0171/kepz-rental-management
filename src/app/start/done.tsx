@@ -53,7 +53,6 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
               กลับไปแก้ข้อมูล
             </button>
           </div>
-          <p className="mt-6 text-sm text-ink/60">ต้นแบบหน้าเว็บ: ข้อมูลที่กรอกยังเก็บไว้ในเครื่องนี้เท่านั้น ยังไม่บันทึกลงระบบ</p>
         </div>
         <div className="hidden lg:block">
           <BusinessTag draft={draft} />

@@ -9,11 +9,24 @@ import type { ActionState } from "@/lib/types";
 
 const BANNED = "876000h"; // ปิดการใช้งาน ~100 ปี
 
-async function ownerGuard(): Promise<{ error: string } | { ownerId: string }> {
+/**
+ * ตรวจว่าเป็น Owner และคืนกิจการของ Owner
+ * secret key ข้ามกฎแยกกิจการของฐานข้อมูล ทุกคำสั่งในไฟล์นี้จึงต้องจำกัดด้วย orgId เองเสมอ
+ */
+async function ownerGuard(): Promise<{ error: string } | { ownerId: string; orgId: string }> {
   const me = await getCurrentUser();
   if (me?.role !== "owner") return { error: "จัดการผู้ใช้ได้เฉพาะ Owner" };
   if (!isAdminConfigured) return { error: "ระบบยังไม่ได้ตั้งค่า SUPABASE_SECRET_KEY (ดูวิธีตั้งค่าที่หน้านี้)" };
-  return { ownerId: me.id };
+  const { data } = await createAdminClient().from("app_users").select("org_id").eq("user_id", me.id).maybeSingle();
+  const orgId = (data as { org_id: string | null } | null)?.org_id;
+  if (!orgId) return { error: "ไม่พบกิจการของบัญชีนี้ กรุณาเข้าสู่ระบบใหม่" };
+  return { ownerId: me.id, orgId };
+}
+
+/** บัญชีเป้าหมายต้องอยู่กิจการเดียวกับ Owner */
+async function sameOrg(userId: string, orgId: string) {
+  const { data } = await createAdminClient().from("app_users").select("org_id").eq("user_id", userId).maybeSingle();
+  return (data as { org_id: string } | null)?.org_id === orgId;
 }
 
 function authError(msg: string, fallback: string) {
@@ -53,7 +66,7 @@ export async function createUser(_: ActionState, fd: FormData): Promise<ActionSt
 
   const { error: rowError } = await admin
     .from("app_users")
-    .upsert({ user_id: data.user.id, role, display_name: name, email, is_active: true });
+    .upsert({ user_id: data.user.id, org_id: guard.orgId, role, display_name: name, email, is_active: true });
   if (rowError) {
     // ย้อนกลับ ไม่ให้เหลือบัญชีที่ไม่มีสิทธิ์ค้างอยู่
     await admin.auth.admin.deleteUser(data.user.id);
@@ -78,6 +91,7 @@ export async function updateUser(_: ActionState, fd: FormData): Promise<ActionSt
   if (!name) return { error: "กรุณากรอกชื่อ" };
   if (!["owner", "staff"].includes(role)) return { error: "กรุณาเลือกสิทธิ์" };
   if (newPassword && newPassword.length < 8) return { error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" };
+  if (!(await sameOrg(userId, guard.orgId))) return { error: "ไม่พบบัญชีนี้" };
   if (userId === guard.ownerId && (role !== "owner" || !active)) {
     return { error: "ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้ ให้ Owner คนอื่นเป็นผู้ทำ" };
   }
@@ -89,7 +103,7 @@ export async function updateUser(_: ActionState, fd: FormData): Promise<ActionSt
   // upsert: รองรับบัญชีที่ถูกสร้างตรงใน Supabase และยังไม่เคยได้รับสิทธิ์
   const { error } = await admin
     .from("app_users")
-    .upsert({ user_id: userId, display_name: name, role, is_active: active, email: authUser.user.email ?? null });
+    .upsert({ user_id: userId, org_id: guard.orgId, display_name: name, role, is_active: active, email: authUser.user.email ?? null });
   if (error) return { error: thaiError(error, "บันทึกไม่สำเร็จ") };
 
   const { error: authErr } = await admin.auth.admin.updateUserById(userId, {
@@ -109,6 +123,7 @@ export async function deleteUser(_: ActionState, fd: FormData): Promise<ActionSt
   const userId = reqStr(fd, "user_id");
   const confirm = reqStr(fd, "confirm_email").toLowerCase();
   if (userId === guard.ownerId) return { error: "ไม่สามารถลบบัญชีของตัวเองได้ ให้ Owner คนอื่นเป็นผู้ลบ" };
+  if (!(await sameOrg(userId, guard.orgId))) return { error: "ไม่พบบัญชีนี้" };
 
   const admin = createAdminClient();
   const { data: authUser, error: lookupError } = await admin.auth.admin.getUserById(userId);
@@ -117,7 +132,12 @@ export async function deleteUser(_: ActionState, fd: FormData): Promise<ActionSt
   if (confirm !== (authUser.user.email ?? "").toLowerCase()) return { error: "อีเมลที่พิมพ์ยืนยันไม่ตรงกัน" };
 
   // ต้องเหลือ Owner ที่ใช้งานได้อย่างน้อย 1 คน (ฐานข้อมูลก็กันไว้อีกชั้น)
-  const { data: owners } = await admin.from("app_users").select("user_id").eq("role", "owner").eq("is_active", true);
+  const { data: owners } = await admin
+    .from("app_users")
+    .select("user_id")
+    .eq("org_id", guard.orgId)
+    .eq("role", "owner")
+    .eq("is_active", true);
   if ((owners ?? []).every((o) => o.user_id === userId)) {
     return { error: "ลบไม่ได้ ต้องมี Owner ที่ใช้งานได้อย่างน้อย 1 คน" };
   }
