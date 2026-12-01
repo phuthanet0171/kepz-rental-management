@@ -69,3 +69,5 @@ grant execute on all functions in schema auth to anon, authenticated, service_ro
 -- Supabase project ใหม่: ไม่ให้สิทธิ์ตาราง/ฟังก์ชันใหม่ใน public กับ anon และ authenticated อัตโนมัติ
 -- (จำลองแบบเข้มที่สุด: ฟังก์ชันใหม่ก็ไม่ให้ PUBLIC เรียกได้) ไฟล์ migration ต้องให้สิทธิ์เองให้ครบ
 alter default privileges in schema public revoke execute on functions from public;
+-- และให้สิทธิ์ตารางแบบ ALL (รวม TRUNCATE) เหมือนค่าตั้งต้นของ Supabase บางรุ่น: ไฟล์ migration ต้องถอนเอง
+alter default privileges in schema public grant all on tables to anon, authenticated;

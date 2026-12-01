@@ -1,5 +1,5 @@
 -- =====================================================================
--- Kepz — ตั้งค่าฐานข้อมูลทั้งหมดในครั้งเดียว (รวมไฟล์ migrations 0001–0022 ตามลำดับ)
+-- Kepz — ตั้งค่าฐานข้อมูลทั้งหมดในครั้งเดียว (รวมไฟล์ migrations 0001–0023 ตามลำดับ)
 -- ใช้กับ Supabase project ใหม่ที่ยังว่างเท่านั้น: วางทั้งไฟล์ใน SQL Editor แล้วกด Run ครั้งเดียว
 -- ห้ามรันกับฐานข้อมูลที่ใช้งานจริงหรือที่เคยรันไฟล์เหล่านี้แล้ว
 -- ไฟล์นี้สร้างจาก supabase/migrations — ถ้าแก้ migration ให้สร้างไฟล์นี้ใหม่
@@ -4238,3 +4238,23 @@ alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
 
 notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0023_revoke_truncate.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ถอนสิทธิ์ "ล้างทั้งตาราง" (TRUNCATE) จากผู้ใช้
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันซ้ำได้ ไม่แก้ข้อมูล)
+--
+-- Supabase ให้สิทธิ์ทุกอย่าง (ALL) กับ anon / authenticated เป็นค่าตั้งต้น ซึ่งรวม TRUNCATE
+-- TRUNCATE ไม่ผ่านกฎแยกกิจการ (RLS) ถ้ามีทางเรียกได้ จะลบข้อมูลทุกกิจการในคำสั่งเดียว
+-- ผู้ใช้ต้องการแค่ อ่าน/เพิ่ม/แก้/ลบ (ได้จาก 0022) จึงถอน TRUNCATE, REFERENCES, TRIGGER ออก
+-- (service_role ฝั่งเซิร์ฟเวอร์ยังใช้ได้ทุกอย่าง)
+-- =====================================================================
+
+revoke truncate, references, trigger on all tables in schema public from authenticated, anon, public;
+
+-- ตารางที่สร้างในอนาคตก็ไม่ได้สิทธิ์เหล่านี้
+alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated, anon, public;

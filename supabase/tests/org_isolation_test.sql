@@ -338,6 +338,7 @@ begin
       format('select count(*) from public.%I kz_row where exists (select 1 from jsonb_each_text(to_jsonb(kz_row)) e join kepz_test.a_uuids u on u.id = e.value)', t));
     perform kepz_test.attack(t || ': แก้แถวของ A', format('update public.%I set org_id = org_id where org_id = %L', t, v_a));
     perform kepz_test.attack(t || ': ลบแถวของ A', format('delete from public.%I where org_id = %L', t, v_a));
+    perform kepz_test.attack(t || ': ล้างทั้งตาราง (TRUNCATE)', format('truncate public.%I cascade', t));
     perform kepz_test.attack(t || ': ย้ายแถวของตัวเองไปเป็นของ A', format('update public.%I set org_id = %L', t, v_a));
     select row_data into arow from kepz_test.samples where tag = 'A' and tbl = t;
     if arow is not null then
@@ -459,6 +460,7 @@ begin
       perform kepz_test.attack(t || ': เพิ่มแถว (ไม่ได้ล็อกอิน)', kepz_test.insert_sql(t, arow));
     end if;
     perform kepz_test.attack(t || ': ลบ (ไม่ได้ล็อกอิน)', format('delete from public.%I', t));
+    perform kepz_test.attack(t || ': ล้างทั้งตาราง (ไม่ได้ล็อกอิน)', format('truncate public.%I cascade', t));
   end loop;
   for t in select viewname::text from pg_views where schemaname = 'public' loop
     perform kepz_test.zero('view ' || t || ': อ่าน (ไม่ได้ล็อกอิน)', format('select count(*) from public.%I', t));
