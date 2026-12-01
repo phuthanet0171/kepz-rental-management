@@ -53,8 +53,10 @@ export function Wizard() {
   // โหลดร่างที่ค้างไว้ (กลับมาทำต่อจากขั้นเดิมได้)
   useEffect(() => {
     const d = loadDraft();
+    // ร่างเก่าอาจค้างที่หน้า "เสร็จ" (จากรุ่นทดลอง): กลับมาที่ขั้นสุดท้ายเสมอ
+    // หน้าเสร็จแสดงได้เฉพาะหลังบันทึกเข้าระบบสำเร็จในครั้งนี้เท่านั้น
     // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านร่างจาก localStorage ได้หลัง mount เท่านั้น
-    if (d) setDraft(d);
+    if (d) setDraft({ ...d, step: Math.min(d.step, STEPS.length - 1) });
     setReady(true);
   }, []);
 
