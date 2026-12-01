@@ -1,6 +1,6 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { Logo } from "@/components/shell/logo";
@@ -13,9 +13,24 @@ import { isDemo } from "@/lib/demo/mode";
 import { initialOf } from "@/lib/format";
 import { getOpenTasks } from "@/lib/tasks";
 
+/**
+ * ส่วนประกอบในโครงหน้า (กระดิ่ง ชื่อผู้ใช้ เมนู) อยู่นอก error.tsx ของกลุ่มนี้
+ * ถ้าโยน error ทั้งเว็บจะขึ้นหน้า error รวม จึงจับไว้แล้วซ่อนส่วนนั้นแทน (บันทึกลง log ของเซิร์ฟเวอร์)
+ */
+async function safely<T>(what: string, load: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await load();
+  } catch (e) {
+    // สัญญาณภายในของ Next (เช่น รอคำขอจริงตอน prerender, redirect) ต้องส่งต่อ ไม่ใช่ error
+    unstable_rethrow(e);
+    console.error(`[layout] โหลด${what}ไม่สำเร็จ`, e);
+    return undefined;
+  }
+}
+
 /** ปุ่มบัญชีมุมขวาบนของมือถือ: วงกลมเหลืองอักษรแรกของชื่อ */
 async function MobileAccount() {
-  const user = await getCurrentUser();
+  const user = await safely("ข้อมูลผู้ใช้", getCurrentUser);
   if (!user) return null;
   const name = user.display_name || user.email;
   return (
@@ -34,19 +49,21 @@ async function MobileAccount() {
 
 /** กระดิ่งแจ้งเตือนงานค้าง (ค้างชำระ ถึงวันวางบิล สัญญาใกล้หมด) */
 async function NotificationBell() {
-  const groups = await getOpenTasks();
+  const groups = await safely("งานค้างของกระดิ่ง", () => getOpenTasks());
+  if (!groups) return null;
   return <BellButton groups={groups} dark />;
 }
 
 /** บัญชีถูกปิดการใช้งาน/ถูกลบสิทธิ์ระหว่างที่ยังล็อกอินค้างอยู่ → ออกจากระบบทันที แทนที่จะเห็นหน้าว่าง */
 async function MemberGate() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/auth/signout");
+  // โหลดไม่สำเร็จ (เครือข่ายสะดุด) ≠ ถูกปิดสิทธิ์: ไม่ออกจากระบบ
+  const user = await safely("ข้อมูลผู้ใช้", getCurrentUser);
+  if (user === null) redirect("/auth/signout");
   return null;
 }
 
 async function SidebarMenu() {
-  const user = await getCurrentUser();
+  const user = await safely("ข้อมูลผู้ใช้", getCurrentUser);
   return (
     <>
       <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
