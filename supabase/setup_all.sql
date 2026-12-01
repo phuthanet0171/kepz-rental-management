@@ -1,0 +1,3334 @@
+-- =====================================================================
+-- Kepz — ตั้งค่าฐานข้อมูลทั้งหมดในครั้งเดียว (รวมไฟล์ migrations 0001–0018 ตามลำดับ)
+-- ใช้กับ Supabase project ใหม่ที่ยังว่างเท่านั้น: วางทั้งไฟล์ใน SQL Editor แล้วกด Run ครั้งเดียว
+-- ห้ามรันกับฐานข้อมูลที่ใช้งานจริงหรือที่เคยรันไฟล์เหล่านี้แล้ว
+-- ไฟล์นี้สร้างจาก supabase/migrations — ถ้าแก้ migration ให้สร้างไฟล์นี้ใหม่
+-- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+-- 0001_init.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz Management System — โครงสร้างฐานข้อมูล (Supabase / PostgreSQL)
+-- วิธีใช้: คัดลอกทั้งไฟล์ไปวางใน Supabase > SQL Editor แล้วกด Run ครั้งเดียว
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------------
+-- ผู้ใช้ระบบ: ตอนนี้มีเฉพาะ owner คนเดียว (โครงสร้างพร้อมเพิ่ม staff ภายหลัง)
+-- ---------------------------------------------------------------------
+create table public.app_users (
+  user_id      uuid primary key references auth.users (id) on delete cascade,
+  role         text not null default 'owner' check (role in ('owner')),
+  display_name text,
+  created_at   timestamptz not null default now()
+);
+
+create or replace function public.is_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.app_users
+    where user_id = auth.uid() and role = 'owner'
+  );
+$$;
+
+-- บัญชีแรกที่ถูกสร้างใน Supabase Auth จะได้เป็น owner อัตโนมัติ
+-- บัญชีถัดไปจะไม่มีสิทธิ์เข้าถึงข้อมูลใด ๆ
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.app_users) then
+    insert into public.app_users (user_id, role, display_name)
+    values (new.id, 'owner', coalesce(new.email, 'Owner'));
+  end if;
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+
+-- กรณีสร้างบัญชีไว้ก่อนรันไฟล์นี้ ให้บัญชีที่เก่าที่สุดเป็น owner
+insert into public.app_users (user_id, role, display_name)
+select id, 'owner', coalesce(email, 'Owner')
+from auth.users
+where not exists (select 1 from public.app_users)
+order by created_at
+limit 1;
+
+-- วันที่ปัจจุบันตามเวลาประเทศไทย
+create or replace function public.today_th()
+returns date
+language sql
+stable
+as $$ select (now() at time zone 'Asia/Bangkok')::date; $$;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- ตั้งค่ากิจการ (มีแถวเดียว)
+-- ---------------------------------------------------------------------
+create table public.settings (
+  id                   int primary key default 1 check (id = 1),
+  business_name        text not null default 'Kepz Self Storage',
+  business_address     text,
+  business_phone       text,
+  business_email       text,
+  tax_id               text,
+  vat_enabled          boolean not null default false,
+  vat_rate             numeric(5,2) not null default 7 check (vat_rate >= 0 and vat_rate <= 30),
+  vat_inclusive        boolean not null default true,
+  invoice_prefix       text not null default 'INV' check (invoice_prefix ~ '^[A-Za-z0-9-]{1,10}$'),
+  receipt_prefix       text not null default 'RC'  check (receipt_prefix ~ '^[A-Za-z0-9-]{1,10}$'),
+  contract_prefix      text not null default 'CT'  check (contract_prefix ~ '^[A-Za-z0-9-]{1,10}$'),
+  payment_instructions text,
+  contract_terms       text,
+  due_soon_days        int not null default 7  check (due_soon_days between 0 and 90),
+  expiring_soon_days   int not null default 30 check (expiring_soon_days between 1 and 180),
+  updated_at           timestamptz not null default now()
+);
+insert into public.settings (id) values (1);
+
+create trigger settings_updated_at before update on public.settings
+  for each row execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- ประเภทห้อง / ที่จอด และราคาตั้งต้น
+-- ---------------------------------------------------------------------
+create table public.unit_types (
+  code                  text primary key,
+  name                  text not null,
+  kind                  text not null check (kind in ('storage', 'parking')),
+  size_label            text,
+  code_prefix           text not null check (code_prefix ~ '^[A-Za-z0-9]{1,6}$'),
+  default_monthly_price numeric(12,2) not null check (default_monthly_price >= 0),
+  sort_order            int not null default 0
+);
+
+insert into public.unit_types (code, name, kind, size_label, code_prefix, default_monthly_price, sort_order) values
+  ('XS',      'ห้อง XS',   'storage', null, 'XS', 1200, 1),
+  ('S',       'ห้อง S',    'storage', null, 'S',  1600, 2),
+  ('M',       'ห้อง M',    'storage', null, 'M',  1700, 3),
+  ('L',       'ห้อง L',    'storage', null, 'L',  4000, 4),
+  ('PARKING', 'ที่จอดรถ', 'parking', null, 'P',  1990, 5);
+
+-- ---------------------------------------------------------------------
+-- สาขา
+-- ---------------------------------------------------------------------
+create table public.branches (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (length(trim(name)) > 0),
+  address    text,
+  phone      text,
+  note       text,
+  is_active  boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index branches_name_key on public.branches (lower(trim(name)));
+
+create trigger branches_updated_at before update on public.branches
+  for each row execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- ห้อง / ที่จอด
+-- ---------------------------------------------------------------------
+create table public.units (
+  id             uuid primary key default gen_random_uuid(),
+  branch_id      uuid not null references public.branches (id) on delete restrict,
+  unit_type_code text not null references public.unit_types (code) on delete restrict,
+  code           text not null check (length(trim(code)) between 1 and 20),
+  monthly_price  numeric(12,2) check (monthly_price is null or monthly_price >= 0),
+  is_maintenance boolean not null default false,
+  is_active      boolean not null default true,
+  note           text,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+create unique index units_branch_code_key on public.units (branch_id, upper(trim(code)));
+create index units_branch_idx on public.units (branch_id);
+
+create trigger units_updated_at before update on public.units
+  for each row execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- ผู้เช่า
+-- ---------------------------------------------------------------------
+create table public.tenants (
+  id                      uuid primary key default gen_random_uuid(),
+  tenant_type             text not null default 'individual' check (tenant_type in ('individual', 'company')),
+  full_name               text not null check (length(trim(full_name)) > 0),
+  phone                   text not null check (length(trim(phone)) > 0),
+  email                   text,
+  line_id                 text,
+  id_number               text,
+  address                 text,
+  emergency_contact_name  text,
+  emergency_contact_phone text,
+  note                    text,
+  created_at              timestamptz not null default now(),
+  updated_at              timestamptz not null default now()
+);
+create index tenants_name_idx on public.tenants (lower(full_name));
+
+create trigger tenants_updated_at before update on public.tenants
+  for each row execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- เลขที่เอกสาร: <prefix><ปี พ.ศ.>-<ลำดับ 4 หลัก> เริ่มนับใหม่ทุกปี
+-- ---------------------------------------------------------------------
+create table public.doc_counters (
+  doc_type text not null check (doc_type in ('invoice', 'receipt', 'contract')),
+  year_be  int  not null,
+  last_no  int  not null default 0,
+  primary key (doc_type, year_be)
+);
+
+create or replace function public.next_doc_no(p_doc_type text)
+returns text
+language plpgsql
+as $$
+declare
+  v_prefix text;
+  v_year   int := extract(year from public.today_th())::int + 543;
+  v_no     int;
+begin
+  select case p_doc_type
+           when 'invoice'  then invoice_prefix
+           when 'receipt'  then receipt_prefix
+           when 'contract' then contract_prefix
+         end
+    into v_prefix
+  from public.settings where id = 1;
+
+  if v_prefix is null then
+    raise exception 'ไม่รู้จักประเภทเอกสาร %', p_doc_type;
+  end if;
+
+  insert into public.doc_counters as c (doc_type, year_be, last_no)
+  values (p_doc_type, v_year, 1)
+  on conflict (doc_type, year_be) do update set last_no = c.last_no + 1
+  returning last_no into v_no;
+
+  return v_prefix || v_year::text || '-' || lpad(v_no::text, greatest(4, length(v_no::text)), '0');
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- สัญญาเช่า
+-- ---------------------------------------------------------------------
+create table public.contracts (
+  id             uuid primary key default gen_random_uuid(),
+  contract_no    text not null unique,
+  unit_id        uuid not null references public.units (id) on delete restrict,
+  tenant_id      uuid not null references public.tenants (id) on delete restrict,
+  start_date     date not null,
+  end_date       date not null,
+  billing_cycle  text not null check (billing_cycle in ('monthly', 'semiannual', 'annual')),
+  monthly_rent   numeric(12,2) not null check (monthly_rent >= 0),
+  deposit_amount numeric(12,2) not null default 0 check (deposit_amount >= 0),
+  status         text not null default 'active' check (status in ('active', 'ended', 'cancelled')),
+  ended_on       date,
+  end_reason     text,
+  note           text,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  check (end_date >= start_date),
+  check ((status = 'active') = (ended_on is null))
+);
+-- หนึ่งห้องมีสัญญาที่ใช้งานอยู่ได้เพียงสัญญาเดียว
+create unique index contracts_one_active_per_unit on public.contracts (unit_id) where status = 'active';
+create index contracts_tenant_idx on public.contracts (tenant_id);
+
+create trigger contracts_updated_at before update on public.contracts
+  for each row execute function public.set_updated_at();
+
+create table public.contract_renewals (
+  id                uuid primary key default gen_random_uuid(),
+  contract_id       uuid not null references public.contracts (id) on delete cascade,
+  previous_end_date date not null,
+  new_end_date      date not null,
+  previous_rent     numeric(12,2) not null,
+  new_rent          numeric(12,2) not null,
+  note              text,
+  created_at        timestamptz not null default now()
+);
+create index contract_renewals_contract_idx on public.contract_renewals (contract_id);
+
+-- ---------------------------------------------------------------------
+-- เงินประกัน: รับ / คืน / หัก
+-- ---------------------------------------------------------------------
+create table public.deposit_transactions (
+  id          uuid primary key default gen_random_uuid(),
+  contract_id uuid not null references public.contracts (id) on delete restrict,
+  txn_type    text not null check (txn_type in ('receive', 'refund', 'deduct')),
+  amount      numeric(12,2) not null check (amount > 0),
+  txn_date    date not null,
+  method      text check (method in ('transfer', 'credit_card')),
+  reference   text,
+  note        text,
+  created_at  timestamptz not null default now(),
+  check (txn_type = 'deduct' or method is not null)
+);
+create index deposit_transactions_contract_idx on public.deposit_transactions (contract_id);
+
+-- ---------------------------------------------------------------------
+-- ใบแจ้งหนี้
+-- ---------------------------------------------------------------------
+create table public.invoices (
+  id            uuid primary key default gen_random_uuid(),
+  invoice_no    text not null unique,
+  contract_id   uuid not null references public.contracts (id) on delete restrict,
+  period_start  date,
+  period_end    date,
+  issue_date    date not null,
+  due_date      date not null,
+  subtotal      numeric(12,2) not null,
+  vat_rate      numeric(5,2) not null default 0,
+  vat_inclusive boolean not null default true,
+  vat_amount    numeric(12,2) not null default 0,
+  total         numeric(12,2) not null check (total >= 0),
+  paid_amount   numeric(12,2) not null default 0 check (paid_amount >= 0),
+  status        text not null default 'unpaid' check (status in ('unpaid', 'partial', 'paid', 'void')),
+  note          text,
+  void_reason   text,
+  voided_at     timestamptz,
+  created_at    timestamptz not null default now(),
+  check (due_date >= issue_date),
+  check ((period_start is null) = (period_end is null)),
+  check (period_end is null or period_end >= period_start),
+  check (paid_amount <= total)
+);
+create index invoices_contract_idx on public.invoices (contract_id);
+create index invoices_status_due_idx on public.invoices (status, due_date);
+
+create table public.invoice_items (
+  id          uuid primary key default gen_random_uuid(),
+  invoice_id  uuid not null references public.invoices (id) on delete cascade,
+  sort_order  int not null default 0,
+  item_type   text not null check (item_type in ('rent', 'late_fee', 'other', 'discount')),
+  description text not null check (length(trim(description)) > 0),
+  quantity    numeric(10,2) not null check (quantity > 0),
+  unit_price  numeric(12,2) not null,
+  amount      numeric(12,2) not null,
+  check ((item_type = 'discount') = (amount < 0) or amount = 0)
+);
+create index invoice_items_invoice_idx on public.invoice_items (invoice_id);
+
+-- ---------------------------------------------------------------------
+-- การรับชำระ (ใบเสร็จ 1 ใบต่อการชำระ 1 ครั้ง)
+-- ---------------------------------------------------------------------
+create table public.payments (
+  id          uuid primary key default gen_random_uuid(),
+  receipt_no  text not null unique,
+  invoice_id  uuid not null references public.invoices (id) on delete restrict,
+  paid_on     date not null,
+  amount      numeric(12,2) not null check (amount > 0),
+  method      text not null check (method in ('transfer', 'credit_card')),
+  reference   text,
+  slip_path   text,
+  note        text,
+  is_void     boolean not null default false,
+  void_reason text,
+  voided_at   timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index payments_invoice_idx on public.payments (invoice_id);
+create index payments_paid_on_idx on public.payments (paid_on);
+
+-- คำนวณยอดชำระและสถานะของใบแจ้งหนี้ใหม่ทุกครั้งที่การชำระเปลี่ยน
+create or replace function public.recompute_invoice_paid()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_invoice_id uuid := coalesce(new.invoice_id, old.invoice_id);
+  v_paid  numeric(12,2);
+  v_total numeric(12,2);
+  v_status text;
+begin
+  select total, status into v_total, v_status
+  from public.invoices where id = v_invoice_id for update;
+
+  select coalesce(sum(amount), 0) into v_paid
+  from public.payments where invoice_id = v_invoice_id and not is_void;
+
+  if v_paid > v_total then
+    raise exception 'ยอดรับชำระรวม (% บาท) เกินยอดใบแจ้งหนี้ (% บาท)', v_paid, v_total;
+  end if;
+
+  if v_status = 'void' and v_paid > 0 then
+    raise exception 'ใบแจ้งหนี้นี้ถูกยกเลิกแล้ว ไม่สามารถรับชำระได้';
+  end if;
+
+  update public.invoices
+  set paid_amount = v_paid,
+      status = case
+                 when status = 'void' then 'void'
+                 when v_paid = 0 then 'unpaid'
+                 when v_paid < total then 'partial'
+                 else 'paid'
+               end
+  where id = v_invoice_id;
+
+  return null;
+end;
+$$;
+
+create trigger payments_recompute_invoice
+  after insert or update or delete on public.payments
+  for each row execute function public.recompute_invoice_paid();
+
+-- ---------------------------------------------------------------------
+-- ประวัติการแก้ไขข้อมูล
+-- ---------------------------------------------------------------------
+create table public.audit_logs (
+  id          bigserial primary key,
+  table_name  text not null,
+  record_id   text,
+  action      text not null,
+  old_data    jsonb,
+  new_data    jsonb,
+  changed_by  uuid,
+  changed_at  timestamptz not null default now()
+);
+create index audit_logs_record_idx on public.audit_logs (table_name, record_id);
+create index audit_logs_changed_at_idx on public.audit_logs (changed_at desc);
+
+create or replace function public.audit_trigger()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  v_new jsonb := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
+begin
+  if tg_op = 'UPDATE' and (v_old - 'updated_at') = (v_new - 'updated_at') then
+    return null;
+  end if;
+
+  insert into public.audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  values (
+    tg_table_name,
+    coalesce(v_new, v_old) ->> case when tg_table_name = 'unit_types' then 'code' else 'id' end,
+    lower(tg_op),
+    v_old,
+    v_new,
+    auth.uid()
+  );
+  return null;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'settings', 'unit_types', 'branches', 'units', 'tenants', 'contracts',
+    'contract_renewals', 'deposit_transactions', 'invoices', 'invoice_items', 'payments'
+  ] loop
+    execute format(
+      'create trigger %I after insert or update or delete on public.%I
+         for each row execute function public.audit_trigger()',
+      t || '_audit', t);
+  end loop;
+end;
+$$;
+
+-- =====================================================================
+-- ฟังก์ชันงานธุรกิจ (เรียกจากแอปผ่าน supabase.rpc)
+-- ทุกฟังก์ชันเป็น security invoker จึงอยู่ภายใต้ RLS ด้านล่าง
+-- =====================================================================
+
+create or replace function public.assert_owner()
+returns void
+language plpgsql
+stable
+as $$
+begin
+  if not public.is_owner() then
+    raise exception 'ไม่มีสิทธิ์ดำเนินการ' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- เพิ่มห้องตามจำนวน โดยรันเลขต่อจากรหัสเดิมของประเภทนั้นในสาขา เช่น XS-01, XS-02
+create or replace function public.add_units(p_branch_id uuid, p_unit_type_code text, p_count int)
+returns int
+language plpgsql
+as $$
+declare
+  v_prefix text;
+  v_max    int;
+  i        int;
+  v_no     int;
+begin
+  perform public.assert_owner();
+
+  if p_count is null or p_count < 0 or p_count > 500 then
+    raise exception 'จำนวนต้องอยู่ระหว่าง 0 ถึง 500';
+  end if;
+  if p_count = 0 then
+    return 0;
+  end if;
+
+  select code_prefix into v_prefix from public.unit_types where code = p_unit_type_code;
+  if v_prefix is null then
+    raise exception 'ไม่พบประเภทห้อง %', p_unit_type_code;
+  end if;
+
+  perform 1 from public.branches where id = p_branch_id for update;
+  if not found then
+    raise exception 'ไม่พบสาขา';
+  end if;
+
+  select coalesce(max(substring(upper(code) from '^' || upper(v_prefix) || '-([0-9]+)$')::int), 0)
+    into v_max
+  from public.units
+  where branch_id = p_branch_id;
+
+  for i in 1..p_count loop
+    v_no := v_max + i;
+    insert into public.units (branch_id, unit_type_code, code)
+    values (
+      p_branch_id,
+      p_unit_type_code,
+      upper(v_prefix) || '-' || lpad(v_no::text, greatest(2, length(v_no::text)), '0')
+    );
+  end loop;
+
+  return p_count;
+end;
+$$;
+
+-- สร้างสาขาพร้อมห้องตามจำนวนที่ระบุ เช่น p_counts = {"XS": 10, "S": 8, "PARKING": 20}
+create or replace function public.create_branch(
+  p_name text,
+  p_address text,
+  p_phone text,
+  p_note text,
+  p_counts jsonb
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  v_id uuid;
+  t    record;
+begin
+  perform public.assert_owner();
+
+  insert into public.branches (name, address, phone, note)
+  values (trim(p_name), nullif(trim(p_address), ''), nullif(trim(p_phone), ''), nullif(trim(p_note), ''))
+  returning id into v_id;
+
+  for t in select code from public.unit_types order by sort_order loop
+    perform public.add_units(v_id, t.code, coalesce((p_counts ->> t.code)::int, 0));
+  end loop;
+
+  return v_id;
+end;
+$$;
+
+create or replace function public.billing_cycle_months(p_cycle text)
+returns int
+language sql
+immutable
+as $$
+  select case p_cycle when 'monthly' then 1 when 'semiannual' then 6 when 'annual' then 12 end;
+$$;
+
+-- รอบบิลถัดไปของสัญญา นับรอบจากวันเริ่มสัญญาเสมอ (ไม่เลื่อนวันเมื่อเจอเดือนสั้น)
+-- ไม่คืนแถวเมื่อออกบิลค่าเช่าครบถึงวันสิ้นสุดสัญญาแล้ว
+-- months = จำนวนเดือนที่คิดค่าเช่า (เดือนที่ไม่เต็มนับเป็น 1 เดือน)
+-- is_partial = รอบนี้สั้นกว่ารอบปกติ (เช่นรอบสุดท้ายก่อนหมดสัญญา) ควรตรวจยอดก่อนออกบิล
+create or replace function public.next_billing_period(p_contract_id uuid)
+returns table (period_start date, period_end date, months int, is_partial boolean)
+language plpgsql
+stable
+as $$
+declare
+  c          public.contracts;
+  v_m        int;
+  v_last_end date;
+  v_k        int := 0;
+  v_anchor   date;
+  v_next     date;
+begin
+  select * into c from public.contracts where id = p_contract_id;
+  if not found then
+    return;
+  end if;
+
+  v_m := public.billing_cycle_months(c.billing_cycle);
+
+  select max(i.period_end) into v_last_end
+  from public.invoices i
+  where i.contract_id = c.id
+    and i.status <> 'void'
+    and i.period_end is not null
+    and exists (select 1 from public.invoice_items it where it.invoice_id = i.id and it.item_type = 'rent');
+
+  period_start := coalesce(v_last_end + 1, c.start_date);
+  if period_start > c.end_date then
+    return;
+  end if;
+
+  -- หาจุดตัดรอบ v_anchor <= period_start < v_next
+  loop
+    v_anchor := (c.start_date + make_interval(months => v_k * v_m))::date;
+    v_next   := (c.start_date + make_interval(months => (v_k + 1) * v_m))::date;
+    exit when v_next > period_start;
+    v_k := v_k + 1;
+  end loop;
+
+  period_end := least(v_next - 1, c.end_date);
+  is_partial := period_start <> v_anchor or period_end <> v_next - 1;
+
+  -- นับเดือนตามจุดตัดรายเดือนที่ทับกับช่วง [period_start, period_end]
+  months := 0;
+  v_k := 0;
+  loop
+    v_anchor := (c.start_date + make_interval(months => v_k))::date;
+    exit when v_anchor > period_end;
+    v_next := (c.start_date + make_interval(months => v_k + 1))::date;
+    if v_next > period_start then
+      months := months + 1;
+    end if;
+    v_k := v_k + 1;
+  end loop;
+
+  return next;
+end;
+$$;
+
+create or replace function public.create_contract(
+  p_unit_id uuid,
+  p_tenant_id uuid,
+  p_start_date date,
+  p_end_date date,
+  p_billing_cycle text,
+  p_monthly_rent numeric,
+  p_deposit_amount numeric,
+  p_note text,
+  p_deposit_received_on date,
+  p_deposit_method text,
+  p_deposit_reference text
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  u    public.units;
+  v_id uuid;
+begin
+  perform public.assert_owner();
+
+  select * into u from public.units where id = p_unit_id for update;
+  if not found then
+    raise exception 'ไม่พบห้อง';
+  end if;
+  if not u.is_active then
+    raise exception 'ห้อง % ถูกปิดใช้งานแล้ว', u.code;
+  end if;
+  if u.is_maintenance then
+    raise exception 'ห้อง % อยู่ระหว่างปิดปรับปรุง', u.code;
+  end if;
+  if exists (select 1 from public.contracts where unit_id = p_unit_id and status = 'active') then
+    raise exception 'ห้อง % มีผู้เช่าอยู่แล้ว', u.code;
+  end if;
+
+  insert into public.contracts (
+    contract_no, unit_id, tenant_id, start_date, end_date,
+    billing_cycle, monthly_rent, deposit_amount, note
+  ) values (
+    public.next_doc_no('contract'), p_unit_id, p_tenant_id, p_start_date, p_end_date,
+    p_billing_cycle, p_monthly_rent, coalesce(p_deposit_amount, 0), nullif(trim(p_note), '')
+  ) returning id into v_id;
+
+  if p_deposit_received_on is not null and coalesce(p_deposit_amount, 0) > 0 then
+    insert into public.deposit_transactions (contract_id, txn_type, amount, txn_date, method, reference)
+    values (v_id, 'receive', p_deposit_amount, p_deposit_received_on, p_deposit_method, nullif(trim(p_deposit_reference), ''));
+  end if;
+
+  return v_id;
+end;
+$$;
+
+create or replace function public.renew_contract(
+  p_contract_id uuid,
+  p_new_end_date date,
+  p_new_rent numeric,
+  p_note text
+)
+returns void
+language plpgsql
+as $$
+declare
+  c public.contracts;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id for update;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status <> 'active' then
+    raise exception 'ต่อสัญญาได้เฉพาะสัญญาที่ยังใช้งานอยู่';
+  end if;
+  if p_new_end_date <= c.end_date then
+    raise exception 'วันสิ้นสุดใหม่ต้องอยู่หลังวันสิ้นสุดเดิม (%)', to_char(c.end_date, 'DD/MM/YYYY');
+  end if;
+  if p_new_rent is null or p_new_rent < 0 then
+    raise exception 'ค่าเช่าไม่ถูกต้อง';
+  end if;
+
+  insert into public.contract_renewals (contract_id, previous_end_date, new_end_date, previous_rent, new_rent, note)
+  values (c.id, c.end_date, p_new_end_date, c.monthly_rent, p_new_rent, nullif(trim(p_note), ''));
+
+  update public.contracts
+  set end_date = p_new_end_date, monthly_rent = p_new_rent
+  where id = c.id;
+end;
+$$;
+
+create or replace function public.end_contract(
+  p_contract_id uuid,
+  p_status text,
+  p_ended_on date,
+  p_reason text
+)
+returns void
+language plpgsql
+as $$
+declare
+  c public.contracts;
+begin
+  perform public.assert_owner();
+
+  if p_status not in ('ended', 'cancelled') then
+    raise exception 'สถานะไม่ถูกต้อง';
+  end if;
+
+  select * into c from public.contracts where id = p_contract_id for update;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status <> 'active' then
+    raise exception 'สัญญานี้สิ้นสุดไปแล้ว';
+  end if;
+  if p_ended_on is null or p_ended_on < c.start_date then
+    raise exception 'วันที่สิ้นสุดต้องไม่ก่อนวันเริ่มสัญญา';
+  end if;
+
+  update public.contracts
+  set status = p_status, ended_on = p_ended_on, end_reason = nullif(trim(p_reason), '')
+  where id = c.id;
+end;
+$$;
+
+create or replace function public.deposit_balance(p_contract_id uuid)
+returns numeric
+language sql
+stable
+as $$
+  select coalesce(sum(case txn_type when 'receive' then amount else -amount end), 0)
+  from public.deposit_transactions
+  where contract_id = p_contract_id;
+$$;
+
+create or replace function public.record_deposit(
+  p_contract_id uuid,
+  p_txn_type text,
+  p_amount numeric,
+  p_txn_date date,
+  p_method text,
+  p_reference text,
+  p_note text
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  c         public.contracts;
+  v_balance numeric;
+  v_id      uuid;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id for update;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+
+  v_balance := public.deposit_balance(c.id);
+
+  if p_txn_type = 'receive' then
+    if v_balance + p_amount > c.deposit_amount then
+      raise exception 'ยอดรับเงินประกันรวมเกินยอดที่ระบุในสัญญา (% บาท)', c.deposit_amount;
+    end if;
+  elsif p_txn_type in ('refund', 'deduct') then
+    if p_amount > v_balance then
+      raise exception 'ยอดเกินเงินประกันคงเหลือ (% บาท)', v_balance;
+    end if;
+  else
+    raise exception 'ประเภทรายการไม่ถูกต้อง';
+  end if;
+
+  insert into public.deposit_transactions (contract_id, txn_type, amount, txn_date, method, reference, note)
+  values (
+    c.id, p_txn_type, p_amount, p_txn_date,
+    case when p_txn_type = 'deduct' then null else p_method end,
+    nullif(trim(p_reference), ''), nullif(trim(p_note), '')
+  )
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+
+-- สร้างใบแจ้งหนี้ p_items = [{"item_type":"rent","description":"...","quantity":1,"unit_price":1200}, ...]
+create or replace function public.create_invoice(
+  p_contract_id uuid,
+  p_period_start date,
+  p_period_end date,
+  p_issue_date date,
+  p_due_date date,
+  p_items jsonb,
+  p_note text
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  c         public.contracts;
+  s         public.settings;
+  v_id      uuid;
+  v_sum     numeric(12,2) := 0;
+  v_vat     numeric(12,2) := 0;
+  v_sub     numeric(12,2);
+  v_total   numeric(12,2);
+  v_rate    numeric(5,2);
+  v_has_rent boolean := false;
+  it        jsonb;
+  v_qty     numeric;
+  v_price   numeric;
+  v_amount  numeric(12,2);
+  v_type    text;
+  v_order   int := 0;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status = 'cancelled' then
+    raise exception 'สัญญานี้ถูกยกเลิกแล้ว';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'ต้องมีรายการอย่างน้อย 1 รายการ';
+  end if;
+
+  if (p_period_start is null) <> (p_period_end is null) then
+    raise exception 'ต้องระบุรอบบิลทั้งวันเริ่มและวันสิ้นสุด';
+  end if;
+  if p_period_start is not null then
+    if p_period_end < p_period_start then
+      raise exception 'วันสิ้นสุดรอบบิลต้องไม่ก่อนวันเริ่ม';
+    end if;
+    if p_period_start < c.start_date or p_period_end > c.end_date then
+      raise exception 'รอบบิลต้องอยู่ในช่วงสัญญา (% ถึง %)',
+        to_char(c.start_date, 'DD/MM/YYYY'), to_char(c.end_date, 'DD/MM/YYYY');
+    end if;
+  end if;
+
+  select * into s from public.settings where id = 1;
+  v_rate := case when s.vat_enabled then s.vat_rate else 0 end;
+
+  insert into public.invoices (
+    invoice_no, contract_id, period_start, period_end, issue_date, due_date,
+    subtotal, vat_rate, vat_inclusive, vat_amount, total, note
+  ) values (
+    public.next_doc_no('invoice'), c.id, p_period_start, p_period_end, p_issue_date, p_due_date,
+    0, v_rate, s.vat_inclusive, 0, 0, nullif(trim(p_note), '')
+  ) returning id into v_id;
+
+  for it in select value from jsonb_array_elements(p_items) loop
+    v_type  := it ->> 'item_type';
+    v_qty   := (it ->> 'quantity')::numeric;
+    v_price := abs((it ->> 'unit_price')::numeric);
+    if v_type not in ('rent', 'late_fee', 'other', 'discount') then
+      raise exception 'ประเภทรายการไม่ถูกต้อง';
+    end if;
+    if v_qty is null or v_qty <= 0 then
+      raise exception 'จำนวนต้องมากกว่า 0';
+    end if;
+    if v_price is null or v_price = 0 then
+      raise exception 'ราคาต่อหน่วยต้องมากกว่า 0';
+    end if;
+    v_amount := round(v_qty * v_price, 2);
+    if v_type = 'discount' then
+      v_amount := -v_amount;
+      v_price  := -v_price;
+    end if;
+    if v_type = 'rent' then
+      v_has_rent := true;
+    end if;
+    v_order := v_order + 1;
+
+    insert into public.invoice_items (invoice_id, sort_order, item_type, description, quantity, unit_price, amount)
+    values (v_id, v_order, v_type, trim(it ->> 'description'), v_qty, v_price, v_amount);
+
+    v_sum := v_sum + v_amount;
+  end loop;
+
+  if v_sum < 0 then
+    raise exception 'ยอดรวมต้องไม่ติดลบ';
+  end if;
+
+  if v_has_rent and p_period_start is null then
+    raise exception 'รายการค่าเช่าต้องระบุรอบบิล';
+  end if;
+
+  -- กันออกบิลค่าเช่าซ้อนรอบเดิม
+  if v_has_rent and exists (
+    select 1
+    from public.invoices i
+    where i.contract_id = c.id
+      and i.id <> v_id
+      and i.status <> 'void'
+      and i.period_start is not null
+      and i.period_start <= p_period_end
+      and i.period_end >= p_period_start
+      and exists (select 1 from public.invoice_items x where x.invoice_id = i.id and x.item_type = 'rent')
+  ) then
+    raise exception 'มีใบแจ้งหนี้ค่าเช่าที่ครอบคลุมช่วง % ถึง % อยู่แล้ว',
+      to_char(p_period_start, 'DD/MM/YYYY'), to_char(p_period_end, 'DD/MM/YYYY');
+  end if;
+
+  if v_rate = 0 then
+    v_sub := v_sum; v_vat := 0; v_total := v_sum;
+  elsif s.vat_inclusive then
+    v_total := v_sum;
+    v_vat   := round(v_sum * v_rate / (100 + v_rate), 2);
+    v_sub   := v_total - v_vat;
+  else
+    v_sub   := v_sum;
+    v_vat   := round(v_sum * v_rate / 100, 2);
+    v_total := v_sub + v_vat;
+  end if;
+
+  update public.invoices
+  set subtotal = v_sub, vat_amount = v_vat, total = v_total,
+      status = case when v_total = 0 then 'paid' else 'unpaid' end
+  where id = v_id;
+
+  return v_id;
+end;
+$$;
+
+create or replace function public.void_invoice(p_invoice_id uuid, p_reason text)
+returns void
+language plpgsql
+as $$
+declare
+  inv public.invoices;
+begin
+  perform public.assert_owner();
+
+  select * into inv from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'ไม่พบใบแจ้งหนี้';
+  end if;
+  if inv.status = 'void' then
+    raise exception 'ใบแจ้งหนี้นี้ถูกยกเลิกไปแล้ว';
+  end if;
+  if exists (select 1 from public.payments where invoice_id = inv.id and not is_void) then
+    raise exception 'มีการรับชำระแล้ว ต้องยกเลิกใบเสร็จทั้งหมดก่อน';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'กรุณาระบุเหตุผลการยกเลิก';
+  end if;
+
+  update public.invoices
+  set status = 'void', void_reason = trim(p_reason), voided_at = now()
+  where id = inv.id;
+end;
+$$;
+
+create or replace function public.record_payment(
+  p_invoice_id uuid,
+  p_amount numeric,
+  p_paid_on date,
+  p_method text,
+  p_reference text,
+  p_slip_path text,
+  p_note text
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  inv  public.invoices;
+  v_id uuid;
+begin
+  perform public.assert_owner();
+
+  select * into inv from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'ไม่พบใบแจ้งหนี้';
+  end if;
+  if inv.status = 'void' then
+    raise exception 'ใบแจ้งหนี้นี้ถูกยกเลิกแล้ว';
+  end if;
+  if inv.status = 'paid' then
+    raise exception 'ใบแจ้งหนี้นี้ชำระครบแล้ว';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'ยอดชำระต้องมากกว่า 0';
+  end if;
+  if p_amount > inv.total - inv.paid_amount then
+    raise exception 'ยอดชำระเกินยอดค้าง (% บาท)', inv.total - inv.paid_amount;
+  end if;
+
+  insert into public.payments (receipt_no, invoice_id, paid_on, amount, method, reference, slip_path, note)
+  values (
+    public.next_doc_no('receipt'), inv.id, p_paid_on, p_amount, p_method,
+    nullif(trim(p_reference), ''), nullif(trim(p_slip_path), ''), nullif(trim(p_note), '')
+  )
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+
+create or replace function public.void_payment(p_payment_id uuid, p_reason text)
+returns void
+language plpgsql
+as $$
+declare
+  p public.payments;
+begin
+  perform public.assert_owner();
+
+  select * into p from public.payments where id = p_payment_id for update;
+  if not found then
+    raise exception 'ไม่พบรายการชำระ';
+  end if;
+  if p.is_void then
+    raise exception 'รายการนี้ถูกยกเลิกไปแล้ว';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'กรุณาระบุเหตุผลการยกเลิก';
+  end if;
+
+  update public.payments
+  set is_void = true, void_reason = trim(p_reason), voided_at = now()
+  where id = p.id;
+end;
+$$;
+
+-- =====================================================================
+-- Views (security_invoker: ใช้สิทธิ์ของผู้เรียก จึงอยู่ภายใต้ RLS)
+-- =====================================================================
+
+create or replace view public.v_units
+with (security_invoker = true)
+as
+select
+  u.id,
+  u.branch_id,
+  b.name as branch_name,
+  u.unit_type_code,
+  t.name as unit_type_name,
+  t.kind,
+  t.sort_order as type_sort,
+  u.code,
+  u.monthly_price,
+  coalesce(u.monthly_price, t.default_monthly_price) as effective_price,
+  u.is_maintenance,
+  u.is_active,
+  u.note,
+  c.id as contract_id,
+  c.contract_no,
+  c.end_date as contract_end_date,
+  c.monthly_rent as contract_rent,
+  tn.id as tenant_id,
+  tn.full_name as tenant_name,
+  tn.phone as tenant_phone,
+  case
+    when not u.is_active then 'inactive'
+    when c.id is not null then 'occupied'
+    when u.is_maintenance then 'maintenance'
+    else 'available'
+  end as status,
+  (c.id is not null and c.end_date <= public.today_th() + (select expiring_soon_days from public.settings where id = 1))
+    as is_expiring
+from public.units u
+join public.branches b on b.id = u.branch_id
+join public.unit_types t on t.code = u.unit_type_code
+left join public.contracts c on c.unit_id = u.id and c.status = 'active'
+left join public.tenants tn on tn.id = c.tenant_id;
+
+create or replace view public.v_invoices
+with (security_invoker = true)
+as
+select
+  i.*,
+  i.total - i.paid_amount as outstanding,
+  (i.status in ('unpaid', 'partial') and i.due_date < public.today_th()) as is_overdue,
+  greatest(public.today_th() - i.due_date, 0) as days_overdue,
+  c.contract_no,
+  c.unit_id,
+  u.code as unit_code,
+  u.branch_id,
+  b.name as branch_name,
+  c.tenant_id,
+  tn.full_name as tenant_name,
+  tn.phone as tenant_phone
+from public.invoices i
+join public.contracts c on c.id = i.contract_id
+join public.units u on u.id = c.unit_id
+join public.branches b on b.id = u.branch_id
+join public.tenants tn on tn.id = c.tenant_id;
+
+create or replace view public.v_contracts
+with (security_invoker = true)
+as
+select
+  c.*,
+  u.code as unit_code,
+  u.unit_type_code,
+  ut.name as unit_type_name,
+  u.branch_id,
+  b.name as branch_name,
+  tn.full_name as tenant_name,
+  tn.phone as tenant_phone,
+  public.deposit_balance(c.id) as deposit_balance,
+  (c.status = 'active' and c.end_date <= public.today_th() + (select expiring_soon_days from public.settings where id = 1))
+    as is_expiring,
+  (select coalesce(sum(i.total - i.paid_amount), 0)
+     from public.invoices i
+    where i.contract_id = c.id and i.status in ('unpaid', 'partial')) as outstanding
+from public.contracts c
+join public.units u on u.id = c.unit_id
+join public.unit_types ut on ut.code = u.unit_type_code
+join public.branches b on b.id = u.branch_id
+join public.tenants tn on tn.id = c.tenant_id;
+
+-- สัญญาที่ใช้งานอยู่พร้อมรอบบิลถัดไป
+create or replace view public.v_billing_due
+with (security_invoker = true)
+as
+select
+  vc.id as contract_id,
+  vc.contract_no,
+  vc.unit_code,
+  vc.branch_id,
+  vc.branch_name,
+  vc.tenant_name,
+  vc.tenant_phone,
+  vc.billing_cycle,
+  vc.monthly_rent,
+  vc.end_date,
+  p.period_start,
+  p.period_end,
+  p.months,
+  p.is_partial,
+  (p.period_start <= public.today_th() + (select due_soon_days from public.settings where id = 1)) as is_due
+from public.v_contracts vc
+cross join lateral public.next_billing_period(vc.id) p
+where vc.status = 'active';
+
+-- =====================================================================
+-- Row Level Security: เฉพาะ owner ที่ล็อกอินแล้ว
+-- ตารางการเงินไม่มีสิทธิ์ลบ (ใช้การยกเลิกแทน)
+-- =====================================================================
+
+alter table public.app_users            enable row level security;
+alter table public.settings             enable row level security;
+alter table public.unit_types           enable row level security;
+alter table public.branches             enable row level security;
+alter table public.units                enable row level security;
+alter table public.tenants              enable row level security;
+alter table public.doc_counters         enable row level security;
+alter table public.contracts            enable row level security;
+alter table public.contract_renewals    enable row level security;
+alter table public.deposit_transactions enable row level security;
+alter table public.invoices             enable row level security;
+alter table public.invoice_items        enable row level security;
+alter table public.payments             enable row level security;
+alter table public.audit_logs           enable row level security;
+
+create policy app_users_self on public.app_users
+  for select to authenticated using (user_id = auth.uid());
+
+create policy settings_select on public.settings for select to authenticated using (public.is_owner());
+create policy settings_update on public.settings for update to authenticated using (public.is_owner()) with check (public.is_owner());
+
+create policy unit_types_select on public.unit_types for select to authenticated using (public.is_owner());
+create policy unit_types_update on public.unit_types for update to authenticated using (public.is_owner()) with check (public.is_owner());
+
+do $$
+declare
+  t text;
+begin
+  -- ตารางที่ owner อ่าน เพิ่ม แก้ และลบได้ (FK กันการลบข้อมูลที่ถูกอ้างถึง)
+  foreach t in array array['branches', 'units', 'tenants'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_owner())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_owner()) with check (public.is_owner())', t || '_update', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.is_owner())', t || '_delete', t);
+  end loop;
+
+  -- ตารางที่อ่าน เพิ่ม แก้ได้ แต่ห้ามลบ
+  foreach t in array array['doc_counters', 'contracts', 'invoices', 'payments'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_owner())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_owner()) with check (public.is_owner())', t || '_update', t);
+  end loop;
+
+  -- ตารางที่บันทึกแล้วห้ามแก้ไขหรือลบ
+  foreach t in array array['contract_renewals', 'deposit_transactions', 'invoice_items'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_owner())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner())', t || '_insert', t);
+  end loop;
+end;
+$$;
+
+create policy audit_logs_select on public.audit_logs for select to authenticated using (public.is_owner());
+
+-- ผู้ที่ไม่ได้ล็อกอินไม่มีสิทธิ์ใด ๆ
+revoke all on all tables in schema public from anon;
+revoke execute on all functions in schema public from anon, public;
+grant execute on all functions in schema public to authenticated;
+
+-- =====================================================================
+-- ที่เก็บสลิปการโอน (private bucket)
+-- =====================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('slips', 'slips', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'])
+on conflict (id) do nothing;
+
+create policy slips_select on storage.objects for select to authenticated
+  using (bucket_id = 'slips' and public.is_owner());
+create policy slips_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'slips' and public.is_owner());
+
+
+-- ---------------------------------------------------------------------
+-- 0002_floor_plans.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ผังสถานที่ (Floor plans) และการอัปเดตแบบเรียลไทม์
+-- วิธีใช้: รันไฟล์นี้ใน Supabase > SQL Editor หลังจากรัน 0001_init.sql แล้ว (รันครั้งเดียว)
+-- หน่วยของตำแหน่งและขนาดคือ "ช่องตาราง" (grid cell) ไม่ใช่ pixel
+-- =====================================================================
+
+-- ผังแต่ละชั้น / โซนของสาขา
+create table public.floor_plans (
+  id         uuid primary key default gen_random_uuid(),
+  branch_id  uuid not null references public.branches (id) on delete cascade,
+  name       text not null check (length(trim(name)) between 1 and 50),
+  cols       int  not null default 48 check (cols between 10 and 300),
+  rows       int  not null default 32 check (rows between 10 and 300),
+  sort_order int  not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index floor_plans_branch_name_key on public.floor_plans (branch_id, lower(trim(name)));
+create index floor_plans_branch_idx on public.floor_plans (branch_id, sort_order);
+
+create trigger floor_plans_updated_at before update on public.floor_plans
+  for each row execute function public.set_updated_at();
+
+-- ตำแหน่งของห้องบนผัง (หนึ่งห้องอยู่ได้ผังเดียว)
+create table public.unit_placements (
+  unit_id       uuid primary key references public.units (id) on delete cascade,
+  floor_plan_id uuid not null references public.floor_plans (id) on delete cascade,
+  x             int not null check (x >= 0),
+  y             int not null check (y >= 0),
+  w             int not null check (w between 1 and 100),
+  h             int not null check (h between 1 and 100),
+  updated_at    timestamptz not null default now()
+);
+create index unit_placements_plan_idx on public.unit_placements (floor_plan_id);
+
+-- ห้องต้องอยู่ในผังของสาขาเดียวกันเท่านั้น และต้องอยู่ภายในขอบผัง
+create or replace function public.check_unit_placement()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_plan public.floor_plans;
+  v_unit_branch uuid;
+begin
+  select * into v_plan from public.floor_plans where id = new.floor_plan_id;
+  select branch_id into v_unit_branch from public.units where id = new.unit_id;
+  if v_plan.branch_id <> v_unit_branch then
+    raise exception 'ห้องนี้ไม่ได้อยู่ในสาขาของผังนี้';
+  end if;
+  if new.x + new.w > v_plan.cols or new.y + new.h > v_plan.rows then
+    raise exception 'ตำแหน่งห้องเกินขอบผัง';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create trigger unit_placements_check before insert or update on public.unit_placements
+  for each row execute function public.check_unit_placement();
+
+-- บันทึกผังทั้งแผ่นในครั้งเดียว
+-- p_placements = [{"unit_id":"...","x":0,"y":0,"w":2,"h":2}, ...]
+-- ห้องที่เคยอยู่ในผังนี้แต่ไม่มีในรายการ จะถูกนำออกจากผัง
+create or replace function public.save_floor_plan(
+  p_plan_id uuid,
+  p_name text,
+  p_cols int,
+  p_rows int,
+  p_placements jsonb
+)
+returns void
+language plpgsql
+as $$
+declare
+  v_ids uuid[];
+begin
+  perform public.assert_owner();
+
+  perform 1 from public.floor_plans where id = p_plan_id for update;
+  if not found then
+    raise exception 'ไม่พบผัง';
+  end if;
+
+  if jsonb_typeof(p_placements) <> 'array' then
+    raise exception 'ข้อมูลผังไม่ถูกต้อง';
+  end if;
+
+  select coalesce(array_agg((e ->> 'unit_id')::uuid), '{}')
+    into v_ids
+  from jsonb_array_elements(p_placements) e;
+
+  if cardinality(v_ids) <> (select count(distinct u) from unnest(v_ids) u) then
+    raise exception 'มีห้องซ้ำกันในผัง';
+  end if;
+
+  -- ตรวจกล่องทับกัน
+  if exists (
+    select 1
+    from jsonb_array_elements(p_placements) a
+    cross join jsonb_array_elements(p_placements) b
+    where (a ->> 'unit_id') < (b ->> 'unit_id')
+      and (a ->> 'x')::int < (b ->> 'x')::int + (b ->> 'w')::int
+      and (b ->> 'x')::int < (a ->> 'x')::int + (a ->> 'w')::int
+      and (a ->> 'y')::int < (b ->> 'y')::int + (b ->> 'h')::int
+      and (b ->> 'y')::int < (a ->> 'y')::int + (a ->> 'h')::int
+  ) then
+    raise exception 'มีห้องวางทับกันอยู่ กรุณาจัดให้ไม่ซ้อนกันก่อนบันทึก';
+  end if;
+
+  update public.floor_plans
+  set name = trim(p_name), cols = p_cols, rows = p_rows
+  where id = p_plan_id;
+
+  delete from public.unit_placements
+  where floor_plan_id = p_plan_id and not (unit_id = any (v_ids));
+
+  insert into public.unit_placements (unit_id, floor_plan_id, x, y, w, h)
+  select (e ->> 'unit_id')::uuid, p_plan_id, (e ->> 'x')::int, (e ->> 'y')::int, (e ->> 'w')::int, (e ->> 'h')::int
+  from jsonb_array_elements(p_placements) e
+  on conflict (unit_id) do update
+    set floor_plan_id = excluded.floor_plan_id,
+        x = excluded.x, y = excluded.y, w = excluded.w, h = excluded.h;
+end;
+$$;
+
+-- RLS
+alter table public.floor_plans     enable row level security;
+alter table public.unit_placements enable row level security;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['floor_plans', 'unit_placements'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_owner())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_owner()) with check (public.is_owner())', t || '_update', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.is_owner())', t || '_delete', t);
+  end loop;
+end;
+$$;
+
+create trigger floor_plans_audit after insert or update or delete on public.floor_plans
+  for each row execute function public.audit_trigger();
+
+revoke all on public.floor_plans, public.unit_placements from anon;
+revoke execute on function public.save_floor_plan(uuid, text, int, int, jsonb) from anon, public;
+revoke execute on function public.check_unit_placement() from anon, public;
+grant execute on function public.save_floor_plan(uuid, text, int, int, jsonb) to authenticated;
+
+-- เปิด Realtime: เมื่อข้อมูลเหล่านี้เปลี่ยน หน้าจอผังของทุกเครื่องจะอัปเดตทันที
+do $$
+declare
+  t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array['units', 'contracts', 'invoices', 'payments', 'floor_plans', 'unit_placements'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 0003_users_roles.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ผู้ใช้หลายคน: Owner / Staff
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0001 และ 0002 แล้ว (รันครั้งเดียว)
+--
+-- Owner : ทำได้ทุกอย่าง รวมถึงเพิ่ม/ปิดบัญชีผู้ใช้ ตั้งค่า สาขา ผังสถานที่ และรายงาน
+-- Staff : จัดการผู้เช่า สัญญา ใบแจ้งหนี้ รับชำระ และสถานะห้องได้ทุกสาขา
+--         แต่สร้าง/ลบสาขา ห้อง ผังสถานที่ แก้การตั้งค่า และดูประวัติการแก้ไขไม่ได้
+--         (หน้ารายได้รวมและรายงานถูกซ่อนจาก Staff ที่ฝั่งแอป)
+-- บัญชีใหม่สร้างโดย Owner ผ่านแอปเท่านั้น ไม่มีการสมัครเอง
+-- =====================================================================
+
+alter table public.app_users drop constraint if exists app_users_role_check;
+alter table public.app_users add constraint app_users_role_check check (role in ('owner', 'staff'));
+alter table public.app_users alter column role set default 'staff';
+alter table public.app_users add column if not exists email text;
+alter table public.app_users add column if not exists is_active boolean not null default true;
+
+update public.app_users a set email = u.email from auth.users u where u.id = a.user_id and a.email is null;
+
+create or replace function public.is_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.app_users
+    where user_id = auth.uid() and role = 'owner' and is_active
+  );
+$$;
+
+create or replace function public.is_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.app_users
+    where user_id = auth.uid() and is_active
+  );
+$$;
+
+-- ฟังก์ชันงานธุรกิจทั้งหมดเรียก assert_owner() ไว้ตั้งแต่ 0001
+-- ตอนนี้เปลี่ยนให้ผ่านสำหรับผู้ใช้ที่ยังใช้งานอยู่ทุกคน ส่วนงานที่เป็นของ Owner เท่านั้น
+-- (สร้างสาขา เพิ่มห้อง บันทึกผัง) ถูกกันด้วย RLS ด้านล่าง เพราะทุกฟังก์ชันเป็น security invoker
+create or replace function public.assert_owner()
+returns void
+language plpgsql
+stable
+as $$
+begin
+  if not public.is_member() then
+    raise exception 'ไม่มีสิทธิ์ดำเนินการ' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- กันไม่ให้ระบบเหลือ Owner ที่ใช้งานได้น้อยกว่า 1 คน
+create or replace function public.keep_one_owner()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not exists (select 1 from public.app_users where role = 'owner' and is_active) then
+    raise exception 'ต้องมี Owner ที่ใช้งานได้อย่างน้อย 1 คน';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists app_users_keep_owner on public.app_users;
+create constraint trigger app_users_keep_owner
+  after update or delete on public.app_users
+  deferrable initially deferred
+  for each row execute function public.keep_one_owner();
+
+create trigger app_users_audit after insert or update or delete on public.app_users
+  for each row execute function public.audit_trigger();
+
+-- ---------------------------------------------------------------------
+-- RLS: ลบ policy เดิมทั้งหมดแล้วกำหนดใหม่ตามบทบาท
+-- ---------------------------------------------------------------------
+do $$
+declare
+  r record;
+begin
+  for r in
+    select schemaname, tablename, policyname from pg_policies
+    where schemaname = 'public'
+  loop
+    execute format('drop policy %I on %I.%I', r.policyname, r.schemaname, r.tablename);
+  end loop;
+end;
+$$;
+
+-- app_users: ทุกคนเห็นบัญชีตัวเอง Owner เห็นทุกบัญชี (การแก้ไขทำผ่านเซิร์ฟเวอร์ด้วย secret key เท่านั้น)
+create policy app_users_select on public.app_users for select to authenticated
+  using (user_id = auth.uid() or public.is_owner());
+
+do $$
+declare
+  t text;
+begin
+  -- อ่านได้ทุกคน แก้ได้เฉพาะ Owner
+  foreach t in array array['settings', 'unit_types'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_member())', t || '_select', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_owner()) with check (public.is_owner())', t || '_update', t);
+  end loop;
+
+  -- อ่านได้ทุกคน เพิ่ม/แก้/ลบได้เฉพาะ Owner
+  foreach t in array array['branches', 'floor_plans', 'unit_placements'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_member())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_owner()) with check (public.is_owner())', t || '_update', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.is_owner())', t || '_delete', t);
+  end loop;
+
+  -- ห้อง: ทุกคนแก้สถานะ/หมายเหตุได้ เพิ่มและลบห้องได้เฉพาะ Owner
+  execute 'create policy units_select on public.units for select to authenticated using (public.is_member())';
+  execute 'create policy units_update on public.units for update to authenticated using (public.is_member()) with check (public.is_member())';
+  execute 'create policy units_insert on public.units for insert to authenticated with check (public.is_owner())';
+  execute 'create policy units_delete on public.units for delete to authenticated using (public.is_owner())';
+
+  -- ผู้เช่า: ทุกคนเพิ่ม/แก้ได้ ลบได้เฉพาะ Owner
+  execute 'create policy tenants_select on public.tenants for select to authenticated using (public.is_member())';
+  execute 'create policy tenants_insert on public.tenants for insert to authenticated with check (public.is_member())';
+  execute 'create policy tenants_update on public.tenants for update to authenticated using (public.is_member()) with check (public.is_member())';
+  execute 'create policy tenants_delete on public.tenants for delete to authenticated using (public.is_owner())';
+
+  -- งานประจำวัน: ทุกคนอ่าน เพิ่ม แก้ได้ ห้ามลบ
+  foreach t in array array['doc_counters', 'contracts', 'invoices', 'payments'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_member())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_member())', t || '_insert', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.is_member()) with check (public.is_member())', t || '_update', t);
+  end loop;
+
+  -- บันทึกแล้วห้ามแก้ไขหรือลบ
+  foreach t in array array['contract_renewals', 'deposit_transactions', 'invoice_items'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_member())', t || '_select', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.is_member())', t || '_insert', t);
+  end loop;
+end;
+$$;
+
+create policy audit_logs_select on public.audit_logs for select to authenticated using (public.is_owner());
+
+-- สลิป
+drop policy if exists slips_select on storage.objects;
+drop policy if exists slips_insert on storage.objects;
+create policy slips_select on storage.objects for select to authenticated
+  using (bucket_id = 'slips' and public.is_member());
+create policy slips_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'slips' and public.is_member());
+
+revoke execute on function public.is_member() from anon, public;
+grant execute on function public.is_member() to authenticated;
+revoke execute on function public.keep_one_owner() from anon, public;
+
+
+-- ---------------------------------------------------------------------
+-- 0004_purge.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ลบถาวรพร้อมประวัติ (เฉพาะ Owner)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0001–0003 แล้ว (รันครั้งเดียว)
+--
+-- ลบผู้เช่าหรือสาขา พร้อมสัญญา ใบแจ้งหนี้ ใบเสร็จ เงินประกัน และประวัติการต่อสัญญาที่เกี่ยวข้อง
+-- กู้คืนไม่ได้ (ยกเว้นข้อมูลที่ยังอยู่ในตาราง audit_logs) เลขเอกสารที่ถูกลบจะไม่ถูกนำกลับมาใช้
+-- ตารางการเงินปกติห้ามลบผ่าน RLS ฟังก์ชันเหล่านี้จึงเป็น security definer และตรวจสิทธิ์ Owner เอง
+-- =====================================================================
+
+-- สรุปสิ่งที่จะถูกลบ ใช้แสดงให้ผู้ใช้ยืนยันก่อน
+create or replace function public.purge_preview(p_kind text, p_id uuid)
+returns table (contracts int, active_contracts int, invoices int, payments int, paid_total numeric, units int)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_contracts uuid[];
+begin
+  if not public.is_owner() then
+    raise exception 'ทำรายการนี้ได้เฉพาะ Owner' using errcode = '42501';
+  end if;
+
+  if p_kind = 'tenant' then
+    select coalesce(array_agg(id), '{}') into v_contracts from contracts where tenant_id = p_id;
+    units := 0;
+  elsif p_kind = 'branch' then
+    select coalesce(array_agg(c.id), '{}') into v_contracts
+    from contracts c join units u on u.id = c.unit_id where u.branch_id = p_id;
+    select count(*) into units from units where branch_id = p_id;
+  else
+    raise exception 'ประเภทไม่ถูกต้อง';
+  end if;
+
+  contracts := cardinality(v_contracts);
+  select count(*) into active_contracts from contracts c where c.id = any (v_contracts) and c.status = 'active';
+  select count(*) into invoices from invoices i where i.contract_id = any (v_contracts);
+  select count(*), coalesce(sum(p.amount) filter (where not p.is_void), 0)
+    into payments, paid_total
+  from payments p join invoices i on i.id = p.invoice_id
+  where i.contract_id = any (v_contracts);
+
+  return next;
+end;
+$$;
+
+-- ลบข้อมูลการเงินทั้งหมดของสัญญาที่ระบุ คืนรายการ path ของสลิปเพื่อให้แอปลบไฟล์ต่อ
+create or replace function public.purge_contracts_internal(p_contracts uuid[])
+returns text[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_slips text[];
+begin
+  select coalesce(array_agg(p.slip_path) filter (where p.slip_path is not null), '{}')
+    into v_slips
+  from payments p join invoices i on i.id = p.invoice_id
+  where i.contract_id = any (p_contracts);
+
+  delete from payments p using invoices i where p.invoice_id = i.id and i.contract_id = any (p_contracts);
+  delete from invoices where contract_id = any (p_contracts);          -- invoice_items ถูกลบตาม (cascade)
+  delete from deposit_transactions where contract_id = any (p_contracts);
+  delete from contracts where id = any (p_contracts);                 -- contract_renewals ถูกลบตาม (cascade)
+
+  return v_slips;
+end;
+$$;
+
+create or replace function public.purge_tenant(p_tenant_id uuid, p_confirm_name text)
+returns text[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+  v_contracts uuid[];
+  v_slips text[];
+begin
+  if not public.is_owner() then
+    raise exception 'ทำรายการนี้ได้เฉพาะ Owner' using errcode = '42501';
+  end if;
+
+  select full_name into v_name from tenants where id = p_tenant_id for update;
+  if not found then
+    raise exception 'ไม่พบผู้เช่า';
+  end if;
+  if trim(coalesce(p_confirm_name, '')) <> trim(v_name) then
+    raise exception 'ชื่อที่พิมพ์ยืนยันไม่ตรงกัน';
+  end if;
+
+  select coalesce(array_agg(id), '{}') into v_contracts from contracts where tenant_id = p_tenant_id;
+  v_slips := public.purge_contracts_internal(v_contracts);
+  delete from tenants where id = p_tenant_id;
+  return v_slips;
+end;
+$$;
+
+create or replace function public.purge_branch(p_branch_id uuid, p_confirm_name text)
+returns text[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+  v_contracts uuid[];
+  v_slips text[];
+begin
+  if not public.is_owner() then
+    raise exception 'ทำรายการนี้ได้เฉพาะ Owner' using errcode = '42501';
+  end if;
+
+  select name into v_name from branches where id = p_branch_id for update;
+  if not found then
+    raise exception 'ไม่พบสาขา';
+  end if;
+  if trim(coalesce(p_confirm_name, '')) <> trim(v_name) then
+    raise exception 'ชื่อที่พิมพ์ยืนยันไม่ตรงกัน';
+  end if;
+
+  select coalesce(array_agg(c.id), '{}') into v_contracts
+  from contracts c join units u on u.id = c.unit_id where u.branch_id = p_branch_id;
+  v_slips := public.purge_contracts_internal(v_contracts);
+
+  delete from floor_plans where branch_id = p_branch_id;   -- unit_placements ถูกลบตาม (cascade)
+  delete from units where branch_id = p_branch_id;
+  delete from branches where id = p_branch_id;
+  -- ผู้เช่ายังอยู่ในระบบ (อาจเช่าสาขาอื่นอยู่) ลบแยกได้ที่หน้าผู้เช่า
+  return v_slips;
+end;
+$$;
+
+revoke execute on function public.purge_preview(text, uuid) from anon, public;
+revoke execute on function public.purge_contracts_internal(uuid[]) from anon, public, authenticated;
+revoke execute on function public.purge_tenant(uuid, text) from anon, public;
+revoke execute on function public.purge_branch(uuid, text) from anon, public;
+grant execute on function public.purge_preview(text, uuid) to authenticated;
+grant execute on function public.purge_tenant(uuid, text) to authenticated;
+grant execute on function public.purge_branch(uuid, text) to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 0005_fix_auth_triggers.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — แก้การลบ/สร้างบัญชีผู้ใช้ผ่านหน้า "ผู้ใช้งาน" ไม่สำเร็จ ("Unexpected failure")
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันครั้งเดียว)
+--
+-- สาเหตุ: เมื่อลบบัญชี Supabase Auth ทำงานด้วย role supabase_auth_admin
+-- trigger ที่ตรวจว่า "ต้องมี Owner อย่างน้อย 1 คน" จึงรันด้วยสิทธิ์ของ role นั้น
+-- ซึ่งอ่านตาราง app_users ไม่ได้ (RLS) เลยมองไม่เห็น Owner และปฏิเสธการลบทุกครั้ง
+-- แก้โดยให้ฟังก์ชันที่ถูกเรียกจาก trigger รันด้วยสิทธิ์ของเจ้าของตาราง (security definer)
+-- =====================================================================
+
+create or replace function public.keep_one_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.app_users where role = 'owner' and is_active) then
+    raise exception 'ต้องมี Owner ที่ใช้งานได้อย่างน้อย 1 คน';
+  end if;
+  return null;
+end;
+$$;
+
+-- updated_at trigger ไม่ต้องอ่านตารางอื่น แต่กำหนด search_path ให้ปลอดภัยเมื่อรันจาก role อื่น
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke execute on function public.keep_one_owner() from anon, public, authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 0006_contract_template.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — แม่แบบสัญญาเช่า (แก้ถ้อยคำได้เอง) + ข้อมูลที่ใช้ในสัญญา
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันครั้งเดียว)
+-- =====================================================================
+
+-- ค่ากลางที่ใช้ในสัญญา (ทุกสาขา)
+alter table public.settings
+  add column if not exists lessor_name                text,
+  add column if not exists bank_account               text,
+  add column if not exists rent_due_day               int not null default 5
+    check (rent_due_day between 1 and 31),
+  add column if not exists late_fee_per_day           numeric(12,2) not null default 100
+    check (late_fee_per_day >= 0),
+  add column if not exists reclaim_day                int not null default 30
+    check (reclaim_day between 1 and 31),
+  add column if not exists overstay_fee_per_day       numeric(12,2) not null default 300
+    check (overstay_fee_per_day >= 0),
+  -- null = ใช้แม่แบบตั้งต้นของระบบ
+  add column if not exists contract_template_storage  text,
+  add column if not exists contract_template_parking  text;
+
+-- ค่าเฉพาะสาขา: เว้นว่าง (null) = ใช้ค่ากลางจากตั้งค่า
+alter table public.branches
+  add column if not exists lessor_name          text,
+  add column if not exists bank_account         text,
+  add column if not exists rent_due_day         int check (rent_due_day between 1 and 31),
+  add column if not exists late_fee_per_day     numeric(12,2) check (late_fee_per_day >= 0),
+  add column if not exists reclaim_day          int check (reclaim_day between 1 and 31),
+  add column if not exists overstay_fee_per_day numeric(12,2) check (overstay_fee_per_day >= 0);
+
+-- สิ่งของที่เก็บ (ห้องเก็บของ) หรือทะเบียนรถ (ที่จอดรถ)
+alter table public.contracts
+  add column if not exists purpose text;
+
+-- ให้ Supabase API เห็นคอลัมน์ใหม่ทันที
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0007_remove_amount_words.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — เอายอดเงินตัวอักษร เช่น (หนึ่งพันหกร้อยบาทถ้วน) ออกจากแม่แบบสัญญาที่บันทึกไว้
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันครั้งเดียว รันซ้ำได้ไม่มีผลเสีย)
+-- ถ้ายังไม่เคยกดบันทึกแม่แบบ ไม่ต้องรันไฟล์นี้ก็ได้
+-- =====================================================================
+update public.settings
+set contract_template_storage = regexp_replace(
+      contract_template_storage,
+      '\s*\(\{(ค่าเช่า|ค่าเช่าต่องวด|เงินประกัน|ค่าเช่าล่วงหน้า|ชำระแรกเข้ารวม)ตัวอักษร\}\)', '', 'g'),
+    contract_template_parking = regexp_replace(
+      contract_template_parking,
+      '\s*\(\{(ค่าเช่า|ค่าเช่าต่องวด|เงินประกัน|ค่าเช่าล่วงหน้า|ชำระแรกเข้ารวม)ตัวอักษร\}\)', '', 'g')
+where id = 1;
+
+
+-- ---------------------------------------------------------------------
+-- 0008_bill_tax_options.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- 0008 เลือกภาษีได้ทีละใบวางบิล: VAT 7% และ/หรือ หัก ณ ที่จ่าย 5%
+--
+-- ยอด total ของใบวางบิล = ยอดที่ลูกค้าต้องโอนจริง (หลังหัก ณ ที่จ่าย)
+--   มูลค่าก่อนภาษี (subtotal) + VAT (vat_amount) − หัก ณ ที่จ่าย (wht_amount) = total
+-- การรับชำระ ยอดค้าง และรายงานเดิมจึงทำงานต่อได้โดยไม่ต้องแก้
+-- รันซ้ำได้
+-- =====================================================================
+
+alter table public.invoices
+  add column if not exists wht_rate   numeric(5,2)  not null default 0,
+  add column if not exists wht_amount numeric(12,2) not null default 0;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'invoices_wht_check') then
+    alter table public.invoices
+      add constraint invoices_wht_check check (wht_rate >= 0 and wht_rate <= 15 and wht_amount >= 0);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- คำนวณยอดภาษีจากรายการในบิล (ใช้ทั้งตอนสร้างและตอนเปลี่ยนภาษี)
+-- ---------------------------------------------------------------------
+create or replace function public.apply_invoice_tax(
+  p_invoice_id uuid,
+  p_vat_rate numeric,
+  p_vat_inclusive boolean,
+  p_wht_rate numeric
+)
+returns void
+language plpgsql
+as $$
+declare
+  v_sum   numeric(12,2);
+  v_sub   numeric(12,2);
+  v_vat   numeric(12,2) := 0;
+  v_wht   numeric(12,2) := 0;
+  v_total numeric(12,2);
+  v_paid  numeric(12,2);
+begin
+  perform public.assert_owner();
+
+  select coalesce(sum(amount), 0) into v_sum from public.invoice_items where invoice_id = p_invoice_id;
+
+  if coalesce(p_vat_rate, 0) = 0 then
+    v_sub := v_sum;
+  elsif p_vat_inclusive then
+    v_vat := round(v_sum * p_vat_rate / (100 + p_vat_rate), 2);
+    v_sub := v_sum - v_vat;
+  else
+    v_sub := v_sum;
+    v_vat := round(v_sum * p_vat_rate / 100, 2);
+  end if;
+
+  if coalesce(p_wht_rate, 0) > 0 then
+    v_wht := round(v_sub * p_wht_rate / 100, 2);
+  end if;
+  v_total := v_sub + v_vat - v_wht;
+
+  select paid_amount into v_paid from public.invoices where id = p_invoice_id;
+  if v_paid > v_total then
+    raise exception 'ยอดชำระแล้ว (% บาท) มากกว่ายอดใบวางบิลใหม่ (% บาท)', v_paid, v_total;
+  end if;
+
+  update public.invoices
+  set subtotal = v_sub,
+      vat_rate = coalesce(p_vat_rate, 0),
+      vat_inclusive = coalesce(p_vat_inclusive, true),
+      vat_amount = v_vat,
+      wht_rate = coalesce(p_wht_rate, 0),
+      wht_amount = v_wht,
+      total = v_total,
+      status = case
+                 when status = 'void' then 'void'
+                 when v_total = 0 or paid_amount >= v_total then 'paid'
+                 when paid_amount > 0 then 'partial'
+                 else 'unpaid'
+               end
+  where id = p_invoice_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- สร้างใบวางบิล (เพิ่มตัวเลือกภาษี; ไม่ส่ง = ใช้แบบเดียวกับใบล่าสุดของสัญญานี้)
+-- ---------------------------------------------------------------------
+drop function if exists public.create_invoice(uuid, date, date, date, date, jsonb, text);
+
+create or replace function public.create_invoice(
+  p_contract_id uuid,
+  p_period_start date,
+  p_period_end date,
+  p_issue_date date,
+  p_due_date date,
+  p_items jsonb,
+  p_note text,
+  p_vat boolean default null,
+  p_vat_inclusive boolean default null,
+  p_wht boolean default null
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  c          public.contracts;
+  s          public.settings;
+  last_inv   public.invoices;
+  v_id       uuid;
+  v_sum      numeric(12,2) := 0;
+  v_has_rent boolean := false;
+  it         jsonb;
+  v_qty      numeric;
+  v_price    numeric;
+  v_amount   numeric(12,2);
+  v_type     text;
+  v_order    int := 0;
+  v_vat      boolean;
+  v_incl     boolean;
+  v_wht      boolean;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status = 'cancelled' then
+    raise exception 'สัญญานี้ถูกยกเลิกแล้ว';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'ต้องมีรายการอย่างน้อย 1 รายการ';
+  end if;
+
+  if (p_period_start is null) <> (p_period_end is null) then
+    raise exception 'ต้องระบุรอบบิลทั้งวันเริ่มและวันสิ้นสุด';
+  end if;
+  if p_period_start is not null then
+    if p_period_end < p_period_start then
+      raise exception 'วันสิ้นสุดรอบบิลต้องไม่ก่อนวันเริ่ม';
+    end if;
+    if p_period_start < c.start_date or p_period_end > c.end_date then
+      raise exception 'รอบบิลต้องอยู่ในช่วงสัญญา (% ถึง %)',
+        to_char(c.start_date, 'DD/MM/YYYY'), to_char(c.end_date, 'DD/MM/YYYY');
+    end if;
+  end if;
+
+  select * into s from public.settings where id = 1;
+
+  -- ค่าเริ่มต้นของภาษี: ตามใบล่าสุดของสัญญานี้ (ลูกค้าบริษัทตั้งครั้งเดียวใช้ต่อได้) ถ้าไม่มี = ไม่มีภาษี
+  select * into last_inv from public.invoices
+  where contract_id = c.id and status <> 'void'
+  order by created_at desc limit 1;
+  v_vat  := coalesce(p_vat, coalesce(last_inv.vat_rate, 0) > 0);
+  v_incl := coalesce(p_vat_inclusive, last_inv.vat_inclusive, s.vat_inclusive, true);
+  v_wht  := coalesce(p_wht, coalesce(last_inv.wht_rate, 0) > 0);
+
+  insert into public.invoices (
+    invoice_no, contract_id, period_start, period_end, issue_date, due_date,
+    subtotal, vat_rate, vat_inclusive, vat_amount, total, note
+  ) values (
+    public.next_doc_no('invoice'), c.id, p_period_start, p_period_end, p_issue_date, p_due_date,
+    0, 0, v_incl, 0, 0, nullif(trim(p_note), '')
+  ) returning id into v_id;
+
+  for it in select value from jsonb_array_elements(p_items) loop
+    v_type  := it ->> 'item_type';
+    v_qty   := (it ->> 'quantity')::numeric;
+    v_price := abs((it ->> 'unit_price')::numeric);
+    if v_type not in ('rent', 'late_fee', 'other', 'discount') then
+      raise exception 'ประเภทรายการไม่ถูกต้อง';
+    end if;
+    if v_qty is null or v_qty <= 0 then
+      raise exception 'จำนวนต้องมากกว่า 0';
+    end if;
+    if v_price is null or v_price = 0 then
+      raise exception 'ราคาต่อหน่วยต้องมากกว่า 0';
+    end if;
+    v_amount := round(v_qty * v_price, 2);
+    if v_type = 'discount' then
+      v_amount := -v_amount;
+      v_price  := -v_price;
+    end if;
+    if v_type = 'rent' then
+      v_has_rent := true;
+    end if;
+    v_order := v_order + 1;
+
+    insert into public.invoice_items (invoice_id, sort_order, item_type, description, quantity, unit_price, amount)
+    values (v_id, v_order, v_type, trim(it ->> 'description'), v_qty, v_price, v_amount);
+
+    v_sum := v_sum + v_amount;
+  end loop;
+
+  if v_sum < 0 then
+    raise exception 'ยอดรวมต้องไม่ติดลบ';
+  end if;
+
+  if v_has_rent and p_period_start is null then
+    raise exception 'รายการค่าเช่าต้องระบุรอบบิล';
+  end if;
+
+  -- กันออกบิลค่าเช่าซ้อนรอบเดิม
+  if v_has_rent and exists (
+    select 1
+    from public.invoices i
+    where i.contract_id = c.id
+      and i.id <> v_id
+      and i.status <> 'void'
+      and i.period_start is not null
+      and i.period_start <= p_period_end
+      and i.period_end >= p_period_start
+      and exists (select 1 from public.invoice_items x where x.invoice_id = i.id and x.item_type = 'rent')
+  ) then
+    raise exception 'มีใบวางบิลค่าเช่าที่ครอบคลุมช่วง % ถึง % อยู่แล้ว',
+      to_char(p_period_start, 'DD/MM/YYYY'), to_char(p_period_end, 'DD/MM/YYYY');
+  end if;
+
+  perform public.apply_invoice_tax(
+    v_id,
+    case when v_vat then coalesce(nullif(s.vat_rate, 0), 7) else 0 end,
+    v_incl,
+    case when v_wht then 5 else 0 end
+  );
+
+  return v_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- เปลี่ยนภาษีของใบวางบิลก่อนพิมพ์/ส่ง (ทำได้เมื่อยังไม่มีการรับชำระ)
+-- ---------------------------------------------------------------------
+create or replace function public.set_invoice_tax(
+  p_invoice_id uuid,
+  p_vat boolean,
+  p_vat_inclusive boolean,
+  p_wht boolean
+)
+returns void
+language plpgsql
+as $$
+declare
+  inv public.invoices;
+  s   public.settings;
+begin
+  perform public.assert_owner();
+
+  select * into inv from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'ไม่พบใบวางบิล';
+  end if;
+  if inv.status = 'void' then
+    raise exception 'ใบวางบิลนี้ถูกยกเลิกแล้ว';
+  end if;
+  if exists (select 1 from public.payments where invoice_id = inv.id and not is_void) then
+    raise exception 'มีการรับชำระแล้ว เปลี่ยนภาษีไม่ได้ ต้องยกเลิกใบเสร็จก่อน';
+  end if;
+
+  select * into s from public.settings where id = 1;
+  perform public.apply_invoice_tax(
+    inv.id,
+    case when p_vat then coalesce(nullif(s.vat_rate, 0), 7) else 0 end,
+    coalesce(p_vat_inclusive, true),
+    case when p_wht then 5 else 0 end
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- ข้อความแจ้งเตือนเดิม: เปลี่ยนคำว่า "ใบแจ้งหนี้" เป็น "ใบวางบิล"
+-- ---------------------------------------------------------------------
+create or replace function public.recompute_invoice_paid()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_invoice_id uuid := coalesce(new.invoice_id, old.invoice_id);
+  v_paid  numeric(12,2);
+  v_total numeric(12,2);
+  v_status text;
+begin
+  select total, status into v_total, v_status
+  from public.invoices where id = v_invoice_id for update;
+
+  select coalesce(sum(amount), 0) into v_paid
+  from public.payments where invoice_id = v_invoice_id and not is_void;
+
+  if v_paid > v_total then
+    raise exception 'ยอดรับชำระรวม (% บาท) เกินยอดใบวางบิล (% บาท)', v_paid, v_total;
+  end if;
+
+  if v_status = 'void' and v_paid > 0 then
+    raise exception 'ใบวางบิลนี้ถูกยกเลิกแล้ว ไม่สามารถรับชำระได้';
+  end if;
+
+  update public.invoices
+  set paid_amount = v_paid,
+      status = case
+                 when status = 'void' then 'void'
+                 when v_paid = 0 then 'unpaid'
+                 when v_paid < total then 'partial'
+                 else 'paid'
+               end
+  where id = v_invoice_id;
+
+  return null;
+end;
+$$;
+
+create or replace function public.void_invoice(p_invoice_id uuid, p_reason text)
+returns void
+language plpgsql
+as $$
+declare
+  inv public.invoices;
+begin
+  perform public.assert_owner();
+
+  select * into inv from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'ไม่พบใบวางบิล';
+  end if;
+  if inv.status = 'void' then
+    raise exception 'ใบวางบิลนี้ถูกยกเลิกไปแล้ว';
+  end if;
+  if exists (select 1 from public.payments where invoice_id = inv.id and not is_void) then
+    raise exception 'มีการรับชำระแล้ว ต้องยกเลิกใบเสร็จทั้งหมดก่อน';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'กรุณาระบุเหตุผลการยกเลิก';
+  end if;
+
+  update public.invoices
+  set status = 'void', void_reason = trim(p_reason), voided_at = now()
+  where id = inv.id;
+end;
+$$;
+
+create or replace function public.record_payment(
+  p_invoice_id uuid,
+  p_amount numeric,
+  p_paid_on date,
+  p_method text,
+  p_reference text,
+  p_slip_path text,
+  p_note text
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  inv  public.invoices;
+  v_id uuid;
+begin
+  perform public.assert_owner();
+
+  select * into inv from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'ไม่พบใบวางบิล';
+  end if;
+  if inv.status = 'void' then
+    raise exception 'ใบวางบิลนี้ถูกยกเลิกแล้ว';
+  end if;
+  if inv.status = 'paid' then
+    raise exception 'ใบวางบิลนี้ชำระครบแล้ว';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'ยอดชำระต้องมากกว่า 0';
+  end if;
+  if p_amount > inv.total - inv.paid_amount then
+    raise exception 'ยอดชำระเกินยอดค้าง (% บาท)', inv.total - inv.paid_amount;
+  end if;
+
+  insert into public.payments (receipt_no, invoice_id, paid_on, amount, method, reference, slip_path, note)
+  values (
+    public.next_doc_no('receipt'), inv.id, p_paid_on, p_amount, p_method,
+    nullif(trim(p_reference), ''), nullif(trim(p_slip_path), ''), nullif(trim(p_note), '')
+  )
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- view ใบวางบิล: สร้างใหม่ให้มีคอลัมน์หัก ณ ที่จ่าย
+-- ---------------------------------------------------------------------
+drop view if exists public.v_invoices;
+create view public.v_invoices
+with (security_invoker = true)
+as
+select
+  i.*,
+  i.total - i.paid_amount as outstanding,
+  (i.status in ('unpaid', 'partial') and i.due_date < public.today_th()) as is_overdue,
+  greatest(public.today_th() - i.due_date, 0) as days_overdue,
+  c.contract_no,
+  c.unit_id,
+  u.code as unit_code,
+  u.branch_id,
+  b.name as branch_name,
+  c.tenant_id,
+  tn.full_name as tenant_name,
+  tn.phone as tenant_phone
+from public.invoices i
+join public.contracts c on c.id = i.contract_id
+join public.units u on u.id = c.unit_id
+join public.branches b on b.id = u.branch_id
+join public.tenants tn on tn.id = c.tenant_id;
+
+revoke all on public.v_invoices from anon;
+grant select on public.v_invoices to authenticated;
+
+revoke execute on function public.apply_invoice_tax(uuid, numeric, boolean, numeric) from anon, public;
+grant execute on function public.apply_invoice_tax(uuid, numeric, boolean, numeric) to authenticated;
+revoke execute on function public.create_invoice(uuid, date, date, date, date, jsonb, text, boolean, boolean, boolean) from anon, public;
+revoke execute on function public.set_invoice_tax(uuid, boolean, boolean, boolean) from anon, public;
+grant execute on function public.create_invoice(uuid, date, date, date, date, jsonb, text, boolean, boolean, boolean) to authenticated;
+grant execute on function public.set_invoice_tax(uuid, boolean, boolean, boolean) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0009_doc_watermark.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ลายน้ำรูปภาพบนเอกสาร (สัญญาเช่า ใบวางบิล ใบเสร็จ)
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันครั้งเดียว)
+--
+-- เก็บรูปเป็น data URL ในตารางแยก 1 แถว (ไม่ใส่ใน settings เพราะ settings ถูกโหลดเกือบทุกหน้า)
+-- อ่านได้ทุกคนที่ใช้งานระบบ (ต้องใช้ตอนพิมพ์เอกสาร) แก้ได้เฉพาะ Owner
+-- =====================================================================
+
+create table if not exists public.doc_watermark (
+  id         int primary key default 1 check (id = 1),
+  image      text,
+  enabled    boolean  not null default true,
+  opacity    smallint not null default 8  check (opacity between 2 and 30),   -- ความเข้ม %
+  size       smallint not null default 60 check (size between 20 and 90),     -- ความกว้าง % ของหน้ากระดาษ
+  updated_at timestamptz not null default now(),
+  constraint doc_watermark_image_check check (
+    image is null
+    or (length(image) <= 2500000 and image ~ '^data:image/(png|jpeg|webp|svg\+xml);base64,')
+  )
+);
+
+insert into public.doc_watermark (id) values (1) on conflict (id) do nothing;
+
+alter table public.doc_watermark enable row level security;
+
+drop policy if exists doc_watermark_select on public.doc_watermark;
+drop policy if exists doc_watermark_update on public.doc_watermark;
+create policy doc_watermark_select on public.doc_watermark for select to authenticated using (public.is_member());
+create policy doc_watermark_update on public.doc_watermark for update to authenticated
+  using (public.is_owner()) with check (public.is_owner());
+
+revoke all on public.doc_watermark from anon, public;
+grant select, update on public.doc_watermark to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0010_floor_plan_shapes.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ผังสถานที่: รูปทรงห้อง (สี่เหลี่ยม/วงกลม), สัญลักษณ์บนผัง และสร้างห้องใหม่จากผังได้เลย
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0002_floor_plans.sql แล้ว (รันครั้งเดียว)
+-- ผังเดิมที่จัดไว้ยังอยู่ครบ (ห้องเดิมเป็นสี่เหลี่ยมทั้งหมด)
+-- =====================================================================
+
+-- รูปทรงของห้องบนผัง
+alter table public.unit_placements
+  add column if not exists shape text not null default 'rect';
+alter table public.unit_placements drop constraint if exists unit_placements_shape_check;
+alter table public.unit_placements
+  add constraint unit_placements_shape_check check (shape in ('rect', 'circle'));
+
+-- สัญลักษณ์ที่ไม่ใช่ห้องเช่า เช่น ทางเข้า ลิฟต์ บันได เสา ป้ายโซน
+create table if not exists public.plan_objects (
+  id            uuid primary key default gen_random_uuid(),
+  floor_plan_id uuid not null references public.floor_plans (id) on delete cascade,
+  label         text not null default '' check (length(label) <= 40),
+  shape         text not null default 'rect' check (shape in ('rect', 'circle')),
+  color         text not null default 'gray'
+                check (color in ('gray', 'yellow', 'black', 'blue', 'green', 'red', 'orange', 'none')),
+  x             int not null check (x >= 0),
+  y             int not null check (y >= 0),
+  w             int not null check (w between 1 and 300),
+  h             int not null check (h between 1 and 300)
+);
+create index if not exists plan_objects_plan_idx on public.plan_objects (floor_plan_id);
+
+alter table public.plan_objects enable row level security;
+drop policy if exists plan_objects_select on public.plan_objects;
+drop policy if exists plan_objects_write on public.plan_objects;
+-- ทุกคนในระบบดูผังได้ (หน้า "ห้องและที่จอด") แก้ได้เฉพาะ Owner
+create policy plan_objects_select on public.plan_objects for select to authenticated using (public.is_member());
+create policy plan_objects_write on public.plan_objects for all to authenticated
+  using (public.is_owner()) with check (public.is_owner());
+revoke all on public.plan_objects from anon, public;
+grant select, insert, update, delete on public.plan_objects to authenticated;
+
+-- บันทึกผังทั้งแผ่นในครั้งเดียว
+-- p_placements = [{"unit_id","x","y","w","h","shape"}]       ตำแหน่งห้องบนผังนี้ (ห้องที่ไม่อยู่ในรายการจะถูกนำออกจากผัง)
+-- p_objects    = [{"id","label","shape","color","x","y","w","h"}] สัญลักษณ์ทั้งหมดของผังนี้
+-- p_new_units  = [{"id","code","unit_type_code"}]            ห้องใหม่ที่วาดบนผัง (id สร้างจากหน้าจอ)
+-- p_renames    = [{"id","code"}]                             เปลี่ยนชื่อ (รหัส) ห้องเดิม
+create or replace function public.save_floor_plan_v2(
+  p_plan_id uuid,
+  p_name text,
+  p_cols int,
+  p_rows int,
+  p_placements jsonb,
+  p_objects jsonb,
+  p_new_units jsonb,
+  p_renames jsonb
+)
+returns void
+language plpgsql
+as $$
+declare
+  v_branch uuid;
+  v_ids uuid[];
+  e jsonb;
+  v_code text;
+begin
+  perform public.assert_owner();
+
+  select branch_id into v_branch from public.floor_plans where id = p_plan_id for update;
+  if v_branch is null then
+    raise exception 'ไม่พบผัง';
+  end if;
+
+  if jsonb_typeof(p_placements) <> 'array' or jsonb_typeof(p_objects) <> 'array'
+     or jsonb_typeof(p_new_units) <> 'array' or jsonb_typeof(p_renames) <> 'array' then
+    raise exception 'ข้อมูลผังไม่ถูกต้อง';
+  end if;
+
+  -- เปลี่ยนชื่อห้องเดิม (เฉพาะห้องของสาขานี้)
+  for e in select * from jsonb_array_elements(p_renames) loop
+    v_code := upper(trim(e ->> 'code'));
+    if v_code is null or length(v_code) not between 1 and 20 then
+      raise exception 'ชื่อห้องต้องมี 1–20 ตัวอักษร';
+    end if;
+    update public.units set code = v_code
+    where id = (e ->> 'id')::uuid and branch_id = v_branch and code is distinct from v_code;
+  end loop;
+
+  -- สร้างห้องใหม่ที่วาดบนผัง
+  for e in select * from jsonb_array_elements(p_new_units) loop
+    v_code := upper(trim(e ->> 'code'));
+    if v_code is null or length(v_code) not between 1 and 20 then
+      raise exception 'ชื่อห้องต้องมี 1–20 ตัวอักษร';
+    end if;
+    if not exists (select 1 from public.unit_types where code = e ->> 'unit_type_code') then
+      raise exception 'ไม่พบประเภทห้อง %', e ->> 'unit_type_code';
+    end if;
+    insert into public.units (id, branch_id, unit_type_code, code)
+    values ((e ->> 'id')::uuid, v_branch, e ->> 'unit_type_code', v_code);
+  end loop;
+
+  select coalesce(array_agg((x ->> 'unit_id')::uuid), '{}')
+    into v_ids
+  from jsonb_array_elements(p_placements) x;
+
+  if cardinality(v_ids) <> (select count(distinct u) from unnest(v_ids) u) then
+    raise exception 'มีห้องซ้ำกันในผัง';
+  end if;
+
+  -- ห้องวางทับกันไม่ได้ (สัญลักษณ์วางทับได้)
+  if exists (
+    select 1
+    from jsonb_array_elements(p_placements) a
+    cross join jsonb_array_elements(p_placements) b
+    where (a ->> 'unit_id') < (b ->> 'unit_id')
+      and (a ->> 'x')::int < (b ->> 'x')::int + (b ->> 'w')::int
+      and (b ->> 'x')::int < (a ->> 'x')::int + (a ->> 'w')::int
+      and (a ->> 'y')::int < (b ->> 'y')::int + (b ->> 'h')::int
+      and (b ->> 'y')::int < (a ->> 'y')::int + (a ->> 'h')::int
+  ) then
+    raise exception 'มีห้องวางทับกันอยู่ กรุณาจัดให้ไม่ซ้อนกันก่อนบันทึก';
+  end if;
+
+  update public.floor_plans
+  set name = trim(p_name), cols = p_cols, rows = p_rows
+  where id = p_plan_id;
+
+  delete from public.unit_placements
+  where floor_plan_id = p_plan_id and not (unit_id = any (v_ids));
+
+  insert into public.unit_placements (unit_id, floor_plan_id, x, y, w, h, shape)
+  select (x ->> 'unit_id')::uuid, p_plan_id, (x ->> 'x')::int, (x ->> 'y')::int, (x ->> 'w')::int, (x ->> 'h')::int,
+         coalesce(x ->> 'shape', 'rect')
+  from jsonb_array_elements(p_placements) x
+  on conflict (unit_id) do update
+    set floor_plan_id = excluded.floor_plan_id,
+        x = excluded.x, y = excluded.y, w = excluded.w, h = excluded.h, shape = excluded.shape;
+
+  -- สัญลักษณ์: แทนที่ทั้งหมดของผังนี้
+  delete from public.plan_objects where floor_plan_id = p_plan_id;
+  insert into public.plan_objects (id, floor_plan_id, label, shape, color, x, y, w, h)
+  select (o ->> 'id')::uuid, p_plan_id, coalesce(trim(o ->> 'label'), ''), coalesce(o ->> 'shape', 'rect'),
+         coalesce(o ->> 'color', 'gray'), (o ->> 'x')::int, (o ->> 'y')::int, (o ->> 'w')::int, (o ->> 'h')::int
+  from jsonb_array_elements(p_objects) o;
+  if exists (
+    select 1 from public.plan_objects
+    where floor_plan_id = p_plan_id and (x + w > p_cols or y + h > p_rows)
+  ) then
+    raise exception 'มีสัญลักษณ์เกินขอบผัง';
+  end if;
+end;
+$$;
+
+revoke execute on function public.save_floor_plan_v2(uuid, text, int, int, jsonb, jsonb, jsonb, jsonb) from anon, public;
+grant execute on function public.save_floor_plan_v2(uuid, text, int, int, jsonb, jsonb, jsonb, jsonb) to authenticated;
+
+-- ผังเรียลไทม์อัปเดตเมื่อสัญลักษณ์เปลี่ยน
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'plan_objects'
+  ) then
+    alter publication supabase_realtime add table public.plan_objects;
+  end if;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0011_plan_colors.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ผังสถานที่: สีของแต่ละห้องบนผัง + สีเพิ่มเติม + เปลี่ยนประเภทห้องจากผัง
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0010_floor_plan_shapes.sql แล้ว (รันครั้งเดียว)
+-- =====================================================================
+
+-- สีที่ใช้ได้บนผัง
+alter table public.plan_objects drop constraint if exists plan_objects_color_check;
+alter table public.plan_objects add constraint plan_objects_color_check check (
+  color in ('yellow', 'orange', 'red', 'pink', 'purple', 'blue', 'teal', 'green', 'gray', 'black', 'white', 'none')
+);
+
+-- สีของห้องบนผัง (ว่าง = ใช้สีตั้งต้นตามประเภทห้อง)
+alter table public.unit_placements add column if not exists color text;
+alter table public.unit_placements drop constraint if exists unit_placements_color_check;
+alter table public.unit_placements add constraint unit_placements_color_check check (
+  color is null or color in ('yellow', 'orange', 'red', 'pink', 'purple', 'blue', 'teal', 'green', 'gray', 'black', 'white')
+);
+
+-- บันทึกผังทั้งแผ่น (แทนที่ฉบับ 0010)
+-- p_placements = [{"unit_id","x","y","w","h","shape","color"}]
+-- p_objects    = [{"id","label","shape","color","x","y","w","h"}]
+-- p_new_units  = [{"id","code","unit_type_code"}]
+-- p_renames    = [{"id","code","unit_type_code"}]   เปลี่ยนชื่อ/ประเภทห้องเดิม
+create or replace function public.save_floor_plan_v2(
+  p_plan_id uuid,
+  p_name text,
+  p_cols int,
+  p_rows int,
+  p_placements jsonb,
+  p_objects jsonb,
+  p_new_units jsonb,
+  p_renames jsonb
+)
+returns void
+language plpgsql
+as $$
+declare
+  v_branch uuid;
+  v_ids uuid[];
+  e jsonb;
+  v_code text;
+  v_type text;
+  v_unit public.units;
+begin
+  perform public.assert_owner();
+
+  select branch_id into v_branch from public.floor_plans where id = p_plan_id for update;
+  if v_branch is null then
+    raise exception 'ไม่พบผัง';
+  end if;
+
+  if jsonb_typeof(p_placements) <> 'array' or jsonb_typeof(p_objects) <> 'array'
+     or jsonb_typeof(p_new_units) <> 'array' or jsonb_typeof(p_renames) <> 'array' then
+    raise exception 'ข้อมูลผังไม่ถูกต้อง';
+  end if;
+
+  -- เปลี่ยนชื่อ / ประเภทห้องเดิม (เฉพาะห้องของสาขานี้)
+  for e in select * from jsonb_array_elements(p_renames) loop
+    select * into v_unit from public.units where id = (e ->> 'id')::uuid and branch_id = v_branch;
+    if v_unit.id is null then
+      continue;
+    end if;
+    v_code := upper(trim(coalesce(e ->> 'code', v_unit.code)));
+    v_type := coalesce(e ->> 'unit_type_code', v_unit.unit_type_code);
+    if length(v_code) not between 1 and 20 then
+      raise exception 'ชื่อห้องต้องมี 1–20 ตัวอักษร';
+    end if;
+    if v_type <> v_unit.unit_type_code then
+      if not exists (select 1 from public.unit_types where code = v_type) then
+        raise exception 'ไม่พบประเภทห้อง %', v_type;
+      end if;
+      if exists (select 1 from public.contracts where unit_id = v_unit.id and status = 'active') then
+        raise exception 'ห้อง % มีผู้เช่าอยู่ เปลี่ยนประเภทไม่ได้', v_unit.code;
+      end if;
+    end if;
+    update public.units set code = v_code, unit_type_code = v_type
+    where id = v_unit.id and (code is distinct from v_code or unit_type_code is distinct from v_type);
+  end loop;
+
+  -- สร้างห้องใหม่ที่วาดบนผัง
+  for e in select * from jsonb_array_elements(p_new_units) loop
+    v_code := upper(trim(e ->> 'code'));
+    if v_code is null or length(v_code) not between 1 and 20 then
+      raise exception 'ชื่อห้องต้องมี 1–20 ตัวอักษร';
+    end if;
+    if not exists (select 1 from public.unit_types where code = e ->> 'unit_type_code') then
+      raise exception 'ไม่พบประเภทห้อง %', e ->> 'unit_type_code';
+    end if;
+    insert into public.units (id, branch_id, unit_type_code, code)
+    values ((e ->> 'id')::uuid, v_branch, e ->> 'unit_type_code', v_code);
+  end loop;
+
+  select coalesce(array_agg((x ->> 'unit_id')::uuid), '{}')
+    into v_ids
+  from jsonb_array_elements(p_placements) x;
+
+  if cardinality(v_ids) <> (select count(distinct u) from unnest(v_ids) u) then
+    raise exception 'มีห้องซ้ำกันในผัง';
+  end if;
+
+  -- ห้องเช่าวางทับกันไม่ได้ (รูปที่ไม่ใช่ห้องเช่าวางทับได้)
+  if exists (
+    select 1
+    from jsonb_array_elements(p_placements) a
+    cross join jsonb_array_elements(p_placements) b
+    where (a ->> 'unit_id') < (b ->> 'unit_id')
+      and (a ->> 'x')::int < (b ->> 'x')::int + (b ->> 'w')::int
+      and (b ->> 'x')::int < (a ->> 'x')::int + (a ->> 'w')::int
+      and (a ->> 'y')::int < (b ->> 'y')::int + (b ->> 'h')::int
+      and (b ->> 'y')::int < (a ->> 'y')::int + (a ->> 'h')::int
+  ) then
+    raise exception 'มีห้องวางทับกันอยู่ กรุณาจัดให้ไม่ซ้อนกันก่อนบันทึก';
+  end if;
+
+  update public.floor_plans
+  set name = trim(p_name), cols = p_cols, rows = p_rows
+  where id = p_plan_id;
+
+  delete from public.unit_placements
+  where floor_plan_id = p_plan_id and not (unit_id = any (v_ids));
+
+  insert into public.unit_placements (unit_id, floor_plan_id, x, y, w, h, shape, color)
+  select (x ->> 'unit_id')::uuid, p_plan_id, (x ->> 'x')::int, (x ->> 'y')::int, (x ->> 'w')::int, (x ->> 'h')::int,
+         coalesce(x ->> 'shape', 'rect'), nullif(x ->> 'color', '')
+  from jsonb_array_elements(p_placements) x
+  on conflict (unit_id) do update
+    set floor_plan_id = excluded.floor_plan_id,
+        x = excluded.x, y = excluded.y, w = excluded.w, h = excluded.h,
+        shape = excluded.shape, color = excluded.color;
+
+  delete from public.plan_objects where floor_plan_id = p_plan_id;
+  insert into public.plan_objects (id, floor_plan_id, label, shape, color, x, y, w, h)
+  select (o ->> 'id')::uuid, p_plan_id, coalesce(trim(o ->> 'label'), ''), coalesce(o ->> 'shape', 'rect'),
+         coalesce(o ->> 'color', 'gray'), (o ->> 'x')::int, (o ->> 'y')::int, (o ->> 'w')::int, (o ->> 'h')::int
+  from jsonb_array_elements(p_objects) o;
+  if exists (
+    select 1 from public.plan_objects
+    where floor_plan_id = p_plan_id and (x + w > p_cols or y + h > p_rows)
+  ) then
+    raise exception 'มีรูปเกินขอบผัง';
+  end if;
+end;
+$$;
+
+revoke execute on function public.save_floor_plan_v2(uuid, text, int, int, jsonb, jsonb, jsonb, jsonb) from anon, public;
+grant execute on function public.save_floor_plan_v2(uuid, text, int, int, jsonb, jsonb, jsonb, jsonb) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0012_branch_prices.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ราคาและขนาดห้องแยกตามสาขา (แต่ละสาขาตั้งราคาเองได้)
+-- วิธีใช้: รันใน Supabase > SQL Editor (รันครั้งเดียว)
+-- สาขาเดิมจะได้ราคาเท่าเดิม (คัดลอกจากราคาตั้งต้นเดิมให้อัตโนมัติ)
+-- ลำดับราคาที่ใช้: ราคาเฉพาะห้อง → ราคาของสาขา → ราคาตั้งต้นของระบบ
+-- =====================================================================
+
+create table if not exists public.branch_unit_types (
+  branch_id      uuid not null references public.branches (id) on delete cascade,
+  unit_type_code text not null references public.unit_types (code) on delete cascade,
+  monthly_price  numeric(12,2) not null check (monthly_price >= 0),
+  size_label     text check (size_label is null or length(size_label) <= 60),
+  primary key (branch_id, unit_type_code)
+);
+
+-- สาขาเดิม: ใช้ราคาและขนาดเดิม
+insert into public.branch_unit_types (branch_id, unit_type_code, monthly_price, size_label)
+select b.id, t.code, t.default_monthly_price, t.size_label
+from public.branches b cross join public.unit_types t
+on conflict do nothing;
+
+-- สาขาใหม่: ใส่ราคาตั้งต้นให้ก่อน แล้วหน้าเว็บจะบันทึกราคาที่กรอกทับ
+create or replace function public.branch_unit_types_defaults()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.branch_unit_types (branch_id, unit_type_code, monthly_price, size_label)
+  select new.id, t.code, t.default_monthly_price, t.size_label from public.unit_types t
+  on conflict do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists branches_unit_types_defaults on public.branches;
+create trigger branches_unit_types_defaults after insert on public.branches
+  for each row execute function public.branch_unit_types_defaults();
+revoke execute on function public.branch_unit_types_defaults() from anon, public;
+
+alter table public.branch_unit_types enable row level security;
+drop policy if exists branch_unit_types_select on public.branch_unit_types;
+drop policy if exists branch_unit_types_write on public.branch_unit_types;
+create policy branch_unit_types_select on public.branch_unit_types for select to authenticated using (public.is_member());
+create policy branch_unit_types_write on public.branch_unit_types for all to authenticated
+  using (public.is_owner()) with check (public.is_owner());
+revoke all on public.branch_unit_types from anon, public;
+grant select, insert, update, delete on public.branch_unit_types to authenticated;
+
+-- ราคาที่ใช้จริงของห้อง: ราคาเฉพาะห้อง → ราคาของสาขา → ราคาตั้งต้น
+create or replace view public.v_units
+with (security_invoker = true)
+as
+select
+  u.id,
+  u.branch_id,
+  b.name as branch_name,
+  u.unit_type_code,
+  t.name as unit_type_name,
+  t.kind,
+  t.sort_order as type_sort,
+  u.code,
+  u.monthly_price,
+  coalesce(u.monthly_price, bt.monthly_price, t.default_monthly_price) as effective_price,
+  u.is_maintenance,
+  u.is_active,
+  u.note,
+  c.id as contract_id,
+  c.contract_no,
+  c.end_date as contract_end_date,
+  c.monthly_rent as contract_rent,
+  tn.id as tenant_id,
+  tn.full_name as tenant_name,
+  tn.phone as tenant_phone,
+  case
+    when not u.is_active then 'inactive'
+    when c.id is not null then 'occupied'
+    when u.is_maintenance then 'maintenance'
+    else 'available'
+  end as status,
+  (c.id is not null and c.end_date <= public.today_th() + (select expiring_soon_days from public.settings where id = 1))
+    as is_expiring
+from public.units u
+join public.branches b on b.id = u.branch_id
+join public.unit_types t on t.code = u.unit_type_code
+left join public.branch_unit_types bt on bt.branch_id = u.branch_id and bt.unit_type_code = u.unit_type_code
+left join public.contracts c on c.unit_id = u.id and c.status = 'active'
+left join public.tenants tn on tn.id = c.tenant_id;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0013_watermark_position.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ตำแหน่งลายน้ำบนเอกสาร (เลื่อนได้เองในหน้าตั้งค่า)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0009_doc_watermark.sql แล้ว (รันครั้งเดียว)
+-- pos_x / pos_y = ตำแหน่งจุดกึ่งกลางของรูป เป็น % ของความกว้าง/ความสูงหน้ากระดาษ (50, 50 = กลางหน้า)
+-- =====================================================================
+
+alter table public.doc_watermark add column if not exists pos_x smallint not null default 50;
+alter table public.doc_watermark add column if not exists pos_y smallint not null default 50;
+alter table public.doc_watermark drop constraint if exists doc_watermark_pos_check;
+alter table public.doc_watermark add constraint doc_watermark_pos_check
+  check (pos_x between 0 and 100 and pos_y between 0 and 100);
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0014_deposit_on_bill.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — เงินประกันอยู่ในใบวางบิลและใบเสร็จ
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0008 แล้ว (รันครั้งเดียว)
+--
+-- * รายการในบิลมีประเภทใหม่ 'deposit' (เงินประกัน) ไม่คิด VAT / หัก ณ ที่จ่าย
+-- * เมื่อใบวางบิลที่มีเงินประกันชำระครบ ระบบบันทึก "รับเงินประกัน" ให้อัตโนมัติ
+--   ถ้ายกเลิกใบเสร็จจนบิลไม่ครบ รายการรับเงินประกันนั้นจะถูกถอนออก
+-- =====================================================================
+
+alter table public.invoice_items drop constraint if exists invoice_items_item_type_check;
+alter table public.invoice_items add constraint invoice_items_item_type_check
+  check (item_type in ('rent', 'late_fee', 'other', 'discount', 'deposit'));
+
+-- เงินประกันที่รับผ่านใบวางบิล (ผูกกับบิล เพื่อถอนออกได้เมื่อยกเลิกใบเสร็จ)
+alter table public.deposit_transactions add column if not exists invoice_id uuid references public.invoices (id) on delete set null;
+create unique index if not exists deposit_transactions_invoice_key on public.deposit_transactions (invoice_id) where invoice_id is not null;
+
+-- ภาษีคิดจากรายการที่ไม่ใช่เงินประกัน · subtotal รวมเงินประกันด้วย (subtotal + VAT − หัก ณ ที่จ่าย = total)
+create or replace function public.apply_invoice_tax(
+  p_invoice_id uuid,
+  p_vat_rate numeric,
+  p_vat_inclusive boolean,
+  p_wht_rate numeric
+)
+returns void
+language plpgsql
+as $$
+declare
+  v_sum   numeric(12,2);
+  v_dep   numeric(12,2);
+  v_sub   numeric(12,2);
+  v_vat   numeric(12,2) := 0;
+  v_wht   numeric(12,2) := 0;
+  v_total numeric(12,2);
+  v_paid  numeric(12,2);
+begin
+  perform public.assert_owner();
+
+  select coalesce(sum(amount) filter (where item_type <> 'deposit'), 0),
+         coalesce(sum(amount) filter (where item_type = 'deposit'), 0)
+    into v_sum, v_dep
+  from public.invoice_items where invoice_id = p_invoice_id;
+
+  if coalesce(p_vat_rate, 0) = 0 then
+    v_sub := v_sum;
+  elsif p_vat_inclusive then
+    v_vat := round(v_sum * p_vat_rate / (100 + p_vat_rate), 2);
+    v_sub := v_sum - v_vat;
+  else
+    v_sub := v_sum;
+    v_vat := round(v_sum * p_vat_rate / 100, 2);
+  end if;
+
+  if coalesce(p_wht_rate, 0) > 0 then
+    v_wht := round(v_sub * p_wht_rate / 100, 2);
+  end if;
+  v_total := v_sub + v_vat - v_wht + v_dep;
+
+  select paid_amount into v_paid from public.invoices where id = p_invoice_id;
+  if v_paid > v_total then
+    raise exception 'ยอดชำระแล้ว (% บาท) มากกว่ายอดใบวางบิลใหม่ (% บาท)', v_paid, v_total;
+  end if;
+
+  update public.invoices
+  set subtotal = v_sub + v_dep,
+      vat_rate = coalesce(p_vat_rate, 0),
+      vat_inclusive = coalesce(p_vat_inclusive, true),
+      vat_amount = v_vat,
+      wht_rate = coalesce(p_wht_rate, 0),
+      wht_amount = v_wht,
+      total = v_total,
+      status = case
+                 when status = 'void' then 'void'
+                 when v_total = 0 or paid_amount >= v_total then 'paid'
+                 when paid_amount > 0 then 'partial'
+                 else 'unpaid'
+               end
+  where id = p_invoice_id;
+end;
+$$;
+
+-- สร้างใบวางบิล: รับรายการประเภทเงินประกันได้
+create or replace function public.create_invoice(
+  p_contract_id uuid,
+  p_period_start date,
+  p_period_end date,
+  p_issue_date date,
+  p_due_date date,
+  p_items jsonb,
+  p_note text,
+  p_vat boolean default null,
+  p_vat_inclusive boolean default null,
+  p_wht boolean default null
+)
+returns uuid
+language plpgsql
+as $$
+declare
+  c          public.contracts;
+  s          public.settings;
+  last_inv   public.invoices;
+  v_id       uuid;
+  v_sum      numeric(12,2) := 0;
+  v_has_rent boolean := false;
+  it         jsonb;
+  v_qty      numeric;
+  v_price    numeric;
+  v_amount   numeric(12,2);
+  v_type     text;
+  v_order    int := 0;
+  v_vat      boolean;
+  v_incl     boolean;
+  v_wht      boolean;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status = 'cancelled' then
+    raise exception 'สัญญานี้ถูกยกเลิกแล้ว';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'ต้องมีรายการอย่างน้อย 1 รายการ';
+  end if;
+
+  if (p_period_start is null) <> (p_period_end is null) then
+    raise exception 'ต้องระบุรอบบิลทั้งวันเริ่มและวันสิ้นสุด';
+  end if;
+  if p_period_start is not null then
+    if p_period_end < p_period_start then
+      raise exception 'วันสิ้นสุดรอบบิลต้องไม่ก่อนวันเริ่ม';
+    end if;
+    if p_period_start < c.start_date or p_period_end > c.end_date then
+      raise exception 'รอบบิลต้องอยู่ในช่วงสัญญา (% ถึง %)',
+        to_char(c.start_date, 'DD/MM/YYYY'), to_char(c.end_date, 'DD/MM/YYYY');
+    end if;
+  end if;
+
+  select * into s from public.settings where id = 1;
+
+  -- ค่าเริ่มต้นของภาษี: ตามใบล่าสุดของสัญญานี้ (ลูกค้าบริษัทตั้งครั้งเดียวใช้ต่อได้) ถ้าไม่มี = ไม่มีภาษี
+  select * into last_inv from public.invoices
+  where contract_id = c.id and status <> 'void'
+  order by created_at desc limit 1;
+  v_vat  := coalesce(p_vat, coalesce(last_inv.vat_rate, 0) > 0);
+  v_incl := coalesce(p_vat_inclusive, last_inv.vat_inclusive, s.vat_inclusive, true);
+  v_wht  := coalesce(p_wht, coalesce(last_inv.wht_rate, 0) > 0);
+
+  insert into public.invoices (
+    invoice_no, contract_id, period_start, period_end, issue_date, due_date,
+    subtotal, vat_rate, vat_inclusive, vat_amount, total, note
+  ) values (
+    public.next_doc_no('invoice'), c.id, p_period_start, p_period_end, p_issue_date, p_due_date,
+    0, 0, v_incl, 0, 0, nullif(trim(p_note), '')
+  ) returning id into v_id;
+
+  for it in select value from jsonb_array_elements(p_items) loop
+    v_type  := it ->> 'item_type';
+    v_qty   := (it ->> 'quantity')::numeric;
+    v_price := abs((it ->> 'unit_price')::numeric);
+    if v_type not in ('rent', 'late_fee', 'other', 'discount', 'deposit') then
+      raise exception 'ประเภทรายการไม่ถูกต้อง';
+    end if;
+    if v_qty is null or v_qty <= 0 then
+      raise exception 'จำนวนต้องมากกว่า 0';
+    end if;
+    if v_price is null or v_price = 0 then
+      raise exception 'ราคาต่อหน่วยต้องมากกว่า 0';
+    end if;
+    v_amount := round(v_qty * v_price, 2);
+    if v_type = 'discount' then
+      v_amount := -v_amount;
+      v_price  := -v_price;
+    end if;
+    if v_type = 'rent' then
+      v_has_rent := true;
+    end if;
+    v_order := v_order + 1;
+
+    insert into public.invoice_items (invoice_id, sort_order, item_type, description, quantity, unit_price, amount)
+    values (v_id, v_order, v_type, trim(it ->> 'description'), v_qty, v_price, v_amount);
+
+    v_sum := v_sum + v_amount;
+  end loop;
+
+  if v_sum < 0 then
+    raise exception 'ยอดรวมต้องไม่ติดลบ';
+  end if;
+
+  if v_has_rent and p_period_start is null then
+    raise exception 'รายการค่าเช่าต้องระบุรอบบิล';
+  end if;
+
+  -- กันออกบิลค่าเช่าซ้อนรอบเดิม
+  if v_has_rent and exists (
+    select 1
+    from public.invoices i
+    where i.contract_id = c.id
+      and i.id <> v_id
+      and i.status <> 'void'
+      and i.period_start is not null
+      and i.period_start <= p_period_end
+      and i.period_end >= p_period_start
+      and exists (select 1 from public.invoice_items x where x.invoice_id = i.id and x.item_type = 'rent')
+  ) then
+    raise exception 'มีใบวางบิลค่าเช่าที่ครอบคลุมช่วง % ถึง % อยู่แล้ว',
+      to_char(p_period_start, 'DD/MM/YYYY'), to_char(p_period_end, 'DD/MM/YYYY');
+  end if;
+
+  perform public.apply_invoice_tax(
+    v_id,
+    case when v_vat then coalesce(nullif(s.vat_rate, 0), 7) else 0 end,
+    v_incl,
+    case when v_wht then 5 else 0 end
+  );
+
+  return v_id;
+end;
+$$;
+
+-- บิลที่มีเงินประกันชำระครบ → บันทึกรับเงินประกัน · กลับเป็นไม่ครบ/ยกเลิก → ถอนรายการนั้น
+create or replace function public.sync_invoice_deposit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dep     numeric(12,2);
+  v_room    numeric(12,2);
+  v_pay     public.payments;
+  v_deposit numeric(12,2);
+begin
+  if new.status = 'paid' and old.status is distinct from 'paid' then
+    select coalesce(sum(amount), 0) into v_dep from invoice_items where invoice_id = new.id and item_type = 'deposit';
+    if v_dep <= 0 or exists (select 1 from deposit_transactions where invoice_id = new.id) then
+      return new;
+    end if;
+    select deposit_amount into v_deposit from contracts where id = new.contract_id;
+    v_room := v_deposit - public.deposit_balance(new.contract_id);
+    v_dep := least(v_dep, v_room);
+    if v_dep <= 0 then
+      return new;
+    end if;
+    select * into v_pay from payments where invoice_id = new.id and not is_void order by paid_on desc, created_at desc limit 1;
+    insert into deposit_transactions (contract_id, txn_type, amount, txn_date, method, reference, note, invoice_id)
+    values (new.contract_id, 'receive', v_dep, coalesce(v_pay.paid_on, public.today_th()), coalesce(v_pay.method, 'transfer'),
+            v_pay.reference, 'รับพร้อมใบวางบิล ' || new.invoice_no, new.id);
+  elsif old.status = 'paid' and new.status is distinct from 'paid' then
+    delete from deposit_transactions where invoice_id = new.id and txn_type = 'receive';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.sync_invoice_deposit() from anon, public;
+
+drop trigger if exists invoices_sync_deposit on public.invoices;
+create trigger invoices_sync_deposit after update of status on public.invoices
+  for each row execute function public.sync_invoice_deposit();
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0015_edit_contract.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — แก้ไขสัญญาที่ทำผิด (ผู้เช่า ห้อง ค่าเช่า เงินประกัน วันที่ รอบชำระ)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0014 แล้ว (รันครั้งเดียว)
+--
+-- แก้ได้เมื่อสัญญายังใช้งานอยู่และยังไม่มีการรับชำระ (ไม่มีใบเสร็จที่ใช้งานอยู่)
+-- ใบวางบิลที่ยังไม่ชำระของสัญญานี้จะถูกยกเลิก แล้วหน้าเว็บออกใบวางบิลแรกใหม่ตามข้อมูลที่แก้
+-- =====================================================================
+
+create or replace function public.update_contract_core(
+  p_contract_id uuid,
+  p_unit_id uuid,
+  p_tenant_id uuid,
+  p_start_date date,
+  p_end_date date,
+  p_billing_cycle text,
+  p_monthly_rent numeric,
+  p_deposit_amount numeric
+)
+returns int
+language plpgsql
+as $$
+declare
+  c       public.contracts;
+  u       public.units;
+  v_voids int;
+begin
+  perform public.assert_owner();
+
+  select * into c from public.contracts where id = p_contract_id for update;
+  if not found then
+    raise exception 'ไม่พบสัญญา';
+  end if;
+  if c.status <> 'active' then
+    raise exception 'แก้ไขได้เฉพาะสัญญาที่ยังใช้งานอยู่';
+  end if;
+  if exists (
+    select 1 from public.payments p join public.invoices i on i.id = p.invoice_id
+    where i.contract_id = c.id and not p.is_void
+  ) then
+    raise exception 'สัญญานี้มีการรับชำระแล้ว แก้ผู้เช่า ห้อง ค่าเช่า หรือเงินประกันไม่ได้ ต้องยกเลิกใบเสร็จก่อน';
+  end if;
+
+  if p_end_date is null or p_start_date is null or p_end_date < p_start_date then
+    raise exception 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มสัญญา';
+  end if;
+  if p_billing_cycle not in ('monthly', 'semiannual', 'annual') then
+    raise exception 'รอบการชำระไม่ถูกต้อง';
+  end if;
+  if p_monthly_rent is null or p_monthly_rent <= 0 then
+    raise exception 'ค่าเช่าต่อเดือนต้องมากกว่า 0';
+  end if;
+  if p_deposit_amount is null or p_deposit_amount < 0 then
+    raise exception 'ยอดเงินประกันไม่ถูกต้อง';
+  end if;
+  if p_deposit_amount < public.deposit_balance(c.id) then
+    raise exception 'เงินประกันต้องไม่น้อยกว่ายอดที่รับไว้แล้ว (% บาท)', public.deposit_balance(c.id);
+  end if;
+  if not exists (select 1 from public.tenants where id = p_tenant_id) then
+    raise exception 'ไม่พบผู้เช่า';
+  end if;
+
+  if p_unit_id <> c.unit_id then
+    select * into u from public.units where id = p_unit_id for update;
+    if not found then
+      raise exception 'ไม่พบห้อง';
+    end if;
+    if not u.is_active then
+      raise exception 'ห้อง % ถูกปิดใช้งานแล้ว', u.code;
+    end if;
+    if u.is_maintenance then
+      raise exception 'ห้อง % อยู่ระหว่างปิดปรับปรุง', u.code;
+    end if;
+    if exists (select 1 from public.contracts where unit_id = p_unit_id and status = 'active' and id <> c.id) then
+      raise exception 'ห้อง % มีผู้เช่าอยู่แล้ว', u.code;
+    end if;
+  end if;
+
+  -- ใบวางบิลที่ออกตามข้อมูลเดิมยกเลิกทั้งหมด (ยังไม่มีการชำระ)
+  update public.invoices
+  set status = 'void', void_reason = 'แก้ไขข้อมูลสัญญา', voided_at = now()
+  where contract_id = c.id and status in ('unpaid', 'partial');
+  get diagnostics v_voids = row_count;
+
+  update public.contracts
+  set unit_id = p_unit_id,
+      tenant_id = p_tenant_id,
+      start_date = p_start_date,
+      end_date = p_end_date,
+      billing_cycle = p_billing_cycle,
+      monthly_rent = p_monthly_rent,
+      deposit_amount = p_deposit_amount
+  where id = c.id;
+
+  return v_voids;
+end;
+$$;
+
+revoke execute on function public.update_contract_core(uuid, uuid, uuid, date, date, text, numeric, numeric) from anon, public;
+grant execute on function public.update_contract_core(uuid, uuid, uuid, date, date, text, numeric, numeric) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0016_deposit_partial_audit.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — เงินประกันนับตามยอดที่ชำระจริง + บันทึกประวัติการแก้ไขเพิ่ม
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0015 แล้ว (รันซ้ำได้)
+--
+-- 1) บิลที่มีเงินประกัน: ยอดที่ชำระจะนับเป็นเงินประกันก่อน (ไม่ต้องรอชำระครบ)
+--    เช่น บิล ค่าเช่า 1,200 + เงินประกัน 2,400 จ่ายมา 1,000 → รับเงินประกันแล้ว 1,000
+--    ยกเลิกใบเสร็จ/ยกเลิกบิล → ยอดเงินประกันที่รับจากบิลนั้นปรับตามอัตโนมัติ
+-- 2) บันทึกประวัติการแก้ไขของ ผังสถานที่ ราคาห้องแต่ละสาขา และบัญชีผู้ใช้ ด้วย
+-- =====================================================================
+
+create or replace function public.sync_invoice_deposit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dep     numeric(12,2);
+  v_want    numeric(12,2);
+  v_have    numeric(12,2);
+  v_room    numeric(12,2);
+  v_deposit numeric(12,2);
+  v_pay     public.payments;
+begin
+  select coalesce(sum(amount), 0) into v_dep from invoice_items where invoice_id = new.id and item_type = 'deposit';
+  if v_dep <= 0 then
+    return new;
+  end if;
+
+  -- ยอดที่ชำระนับเป็นเงินประกันก่อน
+  v_want := case when new.status = 'void' then 0 else least(v_dep, new.paid_amount) end;
+  select coalesce(sum(amount), 0) into v_have
+  from deposit_transactions where invoice_id = new.id and txn_type = 'receive';
+  if v_want = v_have then
+    return new;
+  end if;
+
+  delete from deposit_transactions where invoice_id = new.id and txn_type = 'receive';
+  if v_want <= 0 then
+    return new;
+  end if;
+
+  select deposit_amount into v_deposit from contracts where id = new.contract_id;
+  v_room := v_deposit - public.deposit_balance(new.contract_id);
+  v_want := least(v_want, v_room);
+  if v_want <= 0 then
+    return new;
+  end if;
+
+  select * into v_pay from payments where invoice_id = new.id and not is_void order by paid_on desc, created_at desc limit 1;
+  insert into deposit_transactions (contract_id, txn_type, amount, txn_date, method, reference, note, invoice_id)
+  values (
+    new.contract_id, 'receive', v_want, coalesce(v_pay.paid_on, public.today_th()), coalesce(v_pay.method, 'transfer'),
+    v_pay.reference,
+    'รับพร้อมใบวางบิล ' || new.invoice_no || case when v_want < v_dep then ' (บางส่วน)' else '' end,
+    new.id
+  );
+  return new;
+end;
+$$;
+revoke execute on function public.sync_invoice_deposit() from anon, public;
+
+drop trigger if exists invoices_sync_deposit on public.invoices;
+create trigger invoices_sync_deposit after update of status, paid_amount on public.invoices
+  for each row execute function public.sync_invoice_deposit();
+
+-- ปรับบิลที่ชำระบางส่วนอยู่แล้วให้นับเงินประกันตามยอดที่จ่าย
+update public.invoices set paid_amount = paid_amount
+where status = 'partial'
+  and exists (select 1 from public.invoice_items x where x.invoice_id = invoices.id and x.item_type = 'deposit');
+
+-- ---------------------------------------------------------------------
+-- ประวัติการแก้ไข: รองรับตารางที่ไม่มีคอลัมน์ id
+-- ---------------------------------------------------------------------
+create or replace function public.audit_trigger()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  v_new jsonb := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
+  v_row jsonb;
+begin
+  if tg_op = 'UPDATE' and (v_old - 'updated_at') = (v_new - 'updated_at') then
+    return null;
+  end if;
+  v_row := coalesce(v_new, v_old);
+
+  insert into public.audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  values (
+    tg_table_name,
+    coalesce(
+      v_row ->> 'id',
+      v_row ->> 'user_id',
+      case when v_row ? 'branch_id' and v_row ? 'unit_type_code' then (v_row ->> 'branch_id') || ':' || (v_row ->> 'unit_type_code') end,
+      v_row ->> 'code'
+    ),
+    lower(tg_op),
+    v_old,
+    v_new,
+    auth.uid()
+  );
+  return null;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['floor_plans', 'branch_unit_types', 'app_users'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
+    execute format(
+      'create trigger %I after insert or update or delete on public.%I
+         for each row execute function public.audit_trigger()',
+      t || '_audit', t);
+  end loop;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------
+-- 0017_branch_and_bill_date.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — สาขาของผู้เช่า + วันวางบิลของสัญญา
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0016 แล้ว (รันครั้งเดียว)
+-- ยังไม่รันไฟล์นี้ หน้าเว็บยังใช้งานได้ตามเดิม (ช่องสาขา/วันวางบิลยังบันทึกไม่ได้)
+--
+-- 1) tenants.branch_id: ตอนเพิ่มผู้เช่าเลือกได้ว่าอยู่สาขาไหน
+-- 2) contracts.bill_date: วันวางบิลรอบแรก รอบต่อไปเลื่อนตามรอบบิลเท่ากันทุกรอบ
+--    ถึงวันวางบิลแล้ว v_billing_due.is_due = true → ห้องขึ้นป้าย ฿ จนกว่าบิลรอบนั้นจะชำระ
+--    ไม่ใส่ = ใช้แบบเดิม (เตือนก่อนวันเริ่มรอบตามค่า "แจ้งล่วงหน้า" ในตั้งค่า)
+-- =====================================================================
+
+alter table public.tenants
+  add column if not exists branch_id uuid references public.branches (id) on delete set null;
+create index if not exists tenants_branch_idx on public.tenants (branch_id);
+
+alter table public.contracts
+  add column if not exists bill_date date;
+
+-- เพิ่มคอลัมน์ next_bill_date ไว้ท้ายสุด (create or replace view เพิ่มคอลัมน์ได้เฉพาะท้าย)
+create or replace view public.v_billing_due
+with (security_invoker = true)
+as
+select
+  vc.id as contract_id,
+  vc.contract_no,
+  vc.unit_code,
+  vc.branch_id,
+  vc.branch_name,
+  vc.tenant_name,
+  vc.tenant_phone,
+  vc.billing_cycle,
+  vc.monthly_rent,
+  vc.end_date,
+  p.period_start,
+  p.period_end,
+  p.months,
+  p.is_partial,
+  case
+    -- วันวางบิลของรอบนี้ = วันเริ่มรอบ + (วันวางบิลที่ตั้ง − วันเริ่มสัญญา)
+    when c.bill_date is not null then p.period_start + (c.bill_date - c.start_date) <= public.today_th()
+    else p.period_start <= public.today_th() + (select due_soon_days from public.settings where id = 1)
+  end as is_due,
+  case when c.bill_date is not null then p.period_start + (c.bill_date - c.start_date) end as next_bill_date
+from public.v_contracts vc
+join public.contracts c on c.id = vc.id
+cross join lateral public.next_billing_period(vc.id) p
+where vc.status = 'active';
+
+
+-- ---------------------------------------------------------------------
+-- 0018_branch_photo.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — รูปสาขา (แสดงบนการ์ดรายได้รายสาขาในหน้าภาพรวม)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0017 แล้ว (รันครั้งเดียว)
+-- ยังไม่รันไฟล์นี้ หน้าเว็บยังใช้งานได้ตามเดิม (การ์ดสาขาแสดงกรอบสีแทนรูป)
+--
+-- เก็บรูปใน bucket แบบ private: ผู้ใช้ในระบบดูได้ (ผ่านลิงก์ชั่วคราว) เจ้าของเท่านั้นที่เพิ่ม/ลบรูป
+-- =====================================================================
+
+alter table public.branches
+  add column if not exists photo_path text;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('branch-photos', 'branch-photos', false, 3145728, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists branch_photos_select on storage.objects;
+drop policy if exists branch_photos_insert on storage.objects;
+drop policy if exists branch_photos_delete on storage.objects;
+
+create policy branch_photos_select on storage.objects for select to authenticated
+  using (bucket_id = 'branch-photos' and public.is_member());
+create policy branch_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'branch-photos' and public.is_owner());
+create policy branch_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'branch-photos' and public.is_owner());
+
