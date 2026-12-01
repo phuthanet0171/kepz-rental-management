@@ -92,8 +92,63 @@ export function BusinessTag({ draft }: { draft: Draft }) {
   );
 }
 
-function BillPreview({ draft }: { draft: Draft }) {
+/** ใบจองตัวอย่าง (กิจการที่มีแต่ของเช่ารายวัน/ชั่วโมง) */
+function BookingPreview({ draft }: { draft: Draft }) {
   const g = draft.groups[0];
+  const code = g ? unitCodes(g, 1)[0] : "A-01";
+  const unit = g?.period === "hour" ? "ชั่วโมง" : "วัน";
+  const n = g?.period === "hour" ? 3 : 2;
+  const rent = (g?.price || 0) * n;
+  const deposit = g?.deposit || 0;
+  return (
+    <div className="rotate-1 rounded-sm bg-white px-6 pt-6 pb-7 shadow-[0_24px_50px_-24px_rgb(0_0_0/0.45)] [mask:radial-gradient(circle_7px_at_50%_100%,transparent_96%,#000)_bottom/18px_100%_repeat-x]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-lg leading-tight font-bold">{draft.business.name || "ชื่อกิจการ"}</p>
+          <p className="text-xs text-muted">{draft.branch.name}</p>
+        </div>
+        <span className="rounded-md bg-brand px-2 py-1 text-xs font-bold">ใบจอง</span>
+      </div>
+      <div className="mt-5 flex justify-between text-sm">
+        <span className="text-muted">ลูกค้า</span>
+        <span>คุณสมชาย · {code}</span>
+      </div>
+      <div className="mt-1 flex justify-between text-sm">
+        <span className="text-muted">รับของ</span>
+        <span>{g?.period === "hour" ? "5 ม.ค. 10:00" : "5 ม.ค. 70"}</span>
+      </div>
+      <div className="mt-1 flex justify-between text-sm">
+        <span className="text-muted">คืนของ</span>
+        <span className="font-semibold">{g?.period === "hour" ? "5 ม.ค. 13:00" : "7 ม.ค. 70"}</span>
+      </div>
+      <div className="mt-4 border-t border-dashed border-line pt-3 text-sm">
+        <div className="flex justify-between">
+          <span>
+            ค่าเช่า {g?.name || ""} {n} {unit}
+          </span>
+          <span className="tabular">{money(rent)}</span>
+        </div>
+        <div className="mt-1 flex justify-between">
+          <span>มัดจำ (ได้คืนตอนคืนของ)</span>
+          <span className="tabular">{money(deposit)}</span>
+        </div>
+        <div className="mt-3 flex items-end justify-between">
+          <span className="font-semibold">รวม</span>
+          <span className="tabular text-2xl font-bold">฿{money(rent + deposit)}</span>
+        </div>
+      </div>
+      {(g?.lateFee ?? 0) > 0 && (
+        <p className="mt-3 text-xs text-muted">
+          คืนช้า ปรับ ฿{money(g!.lateFee!)} ต่อ{unit} หักจากมัดจำ
+        </p>
+      )}
+    </div>
+  );
+}
+
+function BillPreview({ draft }: { draft: Draft }) {
+  const g = draft.groups.find((x) => x.period === "month");
+  if (!g && draft.groups.length) return <BookingPreview draft={draft} />;
   const code = g ? unitCodes(g, 1)[0] : "A-01";
   const price = g?.price || 0;
   const b = draft.billing;

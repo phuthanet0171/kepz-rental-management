@@ -1,4 +1,4 @@
-import { FilePlus2, FileSignature, Phone, ReceiptText } from "lucide-react";
+import { CalendarPlus, FilePlus2, FileSignature, Phone, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from 
 import { isOwner } from "@/lib/auth";
 import { getUnitTypes } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, daysBetween, money, thDate, todayTH } from "@/lib/format";
+import { RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
 import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
@@ -42,6 +43,21 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
     lastPayment = data ? { paid_on: data.paid_on, amount: data.amount } : null;
   }
 
+  // ของเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
+  const ratePeriod = unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period ?? "month";
+  const shortTerm = ratePeriod !== "month";
+  const bookings: BookingView[] = shortTerm
+    ? (((
+        await supabase
+          .from("v_bookings")
+          .select("*")
+          .eq("unit_id", id)
+          .in("status", ["reserved", "out"])
+          .order("start_at")
+          .limit(20)
+      ).data ?? []) as BookingView[])
+    : [];
+
   const today = todayTH();
   const daysLeft = current ? daysBetween(today, current.end_date) : 0;
 
@@ -61,7 +77,40 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* มือถือ: ข้อมูลห้องขึ้นก่อน แล้วค่อยผู้เช่า/ทำสัญญา และประวัติ */}
         <div className="space-y-4 max-lg:contents lg:col-span-2">
-          {current ? (
+          {shortTerm && !current ? (
+            <Card className="max-lg:order-2">
+              <CardHeader
+                title="คิวจอง"
+                description={`${baht(unit.effective_price)} ${RATE_PERIOD_LABEL[ratePeriod]}`}
+                action={
+                  unit.status === "available" && (
+                    <Link href={`/bookings/new?unit=${unit.id}`} className="btn btn-primary btn-sm">
+                      <CalendarPlus className="size-3.5" /> จองชิ้นนี้
+                    </Link>
+                  )
+                }
+              />
+              {bookings.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-muted">ยังไม่มีคิวจอง ว่างทุกช่วงเวลา</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {bookings.map((k) => (
+                    <li key={k.id}>
+                      <Link href={`/bookings/${k.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{k.tenant_name}</span>
+                          <span className="block text-xs text-muted">{thRange(k.start_at, k.end_at)}</span>
+                        </span>
+                        <span className="text-xs whitespace-nowrap text-muted">
+                          {k.is_overdue ? "คืนช้า" : k.status === "out" ? "อยู่กับลูกค้า" : "จองไว้"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : current ? (
             <Card className="max-lg:order-2">
               <CardHeader
                 title="ผู้เช่าปัจจุบัน"

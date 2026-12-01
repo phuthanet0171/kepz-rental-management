@@ -4,6 +4,7 @@ import clsx from "clsx";
 import {
   BarChart3,
   Building2,
+  CalendarDays,
   FileSignature,
   FileText,
   IdCard,
@@ -28,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/units", label: "ห้องและที่จอด", icon: Warehouse, group: "daily" },
   { href: "/tenants", label: "ผู้เช่า", icon: Users, group: "daily" },
   { href: "/contracts", label: "สัญญาเช่า", icon: FileSignature, group: "daily" },
+  { href: "/bookings", label: "การจอง", icon: CalendarDays, group: "daily" },
   { href: "/invoices", label: "ใบวางบิล", icon: ReceiptText, group: "daily" },
   { href: "/quotations", label: "ใบเสนอราคา", icon: FileText, group: "daily" },
   { href: "/payments", label: "ใบเสร็จ", icon: Wallet, ownerOnly: true, group: "daily" },
@@ -48,7 +50,7 @@ const MOBILE_ITEMS: Omit<NavItem, "group">[] = [
   { href: "/menu", label: "เมนู", icon: Menu },
 ];
 
-const MENU_SECTIONS = ["/quotations", "/contracts", "/payments", "/reports", "/branches", "/staff", "/users", "/settings", "/account", "/menu"];
+const MENU_SECTIONS = ["/quotations", "/contracts", "/bookings", "/payments", "/reports", "/branches", "/staff", "/users", "/settings", "/account", "/menu"];
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";

@@ -1,4 +1,4 @@
-import { BarChart3, Building2, ChevronRight, CircleUser, FileSignature, FileText, IdCard, LogOut, Settings, UserCog, Wallet } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, ChevronRight, CircleUser, FileSignature, FileText, IdCard, LogOut, Settings, UserCog, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "เมนู" };
 
 const ITEMS = [
   { href: "/contracts", label: "สัญญาเช่า", desc: "สัญญาที่ใช้งาน ใกล้หมด และสิ้นสุด", icon: FileSignature },
+  { href: "/bookings", label: "การจอง", desc: "เช่ารายวัน/ชั่วโมง ส่งของ รับคืน คืนช้า ตารางว่าง", icon: CalendarDays },
   { href: "/quotations", label: "ใบเสนอราคา", desc: "เสนอราคาค่าเช่าให้ลูกค้าใหม่ บันทึกรูป PDF หรือพิมพ์", icon: FileText },
   { href: "/payments", label: "ใบเสร็จ", desc: "ใบเสร็จรับเงินทั้งหมด แยกตามเดือน", icon: Wallet, ownerOnly: true },
   { href: "/reports", label: "รายงาน", desc: "รายได้ ยอดค้าง อัตราการเช่า ส่งออก CSV", icon: BarChart3, ownerOnly: true },

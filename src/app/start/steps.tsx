@@ -431,15 +431,51 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
   const b = draft.billing;
   const set = (patch: Partial<Draft["billing"]>) => update((d) => ({ ...d, billing: { ...d.billing, ...patch } }));
   const fixed = b.billDay !== "start";
+  // รายเดือน = ทำสัญญาและออกบิลทุกเดือน · รายวัน/ชั่วโมง = จอง เก็บเงินตอนจองหรือตอนรับของ
+  const monthly = draft.groups.some((g) => g.period === "month");
+  const shortGroups = draft.groups.filter((g) => g.period !== "month");
+  const setGroup = (id: string, patch: Partial<RentalGroup>) =>
+    update((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
 
   return (
     <>
       <Head
         headRef={headRef}
-        title="เก็บค่าเช่าแบบไหน"
-        sub="ตั้งครั้งเดียว Kepz ใช้กับทุกสัญญาใหม่ให้อัตโนมัติ ถ้าผู้เช่าคนไหนต่างออกไป ปรับเป็นรายคนได้ตอนทำสัญญา"
+        title={monthly ? "เก็บค่าเช่าแบบไหน" : "มัดจำและค่าปรับ"}
+        sub={
+          monthly
+            ? "ตั้งครั้งเดียว Kepz ใช้กับทุกสัญญาใหม่ให้อัตโนมัติ ถ้าผู้เช่าคนไหนต่างออกไป ปรับเป็นรายคนได้ตอนทำสัญญา"
+            : "ของที่เช่าเป็นวันหรือชั่วโมง เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ ไม่ต้องออกบิลรายเดือน คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
+        }
       />
       <div className="space-y-9">
+        {shortGroups.length > 0 && (
+          <fieldset className="space-y-3">
+            <legend className="label text-[15px]">{monthly ? "ของที่เช่ารายวัน / รายชั่วโมง" : "ตั้งต่อชิ้น แก้ได้ทีหลัง"}</legend>
+            {shortGroups.map((g) => (
+              <div key={g.id} className="rounded-2xl border border-line bg-white p-4">
+                <p className="font-semibold">
+                  {g.name || "ของให้เช่า"}
+                  <span className="ml-1.5 font-normal text-muted">
+                    ฿{g.price.toLocaleString("th-TH")} {PERIOD_LABEL[g.period]}
+                  </span>
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <MoneyBox label="มัดจำต่อชิ้น" value={g.deposit ?? 0} onChange={(v) => setGroup(g.id, { deposit: v })} />
+                  <MoneyBox
+                    label={`คืนช้า ปรับต่อ${g.period === "hour" ? "ชั่วโมง" : "วัน"}`}
+                    value={g.lateFee ?? 0}
+                    onChange={(v) => setGroup(g.id, { lateFee: v })}
+                  />
+                </div>
+              </div>
+            ))}
+            <p className="text-sm text-muted">ใส่ 0 ถ้าไม่เก็บมัดจำหรือไม่ปรับ</p>
+          </fieldset>
+        )}
+
+        {monthly && (
+        <>
         <fieldset>
           <legend className="label text-[15px]">ออกบิลเมื่อไร</legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -478,6 +514,8 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
           zero="ไม่เก็บ"
           onChange={(v) => set({ depositMonths: v })}
         />
+        </>
+        )}
 
         <fieldset className="space-y-4">
           <legend className="label text-[15px]">
@@ -519,6 +557,24 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
         </details>
       </div>
     </>
+  );
+}
+
+function MoneyBox({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm text-muted">{label}</span>
+      <span className="relative block">
+        <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted">฿</span>
+        <input
+          value={value || ""}
+          onChange={(e) => onChange(Math.max(0, Number(e.target.value.replace(/[^\d.]/g, "")) || 0))}
+          inputMode="decimal"
+          placeholder="0"
+          className="input tabular h-12 pl-8 font-semibold"
+        />
+      </span>
+    </label>
   );
 }
 

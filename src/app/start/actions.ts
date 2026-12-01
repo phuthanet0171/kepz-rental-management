@@ -9,6 +9,11 @@ import type { ActionState } from "@/lib/types";
 
 const PERIOD_NOTE = { month: "", day: " (ราคาต่อวัน)", hour: " (ราคาต่อชั่วโมง)" } as const;
 
+/** ฐานข้อมูลยังไม่ได้รัน 0020 = ยังไม่มีคอลัมน์ rate_period */
+function missingRateColumns(error: { code?: string; message?: string } | null) {
+  return !!error && (error.code === "PGRST204" || error.code === "42703") && /rate_period|default_deposit|late_fee/.test(error.message ?? "");
+}
+
 /**
  * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภทของให้เช่า และสาขาแรกพร้อมช่องเช่า
  * ทำได้ครั้งเดียวต่อกิจการ (ถ้ามีสาขาแล้ว ให้ไปแก้ในหน้าสาขา/ตั้งค่าแทน)
@@ -60,18 +65,31 @@ export async function finishOnboarding(draft: Draft): Promise<ActionState> {
   const { error: delErr } = await supabase.from("unit_types").delete().eq("org_id", orgId);
   if (delErr) return { error: thaiError(delErr, "บันทึกของให้เช่าไม่สำเร็จ") };
   const parkingOnly = draft.business.types.length === 1 && draft.business.types[0] === "parking";
-  const { error: typeErr } = await supabase.from("unit_types").insert(
+  const baseRow = (g: Draft["groups"][number], i: number) => ({
+    org_id: orgId,
+    code: g.prefix,
+    kind: parkingOnly || /จอด/.test(g.name) ? "parking" : "storage",
+    size_label: g.size.trim() || null,
+    code_prefix: g.prefix,
+    // รายวัน/ชั่วโมง: คอลัมน์นี้เก็บราคาต่อวัน/ชั่วโมง (ชื่อคอลัมน์เดิมจากตอนรองรับแค่รายเดือน)
+    default_monthly_price: g.price,
+    sort_order: i + 1,
+  });
+  let { error: typeErr } = await supabase.from("unit_types").insert(
     draft.groups.map((g, i) => ({
-      org_id: orgId,
-      code: g.prefix,
-      name: `${g.name.trim()}${PERIOD_NOTE[g.period]}`,
-      kind: parkingOnly || /จอด/.test(g.name) ? "parking" : "storage",
-      size_label: g.size.trim() || null,
-      code_prefix: g.prefix,
-      default_monthly_price: g.price,
-      sort_order: i + 1,
+      ...baseRow(g, i),
+      name: g.name.trim(),
+      rate_period: g.period,
+      default_deposit: g.period === "month" ? 0 : Math.max(0, g.deposit ?? 0),
+      late_fee: g.period === "month" ? 0 : Math.max(0, g.lateFee ?? 0),
     })),
   );
+  // ยังไม่ได้รัน 0020: บันทึกแบบเดิม (ต่อท้ายชื่อด้วยวิธีคิดราคา) พอรัน 0020 ระบบแปลงให้เอง
+  if (missingRateColumns(typeErr)) {
+    ({ error: typeErr } = await supabase
+      .from("unit_types")
+      .insert(draft.groups.map((g, i) => ({ ...baseRow(g, i), name: `${g.name.trim()}${PERIOD_NOTE[g.period]}` }))));
+  }
   if (typeErr) return { error: thaiError(typeErr, "บันทึกของให้เช่าไม่สำเร็จ") };
 
   // สาขาแรก พร้อมช่องเช่าตามจำนวนที่กรอก

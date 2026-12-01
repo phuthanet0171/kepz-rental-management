@@ -88,7 +88,15 @@ function build(t: string): DemoDb {
     { code: "M", name: "ห้องเก็บของกลาง", kind: "storage", size_label: "2 × 2 ม.", code_prefix: "M", default_monthly_price: 2500, sort_order: 2 },
     { code: "L", name: "ห้องเก็บของใหญ่", kind: "storage", size_label: "3 × 3 ม.", code_prefix: "L", default_monthly_price: 3900, sort_order: 3 },
     { code: "PARKING", name: "ที่จอดรถ", kind: "parking", size_label: null, code_prefix: "P", default_monthly_price: 1500, sort_order: 4 },
+    // เช่าระยะสั้น (สาขาแรกเท่านั้น)
+    { code: "DRESS", name: "ชุดราตรี", kind: "storage", size_label: null, code_prefix: "D", default_monthly_price: 800, sort_order: 5, rate_period: "day", default_deposit: 1500, late_fee: 300 },
+    { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 150, sort_order: 6, rate_period: "hour", default_deposit: 3000, late_fee: 200 },
   ];
+  for (const ut of unit_types) {
+    ut.rate_period ??= "month";
+    ut.default_deposit ??= 0;
+    ut.late_fee ??= 0;
+  }
   const typeOf = (code: string) => unit_types.find((x) => x.code === code)!;
 
   const branchNames = ["สาขาพระราม 2", "สาขาบางนา", "สาขารังสิต"];
@@ -136,6 +144,24 @@ function build(t: string): DemoDb {
       }
     }
   });
+
+  // ของเช่ารายวัน/ชั่วโมงในสาขาแรก
+  for (const [code, n] of [["DRESS", 6], ["CAM", 3]] as [string, number][]) {
+    for (let k = 1; k <= n; k++) {
+      un++;
+      units.push({
+        id: uid("u0000001", un),
+        branch_id: branches[0].id,
+        unit_type_code: code,
+        code: `${typeOf(code).code_prefix}${String(k).padStart(2, "0")}`,
+        monthly_price: null,
+        is_maintenance: false,
+        is_active: true,
+        note: null,
+        created_at: ts(addMonths(t, -2)),
+      });
+    }
+  }
 
   const tenants: Row[] = [];
   const contracts: Row[] = [];
@@ -347,7 +373,10 @@ function build(t: string): DemoDb {
     { user_id: uid("a0000001", 2), email: "staff@demo.kepz", display_name: "พนักงาน (ทดลอง)", role: "staff", is_active: true, created_at: ts(addMonths(t, -6)) },
   ];
 
+  const bookings = demoBookings(units, tenants);
+
   const db: DemoDb = {
+    bookings,
     settings: [settings],
     doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50 }],
     unit_types,
@@ -457,6 +486,24 @@ function addViews(db: DemoDb, t: string, settings: Row) {
     };
   });
 
+  const now = Date.now();
+  db.v_bookings = db.bookings.map((k) => {
+    const u = units.get(k.unit_id as string)!;
+    const tn = tenants.get(k.tenant_id as string)!;
+    return {
+      ...k,
+      unit_code: u.code,
+      branch_id: u.branch_id,
+      branch_name: branches.get(u.branch_id as string)!.name,
+      unit_type_name: types.get(u.unit_type_code as string)!.name,
+      tenant_name: tn.full_name,
+      tenant_phone: tn.phone,
+      due_amount: Math.max(Number(k.rent_amount) + Number(k.deposit_amount) - Number(k.received_amount), 0),
+      is_overdue: k.status === "out" && Date.parse(k.end_at as string) < now,
+      is_late_pickup: k.status === "reserved" && Date.parse(k.start_at as string) < now,
+    };
+  });
+
   db.v_billing_due = db.v_contracts
     .filter((c) => c.status === "active")
     .flatMap((c) => {
@@ -496,4 +543,62 @@ export function nextBillingPeriod(db: DemoDb, contractId: string, t = today()) {
   const period_end = end > (c.end_date as string) ? (c.end_date as string) : end;
   void t;
   return { period_start: start, period_end, months: 1, is_partial: period_end !== end };
+}
+
+/* ===== การจองเช่าระยะสั้น: มีทุกสถานะ (คืนช้า ต้องส่งวันนี้ ต้องรับคืนวันนี้ จองล่วงหน้า คืนแล้ว ยกเลิก) ===== */
+function demoBookings(units: Row[], tenants: Row[]): Row[] {
+  const H = 3_600_000;
+  const hourNow = Math.floor(Date.now() / H) * H;
+  const at = (hours: number) => new Date(hourNow + hours * H).toISOString();
+  const pick = (code: string) => units.find((u) => u.code === code)!.id;
+  const base = {
+    out_condition: null,
+    out_photos: [],
+    in_condition: null,
+    in_photos: [],
+    late_fee: 0,
+    damage_fee: 0,
+    refund_amount: 0,
+    extra_received: 0,
+    cancelled_at: null,
+    cancel_reason: null,
+    note: null,
+    picked_up_at: null,
+    returned_at: null,
+  };
+  const rows: [string, number, number, number, string, number, number, Partial<Row>][] = [
+    // ชิ้น, เริ่ม(ชม.จากตอนนี้), จบ, ลูกค้า, สถานะ, ค่าเช่า, รับแล้ว, อื่นๆ
+    ["D01", -50, -2, 0, "out", 1600, 3100, { picked_up_at: at(-50), out_condition: "ครบชุด สภาพดี" }],
+    ["D02", 1, 49, 1, "reserved", 1600, 1500, {}],
+    ["D03", -46, 3, 2, "out", 1600, 3100, { picked_up_at: at(-46), out_condition: "ซิปด้านหลังฝืดเล็กน้อย" }],
+    ["D04", 72, 120, 3, "reserved", 1600, 0, { note: "ขอไซซ์ M ส่งที่โรงแรม" }],
+    ["C01", 2, 6, 4, "reserved", 600, 3600, {}],
+    ["D05", -170, -122, 5, "returned", 1600, 3100, {
+      picked_up_at: at(-170), returned_at: at(-110), out_condition: "ครบชุด", in_condition: "มีคราบไวน์ที่ชายกระโปรง",
+      late_fee: 300, damage_fee: 500, refund_amount: 700,
+    }],
+    ["C02", 30, 34, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ลูกค้าเลื่อนงาน", refund_amount: 600 }],
+  ];
+  return rows.map(([code, s, e, ti, status, rent, received, extra], i) => {
+    const isCam = code.startsWith("C");
+    return {
+      ...base,
+      id: uid("k0000001", i + 1),
+      booking_no: `BK2569-${String(i + 1).padStart(4, "0")}`,
+      unit_id: pick(code),
+      tenant_id: tenants[ti].id,
+      start_at: at(s),
+      end_at: at(e),
+      rate_period: isCam ? "hour" : "day",
+      rate: isCam ? 150 : 800,
+      rent_amount: rent,
+      deposit_amount: isCam ? 3000 : 1500,
+      late_fee_rate: isCam ? 200 : 300,
+      received_amount: received,
+      status,
+      created_at: at(Math.min(s, 0) - 24),
+      updated_at: at(-1),
+      ...extra,
+    };
+  });
 }

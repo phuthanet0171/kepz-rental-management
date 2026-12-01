@@ -16,6 +16,9 @@ export type RentalGroup = {
   price: number;
   period: Period;
   size: string;
+  /** เฉพาะของเช่ารายวัน/ชั่วโมง: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน/ชั่วโมง */
+  deposit?: number;
+  lateFee?: number;
 };
 
 export type Draft = {

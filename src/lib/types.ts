@@ -55,6 +55,10 @@ export interface UnitType {
   code_prefix: string;
   default_monthly_price: number;
   sort_order: number;
+  /** วิธีคิดราคา: รายเดือน = ทำสัญญา · รายวัน/ชั่วโมง = จอง (ไม่มีค่าถ้ายังไม่ได้รัน 0020) */
+  rate_period?: "month" | "day" | "hour";
+  default_deposit?: number;
+  late_fee?: number;
 }
 
 export interface Branch {

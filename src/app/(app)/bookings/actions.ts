@@ -1,0 +1,344 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ownerOnlyError } from "@/lib/auth";
+import {
+  isLocalDateTime,
+  isShortPeriod,
+  latePeriods,
+  localToIso,
+  round2,
+  settle,
+  thRange,
+  type BookingStatus,
+  type ShortPeriod,
+} from "@/lib/bookings";
+import { thaiError } from "@/lib/errors";
+import { isMoney, num, reqStr, str } from "@/lib/form";
+import { createClient } from "@/lib/supabase/server";
+import type { ActionState } from "@/lib/types";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+const MISSING_DB = "ฐานข้อมูลยังไม่รองรับการจอง กรุณารันไฟล์ 0020_short_rentals.sql ใน Supabase > SQL Editor ก่อน";
+
+function bookingError(err: { code?: string; message?: string } | null, fallback: string) {
+  if (!err) return fallback;
+  if (err.code === "23P01") return "ช่วงเวลานี้ของชิ้นนี้ถูกจองไปแล้ว เลือกเวลาอื่นหรือของชิ้นอื่น";
+  if (err.code === "42P01" || err.code === "PGRST205" || /bookings/.test(err.message ?? "") && /does not exist|schema cache/.test(err.message ?? "")) {
+    return MISSING_DB;
+  }
+  return thaiError(err, fallback);
+}
+
+/** การจองที่ชนกับช่วงเวลานี้ (ใช้บอกผู้ใช้ว่าชนกับใคร) */
+async function findClash(supabase: Supabase, unitId: string, startIso: string, endIso: string, exceptId?: string) {
+  let q = supabase
+    .from("v_bookings")
+    .select("booking_no, tenant_name, start_at, end_at")
+    .eq("unit_id", unitId)
+    .in("status", ["reserved", "out"])
+    .lt("start_at", endIso)
+    .gt("end_at", startIso)
+    .order("start_at")
+    .limit(1);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  const c = data?.[0] as { booking_no: string; tenant_name: string; start_at: string; end_at: string } | undefined;
+  return c ? `ชนกับการจอง ${c.booking_no} ของ ${c.tenant_name} (${thRange(c.start_at, c.end_at)})` : null;
+}
+
+/** รูปที่อัปโหลดจากเบราว์เซอร์แล้ว: รับเฉพาะไฟล์ในโฟลเดอร์ของการจองนี้ */
+function readPhotos(fd: FormData, bookingId: string) {
+  const raw = fd.getAll("photo").filter((v): v is string => typeof v === "string");
+  return raw.filter((p) => p.startsWith(`${bookingId}/`) && /^[\w-]+\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(p)).slice(0, 12);
+}
+
+/* ===== จองใหม่ ===== */
+export async function createBooking(_: ActionState, fd: FormData): Promise<ActionState> {
+  const unitId = reqStr(fd, "unit_id");
+  let tenantId = reqStr(fd, "tenant_id");
+  const start = str(fd, "start_local");
+  const end = str(fd, "end_local");
+  const rent = num(fd, "rent_amount");
+  const deposit = num(fd, "deposit_amount") ?? 0;
+  const received = num(fd, "received_amount") ?? 0;
+
+  if (!unitId) return { error: "กรุณาเลือกของที่จะให้เช่า" };
+  if (!isLocalDateTime(start) || !isLocalDateTime(end)) return { error: "กรุณาระบุวันเวลารับของและคืนของ" };
+  const startIso = localToIso(start);
+  const endIso = localToIso(end);
+  if (Date.parse(endIso) <= Date.parse(startIso)) return { error: "เวลาคืนของต้องหลังเวลารับของ" };
+  if (!isMoney(rent)) return { error: "ค่าเช่าไม่ถูกต้อง" };
+  if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
+  if (!isMoney(received)) return { error: "ยอดที่รับเงินแล้วไม่ถูกต้อง" };
+  if (received > rent + deposit) return { error: "รับเงินเกินค่าเช่ารวมมัดจำ" };
+
+  const supabase = await createClient();
+  const { data: unitRow } = await supabase
+    .from("v_units")
+    .select("id, unit_type_code, effective_price, status")
+    .eq("id", unitId)
+    .maybeSingle();
+  const unit = unitRow as { id: string; unit_type_code: string; effective_price: number; status: string } | null;
+  if (!unit) return { error: "ไม่พบของชิ้นนี้" };
+  if (unit.status === "inactive" || unit.status === "maintenance") return { error: "ของชิ้นนี้ปิดใช้งานหรือส่งซ่อมอยู่ จองไม่ได้" };
+  const { data: typeRow, error: typeErr } = await supabase
+    .from("unit_types")
+    .select("rate_period, late_fee")
+    .eq("code", unit.unit_type_code)
+    .maybeSingle();
+  if (typeErr) return { error: bookingError(typeErr, "โหลดข้อมูลของให้เช่าไม่สำเร็จ") };
+  const type = typeRow as { rate_period: string; late_fee: number } | null;
+  if (!type || !isShortPeriod(type.rate_period)) return { error: "ของชิ้นนี้ให้เช่ารายเดือน ใช้การทำสัญญาแทนการจอง" };
+
+  const clash = await findClash(supabase, unitId, startIso, endIso);
+  if (clash) return { error: clash };
+
+  // ลูกค้าใหม่ (กรอกชื่อและเบอร์ในหน้าจอง)
+  if (!tenantId) {
+    const name = str(fd, "new_name");
+    const phone = str(fd, "new_phone");
+    if (!name || !phone) return { error: "กรุณาเลือกลูกค้า หรือกรอกชื่อและเบอร์โทรลูกค้าใหม่" };
+    const { data: t, error: tErr } = await supabase
+      .from("tenants")
+      .insert({ full_name: name.slice(0, 120), phone: phone.slice(0, 30), id_number: str(fd, "new_id_number") })
+      .select("id")
+      .single();
+    if (tErr || !t) return { error: thaiError(tErr, "บันทึกลูกค้าใหม่ไม่สำเร็จ") };
+    tenantId = t.id as string;
+  }
+
+  const { data, error } = await supabase
+    .from("bookings")
+    .insert({
+      booking_no: "",
+      unit_id: unitId,
+      tenant_id: tenantId,
+      start_at: startIso,
+      end_at: endIso,
+      rate_period: type.rate_period,
+      rate: Number(unit.effective_price),
+      rent_amount: rent,
+      deposit_amount: deposit,
+      late_fee_rate: Number(type.late_fee) || 0,
+      received_amount: received,
+      note: str(fd, "note"),
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { error: bookingError(error, "บันทึกการจองไม่สำเร็จ") };
+
+  revalidatePath("/bookings");
+  redirect(`/bookings/${data.id}?created=1`);
+}
+
+async function loadBooking(supabase: Supabase, id: string) {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("id, unit_id, status, start_at, end_at, rate_period, rate, rent_amount, deposit_amount, late_fee_rate, received_amount")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { error: bookingError(error, "โหลดการจองไม่สำเร็จ") };
+  if (!data) return { error: "ไม่พบการจองนี้" };
+  return {
+    booking: data as {
+      id: string;
+      unit_id: string;
+      status: BookingStatus;
+      start_at: string;
+      end_at: string;
+      rate_period: ShortPeriod;
+      rate: number;
+      rent_amount: number;
+      deposit_amount: number;
+      late_fee_rate: number;
+      received_amount: number;
+    },
+  };
+}
+
+const RACE = "การจองนี้เพิ่งถูกแก้ไขจากอีกเครื่อง กรุณารีเฟรชหน้าแล้วลองใหม่";
+
+function done(id: string, message: string): ActionState {
+  revalidatePath("/bookings");
+  revalidatePath(`/bookings/${id}`);
+  return { ok: true, message };
+}
+
+/* ===== ส่งของให้ลูกค้า ===== */
+export async function handOver(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const more = num(fd, "receive_now") ?? 0;
+  if (!isMoney(more)) return { error: "ยอดรับเงินไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "reserved") return { error: "การจองนี้ส่งของไปแล้วหรือปิดไปแล้ว" };
+  const received = round2(Number(b.received_amount) + more);
+  if (received > Number(b.rent_amount) + Number(b.deposit_amount)) return { error: "รับเงินเกินค่าเช่ารวมมัดจำ" };
+
+  const { data: rows, error } = await supabase
+    .from("bookings")
+    .update({
+      status: "out",
+      picked_up_at: new Date().toISOString(),
+      out_condition: str(fd, "condition"),
+      out_photos: readPhotos(fd, id),
+      received_amount: received,
+    })
+    .eq("id", id)
+    .eq("status", "reserved")
+    .select("id");
+  if (error) return { error: bookingError(error, "บันทึกการส่งของไม่สำเร็จ") };
+  if (!rows?.length) return { error: RACE };
+  return done(id, "บันทึกการส่งของแล้ว");
+}
+
+/* ===== รับของคืน ตรวจสภาพ คิดค่าปรับ และคืนมัดจำ ===== */
+export async function returnItem(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const at = str(fd, "returned_local");
+  const damage = num(fd, "damage_fee") ?? 0;
+  const lateInput = num(fd, "late_fee");
+  if (!isLocalDateTime(at)) return { error: "กรุณาระบุเวลาที่รับคืน" };
+  const returnedIso = localToIso(at);
+  if (Date.parse(returnedIso) > Date.now() + 5 * 60_000) return { error: "เวลารับคืนต้องไม่เกินเวลาปัจจุบัน" };
+  if (!isMoney(damage)) return { error: "ค่าเสียหายไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "out") return { error: "การจองนี้ยังไม่ได้ส่งของ หรือรับคืนไปแล้ว" };
+
+  const suggested = round2(latePeriods(b.end_at, returnedIso, b.rate_period) * Number(b.late_fee_rate));
+  const late = lateInput ?? suggested;
+  if (!isMoney(late)) return { error: "ค่าปรับคืนช้าไม่ถูกต้อง" };
+  const s = settle({ received: Number(b.received_amount), rent: Number(b.rent_amount), lateFee: late, damageFee: damage });
+
+  const { data: rows, error } = await supabase
+    .from("bookings")
+    .update({
+      status: "returned",
+      returned_at: returnedIso,
+      in_condition: str(fd, "condition"),
+      in_photos: readPhotos(fd, id),
+      late_fee: late,
+      damage_fee: damage,
+      refund_amount: s.refund,
+      extra_received: s.collect,
+    })
+    .eq("id", id)
+    .eq("status", "out")
+    .select("id");
+  if (error) return { error: bookingError(error, "บันทึกการรับคืนไม่สำเร็จ") };
+  if (!rows?.length) return { error: RACE };
+  return done(id, "รับคืนเรียบร้อย ปิดการจองแล้ว");
+}
+
+/* ===== รับเงินเพิ่ม (ก่อนส่งของ หรือระหว่างเช่า) ===== */
+export async function receivePayment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const amount = num(fd, "amount");
+  if (!isMoney(amount, { allowZero: false })) return { error: "กรุณากรอกยอดเงินที่รับ" };
+
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "reserved" && b.status !== "out") return { error: "การจองนี้ปิดไปแล้ว" };
+  const received = round2(Number(b.received_amount) + amount);
+  if (received > Number(b.rent_amount) + Number(b.deposit_amount)) return { error: "รับเงินเกินค่าเช่ารวมมัดจำ" };
+
+  const { data: rows, error } = await supabase
+    .from("bookings")
+    .update({ received_amount: received })
+    .eq("id", id)
+    .eq("received_amount", b.received_amount)
+    .select("id");
+  if (error) return { error: bookingError(error, "บันทึกการรับเงินไม่สำเร็จ") };
+  if (!rows?.length) return { error: RACE };
+  return done(id, "บันทึกการรับเงินแล้ว");
+}
+
+/* ===== ขยายเวลาคืน (เช่าต่อ) ===== */
+export async function extendBooking(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const end = str(fd, "end_local");
+  const extra = num(fd, "extra_rent");
+  if (!isLocalDateTime(end)) return { error: "กรุณาระบุเวลาคืนใหม่" };
+  if (!isMoney(extra)) return { error: "ค่าเช่าเพิ่มไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "reserved" && b.status !== "out") return { error: "การจองนี้ปิดไปแล้ว" };
+  const endIso = localToIso(end);
+  if (Date.parse(endIso) <= Date.parse(b.start_at)) return { error: "เวลาคืนต้องหลังเวลารับของ" };
+  const clash = await findClash(supabase, b.unit_id, b.start_at, endIso, id);
+  if (clash) return { error: clash };
+
+  const { error } = await supabase
+    .from("bookings")
+    .update({ end_at: endIso, rent_amount: round2(Number(b.rent_amount) + extra) })
+    .eq("id", id);
+  if (error) return { error: bookingError(error, "เปลี่ยนเวลาคืนไม่สำเร็จ") };
+  return done(id, "เปลี่ยนเวลาคืนแล้ว");
+}
+
+/* ===== ยกเลิก (ก่อนส่งของเท่านั้น) ===== */
+export async function cancelBooking(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const refund = num(fd, "refund") ?? 0;
+  if (!isMoney(refund)) return { error: "ยอดคืนเงินไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "reserved") return { error: "ยกเลิกได้เฉพาะการจองที่ยังไม่ส่งของ" };
+  if (refund > Number(b.received_amount)) return { error: "คืนเงินเกินยอดที่รับไว้" };
+
+  const { data: rows, error } = await supabase
+    .from("bookings")
+    .update({
+      status: "cancelled",
+      cancelled_at: new Date().toISOString(),
+      cancel_reason: str(fd, "reason"),
+      refund_amount: refund,
+    })
+    .eq("id", id)
+    .eq("status", "reserved")
+    .select("id");
+  if (error) return { error: bookingError(error, "ยกเลิกการจองไม่สำเร็จ") };
+  if (!rows?.length) return { error: RACE };
+  return done(id, "ยกเลิกการจองแล้ว");
+}
+
+/* ===== ตั้งค่าของให้เช่า: วิธีคิดราคา มัดจำ ค่าปรับ (เฉพาะ Owner) ===== */
+export async function saveRentalType(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const code = reqStr(fd, "code");
+  const period = reqStr(fd, "rate_period");
+  const deposit = num(fd, "default_deposit") ?? 0;
+  const lateFee = num(fd, "late_fee") ?? 0;
+  if (!code) return { error: "ไม่พบประเภทของให้เช่า" };
+  if (period !== "month" && !isShortPeriod(period)) return { error: "กรุณาเลือกวิธีคิดราคา" };
+  if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
+  if (!isMoney(lateFee)) return { error: "ค่าปรับไม่ถูกต้อง" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("unit_types")
+    .update({ rate_period: period, default_deposit: deposit, late_fee: lateFee })
+    .eq("code", code);
+  if (error) return { error: bookingError(error, "บันทึกไม่สำเร็จ") };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "บันทึกแล้ว" };
+}

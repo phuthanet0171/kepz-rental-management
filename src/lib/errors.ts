@@ -14,6 +14,7 @@ export function thaiError(err: PgError, fallback = "เกิดข้อผิ�
     if (msg.includes("contracts_one_active_per_unit")) return "ห้องนี้มีสัญญาที่ใช้งานอยู่แล้ว";
     return "ข้อมูลนี้มีอยู่แล้วในระบบ";
   }
+  if (err.code === "23P01") return "ช่วงเวลานี้ถูกจองไปแล้ว เลือกเวลาอื่นหรือของชิ้นอื่น";
   if (err.code === "23503") {
     return "ลบไม่ได้ เพราะข้อมูลนี้ถูกใช้งานอยู่ (เช่น มีสัญญาหรือประวัติที่อ้างถึง)";
   }
