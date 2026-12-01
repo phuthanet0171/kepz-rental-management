@@ -15,6 +15,7 @@ export function SignupForm() {
   // คุมค่าเองเพื่อไม่ให้ช่องว่างลงเมื่อสมัครไม่สำเร็จ
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [tried, setTried] = useState(false);
 
   const longEnough = password.length >= 8;
@@ -22,7 +23,7 @@ export function SignupForm() {
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     setTried(true);
-    if (!name.trim() || !email.trim() || !longEnough || !hasNumber) {
+    if (!name.trim() || !email.trim() || !longEnough || !hasNumber || confirm !== password) {
       e.preventDefault();
       return;
     }
@@ -63,7 +64,6 @@ export function SignupForm() {
           className="input h-12"
           placeholder="you@example.com"
         />
-        <span className="mt-1.5 block text-sm text-muted">ใช้เข้าสู่ระบบ และรับใบเสร็จค่าบริการ</span>
       </label>
       <div>
         <label htmlFor="password" className="label">
@@ -100,6 +100,25 @@ export function SignupForm() {
           </Rule>
         </ul>
       </div>
+      <label className="block">
+        <span className="label">ยืนยันรหัสผ่าน</span>
+        <input
+          name="confirm_password"
+          type={show ? "text" : "password"}
+          required
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          aria-invalid={(tried || confirm.length >= password.length) && confirm.length > 0 && confirm !== password ? true : undefined}
+          className="input h-12"
+        />
+        {confirm.length > 0 && (
+          <span className={clsx("mt-1.5 flex items-center gap-1.5 text-sm", confirm === password ? "text-ok" : "text-bad")}>
+            {confirm === password ? "รหัสผ่านตรงกัน" : "รหัสผ่านยังไม่ตรงกัน"}
+          </span>
+        )}
+        {tried && confirm.length === 0 && <span className="mt-1.5 block text-sm text-bad">กรุณาพิมพ์รหัสผ่านอีกครั้ง</span>}
+      </label>
       <button type="submit" className="btn btn-primary h-13 w-full text-base" disabled={pending}>
         {pending ? (
           <>

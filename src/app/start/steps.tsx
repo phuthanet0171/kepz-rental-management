@@ -278,22 +278,25 @@ function GroupCard({
     <div className="rounded-3xl border border-line bg-white p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <input
-            value={g.name}
-            onChange={(ev) => onChange({ name: ev.target.value })}
-            aria-label="ชื่อของที่ให้เช่า"
-            aria-invalid={Boolean(e("name")) || undefined}
-            placeholder="ชื่อ เช่น ห้องแอร์"
-            maxLength={40}
-            className="w-full rounded-lg bg-transparent px-1 py-1 text-xl font-bold outline-none placeholder:font-normal placeholder:text-muted/70 focus:bg-canvas"
-          />
+          {/* ช่องกรอกต้องเห็นเป็นกล่องเสมอ (ห้ามทำเป็นข้อความที่ต้องเดาว่าแตะแก้ได้) */}
+          <label className="block">
+            <span className="mb-1.5 block text-sm text-muted">ชื่อของที่ให้เช่า</span>
+            <input
+              value={g.name}
+              onChange={(ev) => onChange({ name: ev.target.value })}
+              aria-invalid={Boolean(e("name")) || undefined}
+              placeholder="เช่น ชุดราตรี, ห้องแอร์, ที่จอดรถ"
+              maxLength={40}
+              className="input h-12 text-lg font-semibold"
+            />
+          </label>
           <Err msg={e("name")} />
         </div>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="grid size-10 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-bad-soft hover:text-bad"
+            className="mt-6 grid size-12 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-bad-soft hover:text-bad"
             aria-label={`ลบ ${g.name || "แบบนี้"}`}
           >
             <Trash2 className="size-5" />

@@ -12,10 +12,12 @@ export async function signUp(_: ActionState, fd: FormData): Promise<ActionState>
   const name = String(fd.get("name") ?? "").trim();
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
+  const confirm = String(fd.get("confirm_password") ?? "");
 
   if (!name) return { error: "กรุณาใส่ชื่อของคุณ" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "รูปแบบอีเมลไม่ถูกต้อง" };
   if (password.length < 8 || !/\d/.test(password)) return { error: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัว และมีตัวเลขอย่างน้อย 1 ตัว" };
+  if (confirm !== password) return { error: "รหัสผ่านทั้งสองช่องไม่ตรงกัน" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

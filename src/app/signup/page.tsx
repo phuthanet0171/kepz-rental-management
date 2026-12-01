@@ -33,9 +33,7 @@ export default function SignupPage() {
       }
     >
       <h1 className="text-3xl font-bold tracking-tight">สมัครใช้งาน Kepz</h1>
-      <p className="mt-2 mb-7 text-[17px] leading-relaxed text-muted">
-        สร้างบัญชีเจ้าของกิจการ แล้วเราจะพาตั้งค่าทีละขั้น
-      </p>
+      <div className="mb-6" />
       <SignupForm />
       <p className="mt-8 text-center text-[15px] text-muted">
         มีบัญชีอยู่แล้ว?{" "}
