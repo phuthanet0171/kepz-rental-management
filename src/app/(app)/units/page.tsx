@@ -9,13 +9,15 @@ import { FloorPlanViewer } from "@/components/floor-plan/viewer";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/unit-grid";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll, getBranches } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { UnitView } from "@/lib/types";
 
-export const metadata: Metadata = { title: "ห้องและที่จอด" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: words((await getNavContext()).mode).units };
+}
 
 const STATUS_FILTERS = [
   { key: "all", label: "ทั้งหมด" },
@@ -23,11 +25,21 @@ const STATUS_FILTERS = [
   { key: "occupied", label: "มีผู้เช่า" },
   { key: "expiring", label: "ใกล้หมดสัญญา" },
   { key: "maintenance", label: "ปิดปรับปรุง" },
-] as const;
+];
+/** ร้านเช่าของรายวัน/ชั่วโมง: ไม่มีสัญญา จึงไม่มี "ใกล้หมดสัญญา" */
+const ITEM_FILTERS = [
+  { key: "all", label: "ทั้งหมด" },
+  { key: "available", label: "ว่าง" },
+  { key: "occupied", label: "อยู่กับลูกค้า" },
+  { key: "maintenance", label: "ปิดปรับปรุง" },
+];
 
 export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const sp = await searchParams;
-  const w = words((await getNavContext()).mode);
+  const { mode } = await getNavContext();
+  const w = words(mode);
+  // ร้านที่ให้เช่าสิ่งของ: เรียก "ชิ้น/ลูกค้า" แทน "ห้อง/ผู้เช่า"
+  const item = mode !== "month";
   const branches = await getBranches();
   if (branches.length === 0) {
     return (
@@ -55,7 +67,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const status = typeof sp.status === "string" ? sp.status : "all";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const supabase = await createClient();
-  const [all, overdueRows, { count: planCount }, owner] = await Promise.all([
+  const [rawUnits, overdueRows, { count: planCount }, owner, monthly, outRows] = await Promise.all([
     fetchAll<UnitView>((from, to) =>
       supabase.from("v_units").select("*").eq("branch_id", branchId).neq("status", "inactive").order("id").range(from, to),
     ),
@@ -70,10 +82,40 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     ),
     supabase.from("floor_plans").select("id", { count: "exact", head: true }).eq("branch_id", branchId),
     isOwner(),
+    mode === "month" ? Promise.resolve(null) : getMonthlyTypeCodes(),
+    mode === "month"
+      ? Promise.resolve([])
+      : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean }>((from, to) =>
+          supabase
+            .from("v_bookings")
+            .select("unit_id, tenant_name, is_overdue")
+            .eq("branch_id", branchId)
+            .eq("status", "out")
+            .order("id")
+            .range(from, to),
+        ).catch(() => []),
   ]);
+  // ของเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับลูกค้าไหม) ไม่ใช่สัญญารายเดือน
+  const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
+  const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
+  const all =
+    mode === "month"
+      ? rawUnits
+      : rawUnits.map((u): UnitView => {
+          if (monthly?.has(u.unit_type_code)) return u;
+          const out = outByUnit.get(u.id);
+          return {
+            ...u,
+            status: u.status === "maintenance" ? "maintenance" : out ? "occupied" : "available",
+            tenant_name: out?.tenant_name ?? null,
+            is_expiring: false,
+          };
+        });
   // เปิดมาเห็นผังก่อน (ถ้าสาขานี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
-  const view = sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !planCount ? "list" : "plan";
-  const overdue = new Set(overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id));
+  // ของเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
+  const view =
+    sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !planCount || item ? "list" : "plan";
+  const overdue = new Set([...overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id), ...lateItems]);
   // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
   const pending = new Set([...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))]);
 
@@ -109,7 +151,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         actions={
           owner && (
             <Link href={`/branches/${branchId}/floor-plan`} className="btn btn-brand max-lg:hidden">
-              <Pencil className="size-4" /> จัดผัง / เพิ่มห้อง
+              <Pencil className="size-4" /> {item ? "เพิ่ม / จัดผัง" : "จัดผัง / เพิ่มห้อง"}
             </Link>
           )
         }
@@ -162,8 +204,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           <Link
             href={`/branches/${branchId}/floor-plan`}
             className="btn btn-brand size-10 min-h-0 shrink-0 p-0 lg:hidden"
-            aria-label="จัดผัง / เพิ่มห้อง"
-            title="จัดผัง / เพิ่มห้อง"
+            aria-label={item ? "เพิ่ม / จัดผัง" : "จัดผัง / เพิ่มห้อง"}
+            title={item ? "เพิ่ม / จัดผัง" : "จัดผัง / เพิ่มห้อง"}
           >
             <Pencil className="size-4" />
           </Link>
@@ -182,7 +224,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             <input
               name="q"
               defaultValue={q}
-              placeholder="ค้นหารหัสห้อง หรือชื่อผู้เช่า"
+              placeholder={item ? "ค้นหารหัส หรือชื่อลูกค้า" : "ค้นหารหัสห้อง หรือชื่อผู้เช่า"}
               className="input pl-10"
               type="search"
               enterKeyHint="search"
@@ -191,7 +233,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
 
           <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <div className="flex gap-1.5">
-              {STATUS_FILTERS.map((f) => (
+              {(mode === "short" ? ITEM_FILTERS : STATUS_FILTERS).map((f) => (
                 <Link
                   key={f.key}
                   href={link({ status: f.key })}
@@ -208,18 +250,18 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           </div>
 
           <div className="mb-3">
-            <UnitLegend withOverdue />
+            {mode === "short" ? <UnitLegend items /> : <UnitLegend withOverdue />}
           </div>
 
           {units.length === 0 ? (
             <Card>
-              <EmptyState title="ไม่พบห้องตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
+              <EmptyState title="ไม่พบตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
             </Card>
           ) : (
             <div className="space-y-4">
               {groupByType(units).map((g) => (
                 <Card key={g.code}>
-                  <CardHeader title={g.name} description={`${g.units.length} ห้อง`} />
+                  <CardHeader title={g.name} description={`${g.units.length} ${item ? "ชิ้น" : "ห้อง"}`} />
                   <div className="p-3 sm:p-4">
                     <UnitGrid units={g.units} overdue={overdue} pending={pending} />
                   </div>

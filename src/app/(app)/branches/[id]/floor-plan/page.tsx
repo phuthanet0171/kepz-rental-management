@@ -1,4 +1,6 @@
 import { requireOwner } from "@/lib/auth";
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
 import { ChevronLeft, Map as MapIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -23,10 +25,11 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
 
   const [{ plans, placements, objects, units }, unitTypes] = await Promise.all([getBranchPlanData(id), getUnitTypes(id)]);
   const plan = plans.find((p) => p.id === sp.plan) ?? plans[0];
+  const w = words((await getNavContext()).mode);
 
   const header = (
     <PageHeader
-      back={{ href: `/units?branch=${id}`, label: `ห้องและที่จอด · ${branch.name}` }}
+      back={{ href: `/units?branch=${id}`, label: `${w.units} · ${branch.name}` }}
       title="จัดผังสถานที่"
       subtitle="วาดห้อง ที่จอด และสัญลักษณ์ให้เหมือนสถานที่จริง ห้องที่วาดใหม่พร้อมทำสัญญาทันทีหลังบันทึก"
     />
@@ -60,7 +63,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
       <div className="-mt-2 mb-2 flex items-center gap-2 lg:hidden">
         <Link
           href={`/units?branch=${id}`}
-          aria-label={`กลับไปห้องและที่จอด · ${branch.name}`}
+          aria-label={`กลับไป${w.units} · ${branch.name}`}
           className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-canvas"
         >
           <ChevronLeft className="size-5" />

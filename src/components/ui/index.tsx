@@ -19,7 +19,8 @@ export function PageHeader({
       {back && (
         <Link
           href={back.href}
-          className="-ml-1 mb-2 inline-flex items-center gap-0.5 rounded-lg px-1 py-0.5 text-sm text-muted hover:text-ink"
+          // พื้นที่กดสูง 44px ตามขนาดนิ้ว (ตัวอักษรเท่าเดิม)
+          className="-mt-2.5 -ml-2 mb-0 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-muted hover:text-ink active:bg-line/50"
         >
           <ChevronLeft className="size-4" />
           {back.label}

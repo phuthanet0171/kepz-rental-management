@@ -163,7 +163,7 @@ export function ContractForm({
         <CardHeader title="3. ระยะสัญญาและรอบชำระ" />
         <div className="space-y-4 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="วันเริ่มสัญญา" required>
+            <Field label="วันเริ่มสัญญา" required hint={start ? thDate(start) : undefined}>
               <input
                 name="start_date"
                 type="date"

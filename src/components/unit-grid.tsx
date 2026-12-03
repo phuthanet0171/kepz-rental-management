@@ -60,7 +60,28 @@ export function UnitGrid({ units, overdue, pending }: { units: UnitView[]; overd
   );
 }
 
-export function UnitLegend({ withOverdue = false }: { withOverdue?: boolean }) {
+/** items = ร้านเช่าของรายวัน/ชั่วโมง: สถานะมาจากการจอง (อยู่กับลูกค้า / คืนช้า) ไม่มีสัญญาและบิล */
+export function UnitLegend({ withOverdue = false, items: itemMode = false }: { withOverdue?: boolean; items?: boolean }) {
+  if (itemMode) {
+    return (
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+        {[
+          { cls: "border-ok bg-ok-soft", label: "ว่าง" },
+          { cls: "tile-taken border-ok bg-ok-soft", label: "อยู่กับลูกค้า" },
+          { cls: "border-muted/40 bg-line", label: "ปิดปรับปรุง" },
+        ].map((i) => (
+          <span key={i.label} className="inline-flex items-center gap-1.5">
+            <span className={clsx("size-3 rounded border-2", i.cls)} />
+            {i.label}
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="flex size-3.5 items-center justify-center rounded bg-bad text-[10px] leading-none font-black text-white">!</span>
+          คืนช้า
+        </span>
+      </div>
+    );
+  }
   const items = [
     { cls: "border-ok bg-ok-soft", label: "ว่าง" },
     { cls: "tile-taken border-ok bg-ok-soft", label: "มีผู้เช่า" },

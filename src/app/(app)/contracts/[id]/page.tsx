@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { BILLING_CYCLE_LABEL, daysBetween, money, thDate, thDateTime, todayTH } from "@/lib/format";
-import { fetchAll } from "@/lib/data";
+import { fetchAll, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractRenewal, ContractView, InvoiceView } from "@/lib/types";
 import {
@@ -50,18 +50,19 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const purpose = (extra?.purpose as string | null) ?? null;
   const unitRel = extra?.unit as unknown as { unit_type: { kind: string } | null } | null;
   const isParking = unitRel?.unit_type?.kind === "parking";
-  // "ออกบิลสัญญานี้" → หน้าใบวางบิลที่พิมพ์ใบวางบิล/รับชำระ/พิมพ์ใบเสร็จได้: บิลค้างที่เก่าที่สุด ถ้าไม่มีค้างใช้บิลล่าสุด
+  // ปุ่มบิลที่ออกแล้ว → หน้าใบวางบิล (พิมพ์/รับชำระ/พิมพ์ใบเสร็จ): บิลค้างที่เก่าที่สุด ถ้าไม่มีค้างใช้บิลล่าสุด
   const openBills = invoices.filter((i) => i.status === "unpaid" || i.status === "partial");
   const billTarget = openBills[openBills.length - 1] ?? invoices.find((i) => i.status !== "void") ?? null;
   const depositReceived = Number(c.deposit_balance);
   // ยังไม่มีการรับชำระ = แก้ผู้เช่า ห้อง ยอดเงิน วันที่ ได้
   const canEditCore = active && !invoices.some((i) => i.status !== "void" && Number(i.paid_amount) > 0);
-  const [editUnits, editTenants] = canEditCore
+  const monthlyTypes = canEditCore ? await getMonthlyTypeCodes() : null;
+  const [allEditUnits, editTenants] = canEditCore
     ? await Promise.all([
-        fetchAll<EditUnitOption & { status: string; type_sort: number }>((from, to) =>
+        fetchAll<EditUnitOption & { status: string; type_sort: number; unit_type_code: string }>((from, to) =>
           supabase
             .from("v_units")
-            .select("id, code, branch_name, unit_type_name, effective_price, status, type_sort")
+            .select("id, code, branch_name, unit_type_code, unit_type_name, effective_price, status, type_sort")
             .or(`status.eq.available,id.eq.${c.unit_id}`)
             .order("branch_name")
             .order("type_sort")
@@ -73,6 +74,8 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         ),
       ])
     : [[], []];
+  // ย้ายไปได้เฉพาะของที่คิดรายเดือน (ของรายวัน/ชั่วโมงใช้การจอง)
+  const editUnits = allEditUnits.filter((u) => u.id === c.unit_id || !monthlyTypes || monthlyTypes.has(u.unit_type_code));
   const depositAmount = Number(c.deposit_amount);
 
   return (
@@ -90,13 +93,14 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
             <Link href={`/print/contract/${c.id}`} target="_blank" className="btn btn-outline">
               <Printer className="size-4" /> พิมพ์สัญญา
             </Link>
+            {/* บิลที่ออกแล้ว: ค้างจ่าย = รับชำระ/พิมพ์ · ไม่มีค้าง = ดูบิลล่าสุด (คนละปุ่มกับออกบิลใหม่) */}
             {billTarget && (
-              <Link href={`/invoices/${billTarget.id}`} className="btn btn-primary">
-                <ReceiptText className="size-4" /> ออกบิลสัญญานี้
+              <Link href={`/invoices/${billTarget.id}`} className={openBills.length ? "btn btn-primary" : "btn btn-outline"}>
+                <ReceiptText className="size-4" /> {openBills.length ? "รับชำระบิลค้าง" : "ดูบิลล่าสุด"}
               </Link>
             )}
             {active && nextBill && (
-              <Link href={`/invoices/new?contract=${c.id}`} className={billTarget ? "btn btn-outline" : "btn btn-primary"}>
+              <Link href={`/invoices/new?contract=${c.id}`} className={openBills.length ? "btn btn-outline" : "btn btn-primary"}>
                 <FilePlus2 className="size-4" /> ออกบิลรอบถัดไป
               </Link>
             )}

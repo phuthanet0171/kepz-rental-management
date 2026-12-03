@@ -15,14 +15,16 @@ function actionsFor(mode: RentalMode) {
   return mode === "short" ? [book, person] : mode === "month" ? [contract, bill, person] : [book, contract, bill, person];
 }
 
-/** หน้าที่ไม่ต้องแสดงปุ่ม + (กำลังกรอกฟอร์มหรือจัดผังอยู่) */
-// /units = ผังห้อง ปุ่มลอยจะบังห้อง (ทำสัญญาได้จากแผงข้อมูลห้องอยู่แล้ว)
-const HIDDEN = [/^\/contracts\/new/, /^\/tenants\/new/, /^\/invoices\/new/, /^\/bookings\/new/, /\/floor-plan/, /^\/menu/, /^\/units$/];
+/**
+ * แสดงปุ่ม + เฉพาะหน้ารายการหลัก (ภาพรวม การจอง ลูกค้า เงิน สัญญา)
+ * หน้ารายละเอียด/ฟอร์ม/ตั้งค่ามีปุ่มของตัวเองแล้ว ปุ่มลอยจะบังยอดเงินหรือปุ่มอื่นเปล่าๆ
+ */
+const SHOW = [/^\/$/, /^\/bookings$/, /^\/tenants$/, /^\/invoices$/, /^\/contracts$/];
 
 /** ปุ่ม + ลอยมุมขวาล่างบนมือถือ/แท็บเล็ต สำหรับงานที่ทำบ่อย */
 export function QuickActions({ mode }: { mode: RentalMode }) {
   const pathname = usePathname();
-  if (HIDDEN.some((r) => r.test(pathname))) return null;
+  if (!SHOW.some((r) => r.test(pathname))) return null;
   return (
     <div className="no-print fixed right-4 z-40 lg:hidden" style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}>
       <Sheet

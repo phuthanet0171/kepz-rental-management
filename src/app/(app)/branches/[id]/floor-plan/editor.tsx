@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { periodSuffix } from "@/lib/bookings";
 import { safeAction } from "@/lib/client-errors";
 import {
   Ban,
@@ -830,7 +831,7 @@ export function FloorPlanEditor({
                   {selLocked
                     ? "ห้องนี้มีผู้เช่าอยู่ เปลี่ยนประเภทไม่ได้"
                     : selItem.use
-                      ? `ราคาของสาขานี้ ${typeByCode.get(selItem.use)?.default_monthly_price.toLocaleString() ?? "-"} บาท/เดือน`
+                      ? `ราคาของสาขานี้ ${typeByCode.get(selItem.use)?.default_monthly_price.toLocaleString() ?? "-"} บาท${periodSuffix(typeByCode.get(selItem.use)?.rate_period)}`
                       : "ใช้วาดทางเดิน ทางเข้า ลิฟต์ เสา หรือป้ายโซน วางทับห้องได้"}
                 </p>
                 {selUnit && (

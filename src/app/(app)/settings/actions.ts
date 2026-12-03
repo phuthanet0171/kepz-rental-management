@@ -65,6 +65,14 @@ export async function saveContractSettings(_: ActionState, fd: FormData): Promis
   return saveSettings(r.patch);
 }
 
+/** บัญชีรับเงิน (ร้านเช่ารายวัน/ชั่วโมงที่ไม่มีสัญญารายเดือน) */
+export async function savePaymentAccount(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const bank = String(fd.get("bank_account") ?? "").trim().slice(0, 300);
+  return saveSettings({ bank_account: bank || null });
+}
+
 const TEMPLATE_MAX = 30_000;
 
 export async function saveContractTemplate(_: ActionState, fd: FormData): Promise<ActionState> {

@@ -13,7 +13,9 @@ import {
   PERIOD_UNIT,
   RATE_PERIOD_LABEL,
   round2,
+  thDay,
   thRange,
+  thTime,
   type ShortPeriod,
 } from "@/lib/bookings";
 import { baht } from "@/lib/format";
@@ -160,7 +162,7 @@ export function BookingForm({
       <Card>
         <CardHeader title="2. รับของและคืนของเมื่อไร" />
         <div className="space-y-4 p-4 sm:p-5">
-          <Field label="รับของ" required>
+          <Field label="รับของ" required hint={isLocalDateTime(start) ? `${thDay(localToIso(start))} ${thTime(localToIso(start))}` : undefined}>
             <input
               type="datetime-local"
               name="start_local"

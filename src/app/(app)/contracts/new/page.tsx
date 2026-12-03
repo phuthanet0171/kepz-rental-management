@@ -2,7 +2,7 @@ import { Building2, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll, getBranches } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ContractForm, type TenantOption, type UnitOption } from "./contract-form";
@@ -13,12 +13,12 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const sp = await searchParams;
   const supabase = await createClient();
 
-  const [branches, units, tenants] = await Promise.all([
+  const [branches, units, tenants, monthly] = await Promise.all([
     getBranches({ activeOnly: true }),
-    fetchAll<UnitOption & { type_sort: number }>((from, to) =>
+    fetchAll<UnitOption & { type_sort: number; unit_type_code: string }>((from, to) =>
       supabase
         .from("v_units")
-        .select("id, code, branch_id, branch_name, unit_type_name, kind, effective_price, type_sort")
+        .select("id, code, branch_id, branch_name, unit_type_code, unit_type_name, kind, effective_price, type_sort")
         .eq("status", "available")
         .order("type_sort")
         .order("code")
@@ -27,12 +27,14 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
     fetchAll<TenantOption>((from, to) =>
       supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
     ),
+    getMonthlyTypeCodes(),
   ]);
 
   const activeBranchIds = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const availableUnits = units
-    .filter((u) => activeBranchIds.has(u.branch_id))
+    // สัญญารายเดือนเท่านั้น: ของรายวัน/ชั่วโมงใช้การจอง
+    .filter((u) => activeBranchIds.has(u.branch_id) && (!monthly || monthly.has(u.unit_type_code)))
     .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code));
 
   const back = typeof sp.unit === "string" ? { href: `/units/${sp.unit}`, label: "ห้อง" } : { href: "/contracts", label: "สัญญาเช่า" };

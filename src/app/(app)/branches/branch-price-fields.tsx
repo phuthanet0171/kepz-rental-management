@@ -1,6 +1,7 @@
 "use client";
 
 import { Car, Package } from "lucide-react";
+import { periodSuffix } from "@/lib/bookings";
 import type { UnitType } from "@/lib/types";
 
 /**
@@ -35,7 +36,7 @@ export function BranchPriceFields({
             </div>
             <div className={onCount ? "grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1.4fr_6rem]" : "grid grid-cols-2 gap-2"}>
               <label className="block">
-                <span className="mb-1 block text-xs text-muted">ราคา (บาท/เดือน)</span>
+                <span className="mb-1 block text-xs text-muted">ราคา (บาท{periodSuffix(t.rate_period)})</span>
                 <input
                   name={`price_${t.code}`}
                   type="number"

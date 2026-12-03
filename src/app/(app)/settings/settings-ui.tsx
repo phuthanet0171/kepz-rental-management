@@ -26,7 +26,7 @@ export function SettingsHero({
         {back && (
           <Link
             href={back.href}
-            className="mb-3 inline-flex items-center gap-0.5 text-sm text-white/60 transition hover:text-brand"
+            className="-mt-2.5 -ml-2 mb-1 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-white/60 transition hover:text-brand"
           >
             <ChevronLeft className="size-4" /> {back.label}
           </Link>

@@ -1,11 +1,15 @@
 import clsx from "clsx";
-import { ArrowRight, Bell, Building2, FileText, History, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Building2, FileText, History, Settings as SettingsIcon, Tag, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { getSettings, getWatermark } from "@/lib/data";
 import type { DocWatermark, Settings } from "@/lib/types";
-import { AlertsForm, BusinessForm, ContractSettingsForm, DocumentsForm } from "./settings-forms";
+import { AlertsForm, BusinessForm, ContractSettingsForm, DocumentsForm, PaymentAccountForm } from "./settings-forms";
+import { RentalTypesButton, type RentalTypeRow } from "../bookings/rental-types";
+import type { RentalMode } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
+import { createClient } from "@/lib/supabase/server";
 import { SettingsHero } from "./settings-ui";
 import { WatermarkForm } from "./watermark-form";
 
@@ -52,10 +56,30 @@ const SECTIONS: {
   },
 ];
 
+/** หัวข้อตามประเภทกิจการ: ร้านเช่ารายวัน/ชั่วโมงไม่มีสัญญารายเดือนและการแจ้งเตือนบิล */
+function sectionsFor(mode: RentalMode) {
+  if (mode !== "short") return SECTIONS;
+  return SECTIONS.filter((x) => x.key !== "alerts").map((x) =>
+    x.key === "business"
+      ? { ...x, desc: "ชื่อ ที่อยู่ เลขผู้เสียภาษี แสดงบนหัวใบจองและใบเสร็จ" }
+      : x.key === "documents"
+      ? {
+          ...x,
+          label: "เอกสารและบัญชีรับเงิน",
+          desc: "บัญชีรับเงิน เลขเอกสาร และลายน้ำบนเอกสาร",
+          status: (st: Settings, wm: DocWatermark | null) =>
+            x.status(st, wm).filter((i) => !i.text.startsWith("ผู้ให้เช่า") && !i.text.includes("ชื่อผู้ให้เช่า")),
+        }
+      : x,
+  );
+}
+
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   await requireOwner();
   const sp = await searchParams;
-  const section = SECTIONS.find((x) => x.key === sp.section);
+  const { mode } = await getNavContext();
+  const sections = sectionsFor(mode);
+  const section = sections.find((x) => x.key === sp.section);
   const needWm = !section || section.key === "documents";
   const [s, wm] = await Promise.all([getSettings(), needWm ? getWatermark() : Promise.resolve(null)]);
 
@@ -65,7 +89,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <div className="mx-auto max-w-5xl">
         <SettingsHero icon={SettingsIcon} title="ตั้งค่า" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {SECTIONS.map(({ key, label, desc, icon: Icon, status }) => {
+          {sections.map(({ key, label, desc, icon: Icon, status }) => {
             const items = status(s, wm);
             const missing = items.filter((i) => i.missing).length;
             return (
@@ -106,6 +130,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             );
           })}
         </div>
+        {mode !== "month" && <RentalPricesCard />}
         <Link
           href="/branches"
           className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
@@ -145,13 +170,33 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         {section.key === "business" && <BusinessForm s={s} bare />}
         {section.key === "documents" && (
           <>
-            <ContractSettingsForm s={s} />
+            {mode === "short" ? <PaymentAccountForm s={s} /> : <ContractSettingsForm s={s} />}
             <DocumentsForm s={s} />
             <WatermarkForm wm={wm} />
           </>
         )}
         {section.key === "alerts" && <AlertsForm s={s} bare />}
       </div>
+    </div>
+  );
+}
+
+/** ของเช่ารายวัน/ชั่วโมง: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
+async function RentalPricesCard() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee").order("sort_order");
+  const types = ((data ?? []) as RentalTypeRow[]).map((t) => ({ ...t, default_deposit: Number(t.default_deposit), late_fee: Number(t.late_fee) }));
+  if (!types.length) return null;
+  return (
+    <div className="card mt-4 flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
+        <Tag className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">ราคา มัดจำ และค่าปรับคืนช้า</span>
+        <span className="block text-xs text-muted">ของที่เช่ารายวัน / รายชั่วโมง</span>
+      </span>
+      <RentalTypesButton types={types} />
     </div>
   );
 }

@@ -47,16 +47,19 @@ export function BulkBilling({ rows, today }: { rows: BillingDue[]; today: string
           const overdue = r.period_start < today;
           return (
             <li key={r.contract_id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
-              <input
-                type="checkbox"
-                name="contract_id"
-                value={r.contract_id}
-                checked={selected.has(r.contract_id)}
-                disabled={r.is_partial}
-                onChange={() => toggle(r.contract_id)}
-                className="mt-1 size-5 shrink-0 accent-ink"
-                aria-label={`เลือก ${r.unit_code}`}
-              />
+              {/* พื้นที่กดรอบช่องติ๊ก 44px (ช่องเล็กกดพลาดง่ายบนมือถือ) */}
+              <label className="-m-2.5 grid size-11 shrink-0 cursor-pointer place-items-center">
+                <input
+                  type="checkbox"
+                  name="contract_id"
+                  value={r.contract_id}
+                  checked={selected.has(r.contract_id)}
+                  disabled={r.is_partial}
+                  onChange={() => toggle(r.contract_id)}
+                  className="size-5 accent-ink"
+                  aria-label={`เลือก ${r.unit_code}`}
+                />
+              </label>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{r.unit_code}</span>

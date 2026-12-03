@@ -9,7 +9,9 @@ import { initialOf, money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, Tenant } from "@/lib/types";
 
-export const metadata: Metadata = { title: "ผู้เช่า" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: words((await getNavContext()).mode).people };
+}
 
 export default async function TenantsPage({ searchParams }: PageProps<"/tenants">) {
   const sp = await searchParams;

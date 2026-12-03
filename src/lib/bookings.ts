@@ -47,6 +47,16 @@ export interface BookingView {
 }
 
 export const RATE_PERIOD_LABEL: Record<RatePeriod, string> = { month: "ต่อเดือน", day: "ต่อวัน", hour: "ต่อชั่วโมง" };
+
+/** ต่อท้ายราคา เช่น ฿800/วัน · ไม่รู้วิธีคิดราคา (ยังไม่ได้รัน 0020) = รายเดือน */
+export const PERIOD_SUFFIX: Record<RatePeriod, string> = { month: "/เดือน", day: "/วัน", hour: "/ชม." };
+export function periodSuffix(p: string | null | undefined) {
+  return PERIOD_SUFFIX[(p === "day" || p === "hour" ? p : "month") as RatePeriod];
+}
+/** ของประเภทนี้คิดราคารายเดือน (ทำสัญญา/ออกบิลได้) */
+export function isMonthly(p: string | null | undefined) {
+  return p !== "day" && p !== "hour";
+}
 export const PERIOD_UNIT: Record<ShortPeriod, string> = { day: "วัน", hour: "ชั่วโมง" };
 const PERIOD_MS: Record<ShortPeriod, number> = { day: 86_400_000, hour: 3_600_000 };
 

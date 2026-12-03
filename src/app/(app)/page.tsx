@@ -22,7 +22,7 @@ import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
 import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
 import { GettingStarted } from "./getting-started";
-import { fetchAll, getBranches } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
@@ -53,10 +53,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const prevMonth = months[4];
   const isCurrent = month === thisMonth;
 
-  const [branches, units, leases, overdueInv, expiring, payments] = await Promise.all([
+  const [branches, allUnits, leases, overdueInv, expiring, payments, monthlyTypes] = await Promise.all([
     getBranches() as Promise<BranchPhoto[]>,
-    fetchAll<Pick<UnitView, "branch_id" | "status">>((a, b) =>
-      supabase.from("v_units").select("branch_id, status").neq("status", "inactive").order("id").range(a, b),
+    fetchAll<Pick<UnitView, "branch_id" | "status" | "unit_type_code">>((a, b) =>
+      supabase.from("v_units").select("branch_id, status, unit_type_code").neq("status", "inactive").order("id").range(a, b),
     ),
     fetchAll<Lease>((a, b) =>
       supabase
@@ -83,7 +83,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             .range(a, b),
         )
       : Promise.resolve([] as Pay[]),
+    getMonthlyTypeCodes(),
   ]);
+  // อัตราการเช่า/สถานะห้อง นับเฉพาะของที่เช่ารายเดือน (ชุด กล้อง ฯลฯ ที่เช่ารายวัน ดูในการจอง)
+  const units = allUnits.filter((u) => !monthlyTypes || monthlyTypes.has(u.unit_type_code));
 
   if (branches.length === 0) return <Welcome owner={owner} />;
 

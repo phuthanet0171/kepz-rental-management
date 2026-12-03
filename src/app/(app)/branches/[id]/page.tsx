@@ -1,4 +1,7 @@
 import { requireOwner } from "@/lib/auth";
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
+import { periodSuffix } from "@/lib/bookings";
 import { Map as MapIcon, MapPin, Phone, Warehouse } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -19,6 +22,7 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
   await requireOwner();
   const { id } = await params;
   const supabase = await createClient();
+  const w = words((await getNavContext()).mode);
 
   const [{ data: branch }, units, { data: preview }, unitTypes] = await Promise.all([
     supabase.from("branches").select("*").eq("id", id).maybeSingle(),
@@ -96,7 +100,7 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
       </Card>
 
       <Card className="mb-4">
-        <CardHeader title="ราคาและขนาดห้อง" description="ของสาขานี้ · แก้ได้ที่ปุ่ม “แก้ไข” ด้านบน" />
+        <CardHeader title="ราคา" description="ของสาขานี้ · แก้ได้ที่ปุ่ม “แก้ไข” ด้านบน" />
         <ul className="divide-y divide-line">
           {unitTypes.map((t) => (
             <li key={t.code} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
@@ -104,20 +108,20 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
                 <span className="font-medium">{t.name}</span>
                 {t.size_label && <span className="ml-2 text-sm text-muted">{t.size_label}</span>}
               </span>
-              <span className="tabular shrink-0 font-semibold">{baht(t.default_monthly_price)}/เดือน</span>
+              <span className="tabular shrink-0 font-semibold">{baht(t.default_monthly_price)}{periodSuffix(t.rate_period)}</span>
             </li>
           ))}
         </ul>
       </Card>
 
       <Card>
-        <CardHeader title="ห้องและที่จอดของสาขานี้" description="ดูสถานะห้อง ผู้เช่า และผังสถานที่ ได้ที่เมนู “ห้องและที่จอด”" />
+        <CardHeader title={`${w.units}ของสาขานี้`} />
         <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5">
           <Link href={`/units?branch=${b.id}`} className="btn btn-brand">
-            <Warehouse className="size-4" /> ดูห้องและผัง
+            <Warehouse className="size-4" /> ดู{w.units}
           </Link>
           <Link href={`/branches/${b.id}/floor-plan`} className="btn btn-outline">
-            <MapIcon className="size-4" /> จัดผัง / เพิ่มห้อง
+            <MapIcon className="size-4" /> {w.units === "ของให้เช่า" ? "เพิ่ม / จัดผังของ" : "จัดผัง / เพิ่มห้อง"}
           </Link>
         </div>
       </Card>

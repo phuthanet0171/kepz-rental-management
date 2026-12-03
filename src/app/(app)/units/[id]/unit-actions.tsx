@@ -1,6 +1,7 @@
 "use client";
 
 import { Pencil, Trash2 } from "lucide-react";
+import { periodSuffix } from "@/lib/bookings";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { baht } from "@/lib/format";
@@ -23,28 +24,28 @@ export function EditUnitButton({
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <Pencil className="size-4" /> แก้ไขข้อมูลห้อง
+          <Pencil className="size-4" /> แก้ไขข้อมูล
         </>
       }
     >
       {(close) => (
         <ActionForm action={updateUnit} onSuccess={close}>
           <input type="hidden" name="id" value={unit.id} />
-          <Field label="รหัสห้อง" required hint="ให้ตรงกับป้ายหน้าห้องจริง">
+          <Field label="รหัส" required hint="ให้ตรงกับป้ายที่ติดไว้จริง">
             <input name="code" required maxLength={20} defaultValue={unit.code} className="input uppercase" />
           </Field>
           <Field label="ประเภท" required>
             <select name="unit_type_code" defaultValue={unit.unit_type_code} className="input">
               {unitTypes.map((t) => (
                 <option key={t.code} value={t.code}>
-                  {t.name} — {baht(t.default_monthly_price)}/เดือน
+                  {t.name} — {baht(t.default_monthly_price)}{periodSuffix(t.rate_period)}
                 </option>
               ))}
             </select>
           </Field>
           <Field
-            label="ราคาเฉพาะห้องนี้ (บาท/เดือน)"
-            hint="เว้นว่างเพื่อใช้ราคาของสาขาตามประเภทห้อง ราคาที่เปลี่ยนจะใช้กับสัญญาใหม่เท่านั้น"
+            label={`ราคาเฉพาะชิ้นนี้ (บาท${periodSuffix(unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period)})`}
+            hint="เว้นว่างเพื่อใช้ราคาของสาขาตามประเภท ราคาที่เปลี่ยนใช้กับสัญญา/การจองใหม่เท่านั้น"
           >
             <input
               name="monthly_price"

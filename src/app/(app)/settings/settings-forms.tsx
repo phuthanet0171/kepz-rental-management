@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Field } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import type { Settings } from "@/lib/types";
-import { saveAlerts, saveBusiness, saveContractSettings, saveDocuments } from "./actions";
+import { saveAlerts, saveBusiness, saveContractSettings, saveDocuments, savePaymentAccount } from "./actions";
 import { SAVE_CLASS, SaveBar, SettingsSection as Section } from "./settings-ui";
 
 export function BusinessForm({ s, bare }: { s: Settings; bare?: boolean }) {
@@ -184,6 +184,27 @@ export function ContractTermsFields({
         />
       </Field>
     </div>
+  );
+}
+
+/** ร้านเช่ารายวัน/ชั่วโมง: มีแค่บัญชีรับเงิน (ไม่มีเงื่อนไขสัญญารายเดือน) */
+export function PaymentAccountForm({ s }: { s: Settings }) {
+  return (
+    <Section icon={Building2} title="บัญชีรับเงิน" description="พิมพ์บนใบจองและใบเสร็จ ให้ลูกค้าโอนได้ถูกบัญชี">
+      <ActionForm action={savePaymentAccount} resetOnSuccess={false}>
+        <Field label="บัญชีธนาคาร / พร้อมเพย์">
+          <input
+            name="bank_account"
+            defaultValue={s.bank_account ?? ""}
+            placeholder="เช่น กสิกรไทย 123-4-56789-0 ชื่อบัญชี ... / พร้อมเพย์ 08x-xxx-xxxx"
+            className="input"
+          />
+        </Field>
+        <SaveBar>
+          <SubmitButton className={SAVE_CLASS}>บันทึกบัญชีรับเงิน</SubmitButton>
+        </SaveBar>
+      </ActionForm>
+    </Section>
   );
 }
 

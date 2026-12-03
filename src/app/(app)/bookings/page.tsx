@@ -235,7 +235,7 @@ async function Calendar({
         <Link href={`/bookings?view=calendar&from=${addDays(from, -CAL_DAYS)}`} className="btn btn-outline btn-sm">
           ก่อนหน้า
         </Link>
-        <Link href="/bookings?view=calendar" className="text-sm font-medium underline underline-offset-2">
+        <Link href="/bookings?view=calendar" className="inline-flex min-h-11 items-center px-3 text-sm font-medium underline underline-offset-2">
           วันนี้
         </Link>
         <Link href={`/bookings?view=calendar&from=${addDays(from, CAL_DAYS)}`} className="btn btn-outline btn-sm">
@@ -268,10 +268,10 @@ async function Calendar({
               {rows.map((p) => (
                 <tr key={p.id}>
                   <th className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-1.5 text-left font-semibold whitespace-nowrap">
-                    <Link href={`/bookings/new?unit=${p.id}`} className="hover:underline">
+                    <Link href={`/bookings/new?unit=${p.id}`} className="-mx-1 block rounded-md px-1 py-1 hover:bg-canvas hover:underline">
                       {p.code}
+                      <span className="block text-[10.5px] font-normal text-muted">{typeNames.get(p.unit_type_code)}</span>
                     </Link>
-                    <span className="block text-[10.5px] font-normal text-muted">{typeNames.get(p.unit_type_code)}</span>
                   </th>
                   {days.map((d) => {
                     const b = onDay(byUnit.get(p.id), d);

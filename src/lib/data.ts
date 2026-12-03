@@ -62,6 +62,17 @@ export async function getUnitTypes(branchId?: string): Promise<UnitType[]> {
   });
 }
 
+/**
+ * รหัสประเภทของที่คิดราคารายเดือน (ทำสัญญา/ออกบิล/ใบเสนอราคาได้) · ของรายวัน/ชั่วโมงใช้การจองแทน
+ * อ่านไม่ได้ (ยังไม่ได้รัน 0020) = null แปลว่าทุกประเภทเป็นรายเดือน
+ */
+export async function getMonthlyTypeCodes(): Promise<Set<string> | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("unit_types").select("code, rate_period");
+  if (error || !data) return null;
+  return new Set((data as { code: string; rate_period: string | null }[]).filter((t) => t.rate_period !== "day" && t.rate_period !== "hour").map((t) => t.code));
+}
+
 export async function getBranches({ activeOnly = false } = {}): Promise<Branch[]> {
   const supabase = await createClient();
   let q = supabase.from("branches").select("*").order("created_at");

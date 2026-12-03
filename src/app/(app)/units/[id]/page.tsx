@@ -7,12 +7,14 @@ import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from 
 import { isOwner } from "@/lib/auth";
 import { getUnitTypes } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, daysBetween, money, thDate, todayTH } from "@/lib/format";
-import { RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
+import { periodSuffix, RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
 import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
 
-export const metadata: Metadata = { title: "รายละเอียดห้อง" };
+export const metadata: Metadata = { title: "รายละเอียด" };
 
 export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   const { id } = await params;
@@ -46,6 +48,9 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   // ของเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
   const ratePeriod = unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period ?? "month";
   const shortTerm = ratePeriod !== "month";
+  // ห้อง (รายเดือน) หรือ ของ (รายวัน/ชั่วโมง)
+  const noun = shortTerm ? "ของชิ้นนี้" : "ห้อง";
+  const w = words((await getNavContext()).mode);
   const bookings: BookingView[] = shortTerm
     ? (((
         await supabase
@@ -64,7 +69,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   return (
     <>
       <PageHeader
-        back={{ href: `/units?branch=${unit.branch_id}`, label: "ห้องและที่จอด" }}
+        back={{ href: `/units?branch=${unit.branch_id}`, label: w.units }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {unit.code} <UnitStatusBadge status={unit.status} expiring={unit.is_expiring} />
@@ -177,13 +182,13 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
             <Card className="max-lg:order-2">
               <EmptyState
                 icon={<FileSignature className="size-6" />}
-                title={unit.status === "available" ? "ห้องว่าง พร้อมให้เช่า" : "ห้องนี้ยังไม่พร้อมให้เช่า"}
+                title={unit.status === "available" ? "ว่าง พร้อมให้เช่า" : `${noun}ยังไม่พร้อมให้เช่า`}
                 description={
                   unit.status === "available"
-                    ? `ราคา ${baht(unit.effective_price)}/เดือน`
+                    ? `ราคา ${baht(unit.effective_price)}${periodSuffix(ratePeriod)}`
                     : unit.status === "maintenance"
-                      ? "ห้องอยู่ระหว่างปิดปรับปรุง แก้ไขสถานะห้องเพื่อเปิดให้เช่า"
-                      : "ห้องนี้ถูกปิดใช้งาน"
+                      ? `${noun}อยู่ระหว่างปิดปรับปรุง กด “แก้ไข” เพื่อเปิดให้เช่า`
+                      : `${noun}ถูกปิดใช้งาน`
                 }
                 action={
                   unit.status === "available" && (
@@ -222,7 +227,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
 
         <div className="space-y-4 max-lg:contents">
           <Card className="max-lg:order-1">
-            <CardHeader title="ข้อมูลห้อง" />
+            <CardHeader title={shortTerm ? "ข้อมูล" : "ข้อมูลห้อง"} />
             <div className="p-4 sm:p-5">
               <DefinitionList
                 items={[
@@ -232,8 +237,9 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                     label: "ราคาเช่า",
                     value: (
                       <>
-                        {baht(unit.effective_price)}/เดือน
-                        <span className="block text-xs text-muted">{unit.monthly_price !== null ? "ราคาเฉพาะห้องนี้" : "ราคาของสาขา"}</span>
+                        {baht(unit.effective_price)}
+                        {periodSuffix(ratePeriod)}
+                        <span className="block text-xs text-muted">{unit.monthly_price !== null ? `ราคาเฉพาะ${shortTerm ? "ชิ้นนี้" : "ห้องนี้"}` : "ราคาของสาขา"}</span>
                       </>
                     ),
                   },
