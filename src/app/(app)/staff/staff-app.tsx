@@ -6,18 +6,26 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Card, CardHeader, Field, PageHeader } from "@/components/ui";
 import { isDemo } from "@/lib/demo/mode";
 import { baht, thDate, thMonth } from "@/lib/format";
+import { safeAction } from "@/lib/client-errors";
 import {
   attendanceCount,
+  clearLegacyStaff,
   emptyEmployee,
   fullName,
   loadStaff,
   NATIONALITIES,
   payroll,
+  readLegacyStaff,
   saveStaff,
   shrinkImage,
   type Employee,
 } from "@/lib/staff";
+import { deleteStaffMember, importStaff, saveStaffMember } from "./actions";
 import { AdvanceTab, AttendanceTab, EvaluationTab, OtTab, SalaryTab } from "./staff-records";
+
+const saveRemote = safeAction(saveStaffMember, "บันทึกข้อมูลพนักงานไม่สำเร็จ");
+const deleteRemote = safeAction(deleteStaffMember, "ลบพนักงานไม่สำเร็จ");
+const importRemote = safeAction(importStaff, "นำเข้าข้อมูลพนักงานไม่สำเร็จ");
 
 type Tab = "resume" | "salary" | "ot" | "advance" | "attendance" | "evaluation";
 const TABS: { key: Tab; label: string }[] = [
@@ -31,22 +39,51 @@ const TABS: { key: Tab; label: string }[] = [
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-/** หน้าพนักงาน: รายชื่อ → เปิดดูทีละคน (แท็บ ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน) */
-export function StaffApp() {
-  const [list, setList] = useState<Employee[] | null>(null);
+/**
+ * หน้าพนักงาน: รายชื่อ → เปิดดูทีละคน (แท็บ ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน)
+ * ใช้งานจริง: ข้อมูลอยู่ในฐานข้อมูลของกิจการ (initial มาจากเซิร์ฟเวอร์) ทุกการแก้บันทึกทันที
+ * โหมดทดลอง (initial = null): ข้อมูลตัวอย่างในเครื่อง
+ */
+export function StaffApp({ initial }: { initial: Employee[] | null }) {
+  const local = initial === null;
+  const [list, setList] = useState<Employee[] | null>(initial);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<Tab>("resume");
   const [full, setFull] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [legacy, setLegacy] = useState<Employee[]>([]);
+  const [legacyMsg, setLegacyMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านข้อมูลในเครื่องได้หลัง mount เท่านั้น
-  useEffect(() => setList(loadStaff({ demo: isDemo })), []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านข้อมูลในเครื่องได้หลัง mount เท่านั้น
+    if (local) setList(loadStaff({ demo: isDemo }));
+    // ข้อมูลที่เคยเก็บในเครื่องนี้ก่อนย้ายเข้าฐานข้อมูล: ให้เจ้าของเลือกนำเข้าหรือลบ (ไม่นำเข้าเอง เพราะอาจเป็นของบัญชีอื่นในเครื่องเดียวกัน)
+    else setLegacy(readLegacyStaff());
+  }, [local]);
 
-  const commit = (next: Employee[]) => {
+  /** แสดงผลทันที แล้วบันทึกลงฐานข้อมูล ถ้าไม่สำเร็จ ย้อนกลับและแจ้งเหตุผล */
+  const persist = async (next: Employee[], save: () => Promise<{ error?: string } | null>) => {
+    const prev = list;
     setList(next);
-    setFull(!saveStaff(next));
+    setSaveErr(null);
+    if (local) {
+      setFull(!saveStaff(next));
+      return;
+    }
+    const res = await save();
+    if (res?.error) {
+      setList(prev);
+      setSaveErr(res.error);
+    }
   };
-  const update = (e: Employee) => list && commit(list.map((x) => (x.id === e.id ? e : x)));
+  const commitOne = (e: Employee, next: Employee[]) => persist(next, () => saveRemote(e));
+  const update = (e: Employee) => list && commitOne(e, list.map((x) => (x.id === e.id ? e : x)));
+  const errBox = saveErr && (
+    <Alert tone="bad" className="mb-4">
+      {saveErr}
+    </Alert>
+  );
 
   if (!list) return <div className="h-40" />;
 
@@ -62,7 +99,7 @@ export function StaffApp() {
           submitLabel="บันทึกพนักงาน"
           onCancel={() => setAdding(false)}
           onSave={(e) => {
-            commit([...list, e]);
+            void commitOne(e, [...list, e]);
             setAdding(false);
             setOpenId(e.id);
             setTab("resume");
@@ -78,6 +115,7 @@ export function StaffApp() {
         <BackButton onClick={() => setOpenId(null)}>พนักงานทั้งหมด</BackButton>
         <ProfileHead e={open} />
         {full && <StorageFull />}
+        {errBox}
         <nav className="no-scrollbar -mx-4 my-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="ข้อมูลพนักงาน">
           <div className="inline-flex gap-1 rounded-xl bg-line/50 p-1" role="tablist">
             {TABS.map((t) => (
@@ -105,7 +143,10 @@ export function StaffApp() {
             onSave={update}
             onDelete={() => {
               if (!confirm(`ลบข้อมูลของ ${fullName(open)} ทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
-              commit(list.filter((x) => x.id !== open.id));
+              void persist(
+                list.filter((x) => x.id !== open.id),
+                () => deleteRemote(open.id),
+              );
               setOpenId(null);
             }}
           />
@@ -131,9 +172,54 @@ export function StaffApp() {
           </button>
         }
       />
-      <Alert tone="warn" className="mb-4">
-        ข้อมูลพนักงานเก็บไว้ในเครื่องนี้เท่านั้น ยังไม่บันทึกเข้าระบบ เปิดจากเครื่องอื่นจะไม่เห็น และถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลจะหาย
-      </Alert>
+      {local ? (
+        <Alert tone="warn" className="mb-4">
+          โหมดทดลอง: ข้อมูลตัวอย่าง เก็บไว้ในเครื่องนี้เท่านั้น
+        </Alert>
+      ) : (
+        <p className="mb-4 text-sm text-muted">ข้อมูลพนักงานเป็นของกิจการนี้เท่านั้น บัญชีอื่นมองไม่เห็น</p>
+      )}
+      {errBox}
+      {legacy.length > 0 && (
+        <Alert tone="info" className="mb-4">
+          <p>
+            เครื่องนี้มีข้อมูลพนักงาน {legacy.length} คน ที่บันทึกไว้ในเบราว์เซอร์ก่อนย้ายเข้าระบบ ถ้าเป็นของกิจการนี้ กดนำเข้า
+            ถ้าไม่ใช่ (เช่น ของบัญชีอื่นที่เคยใช้เครื่องนี้) กดลบออกจากเครื่อง
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={async () => {
+                const res = await importRemote(legacy);
+                if (res?.error) return setLegacyMsg({ ok: false, text: res.error });
+                clearLegacyStaff();
+                setList((l) => [...(l ?? []), ...legacy.filter((x) => !(l ?? []).some((y) => y.id === x.id))]);
+                setLegacy([]);
+                setLegacyMsg({ ok: true, text: res?.message ?? "นำเข้าแล้ว" });
+              }}
+            >
+              นำเข้ากิจการนี้
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                if (!confirm(`ลบข้อมูลพนักงาน ${legacy.length} คน ออกจากเครื่องนี้? (ไม่กระทบข้อมูลในระบบ)`)) return;
+                clearLegacyStaff();
+                setLegacy([]);
+              }}
+            >
+              ลบออกจากเครื่อง
+            </button>
+          </div>
+        </Alert>
+      )}
+      {legacyMsg && (
+        <Alert tone={legacyMsg.ok ? "ok" : "bad"} className="mb-4">
+          {legacyMsg.text}
+        </Alert>
+      )}
       {full && <StorageFull />}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((e) => {

@@ -1,6 +1,6 @@
 /**
- * ข้อมูลพนักงาน (ต้นแบบหน้าจอ): เก็บในเครื่องผู้ใช้ชั่วคราว ยังไม่บันทึกเข้าฐานข้อมูล
- * ข้อมูลส่วนบุคคล (รูปบัตรประชาชน ที่อยู่ เงินเดือน) หน้าที่ใช้ต้องเปิดได้เฉพาะเจ้าของ
+ * ข้อมูลพนักงาน: ใช้งานจริงเก็บในฐานข้อมูล (ตาราง staff_members แยกตามกิจการ, 0024)
+ * โหมดทดลองใช้ข้อมูลตัวอย่างในเครื่อง · ข้อมูลส่วนบุคคล หน้าที่ใช้ต้องเปิดได้เฉพาะเจ้าของ
  */
 
 export type WorkHistory = { place: string; role: string; period: string };
@@ -188,7 +188,26 @@ export function loadStaff({ demo = false } = {}): Employee[] {
   return demo ? seed() : [];
 }
 
-/** บันทึกลงเครื่อง คืน false เมื่อพื้นที่เต็ม (รูปใหญ่เกิน) */
+/** ข้อมูลที่รุ่นก่อนเก็บไว้ในเบราว์เซอร์ (ไม่รวมตัวอย่าง) สำหรับให้เจ้าของเลือกนำเข้าบัญชี */
+export function readLegacyStaff(): Employee[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return [];
+    const list = (JSON.parse(raw) as Employee[]).filter((e) => e && typeof e.id === "string" && !isSample(e));
+    if (!list.length) localStorage.removeItem(KEY);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export function clearLegacyStaff() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
+}
+
+/** บันทึกลงเครื่อง (โหมดทดลอง) คืน false เมื่อพื้นที่เต็ม (รูปใหญ่เกิน) */
 export function saveStaff(list: Employee[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list));

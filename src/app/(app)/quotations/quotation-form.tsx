@@ -4,7 +4,7 @@ import { FileText } from "lucide-react";
 import { useState } from "react";
 import { Alert, Card, Field } from "@/components/ui";
 import { addMonths, money, todayTH } from "@/lib/format";
-import { QUOTE_KEY, quoteNo, type Quotation } from "@/lib/quotation";
+import { QUOTE_KEY, quoteKey, quoteNo, type Quotation } from "@/lib/quotation";
 
 type UnitOption = { id: string; code: string; branch_id: string; unit_type_name: string; effective_price: number };
 
@@ -15,7 +15,7 @@ const addDays = (date: string, n: number) => {
 };
 
 /** ฟอร์มใบเสนอราคา: เลือกสาขาและห้องว่าง ราคาเติมให้จากราคาห้อง แก้ได้ */
-export function QuotationForm({ branches, units }: { branches: { id: string; name: string }[]; units: UnitOption[] }) {
+export function QuotationForm({ branches, units, userId }: { branches: { id: string; name: string }[]; units: UnitOption[]; userId: string }) {
   const today = todayTH();
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
   const [unitId, setUnitId] = useState("");
@@ -56,7 +56,8 @@ export function QuotationForm({ branches, units }: { branches: { id: string; nam
     };
     // ส่งข้อมูลไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ใส่ชื่อ/เบอร์ลูกค้าในที่อยู่เว็บ)
     try {
-      localStorage.setItem(QUOTE_KEY, JSON.stringify(q));
+      localStorage.removeItem(QUOTE_KEY);
+      localStorage.setItem(quoteKey(userId), JSON.stringify(q));
     } catch {
       return setErr("เปิดใบเสนอราคาไม่ได้ ลองปิดโหมดส่วนตัวของเบราว์เซอร์");
     }

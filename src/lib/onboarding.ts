@@ -96,11 +96,23 @@ export function emptyDraft(): Draft {
   };
 }
 
+/**
+ * ร่างเก็บแยกตามบัญชี (kepz:onboarding:<user id>) ไม่ให้บัญชีอื่นที่ใช้เครื่องเดียวกันเห็น
+ * ก่อนมีบัญชี (หน้าสมัคร) ใช้ร่างกลาง แล้วย้ายเข้าร่างของบัญชีตอนเปิดขั้นตั้งค่าครั้งแรก
+ */
 const KEY = "kepz:onboarding";
+const keyOf = (owner?: string) => (owner ? `${KEY}:${owner}` : KEY);
 
-export function loadDraft(): Draft | null {
+export function loadDraft(owner?: string): Draft | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    let raw = localStorage.getItem(keyOf(owner));
+    if (!raw && owner) {
+      raw = localStorage.getItem(KEY);
+      if (raw) {
+        localStorage.setItem(keyOf(owner), raw);
+        localStorage.removeItem(KEY);
+      }
+    }
     if (!raw) return null;
     return { ...emptyDraft(), ...(JSON.parse(raw) as Draft) };
   } catch {
@@ -108,16 +120,17 @@ export function loadDraft(): Draft | null {
   }
 }
 
-export function saveDraft(d: Draft) {
+export function saveDraft(d: Draft, owner?: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...d, updatedAt: Date.now() }));
+    localStorage.setItem(keyOf(owner), JSON.stringify({ ...d, updatedAt: Date.now() }));
   } catch {
     /* เก็บร่างไม่ได้ (โหมดส่วนตัว) ก็ยังใช้งานต่อได้ */
   }
 }
 
-export function clearDraft() {
+export function clearDraft(owner?: string) {
   try {
+    localStorage.removeItem(keyOf(owner));
     localStorage.removeItem(KEY);
   } catch {
     /* ไม่เป็นไร */

@@ -29,5 +29,5 @@ async function Gate() {
   const supabase = await createClient();
   const { count } = await supabase.from("branches").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) redirect("/");
-  return <Wizard />;
+  return <Wizard ownerId={me.id} />;
 }

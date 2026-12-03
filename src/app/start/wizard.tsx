@@ -42,7 +42,7 @@ function validate(step: number, d: Draft): Errors {
   return e;
 }
 
-export function Wizard() {
+export function Wizard({ ownerId }: { ownerId?: string }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -55,23 +55,23 @@ export function Wizard() {
 
   // โหลดร่างที่ค้างไว้ (กลับมาทำต่อจากขั้นเดิมได้)
   useEffect(() => {
-    const d = loadDraft();
+    const d = loadDraft(ownerId);
     // ร่างเก่าอาจค้างที่หน้า "เสร็จ" (จากรุ่นทดลอง): กลับมาที่ขั้นสุดท้ายเสมอ
     // หน้าเสร็จแสดงได้เฉพาะหลังบันทึกเข้าระบบสำเร็จในครั้งนี้เท่านั้น
     // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านร่างจาก localStorage ได้หลัง mount เท่านั้น
     if (d) setDraft({ ...d, step: Math.min(d.step, STEPS.length - 1) });
     setReady(true);
-  }, []);
+  }, [ownerId]);
 
   // บันทึกร่างอัตโนมัติทุกครั้งที่แก้
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => {
-      saveDraft(draft);
+      saveDraft(draft, ownerId);
       setSaved(true);
     }, 400);
     return () => clearTimeout(t);
-  }, [draft, ready]);
+  }, [draft, ready, ownerId]);
 
   const update = (fn: (d: Draft) => Draft) => {
     setSaved(false);
@@ -113,7 +113,7 @@ export function Wizard() {
       }
       if (res?.error) {
         if (res.error.startsWith("กิจการนี้ตั้งค่าไปแล้ว")) {
-          clearDraft();
+          clearDraft(ownerId);
           router.push("/");
           return;
         }
@@ -121,7 +121,7 @@ export function Wizard() {
         return;
       }
       go(step + 1);
-      clearDraft();
+      clearDraft(ownerId);
     });
   }
 

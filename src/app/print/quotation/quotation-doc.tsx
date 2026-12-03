@@ -4,20 +4,21 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ItemsTable, TotalsBox } from "@/components/bill-parts";
 import { BrandHeader, DocFooter, SectionLabel, SignatureBoxes, type DocBusiness } from "@/components/print-kit";
 import { addMonths, money, thDateLong } from "@/lib/format";
-import { QUOTE_KEY, type Quotation } from "@/lib/quotation";
+import { QUOTE_KEY, quoteKey, type Quotation } from "@/lib/quotation";
 import type { InvoiceItem } from "@/lib/types";
 
 /** เนื้อหาใบเสนอราคา (อ่านจากฟอร์มที่เพิ่งกรอกในเครื่องนี้) */
-export function QuotationDoc({ business, lessor }: { business: DocBusiness; lessor: string | null }) {
+export function QuotationDoc({ business, lessor, userId }: { business: DocBusiness; lessor: string | null; userId: string }) {
   const [q, setQ] = useState<Quotation | null | undefined>(undefined);
   useEffect(() => {
     let v: Quotation | null = null;
     try {
-      v = JSON.parse(localStorage.getItem(QUOTE_KEY) ?? "null");
+      v = JSON.parse(localStorage.getItem(quoteKey(userId)) ?? "null");
+      localStorage.removeItem(QUOTE_KEY); // ที่เก็บแบบเก่า (ไม่แยกบัญชี)
     } catch {}
     // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านที่เก็บในเครื่องได้หลัง mount เท่านั้น
     setQ(v);
-  }, []);
+  }, [userId]);
 
   if (q === undefined) return <div className="h-96" />;
   if (!q) return <p className="py-20 text-center text-muted">ไม่พบข้อมูลใบเสนอราคา กลับไปกรอกที่หน้าใบเสนอราคาอีกครั้ง</p>;

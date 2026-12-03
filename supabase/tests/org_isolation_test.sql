@@ -244,6 +244,9 @@ begin
 
   insert into public.bookings (booking_no, unit_id, tenant_id, start_at, end_at, rate_period, rate, rent_amount, deposit_amount, late_fee_rate)
   values ('', v_munit, v_t2, now() + interval '1 day', now() + interval '3 days', 'day', 500, 1000, 500, 100);
+
+  insert into public.staff_members (id, data)
+  values ('emp' || p_tag, jsonb_build_object('id', 'emp' || p_tag, 'firstName', 'พนักงาน ' || p_tag, 'salary', 15000));
 end;
 $$;
 grant execute on function kepz_test.seed(text) to authenticated;
@@ -441,6 +444,10 @@ select kepz_test.attack_all();
 select set_config('request.jwt.claim.sub', :a_staff, false);
 select kepz_test.zero('พนักงาน A: อ่านผู้เช่าของ B',
   format('select count(*) from public.tenants where org_id = %L', (select id from kepz_test.orgs where tag = 'B')));
+select kepz_test.zero('พนักงาน A: อ่านข้อมูลพนักงาน (เงินเดือน รูปบัตร) ของกิจการตัวเอง (เฉพาะเจ้าของ)',
+  'select count(*) from public.staff_members');
+select kepz_test.attack('พนักงาน A: แก้ข้อมูลพนักงานของกิจการตัวเอง',
+  'update public.staff_members set data = data || ''{"salary": 1}''::jsonb');
 select kepz_test.zero('พนักงาน A: อ่านบิลของ B',
   format('select count(*) from public.v_invoices where branch_id in (select (row_data ->> ''id'')::uuid from kepz_test.samples where tag = ''B'' and tbl = ''branches'')'));
 

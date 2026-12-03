@@ -1,8 +1,8 @@
 -- =====================================================================
--- ตรวจฐานข้อมูลจริงว่าครบตามไฟล์ migration 0001–0022 หรือไม่ (อ่านอย่างเดียว ไม่แก้อะไร)
+-- ตรวจฐานข้อมูลจริงว่าครบตามไฟล์ migration ทั้งหมด หรือไม่ (อ่านอย่างเดียว ไม่แก้อะไร)
 -- วิธีใช้: วางทั้งไฟล์ใน Supabase > SQL Editor แล้วกด Run
 -- ผลลัพธ์ = รายการที่ขาดหรือผิด · ถ้าขึ้นแถวเดียวว่า "ไม่พบปัญหา" แปลว่าครบ
--- ไฟล์นี้สร้างจากฐานข้อมูลที่ติดตั้งด้วย setup_all.sql (ถ้าแก้ migration ให้สร้างไฟล์นี้ใหม่)
+-- รายการของที่ควรมีสร้างด้วย supabase/tests/make_check_live_schema.sh (รันใหม่ทุกครั้งที่แก้ migration)
 -- =====================================================================
 with expected(kind, name) as (
   values
@@ -117,6 +117,9 @@ with expected(kind, name) as (
     ('constraint', 'settings.settings_reclaim_day_check'),
     ('constraint', 'settings.settings_rent_due_day_check'),
     ('constraint', 'settings.settings_vat_rate_check'),
+    ('constraint', 'staff_members.staff_members_data_check'),
+    ('constraint', 'staff_members.staff_members_id_check'),
+    ('constraint', 'staff_members.staff_members_org_id_fkey'),
     ('constraint', 'tenants.tenants_branch_id_fkey'),
     ('constraint', 'tenants.tenants_full_name_check'),
     ('constraint', 'tenants.tenants_org_id_fkey'),
@@ -240,6 +243,8 @@ with expected(kind, name) as (
     ('index', 'plan_objects_plan_idx'),
     ('index', 'settings_org_idx'),
     ('index', 'settings_pkey'),
+    ('index', 'staff_members_org_idx'),
+    ('index', 'staff_members_pkey'),
     ('index', 'tenants_branch_idx'),
     ('index', 'tenants_name_idx'),
     ('index', 'tenants_org_idx'),
@@ -311,6 +316,8 @@ with expected(kind, name) as (
     ('policy', 'settings.settings_org_only'),
     ('policy', 'settings.settings_select'),
     ('policy', 'settings.settings_update'),
+    ('policy', 'staff_members.staff_members_org_only'),
+    ('policy', 'staff_members.staff_members_owner'),
     ('policy', 'tenants.tenants_delete'),
     ('policy', 'tenants.tenants_insert'),
     ('policy', 'tenants.tenants_org_only'),
@@ -348,6 +355,7 @@ with expected(kind, name) as (
     ('rls', 'payments'),
     ('rls', 'plan_objects'),
     ('rls', 'settings'),
+    ('rls', 'staff_members'),
     ('rls', 'tenants'),
     ('rls', 'unit_placements'),
     ('rls', 'unit_types'),
@@ -395,6 +403,8 @@ with expected(kind, name) as (
     ('trigger', 'plan_objects.same_org_refs'),
     ('trigger', 'settings.settings_audit'),
     ('trigger', 'settings.settings_updated_at'),
+    ('trigger', 'staff_members.staff_members_audit'),
+    ('trigger', 'staff_members.staff_members_updated_at'),
     ('trigger', 'tenants.same_org_refs'),
     ('trigger', 'tenants.tenants_audit'),
     ('trigger', 'tenants.tenants_updated_at'),

@@ -18,7 +18,7 @@ export default function StaffDemoPage() {
         <Logo dark className="text-2xl" />
       </header>
       <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-        <StaffApp />
+        <StaffApp initial={null} />
       </main>
     </div>
   );
