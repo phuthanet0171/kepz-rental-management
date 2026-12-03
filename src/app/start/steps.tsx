@@ -158,7 +158,15 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
           <Err msg={errors["business.types"]} />
         </fieldset>
 
-        <Field label={<>เบอร์โทรของกิจการ<Optional /></>} hint="ขึ้นบนเอกสาร ให้ลูกค้าโทรหาได้">
+        <details
+          open={Boolean(draft.business.phone || draft.branch.address) || undefined}
+          className="rounded-2xl border border-line bg-white px-4 py-3"
+        >
+          <summary className="cursor-pointer font-medium select-none">
+            เบอร์โทรและที่อยู่ร้าน <span className="font-normal text-muted">· ใส่ทีหลังได้</span>
+          </summary>
+          <div className="mt-3 space-y-5">
+        <Field label="เบอร์โทรของกิจการ" hint="ขึ้นบนเอกสาร ให้ลูกค้าโทรหาได้">
           <input
             value={draft.business.phone}
             onChange={(e) => update((d) => ({ ...d, business: { ...d.business, phone: e.target.value } }))}
@@ -169,7 +177,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
           />
         </Field>
 
-        <Field label={<>ที่อยู่ร้าน<Optional /></>} hint="ขึ้นบนเอกสาร · มีหลายสาขา เพิ่มได้ทีหลังในหน้าตั้งค่า">
+        <Field label="ที่อยู่ร้าน" hint="ขึ้นบนเอกสาร · มีหลายสาขา เพิ่มได้ทีหลังในหน้าตั้งค่า">
           <textarea
             value={draft.branch.address}
             onChange={(e) => update((d) => ({ ...d, branch: { ...d.branch, address: e.target.value } }))}
@@ -179,6 +187,8 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
           />
         </Field>
+          </div>
+        </details>
       </div>
     </>
   );
@@ -485,11 +495,15 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
         </>
         )}
 
-        <fieldset className="space-y-4">
-          <legend className="label text-[15px]">
-            ช่องทางรับเงิน<Optional />
-          </legend>
-          <p className="-mt-2 text-sm text-muted">ขึ้นบนบิลให้ผู้เช่าโอนได้ถูกบัญชี</p>
+        <details
+          open={Boolean(b.promptpay || b.bank || b.bankAccount) || undefined}
+          className="group rounded-2xl border border-line bg-white px-4 py-3"
+        >
+          <summary className="cursor-pointer font-medium select-none">
+            ช่องทางรับเงิน <span className="font-normal text-muted">· ใส่ทีหลังได้</span>
+          </summary>
+          <div className="mt-3 space-y-4">
+          <p className="text-sm text-muted">ขึ้นบนเอกสาร ให้ลูกค้าโอนได้ถูกบัญชี</p>
           <Field label="พร้อมเพย์">
             <input
               value={b.promptpay}
@@ -507,10 +521,13 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
               <input value={b.bankAccount} onChange={(e) => set({ bankAccount: e.target.value })} inputMode="numeric" className="input tabular h-12" placeholder="xxx-x-xxxxx-x" />
             </Field>
           </div>
-        </fieldset>
+          </div>
+        </details>
 
         <details className="rounded-2xl border border-line bg-white px-4 py-3">
-          <summary className="cursor-pointer font-medium select-none">ออกใบกำกับภาษี / หักภาษี ณ ที่จ่าย</summary>
+          <summary className="cursor-pointer font-medium select-none">
+            ออกใบกำกับภาษี <span className="font-normal text-muted">· ถ้าจดทะเบียน VAT</span>
+          </summary>
           <div className="mt-3">
             <Field label="เลขประจำตัวผู้เสียภาษี" hint="ใส่เมื่อต้องออกใบกำกับภาษี ไม่มีก็ข้ามได้">
               <input

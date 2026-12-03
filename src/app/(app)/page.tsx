@@ -21,6 +21,7 @@ import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
 import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
+import { GettingStarted } from "./getting-started";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
@@ -171,6 +172,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </h1>
         <MonthPicker value={month} options={monthOptions} />
       </header>
+      {owner && <GettingStarted mode={mode} />}
       {mode === "both" && <BookingTodayStrip />}
 
       {owner && (

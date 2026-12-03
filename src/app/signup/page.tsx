@@ -10,6 +10,18 @@ const STEPS = ["สร้างบัญชี", "ยืนยันอีเม
 export default function SignupPage() {
   return (
     <AuthShell
+      mobile={
+        <>
+          <p className="font-semibold">ฟรี · ตั้งค่าเสร็จในไม่กี่นาที</p>
+          <ol className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
+            {["สร้างบัญชี", "ยืนยันอีเมล", "ตั้งค่ากิจการ 3 ขั้น", "เริ่มใช้งาน"].map((s, i) => (
+              <li key={s} className={i === 0 ? "rounded-full bg-ink px-2.5 py-1 text-brand" : "rounded-full bg-white/60 px-2.5 py-1"}>
+                {i + 1}. {s}
+              </li>
+            ))}
+          </ol>
+        </>
+      }
       tag={
         <>
           <p className="hand text-xl text-brand">ตั้งค่าเสร็จได้ในไม่กี่นาที</p>

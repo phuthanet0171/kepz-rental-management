@@ -9,6 +9,7 @@ import { fetchAll, getBranches } from "@/lib/data";
 import { addMonths, baht, thMonth, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./bookings/booking-parts";
+import { GettingStarted } from "./getting-started";
 
 const OPEN = ["reserved", "out"];
 const monthStartIso = (m: string) => `${m}-01T00:00:00+07:00`;
@@ -122,6 +123,7 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
         </h1>
         {owner && <MonthPicker value={month} options={monthOptions} />}
       </header>
+      {owner && <GettingStarted mode="short" />}
 
       {owner && (
         <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]" aria-label="รายได้">

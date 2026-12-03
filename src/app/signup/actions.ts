@@ -69,3 +69,24 @@ export async function resendConfirmation(_: ActionState, fd: FormData): Promise<
   }
   return { ok: true, message: `ส่งลิงก์ยืนยันใหม่ไปที่ ${email} แล้ว` };
 }
+
+/**
+ * ยืนยันอีเมลด้วยรหัสในอีเมล (พิมพ์ในหน้าเดิม ไม่ต้องสลับไปกดลิงก์)
+ * ต้องใส่ {{ .Token }} ในแม่แบบอีเมล "Confirm signup" ของ Supabase · ความยาวรหัส 6–10 หลักตามที่ตั้งใน Supabase
+ */
+export async function verifySignupCode(_: ActionState, fd: FormData): Promise<ActionState> {
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  const token = String(fd.get("code") ?? "").replace(/\D/g, "");
+  if (!email) return { error: "ไม่พบอีเมล กรุณาสมัครใหม่อีกครั้ง" };
+  if (token.length < 6 || token.length > 10) return { error: "กรุณาใส่รหัสตัวเลขจากอีเมลให้ครบ" };
+
+  const supabase = await createClient();
+  // รุ่นใหม่ของ Supabase ใช้ type "email" กับรหัสยืนยันการสมัคร · รุ่นเก่าใช้ "signup"
+  let { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) ({ error } = await supabase.auth.verifyOtp({ email, token, type: "signup" }));
+  if (error) {
+    if (/rate limit|too many/i.test(error.message ?? "")) return { error: "ลองถี่เกินไป รอสักครู่แล้วลองใหม่" };
+    return { error: "รหัสไม่ถูกต้องหรือหมดอายุแล้ว ตรวจรหัสอีกครั้ง หรือกด “ส่งอีเมลยืนยันใหม่”" };
+  }
+  redirect("/start");
+}
