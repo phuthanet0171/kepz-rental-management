@@ -165,19 +165,17 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
     <>
       <PageHeader
         title="พนักงาน"
-        subtitle="ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาด ลา สาย และการประเมิน (เห็นเฉพาะเจ้าของ)"
+        subtitle="ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาด ลา สาย และการประเมิน"
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             <Plus className="size-4" /> เพิ่มพนักงาน
           </button>
         }
       />
-      {local ? (
+      {local && (
         <Alert tone="warn" className="mb-4">
           โหมดทดลอง: ข้อมูลตัวอย่าง เก็บไว้ในเครื่องนี้เท่านั้น
         </Alert>
-      ) : (
-        <p className="mb-4 text-sm text-muted">ข้อมูลพนักงานเป็นของกิจการนี้เท่านั้น บัญชีอื่นมองไม่เห็น</p>
       )}
       {errBox}
       {legacy.length > 0 && (
