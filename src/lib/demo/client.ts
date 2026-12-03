@@ -170,6 +170,11 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => (get(r, c) ?? null) === v);
     return this;
   }
+  /** not(col, "is", null) / not(col, "eq", v) */
+  not(c: string, op: string, v: unknown) {
+    this.filters.push((r) => (op === "is" ? (get(r, c) ?? null) !== v : String(get(r, c)) !== String(v)));
+    return this;
+  }
   ilike(c: string, p: string) {
     this.filters.push((r) => like(get(r, c), p));
     return this;

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import type { RentalMode } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,10 +9,15 @@ type Step = { key: string; title: string; href: string; done: boolean };
 
 /** มีข้อมูลในตารางหรือยัง (notNull = นับเฉพาะแถวที่คอลัมน์นั้นมีค่า) · อ่านไม่ได้ = ถือว่ายัง */
 async function has(table: string, notNull?: string) {
-  const supabase = await createClient();
-  const base = supabase.from(table).select("*", { count: "exact", head: true });
-  const { count, error } = await (notNull ? base.not(notNull, "is", null) : base);
-  return !error && (count ?? 0) > 0;
+  try {
+    const supabase = await createClient();
+    const base = supabase.from(table).select("*", { count: "exact", head: true });
+    const { count, error } = await (notNull ? base.not(notNull, "is", null) : base);
+    return !error && (count ?? 0) > 0;
+  } catch (e) {
+    unstable_rethrow(e);
+    return false;
+  }
 }
 
 /**
