@@ -24,9 +24,9 @@ export async function finishOnboarding(draft: Draft): Promise<ActionState> {
   if (me.role !== "owner") return { error: "ตั้งค่ากิจการได้เฉพาะเจ้าของกิจการ" };
 
   const bizName = draft.business.name.trim();
-  const branchName = draft.branch.name.trim();
+  // ขั้นตั้งค่าไม่ถามชื่อสาขาแล้ว (ร้านส่วนใหญ่มีที่เดียว): ใช้ "สาขาหลัก" เปลี่ยนชื่อ/เพิ่มสาขาได้ในหน้าสาขา
+  const branchName = draft.branch.name.trim() || "สาขาหลัก";
   if (!bizName) return { error: "กรุณาใส่ชื่อกิจการ" };
-  if (!branchName) return { error: "กรุณาใส่ชื่อสาขา" };
   if (!draft.groups.length) return { error: "กรุณาเพิ่มของให้เช่าอย่างน้อย 1 แบบ" };
   for (const g of draft.groups) {
     if (!/^[A-Z0-9]{1,6}$/.test(g.prefix)) return { error: `อักษรหน้ารหัสของ "${g.name}" ใช้ได้เฉพาะ A–Z และตัวเลข` };

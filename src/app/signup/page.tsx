@@ -5,7 +5,7 @@ import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "สมัครใช้งาน" };
 
-const STEPS = ["สร้างบัญชี", "บอกชื่อกิจการ", "ตั้งสาขาแรก", "ใส่ของที่ให้เช่าและราคา", "เลือกวิธีเก็บเงิน"];
+const STEPS = ["สร้างบัญชี", "ยืนยันอีเมล", "บอกชื่อกิจการ", "ใส่ของที่ให้เช่าและราคา", "เลือกวิธีเก็บเงิน"];
 
 export default function SignupPage() {
   return (

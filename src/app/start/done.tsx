@@ -1,19 +1,25 @@
 "use client";
 
-import { ArrowRight, FileSignature, ReceiptText, UserPlus } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, FileSignature, ReceiptText, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { type Draft, unitCodes } from "@/lib/onboarding";
+import { type Draft, draftMode, unitCodes } from "@/lib/onboarding";
 import { BusinessTag } from "./preview";
 
-const NEXT = [
-  { icon: UserPlus, title: "เพิ่มผู้เช่าคนแรก", desc: "ชื่อ เบอร์โทร และรูปบัตรประชาชน" },
-  { icon: FileSignature, title: "ทำสัญญาเช่า", desc: "เลือกช่องที่ว่าง ใส่วันเริ่ม ระบบคิดเงินประกันให้" },
-  { icon: ReceiptText, title: "ออกบิลแรก", desc: "ถึงรอบเมื่อไร บิลจะขึ้นรอที่หน้าแรกให้กดออก" },
-];
+/** สิ่งที่ควรทำต่อ ตามสิ่งที่กิจการปล่อยเช่า (กดไปทำได้เลย) */
+function nextSteps(mode: ReturnType<typeof draftMode>) {
+  const book = { href: "/bookings/new", icon: CalendarPlus, title: "รับจองครั้งแรก", desc: "เลือกของ วันรับ-คืน และลูกค้า" };
+  const calendar = { href: "/bookings?view=calendar", icon: CalendarDays, title: "ดูตารางว่าง", desc: "ของแต่ละชิ้นว่างวันไหน" };
+  const tenant = { href: "/tenants/new", icon: UserPlus, title: "เพิ่มผู้เช่าคนแรก", desc: "ชื่อ เบอร์โทร" };
+  const contract = { href: "/contracts/new", icon: FileSignature, title: "ทำสัญญาเช่า", desc: "เลือกห้องว่าง ใส่วันเริ่ม" };
+  const bill = { href: "/invoices?tab=due", icon: ReceiptText, title: "ออกบิลแรก", desc: "ถึงรอบแล้วกดออกได้เลย" };
+  return mode === "short" ? [book, calendar] : mode === "month" ? [tenant, contract, bill] : [book, contract, bill];
+}
 
 /** ตั้งค่าเสร็จ: สรุป + บอกสิ่งที่ต้องทำต่อไปตามลำดับ */
 export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
   const total = draft.groups.reduce((a, g) => a + unitCodes(g).length, 0);
+  const mode = draftMode(draft);
+  const steps = nextSteps(mode);
   return (
     <div className="min-h-dvh bg-brand">
       <div className="mx-auto grid max-w-5xl items-center gap-12 px-5 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -23,12 +29,13 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
             {draft.business.name} พร้อมใช้งาน
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-ink/75">
-            สร้าง{draft.branch.name}พร้อมของให้เช่า {total} ช่องแล้ว ตอนนี้ทุกช่องยังว่าง ทำ 3 อย่างนี้ต่อ ก็เริ่มเก็บค่าเช่าได้เลย
+            ใส่ของให้เช่า {total} {mode === "month" ? "ช่อง" : "ชิ้น"}แล้ว {steps.length === 2 ? "เริ่มจากตรงนี้ได้เลย" : "เริ่มจาก 3 อย่างนี้ได้เลย"}
           </p>
 
           <ol className="mt-8 space-y-3">
-            {NEXT.map(({ icon: Icon, title, desc }, i) => (
-              <li key={title} className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-white p-4">
+            {steps.map(({ href, icon: Icon, title, desc }, i) => (
+              <li key={title}>
+                <Link href={href} className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-[3px_3px_0_0_var(--color-ink)]">
                 <span className="tabular grid size-10 shrink-0 place-items-center rounded-full bg-ink text-lg font-bold text-brand">
                   {i + 1}
                 </span>
@@ -37,13 +44,14 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
                   <span className="block text-sm text-muted">{desc}</span>
                 </span>
                 <Icon className="size-6 shrink-0 text-ink-2" />
+                </Link>
               </li>
             ))}
           </ol>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/" className="ink-cta w-full sm:w-auto">
-              <span>ไปหน้าภาพรวม</span>
+              <span>{mode === "short" ? "ไปหน้าวันนี้" : "ไปหน้าภาพรวม"}</span>
               <span aria-hidden className="ink-cta-mark">
                 <ArrowRight className="ink-cta-arrow" strokeWidth={2.5} />
                 <ArrowRight className="ink-cta-arrow" strokeWidth={2.5} />

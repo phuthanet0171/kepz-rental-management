@@ -4,7 +4,6 @@ import clsx from "clsx";
 import {
   BedDouble,
   CarFront,
-  Info,
   Minus,
   Plus,
   Shapes,
@@ -95,7 +94,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
       <Head
         headRef={headRef}
         title={first ? `สวัสดีคุณ${first} มาเริ่มจากกิจการของคุณ` : "มาเริ่มจากกิจการของคุณ"}
-        sub="ข้อมูลนี้ขึ้นบนบิลและใบเสร็จที่ส่งให้ผู้เช่า แก้ทีหลังได้ทุกเมื่อในหน้าตั้งค่า"
+        sub="ชื่อนี้ขึ้นบนบิล ใบจอง และใบเสร็จ แก้ทีหลังได้ในหน้าตั้งค่า"
       />
       <div className="space-y-8">
         <Field label="ชื่อกิจการ" hint="เช่น ชื่อหอ ชื่อร้าน หรือชื่อตลาด" error={errors["business.name"]}>
@@ -159,7 +158,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
           <Err msg={errors["business.types"]} />
         </fieldset>
 
-        <Field label={<>เบอร์โทรของกิจการ<Optional /></>} hint="ขึ้นบนบิล ให้ผู้เช่าโทรหาได้">
+        <Field label={<>เบอร์โทรของกิจการ<Optional /></>} hint="ขึ้นบนเอกสาร ให้ลูกค้าโทรหาได้">
           <input
             value={draft.business.phone}
             onChange={(e) => update((d) => ({ ...d, business: { ...d.business, phone: e.target.value } }))}
@@ -169,54 +168,23 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             placeholder="08x-xxx-xxxx"
           />
         </Field>
-      </div>
-    </>
-  );
-}
 
-/* ===== ขั้นที่ 2: สาขาแรก ===== */
-export function BranchStep({ draft, update, errors, headRef }: StepProps) {
-  return (
-    <>
-      <Head
-        headRef={headRef}
-        title="สาขาแรกของคุณ"
-        sub="ถ้ามีที่เดียว ใช้ชื่อ “สาขาหลัก” ได้เลย มีหลายสาขาค่อยเพิ่มทีหลัง ทุกสาขาดูรวมกันได้ในหน้าภาพรวม"
-      />
-      <div className="space-y-8">
-        <Field label="ชื่อสาขา" error={errors["branch.name"]}>
-          <input
-            value={draft.branch.name}
-            onChange={(e) => update((d) => ({ ...d, branch: { ...d.branch, name: e.target.value } }))}
-            aria-invalid={Boolean(errors["branch.name"]) || undefined}
-            autoFocus
-            maxLength={60}
-            className="input h-13 text-lg sm:text-lg"
-            placeholder="เช่น สาขาบางนา"
-          />
-        </Field>
-        <Field label={<>ที่อยู่<Optional /></>} hint="ขึ้นบนใบเสร็จ และช่วยให้ผู้เช่าหาเจอ">
+        <Field label={<>ที่อยู่ร้าน<Optional /></>} hint="ขึ้นบนเอกสาร · มีหลายสาขา เพิ่มได้ทีหลังในหน้าตั้งค่า">
           <textarea
             value={draft.branch.address}
             onChange={(e) => update((d) => ({ ...d, branch: { ...d.branch, address: e.target.value } }))}
-            rows={3}
+            rows={2}
             autoComplete="street-address"
             className="input"
             placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
           />
         </Field>
-        <div className="flex gap-3 rounded-2xl bg-info-soft px-4 py-3.5 text-[15px] text-info">
-          <Info className="mt-0.5 size-5 shrink-0" />
-          <p>
-            มีหลายสาขา? ตั้งสาขาแรกให้เสร็จก่อน แล้วไปที่เมนู <b>สาขา</b> เพื่อเพิ่มสาขาอื่น แต่ละสาขาตั้งราคาของตัวเองได้
-          </p>
-        </div>
       </div>
     </>
   );
 }
 
-/* ===== ขั้นที่ 3: ของที่ให้เช่า ===== */
+/* ===== ขั้นที่ 2: ของที่ให้เช่า ===== */
 export function UnitsStep({ draft, update, errors, headRef }: StepProps) {
   const setGroup = (id: string, patch: Partial<RentalGroup>) =>
     update((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
@@ -235,8 +203,8 @@ export function UnitsStep({ draft, update, errors, headRef }: StepProps) {
     <>
       <Head
         headRef={headRef}
-        title="มีอะไรให้เช่า กี่ช่อง ราคาเท่าไร"
-        sub="เราใส่ตัวอย่างตามประเภทกิจการไว้ให้แล้ว แก้ชื่อ จำนวน และราคาให้ตรงกับของจริง ของแบบเดียวกันราคาเท่ากันรวมเป็นแบบเดียว"
+        title="มีอะไรให้เช่า กี่ชิ้น ราคาเท่าไร"
+        sub="ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
       />
       <div className="space-y-4">
         {draft.groups.map((g) => (

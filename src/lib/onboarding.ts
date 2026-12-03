@@ -22,6 +22,8 @@ export type RentalGroup = {
 };
 
 export type Draft = {
+  /** รุ่นของร่าง: 2 = ขั้นตั้งค่า 3 ขั้น (รุ่นก่อนมี 4 ขั้น ขั้นที่ 2 เป็นสาขา) */
+  v?: number;
   step: number;
   owner: { name: string; email: string };
   business: { name: string; types: BusinessType[]; phone: string };
@@ -39,6 +41,13 @@ export type Draft = {
   };
   updatedAt: number;
 };
+
+/** กิจการนี้เช่าแบบไหน (ดูจากของที่ใส่ไว้): month / short / both · ยังไม่มีของ = month */
+export function draftMode(d: Pick<Draft, "groups">): "month" | "short" | "both" {
+  const month = d.groups.some((g) => g.period === "month");
+  const short = d.groups.some((g) => g.period !== "month");
+  return month && short ? "both" : short ? "short" : "month";
+}
 
 export const PERIOD_LABEL: Record<Period, string> = { month: "ต่อเดือน", day: "ต่อวัน", hour: "ต่อชั่วโมง" };
 
@@ -86,6 +95,7 @@ export function unitCodes(g: RentalGroup, limit = Infinity) {
 
 export function emptyDraft(): Draft {
   return {
+    v: 2,
     step: 0,
     owner: { name: "", email: "" },
     business: { name: "", types: [], phone: "" },
@@ -114,7 +124,10 @@ export function loadDraft(owner?: string): Draft | null {
       }
     }
     if (!raw) return null;
-    return { ...emptyDraft(), ...(JSON.parse(raw) as Draft) };
+    const d = JSON.parse(raw) as Draft;
+    // ร่างจากรุ่น 4 ขั้น: ขั้นสาขารวมเข้าขั้นแรกแล้ว เลื่อนขั้นลง 1
+    if (!d.v) d.step = Math.max(0, (d.step ?? 0) - 1);
+    return { ...emptyDraft(), ...d, v: 2 };
   } catch {
     return null;
   }

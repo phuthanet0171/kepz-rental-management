@@ -61,12 +61,14 @@ async function MemberGate() {
   // โหลดไม่สำเร็จ (เครือข่ายสะดุด) ≠ ถูกปิดสิทธิ์: ไม่ออกจากระบบ
   const user = await safely("ข้อมูลผู้ใช้", getCurrentUser);
   if (user === null) redirect("/auth/signout");
+  // เจ้าของที่ยังตั้งค่ากิจการไม่เสร็จ (สมัครแล้วออกไปกลางทาง): พาไปทำต่อ
+  if (user?.role === "owner" && (await safely("ข้อมูลเมนู", getNavContext))?.setupDone === false) redirect("/start");
   return null;
 }
 
 /** เมนูตามสิ่งที่กิจการปล่อยเช่า (โหลดไม่ได้ = เมนูแบบรายเดือนของพนักงาน ไม่ทำให้ทั้งหน้าล่ม) */
 async function navOrDefault() {
-  return buildNav((await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff", mode: "month", branchCount: 1 });
+  return buildNav((await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff", mode: "month", branchCount: 1, setupDone: true });
 }
 
 async function MobileNav() {

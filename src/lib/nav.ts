@@ -9,7 +9,14 @@
 
 export type RentalMode = "month" | "short" | "both";
 export type Role = "owner" | "staff";
-export type NavContext = { role: Role; mode: RentalMode; branchCount: number };
+export type NavContext = {
+  role: Role;
+  mode: RentalMode;
+  /** สาขาที่เปิดใช้งาน */
+  branchCount: number;
+  /** ตั้งค่ากิจการครั้งแรกเสร็จแล้ว (มีสาขาอย่างน้อย 1) · false = ยังไม่ผ่านขั้นตั้งค่า */
+  setupDone: boolean;
+};
 
 /** ชื่อไอคอน (แปลงเป็นไอคอนจริงในฝั่งเบราว์เซอร์) */
 export type IconKey =

@@ -7,12 +7,14 @@ import { Alert } from "@/components/ui";
 import { emptyDraft, loadDraft, saveDraft } from "@/lib/onboarding";
 import { safeAction } from "@/lib/client-errors";
 import { signUp } from "./actions";
+import { CheckEmail } from "./check-email";
 
 const safeSignUp = safeAction(signUp, "สมัครไม่สำเร็จ");
 
 /** สมัครใช้งาน: สร้างบัญชีและกิจการใหม่จริง แล้วพาไปตั้งค่ากิจการ (เก็บชื่อไว้ในร่างให้ขั้นตั้งค่าใช้ต่อ ไม่เก็บรหัสผ่าน) */
 export function SignupForm() {
   const [state, action, pending] = useActionState(safeSignUp, null);
+  const [changing, setChanging] = useState(false);
   const [show, setShow] = useState(false);
   const [password, setPassword] = useState("");
   // คุมค่าเองเพื่อไม่ให้ช่องว่างลงเมื่อสมัครไม่สำเร็จ
@@ -36,10 +38,14 @@ export function SignupForm() {
 
   const pwBad = tried && (!longEnough || !hasNumber);
 
+  // สมัครสำเร็จแต่ต้องยืนยันอีเมลก่อน (message = อีเมลที่ส่งลิงก์ไป)
+  if (state?.ok && state.message && !changing) {
+    return <CheckEmail email={state.message} onChangeEmail={() => setChanging(true)} />;
+  }
+
   return (
     <form action={action} onSubmit={submit} noValidate={false} className="space-y-5">
       {state?.error && <Alert tone="bad">{state.error}</Alert>}
-      {state?.message && <Alert tone="ok">{state.message}</Alert>}
       <label className="block">
         <span className="label">ชื่อของคุณ</span>
         <input

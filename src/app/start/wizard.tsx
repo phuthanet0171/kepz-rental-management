@@ -10,11 +10,10 @@ import { actionErrorText } from "@/lib/client-errors";
 import { finishOnboarding } from "./actions";
 import { Done } from "./done";
 import { Preview } from "./preview";
-import { BillingStep, BranchStep, BusinessStep, UnitsStep, type Errors } from "./steps";
+import { BillingStep, BusinessStep, UnitsStep, type Errors } from "./steps";
 
 const STEPS = [
-  { label: "กิจการ", next: "ต่อไป: สาขาแรก" },
-  { label: "สาขาแรก", next: "ต่อไป: ของที่ให้เช่า" },
+  { label: "กิจการ", next: "ต่อไป: ของที่ให้เช่า" },
   { label: "ของที่ให้เช่า", next: "ต่อไป: การเก็บเงิน" },
   { label: "การเก็บเงิน", next: "เสร็จแล้ว เปิดใช้งาน" },
 ];
@@ -25,8 +24,7 @@ function validate(step: number, d: Draft): Errors {
     if (!d.business.name.trim()) e["business.name"] = "ใส่ชื่อกิจการ ชื่อนี้จะขึ้นบนบิลและใบเสร็จ";
     if (!d.business.types.length) e["business.types"] = "เลือกอย่างน้อย 1 อย่าง เราจะเตรียมตัวอย่างให้ตรงกับกิจการ";
   }
-  if (step === 1 && !d.branch.name.trim()) e["branch.name"] = "ใส่ชื่อสาขา ถ้ามีที่เดียวใช้ “สาขาหลัก” ได้เลย";
-  if (step === 2) {
+  if (step === 1) {
     if (!d.groups.length) e.groups = "เพิ่มของที่ให้เช่าอย่างน้อย 1 แบบ";
     const seen = new Set<string>();
     for (const g of d.groups) {
@@ -81,7 +79,7 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
   const go = (to: number) => {
     update((d) => {
       // ครั้งแรกที่ถึงขั้นของให้เช่า: ใส่ตัวอย่างตามประเภทกิจการให้ก่อน
-      if (to === 2 && d.groups.length === 0) return { ...d, step: to, groups: presetGroups(d.business.types) };
+      if (to === 1 && d.groups.length === 0) return { ...d, step: to, groups: presetGroups(d.business.types) };
       return { ...d, step: to };
     });
     setErrors({});
@@ -161,9 +159,8 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
           <div key={step} className={clsx("step-in min-w-0", !ready && "invisible")}>
             {step === 0 && <BusinessStep {...props} />}
-            {step === 1 && <BranchStep {...props} />}
-            {step === 2 && <UnitsStep {...props} />}
-            {step === 3 && <BillingStep {...props} />}
+            {step === 1 && <UnitsStep {...props} />}
+            {step === 2 && <BillingStep {...props} />}
             {finishError && (
               <p role="alert" className="mt-6 rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
                 {finishError}

@@ -12,7 +12,7 @@ export const getNavContext = cache(async (): Promise<NavContext> => {
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const [types, branches] = await Promise.all([
     supabase.from("unit_types").select("rate_period"),
-    supabase.from("branches").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase.from("branches").select("is_active"),
   ]);
 
   let mode: RentalMode = "month";
@@ -23,5 +23,12 @@ export const getNavContext = cache(async (): Promise<NavContext> => {
     mode = hasMonth && hasShort ? "both" : hasShort ? "short" : "month";
   }
 
-  return { role: user?.role ?? "staff", mode, branchCount: branches.count ?? 1 };
+  const rows = (branches.data ?? []) as { is_active: boolean }[];
+  return {
+    role: user?.role ?? "staff",
+    mode,
+    branchCount: branches.error ? 1 : rows.filter((b) => b.is_active).length,
+    // อ่านสาขาไม่ได้ = ไม่รู้ ถือว่าตั้งค่าแล้ว (ไม่พาไปหน้าตั้งค่าผิดๆ)
+    setupDone: branches.error ? true : rows.length > 0,
+  };
 });

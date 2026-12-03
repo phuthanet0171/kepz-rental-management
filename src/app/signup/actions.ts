@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
@@ -23,7 +24,8 @@ export async function signUp(_: ActionState, fd: FormData): Promise<ActionState>
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { kepz_signup: "true", display_name: name } },
+    // กดลิงก์ในอีเมลแล้วเข้าสู่ระบบให้ และพาไปตั้งค่ากิจการต่อทันที
+    options: { data: { kepz_signup: "true", display_name: name }, emailRedirectTo: await confirmUrl() },
   });
 
   if (error) {
@@ -42,7 +44,28 @@ export async function signUp(_: ActionState, fd: FormData): Promise<ActionState>
     return { error: "อีเมลนี้สมัครไว้แล้ว กรุณาเข้าสู่ระบบแทน" };
   }
   if (!data.session) {
-    return { ok: true, message: `ส่งลิงก์ยืนยันไปที่ ${email} แล้ว กดลิงก์ในอีเมลแล้วกลับมาเข้าสู่ระบบ` };
+    // ต้องยืนยันอีเมลก่อน: หน้าสมัครเปลี่ยนเป็นหน้า "เช็กอีเมล" (message = อีเมลที่ส่งไป)
+    return { ok: true, message: email };
   }
   redirect("/start");
+}
+
+/** ที่อยู่ของหน้ารับลิงก์ยืนยัน ตามโดเมนที่ผู้ใช้เปิดอยู่ (Vercel / localhost) */
+async function confirmUrl() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}/auth/confirm?next=/start`;
+}
+
+/** ส่งอีเมลยืนยันอีกครั้ง (ไม่บอกว่าอีเมลนี้มีบัญชีหรือไม่ เพื่อไม่ให้ใช้เดาอีเมลคนอื่น) */
+export async function resendConfirmation(_: ActionState, fd: FormData): Promise<ActionState> {
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "รูปแบบอีเมลไม่ถูกต้อง" };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: await confirmUrl() } });
+  if (error && /rate limit|too many|seconds/i.test(error.message ?? "")) {
+    return { error: "ส่งถี่เกินไป รอประมาณ 1 นาทีแล้วลองใหม่" };
+  }
+  return { ok: true, message: `ส่งลิงก์ยืนยันใหม่ไปที่ ${email} แล้ว` };
 }

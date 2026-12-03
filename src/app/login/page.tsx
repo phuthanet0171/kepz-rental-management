@@ -11,6 +11,14 @@ async function Form({ searchParams }: { searchParams: PageProps<"/login">["searc
   const next = typeof sp.next === "string" ? sp.next : "/";
   return (
     <>
+      {sp.link === "expired" && (
+        <p className="mb-5 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm text-warn">
+          ลิงก์ในอีเมลหมดอายุหรือใช้ไปแล้ว ลองเข้าสู่ระบบได้เลย ถ้าระบบบอกว่ายังไม่ได้ยืนยันอีเมล{" "}
+          <Link href="/signup/resend" className="font-semibold underline">
+            ส่งลิงก์ใหม่
+          </Link>
+        </p>
+      )}
       {sp.inactive === "1" && (
         <p className="mb-5 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm text-warn">
           ออกจากระบบแล้ว เพราะบัญชีนี้ถูกปิดการใช้งานหรือไม่มีสิทธิ์เข้าใช้ระบบแล้ว กรุณาติดต่อเจ้าของกิจการ
@@ -44,6 +52,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         <Form searchParams={searchParams} />
       </Suspense>
       <p className="mt-8 text-center text-[15px] text-muted">
+        <Link href="/signup/resend" className="mb-3 block text-sm underline underline-offset-2">
+          ไม่ได้รับอีเมลยืนยัน?
+        </Link>
         ยังไม่มีบัญชี?{" "}
         <Link href="/signup" className="-my-2 inline-block py-2 font-semibold text-ink underline decoration-2 underline-offset-4">
           สมัครใช้งาน

@@ -2,18 +2,18 @@
 
 import clsx from "clsx";
 import { MapPin } from "lucide-react";
-import { BUSINESS_TYPES, type Draft, money, PERIOD_LABEL, unitCodes } from "@/lib/onboarding";
+import { BUSINESS_TYPES, type Draft, draftMode, money, PERIOD_LABEL, unitCodes } from "@/lib/onboarding";
 
 const MAX_TILES = 40;
 
-/** ตัวอย่างสดด้านข้าง: ขั้น 1–3 เป็นป้ายกิจการ ขั้น 4 เป็นบิลตัวอย่างที่ผู้เช่าจะได้รับ */
+/** ตัวอย่างสดด้านข้าง: ขั้น 1–2 เป็นป้ายกิจการ ขั้นสุดท้ายเป็นบิล/ใบจองตัวอย่างที่ลูกค้าจะได้รับ */
 export function Preview({ draft, step }: { draft: Draft; step: number }) {
+  const last = step === 2;
+  const doc = draftMode(draft) === "short" ? "ใบจองที่ลูกค้าจะได้รับ" : "บิลที่ผู้เช่าจะได้รับ";
   return (
     <div>
-      <p className="hand mb-3 text-center text-xl text-[#2d4bc9]">
-        {step === 3 ? "บิลที่ผู้เช่าจะได้รับ หน้าตาแบบนี้" : "เปลี่ยนตามที่คุณกรอก"}
-      </p>
-      {step === 3 ? <BillPreview draft={draft} /> : <BusinessTag draft={draft} />}
+      <p className="hand mb-3 text-center text-xl text-[#2d4bc9]">{last ? `${doc} หน้าตาแบบนี้` : "เปลี่ยนตามที่คุณกรอก"}</p>
+      {last ? <BillPreview draft={draft} /> : <BusinessTag draft={draft} />}
     </div>
   );
 }
@@ -47,7 +47,7 @@ export function BusinessTag({ draft }: { draft: Draft }) {
         {draft.business.name && (
           <p className="mt-3 flex items-center gap-1.5 text-sm text-white/60">
             <MapPin className="size-4" />
-            {draft.branch.name || "สาขาหลัก"}
+            <span className="line-clamp-2">{draft.branch.address.trim() || draft.branch.name || "สาขาหลัก"}</span>
           </p>
         )}
 
