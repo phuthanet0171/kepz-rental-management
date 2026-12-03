@@ -19,6 +19,8 @@ import type { ReactNode } from "react";
 import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-overview";
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
+import { getNavContext } from "@/lib/nav-context";
+import { redirect } from "next/navigation";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
@@ -36,6 +38,8 @@ type BranchPhoto = Branch & { photo_path?: string | null };
  */
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
+  // เช่ารายวัน/ชั่วโมงอย่างเดียว: ภาพรวมรายเดือน (สัญญา บิล) ไม่เกี่ยว หน้าแรกคือ "วันนี้" ของการจอง
+  if ((await getNavContext()).mode === "short") redirect("/bookings");
   const supabase = await createClient();
   const owner = await isOwner();
   const today = todayTH();

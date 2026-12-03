@@ -1,22 +1,26 @@
 "use client";
 
-import { FilePlus2, FileSignature, Plus, UserPlus } from "lucide-react";
+import { CalendarPlus, FilePlus2, FileSignature, Plus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sheet } from "@/components/ui/client";
+import { words, type RentalMode } from "@/lib/nav";
 
-const ACTIONS = [
-  { href: "/contracts/new", label: "ทำสัญญาเช่า", desc: "เลือกห้องว่าง ผู้เช่า และระยะสัญญา", icon: FileSignature },
-  { href: "/invoices?tab=due", label: "ออกใบวางบิล", desc: "สัญญาที่ถึงรอบออกใบวางบิล", icon: FilePlus2 },
-  { href: "/tenants/new", label: "เพิ่มผู้เช่า", desc: "บันทึกข้อมูลผู้เช่ารายใหม่", icon: UserPlus },
-];
+/** งานที่ทำบ่อย ตามสิ่งที่กิจการปล่อยเช่า */
+function actionsFor(mode: RentalMode) {
+  const book = { href: "/bookings/new", label: "จองใหม่", icon: CalendarPlus };
+  const contract = { href: "/contracts/new", label: "ทำสัญญาเช่า", icon: FileSignature };
+  const bill = { href: "/invoices?tab=due", label: "ออกใบวางบิล", icon: FilePlus2 };
+  const person = { href: "/tenants/new", label: `เพิ่ม${words(mode).people}`, icon: UserPlus };
+  return mode === "short" ? [book, person] : mode === "month" ? [contract, bill, person] : [book, contract, bill, person];
+}
 
 /** หน้าที่ไม่ต้องแสดงปุ่ม + (กำลังกรอกฟอร์มหรือจัดผังอยู่) */
 // /units = ผังห้อง ปุ่มลอยจะบังห้อง (ทำสัญญาได้จากแผงข้อมูลห้องอยู่แล้ว)
-const HIDDEN = [/^\/contracts\/new/, /^\/tenants\/new/, /^\/invoices\/new/, /\/floor-plan/, /^\/menu/, /^\/units$/];
+const HIDDEN = [/^\/contracts\/new/, /^\/tenants\/new/, /^\/invoices\/new/, /^\/bookings\/new/, /\/floor-plan/, /^\/menu/, /^\/units$/];
 
 /** ปุ่ม + ลอยมุมขวาล่างบนมือถือ/แท็บเล็ต สำหรับงานที่ทำบ่อย */
-export function QuickActions() {
+export function QuickActions({ mode }: { mode: RentalMode }) {
   const pathname = usePathname();
   if (HIDDEN.some((r) => r.test(pathname))) return null;
   return (
@@ -33,16 +37,13 @@ export function QuickActions() {
       >
         {(close) => (
           <ul className="-mx-2 space-y-1">
-            {ACTIONS.map(({ href, label, desc, icon: Icon }) => (
+            {actionsFor(mode).map(({ href, label, icon: Icon }) => (
               <li key={href}>
                 <Link href={href} onClick={close} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 active:bg-canvas">
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft">
                     <Icon className="size-5" />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{label}</span>
-                    <span className="block text-sm text-muted">{desc}</span>
-                  </span>
+                  <span className="font-semibold">{label}</span>
                 </Link>
               </li>
             ))}

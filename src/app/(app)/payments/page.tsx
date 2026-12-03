@@ -3,6 +3,7 @@ import { requireOwner } from "@/lib/auth";
 import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MoneySwitch } from "@/components/money-switch";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll } from "@/lib/data";
 import { PAYMENT_METHOD_LABEL, addMonths, money, thDate, thMonth, todayTH } from "@/lib/format";
@@ -45,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   return (
     <>
       <PageHeader
-        title="ใบเสร็จ"
+        title="เงิน"
         subtitle={`ใบเสร็จเดือน ${thMonth(month)}`}
         actions={
           // เลือกเดือนเป็นภาษาไทย ย้อนหลัง 24 เดือน (เลือกแล้วแสดงทันที ไม่ต้องกดปุ่ม)
@@ -56,6 +57,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           />
         }
       />
+      <MoneySwitch active="receipts" owner />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="col-span-2 bg-ink p-4 text-white sm:col-span-1">

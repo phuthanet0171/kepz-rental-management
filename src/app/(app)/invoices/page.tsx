@@ -3,14 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
 import { InvoiceStatusBadge } from "@/components/status";
+import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { isOwner } from "@/lib/auth";
 import { fetchAll } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
 
-export const metadata: Metadata = { title: "ใบวางบิล" };
+export const metadata: Metadata = { title: "เงิน" };
 
 const TABS = [
   { key: "due", label: "ถึงรอบออกบิล" },
@@ -63,7 +65,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
   return (
     <>
-      <PageHeader title="ใบวางบิล" subtitle={`ยอดค้างชำระทั้งหมด ${money(outstandingTotal)} บาท`} />
+      <PageHeader title="เงิน" subtitle={`ยอดค้างชำระทั้งหมด ${money(outstandingTotal)} บาท`} />
+      <MoneySwitch active="bills" owner={await isOwner()} />
 
       <Tabs
         items={TABS.map((t) => ({

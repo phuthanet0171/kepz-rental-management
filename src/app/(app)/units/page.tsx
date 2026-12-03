@@ -1,4 +1,6 @@
 import { billDueUnitIds } from "@/lib/floor-plans";
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
 import { Building2, LayoutGrid, Map as MapIcon, Pencil, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
@@ -25,11 +27,12 @@ const STATUS_FILTERS = [
 
 export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const sp = await searchParams;
+  const w = words((await getNavContext()).mode);
   const branches = await getBranches();
   if (branches.length === 0) {
     return (
       <>
-        <PageHeader title="ห้องและที่จอด" />
+        <PageHeader title={w.units} />
         <Card>
           <EmptyState
             icon={<Building2 className="size-6" />}
@@ -102,8 +105,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   return (
     <>
       <PageHeader
-        title="ห้องและที่จอด"
-        subtitle={<span className="max-lg:hidden">แตะที่ห้องเพื่อดูผู้เช่า ค่าเช่า และสถานะการชำระ</span>}
+        title={w.units}
         actions={
           owner && (
             <Link href={`/branches/${branchId}/floor-plan`} className="btn btn-brand max-lg:hidden">

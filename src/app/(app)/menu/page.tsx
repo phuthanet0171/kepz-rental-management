@@ -1,59 +1,74 @@
-import { BarChart3, Building2, CalendarDays, ChevronRight, CircleUser, FileSignature, FileText, IdCard, LogOut, Settings, UserCog, Wallet } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
+import { NAV_ICON } from "@/components/shell/nav-icons";
 import { Card, PageHeader } from "@/components/ui";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { buildNav, type NavItem } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 
 export const metadata: Metadata = { title: "เมนู" };
 
-const ITEMS = [
-  { href: "/contracts", label: "สัญญาเช่า", desc: "สัญญาที่ใช้งาน ใกล้หมด และสิ้นสุด", icon: FileSignature },
-  { href: "/bookings", label: "การจอง", desc: "เช่ารายวัน/ชั่วโมง ส่งของ รับคืน คืนช้า ตารางว่าง", icon: CalendarDays },
-  { href: "/quotations", label: "ใบเสนอราคา", desc: "เสนอราคาค่าเช่าให้ลูกค้าใหม่ บันทึกรูป PDF หรือพิมพ์", icon: FileText },
-  { href: "/payments", label: "ใบเสร็จ", desc: "ใบเสร็จรับเงินทั้งหมด แยกตามเดือน", icon: Wallet, ownerOnly: true },
-  { href: "/reports", label: "รายงาน", desc: "รายได้ ยอดค้าง อัตราการเช่า ส่งออก CSV", icon: BarChart3, ownerOnly: true },
-  { href: "/branches", label: "สาขา", desc: "เพิ่มสาขา จัดการห้องและผังสถานที่", icon: Building2, ownerOnly: true },
-  { href: "/staff", label: "พนักงาน", desc: "ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน", icon: IdCard, ownerOnly: true },
-  { href: "/users", label: "ผู้ใช้งาน", desc: "เพิ่มบัญชี กำหนดสิทธิ์ ปิดการใช้งาน", icon: UserCog, ownerOnly: true },
-  { href: "/settings", label: "ตั้งค่า", desc: "ข้อมูลกิจการ สัญญา เอกสาร ลายน้ำ", icon: Settings, ownerOnly: true },
-  { href: "/account", label: "บัญชีของฉัน", desc: "ชื่อที่แสดงและเปลี่ยนรหัสผ่าน", icon: CircleUser },
-];
-
+/** เมนูบนมือถือ: เฉพาะที่ไม่อยู่ในแถบล่าง แบ่ง "งาน" กับ "ตั้งค่ากิจการ" · ชื่อสั้นๆ ไม่มีคำอธิบาย */
 export default async function MenuPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/menu");
-  const owner = user.role === "owner";
+  const nav = buildNav(await getNavContext());
+  const inBottom = new Set(nav.bottom.map((i) => i.href));
+  const work = nav.work.filter((i) => !inBottom.has(i.href));
+
   return (
     <>
-      <PageHeader
-        title="เมนู"
-        subtitle={user ? `${user.display_name || user.email} · ${ROLE_LABEL[user.role]}` : undefined}
-      />
-      <Card>
-        <ul className="divide-y divide-line">
-          {ITEMS.filter((i) => owner || !i.ownerOnly).map(({ href, label, desc, icon: Icon }) => (
-            <li key={href}>
-              <Link href={href} className="flex items-center gap-3 px-4 py-3.5 active:bg-canvas">
-                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft">
-                  <Icon className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{label}</span>
-                  <span className="block truncate text-xs text-muted">{desc}</span>
-                </span>
-                <ChevronRight className="size-4 text-muted" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <form action={signOut} className="mt-4">
+      <PageHeader title="เมนู" subtitle={`${user.display_name || user.email} · ${ROLE_LABEL[user.role]}`} />
+      <div className="space-y-4">
+        {work.length > 0 && <Group title="งาน" items={work} />}
+        {nav.manage.length > 0 && <Group title="ตั้งค่ากิจการ" items={nav.manage} />}
+        <Group title="บัญชี" items={[{ href: "/account", label: "บัญชีของฉัน", icon: "account" }]} />
+        {nav.more.length > 0 && (
+          <details className="group">
+            <summary className="cursor-pointer list-none px-1 text-sm text-muted select-none hover:text-ink">
+              เมนูอื่น ({nav.more.length}) <span className="group-open:hidden">▾</span>
+              <span className="hidden group-open:inline">▴</span>
+            </summary>
+            <div className="mt-2">
+              <Group items={nav.more} />
+            </div>
+          </details>
+        )}
+      </div>
+      <form action={signOut} className="mt-6">
         <button className="btn btn-outline w-full text-bad">
           <LogOut className="size-4" /> ออกจากระบบ
         </button>
       </form>
     </>
+  );
+}
+
+function Group({ title, items }: { title?: string; items: NavItem[] }) {
+  return (
+    <section>
+      {title && <h2 className="mb-1.5 px-1 text-xs font-semibold text-muted">{title}</h2>}
+      <Card>
+        <ul className="divide-y divide-line">
+          {items.map(({ href, label, icon }) => {
+            const Icon = NAV_ICON[icon];
+            return (
+              <li key={href}>
+                <Link href={href} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
+                  <span className="grid size-9 place-items-center rounded-xl bg-brand-soft">
+                    <Icon className="size-[18px]" />
+                  </span>
+                  <span className="flex-1 font-medium">{label}</span>
+                  <ChevronRight className="size-4 text-muted" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
   );
 }

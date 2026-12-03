@@ -1,4 +1,6 @@
 import { ChevronRight, Phone, Plus, Search, Users } from "lucide-react";
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -13,6 +15,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const supabase = await createClient();
+  const who = words((await getNavContext()).mode).people;
 
   const [tenants, contracts] = await Promise.all([
     fetchAll<Tenant>((from, to) => {
@@ -39,11 +42,11 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
   return (
     <>
       <PageHeader
-        title="ผู้เช่า"
+        title={who}
         subtitle={`${tenants.length} ราย${q ? ` ที่ตรงกับ “${q}”` : ""}`}
         actions={
           <Link href="/tenants/new" className="btn btn-primary">
-            <Plus className="size-4" /> เพิ่มผู้เช่า
+            <Plus className="size-4" /> เพิ่ม{who}
           </Link>
         }
       />
@@ -64,8 +67,8 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         {tenants.length === 0 ? (
           <EmptyState
             icon={<Users className="size-6" />}
-            title={q ? "ไม่พบผู้เช่า" : "ยังไม่มีผู้เช่า"}
-            description={q ? "ลองค้นหาด้วยคำอื่น" : "เพิ่มผู้เช่าได้ที่นี่ หรือระหว่างทำสัญญาเช่า"}
+            title={q ? `ไม่พบ${who}` : `ยังไม่มี${who}`}
+            description={q ? "ลองค้นหาด้วยคำอื่น" : undefined}
           />
         ) : (
           <ul className="divide-y divide-line">

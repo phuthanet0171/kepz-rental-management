@@ -107,6 +107,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           })}
         </div>
         <Link
+          href="/branches"
+          className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
+            <Building2 className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1 font-semibold">สาขา</span>
+          <ArrowRight className="size-4 shrink-0 text-muted" />
+        </Link>
+        <Link
           href="/settings/audit"
           className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
         >

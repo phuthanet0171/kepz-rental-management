@@ -9,6 +9,8 @@ import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/componen
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { buildNav } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import { isDemo } from "@/lib/demo/mode";
 import { initialOf } from "@/lib/format";
 import { getOpenTasks } from "@/lib/tasks";
@@ -62,12 +64,26 @@ async function MemberGate() {
   return null;
 }
 
+/** เมนูตามสิ่งที่กิจการปล่อยเช่า (โหลดไม่ได้ = เมนูแบบรายเดือนของพนักงาน ไม่ทำให้ทั้งหน้าล่ม) */
+async function navOrDefault() {
+  return buildNav((await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff", mode: "month", branchCount: 1 });
+}
+
+async function MobileNav() {
+  return <BottomNav items={(await navOrDefault()).bottom} />;
+}
+
+async function MobileQuickActions() {
+  const ctx = await safely("ข้อมูลเมนู", getNavContext);
+  return <QuickActions mode={ctx?.mode ?? "month"} />;
+}
+
 async function SidebarMenu() {
-  const user = await safely("ข้อมูลผู้ใช้", getCurrentUser);
+  const [user, nav] = await Promise.all([safely("ข้อมูลผู้ใช้", getCurrentUser), navOrDefault()]);
   return (
     <>
       <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
-        <SidebarNav role={user?.role ?? "staff"} />
+        <SidebarNav nav={nav} />
       </div>
       {user && (
         <Link href="/account" className="mt-3 block rounded-xl px-3 py-2 transition hover:bg-white/10">
@@ -86,7 +102,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mb-6 flex items-start justify-between gap-2 px-3">
           <Link href="/">
             <Logo dark className="text-3xl" />
-            <span className="block text-xs text-white/50">Storage Management</span>
           </Link>
           <Suspense fallback={null}>
             <NotificationBell />
@@ -95,7 +110,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense
           fallback={
             <div className="flex-1">
-              <SidebarNavView pathname="" role="staff" />
+              <SidebarNavView pathname="" nav={null} />
             </div>
           }
         >
@@ -135,11 +150,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       )}
       <main className="pb-nav mx-auto max-w-6xl overflow-x-clip px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
-      <Suspense fallback={<BottomNavView pathname="" />}>
-        <BottomNav />
+      <Suspense fallback={<BottomNavView pathname="" items={null} />}>
+        <MobileNav />
       </Suspense>
       <Suspense fallback={null}>
-        <QuickActions />
+        <MobileQuickActions />
       </Suspense>
       <Suspense fallback={null}>
         <MemberGate />
