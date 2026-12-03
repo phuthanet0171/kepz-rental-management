@@ -51,7 +51,7 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/" className="ink-cta w-full sm:w-auto">
-              <span>{mode === "short" ? "ไปหน้าวันนี้" : "ไปหน้าภาพรวม"}</span>
+              <span>ไปหน้าภาพรวม</span>
               <span aria-hidden className="ink-cta-mark">
                 <ArrowRight className="ink-cta-arrow" strokeWidth={2.5} />
                 <ArrowRight className="ink-cta-arrow" strokeWidth={2.5} />

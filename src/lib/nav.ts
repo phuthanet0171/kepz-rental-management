@@ -60,8 +60,7 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
   const w = words(mode);
   const I = {
     home: { href: "/", label: "ภาพรวม", icon: "home" },
-    today: { href: "/bookings", label: mode === "short" ? "วันนี้" : "การจอง", icon: "today" },
-    book: { href: "/bookings/new", label: "จอง", icon: "book" },
+    today: { href: "/bookings", label: "การจอง", icon: "today" },
     units: { href: "/units", label: w.units, icon: "units" },
     people: { href: "/tenants", label: w.people, icon: "people" },
     contracts: { href: "/contracts", label: "สัญญาเช่า", icon: "contract" },
@@ -78,7 +77,7 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
 
   const work: NavItem[] =
     mode === "short"
-      ? [I.today, I.units, I.people]
+      ? [I.home, I.today, I.units, I.people]
       : mode === "month"
         ? [I.home, I.units, I.people, I.contracts, I.money, I.quotes]
         : [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes];
@@ -96,10 +95,10 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
 
   const bottom: NavItem[] =
     mode === "short"
-      ? [I.today, I.book, short(I.units, w.unitsShort), I.people, menu]
+      ? [I.home, I.today, short(I.units, w.unitsShort), I.people, menu]
       : mode === "month"
         ? [I.home, short(I.units, w.unitsShort), I.people, I.money, menu]
-        : [short(I.today, "วันนี้"), short(I.units, w.unitsShort), I.people, I.money, menu];
+        : [I.home, I.today, short(I.units, w.unitsShort), I.money, menu];
 
   const shown = new Set([...work, ...manage].map((i) => i.href));
   const all = [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes, ...(owner ? [I.reports, I.branches] : [])];

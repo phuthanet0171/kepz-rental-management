@@ -20,7 +20,7 @@ import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
-import { redirect } from "next/navigation";
+import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
@@ -38,14 +38,15 @@ type BranchPhoto = Branch & { photo_path?: string | null };
  */
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
-  // เช่ารายวัน/ชั่วโมงอย่างเดียว: ภาพรวมรายเดือน (สัญญา บิล) ไม่เกี่ยว หน้าแรกคือ "วันนี้" ของการจอง
-  if ((await getNavContext()).mode === "short") redirect("/bookings");
   const supabase = await createClient();
   const owner = await isOwner();
   const today = todayTH();
   const thisMonth = today.slice(0, 7);
   const monthOptions = Array.from({ length: 12 }, (_, i) => addMonths(`${thisMonth}-01`, -i).slice(0, 7));
   const month = typeof sp.month === "string" && monthOptions.includes(sp.month) ? sp.month : thisMonth;
+  // เช่ารายวัน/ชั่วโมงอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับลูกค้า) แทนสัญญา/บิล
+  const { mode } = await getNavContext();
+  if (mode === "short") return <BookingDashboard month={month} monthOptions={monthOptions} owner={owner} />;
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
   const monthEnd = addMonths(`${month}-01`, 1).slice(0, 10);
   const prevMonth = months[4];
@@ -170,6 +171,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </h1>
         <MonthPicker value={month} options={monthOptions} />
       </header>
+      {mode === "both" && <BookingTodayStrip />}
 
       {owner && (
         <>
