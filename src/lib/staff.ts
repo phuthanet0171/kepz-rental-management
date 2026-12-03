@@ -114,7 +114,7 @@ export function fullName(e: Pick<Employee, "firstName" | "lastName">) {
 
 const KEY = "kepz:staff";
 
-/** ตัวอย่างสมมติ (ไม่ใช่ข้อมูลคนจริง) ให้เห็นหน้าตาตอนเปิดครั้งแรก */
+/** ตัวอย่างสมมติ (ไม่ใช่ข้อมูลคนจริง) ใช้เฉพาะโหมดทดลอง */
 function seed(): Employee[] {
   const a = emptyEmployee();
   Object.assign(a, {
@@ -168,12 +168,24 @@ function seed(): Employee[] {
   return [a, b];
 }
 
-export function loadStaff(): Employee[] {
+/** พนักงานตัวอย่าง 2 คนที่รุ่นก่อนใส่ให้ (อาจถูกบันทึกติดเครื่องไว้แล้วถ้าเคยแก้ข้อมูล) */
+function isSample(e: Employee) {
+  return e.lastName === "ตัวอย่าง" && (e.firstName === "สมศรี" || e.firstName === "ชาย") && /ตัวอย่าง/.test(e.address ?? "");
+}
+
+/** ใช้งานจริงเริ่มจากรายการว่าง · โหมดทดลองแสดงตัวอย่าง */
+export function loadStaff({ demo = false } = {}): Employee[] {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as Employee[];
+    if (raw) {
+      const list = JSON.parse(raw) as Employee[];
+      if (demo) return list;
+      const own = list.filter((e) => !isSample(e));
+      if (own.length !== list.length) saveStaff(own);
+      return own;
+    }
   } catch {}
-  return seed();
+  return demo ? seed() : [];
 }
 
 /** บันทึกลงเครื่อง คืน false เมื่อพื้นที่เต็ม (รูปใหญ่เกิน) */

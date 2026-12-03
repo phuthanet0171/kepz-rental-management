@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, IdCard, Plus, Trash2, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Card, CardHeader, Field, PageHeader } from "@/components/ui";
+import { isDemo } from "@/lib/demo/mode";
 import { baht, thDate, thMonth } from "@/lib/format";
 import {
   attendanceCount,
@@ -39,7 +40,7 @@ export function StaffApp() {
   const [full, setFull] = useState(false);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านข้อมูลในเครื่องได้หลัง mount เท่านั้น
-  useEffect(() => setList(loadStaff()), []);
+  useEffect(() => setList(loadStaff({ demo: isDemo })), []);
 
   const commit = (next: Employee[]) => {
     setList(next);
@@ -131,7 +132,7 @@ export function StaffApp() {
         }
       />
       <Alert tone="warn" className="mb-4">
-        หน้านี้เป็นตัวอย่าง ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น ยังไม่บันทึกเข้าระบบ
+        ข้อมูลพนักงานเก็บไว้ในเครื่องนี้เท่านั้น ยังไม่บันทึกเข้าระบบ เปิดจากเครื่องอื่นจะไม่เห็น และถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลจะหาย
       </Alert>
       {full && <StorageFull />}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -170,7 +171,7 @@ export function StaffApp() {
       {list.length === 0 && (
         <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงาน กด &quot;เพิ่มพนักงาน&quot; เพื่อเริ่ม</Card>
       )}
-      <p className="mt-3 text-xs text-muted">ตัวเลข OT และขาด/สายบนการ์ด เป็นของเดือน {thMonth(m)}</p>
+      {list.length > 0 && <p className="mt-3 text-xs text-muted">ตัวเลข OT และขาด/สายบนการ์ด เป็นของเดือน {thMonth(m)}</p>}
     </>
   );
 }
