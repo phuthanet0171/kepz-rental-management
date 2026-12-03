@@ -19,10 +19,26 @@ export default async function StaffPage() {
   const { data, error } = await supabase.from("staff_members").select("data").order("created_at");
   if (error) {
     if (error.code === "42P01" || error.code === "PGRST205") {
+      // บอกรหัสจริง: ตารางยังไม่มี หรือ Supabase ยังจำโครงสร้างเก่า หรือเว็บต่อกับ Supabase คนละ project
+      const host = (() => {
+        try {
+          return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host;
+        } catch {
+          return "";
+        }
+      })();
       return (
         <>
           <PageHeader title="พนักงาน" />
-          <Alert tone="warn">ฐานข้อมูลยังไม่รองรับการเก็บข้อมูลพนักงาน กรุณารันไฟล์ 0024_staff_members.sql ใน Supabase &gt; SQL Editor แล้วรีเฟรชหน้านี้</Alert>
+          <Alert tone="warn">
+            <p className="font-semibold">Supabase หาตารางข้อมูลพนักงาน (staff_members) ไม่เจอ</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5">
+              <li>ถ้ายังไม่ได้รัน ให้รันไฟล์ 0024_staff_members.sql ใน Supabase &gt; SQL Editor</li>
+              <li>ถ้ารันแล้ว ให้รัน <code>notify pgrst, &apos;reload schema&apos;;</code> ใน SQL Editor (ให้ Supabase อ่านโครงสร้างใหม่) แล้วรีเฟรชหน้านี้</li>
+              <li>ถ้ายังไม่หาย เว็บนี้อาจต่อกับ Supabase คนละ project กับที่รันไฟล์: เว็บนี้ต่ออยู่กับ {host || "(ไม่ได้ตั้งค่า)"}</li>
+            </ol>
+            <p className="mt-2 font-mono text-[11px] opacity-70">รหัส {error.code}</p>
+          </Alert>
         </>
       );
     }
