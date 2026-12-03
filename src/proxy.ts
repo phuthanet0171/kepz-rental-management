@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isDemo } from "@/lib/demo/mode";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome"];
+const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version"];
 /** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) เปิดได้แม้ยังไม่ต่อ Supabase */
 const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start"];
 

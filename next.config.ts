@@ -13,6 +13,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // รุ่นของเว็บ (commit ที่ build บน Vercel) ใช้เตือนให้อัปเดตเมื่อแอปที่เปิดค้างไว้เป็นรุ่นเก่า
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
