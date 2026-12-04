@@ -336,7 +336,12 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
               />
             )}
             {page?.key === "review" && (
-              <ReviewStep draft={draft} headRef={headRef} logo={logo} />
+              <ReviewStep
+                draft={draft}
+                update={update}
+                headRef={headRef}
+                logo={logo}
+              />
             )}
             {finishError && (
               <p

@@ -6,7 +6,14 @@ import { categoryInfo, categoryOf } from "./categories";
 
 export type Period = "month" | "day" | "hour";
 
-export type BusinessType = "storage" | "dorm" | "parking" | "market" | "vehicle" | "equipment" | "other";
+export type BusinessType =
+  | "storage"
+  | "dorm"
+  | "parking"
+  | "market"
+  | "vehicle"
+  | "equipment"
+  | "other";
 
 export type RentalGroup = {
   id: string;
@@ -52,19 +59,35 @@ export type Draft = {
     dueSoonDays: number;
     expiringSoonDays: number;
   };
+  /** เนื้อหาสัญญาที่แก้เองตอนตั้งค่า (กุญแจ "หมวด:month|short") ไม่มี = ใช้แม่แบบตั้งต้นของหมวด */
+  templates?: Record<string, string>;
   updatedAt: number;
 };
 
 /** กิจการนี้เช่าแบบไหน (ดูจากของที่ใส่ไว้): month / short / both · ยังไม่มีของ = month */
-export function draftMode(d: Pick<Draft, "groups">): "month" | "short" | "both" {
+export function draftMode(
+  d: Pick<Draft, "groups">,
+): "month" | "short" | "both" {
   const month = d.groups.some((g) => g.period === "month");
   const short = d.groups.some((g) => g.period !== "month");
   return month && short ? "both" : short ? "short" : "month";
 }
 
 /** โลโก้/ลายน้ำที่เลือกตอนตั้งค่า (ไม่เก็บในร่าง เพราะรูปใหญ่เกินพื้นที่เก็บในเครื่อง) */
-export type LogoDraft = { image: string | null; opacity: number; size: number; x: number; y: number };
-export const EMPTY_LOGO: LogoDraft = { image: null, opacity: 10, size: 55, x: 50, y: 50 };
+export type LogoDraft = {
+  image: string | null;
+  opacity: number;
+  size: number;
+  x: number;
+  y: number;
+};
+export const EMPTY_LOGO: LogoDraft = {
+  image: null,
+  opacity: 10,
+  size: 55,
+  x: 50,
+  y: 50,
+};
 
 /** ลักษณนามของของให้เช่าทั้งหมด: หมวดเดียวใช้ของหมวดนั้น (ห้อง/ช่อง/ชิ้น) หลายหมวดใช้ "รายการ" */
 export function unitWord(d: Pick<Draft, "groups">) {
@@ -72,9 +95,17 @@ export function unitWord(d: Pick<Draft, "groups">) {
   return cats.size === 1 ? categoryInfo([...cats][0]).unit : "รายการ";
 }
 
-export const PERIOD_LABEL: Record<Period, string> = { month: "ต่อเดือน", day: "ต่อวัน", hour: "ต่อชั่วโมง" };
+export const PERIOD_LABEL: Record<Period, string> = {
+  month: "ต่อเดือน",
+  day: "ต่อวัน",
+  hour: "ต่อชั่วโมง",
+};
 
-export const BUSINESS_TYPES: { key: BusinessType; label: string; hint: string }[] = [
+export const BUSINESS_TYPES: {
+  key: BusinessType;
+  label: string;
+  hint: string;
+}[] = [
   { key: "storage", label: "ห้องเก็บของ", hint: "มินิสโตเรจ โกดัง" },
   { key: "dorm", label: "หอพัก ห้องเช่า", hint: "อพาร์ตเมนต์ บ้านเช่า" },
   { key: "parking", label: "ที่จอดรถ", hint: "รายเดือน รายวัน" },
@@ -87,25 +118,101 @@ export const BUSINESS_TYPES: { key: BusinessType; label: string; hint: string }[
 /** ของให้เช่าที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
 const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   storage: [
-    { name: "ห้องเก็บของเล็ก", prefix: "S", count: 10, price: 1600, period: "month", size: "1.5 × 1 ม." },
-    { name: "ห้องเก็บของกลาง", prefix: "M", count: 6, price: 2500, period: "month", size: "2 × 2 ม." },
+    {
+      name: "ห้องเก็บของเล็ก",
+      prefix: "S",
+      count: 10,
+      price: 1600,
+      period: "month",
+      size: "1.5 × 1 ม.",
+    },
+    {
+      name: "ห้องเก็บของกลาง",
+      prefix: "M",
+      count: 6,
+      price: 2500,
+      period: "month",
+      size: "2 × 2 ม.",
+    },
   ],
   dorm: [
-    { name: "ห้องพัดลม", prefix: "A", count: 8, price: 3000, period: "month", size: "" },
-    { name: "ห้องแอร์", prefix: "B", count: 8, price: 4500, period: "month", size: "" },
+    {
+      name: "ห้องพัดลม",
+      prefix: "A",
+      count: 8,
+      price: 3000,
+      period: "month",
+      size: "",
+    },
+    {
+      name: "ห้องแอร์",
+      prefix: "B",
+      count: 8,
+      price: 4500,
+      period: "month",
+      size: "",
+    },
   ],
-  parking: [{ name: "ที่จอดรถยนต์", prefix: "P", count: 12, price: 990, period: "month", size: "" }],
-  market: [{ name: "แผงขายของ", prefix: "K", count: 20, price: 250, period: "day", size: "2 × 2 ม." }],
-  vehicle: [{ name: "รถยนต์", prefix: "CAR", count: 3, price: 1200, period: "day", size: "" }],
-  equipment: [{ name: "อุปกรณ์ให้เช่า", prefix: "E", count: 10, price: 300, period: "day", size: "" }],
-  other: [{ name: "ของให้เช่า", prefix: "R", count: 5, price: 1000, period: "month", size: "" }],
+  parking: [
+    {
+      name: "ที่จอดรถยนต์",
+      prefix: "P",
+      count: 12,
+      price: 990,
+      period: "month",
+      size: "",
+    },
+  ],
+  market: [
+    {
+      name: "แผงขายของ",
+      prefix: "K",
+      count: 20,
+      price: 250,
+      period: "day",
+      size: "2 × 2 ม.",
+    },
+  ],
+  vehicle: [
+    {
+      name: "รถยนต์",
+      prefix: "CAR",
+      count: 3,
+      price: 1200,
+      period: "day",
+      size: "",
+    },
+  ],
+  equipment: [
+    {
+      name: "อุปกรณ์ให้เช่า",
+      prefix: "E",
+      count: 10,
+      price: 300,
+      period: "day",
+      size: "",
+    },
+  ],
+  other: [
+    {
+      name: "ของให้เช่า",
+      prefix: "R",
+      count: 5,
+      price: 1000,
+      period: "month",
+      size: "",
+    },
+  ],
 };
 
 export function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-export function presetGroups(types: BusinessType[], used: Set<string> = new Set()): RentalGroup[] {
+export function presetGroups(
+  types: BusinessType[],
+  used: Set<string> = new Set(),
+): RentalGroup[] {
   const out: RentalGroup[] = [];
   for (const t of types.length ? types : (["other"] as BusinessType[])) {
     for (const g of PRESET[t]) {
@@ -124,13 +231,19 @@ export function addMissingGroups(d: Draft): RentalGroup[] {
   const have = new Set(d.groups.map((g) => g.category));
   const missing = d.business.types.filter((t) => !have.has(t));
   if (!missing.length) return d.groups;
-  return [...d.groups, ...presetGroups(missing, new Set(d.groups.map((g) => g.prefix)))];
+  return [
+    ...d.groups,
+    ...presetGroups(missing, new Set(d.groups.map((g) => g.prefix))),
+  ];
 }
 
 export function unitCodes(g: RentalGroup, limit = Infinity) {
   const n = Math.min(g.count, limit);
   const width = Math.max(2, String(g.count).length);
-  return Array.from({ length: n }, (_, i) => `${g.prefix || "?"}-${String(i + 1).padStart(width, "0")}`);
+  return Array.from(
+    { length: n },
+    (_, i) => `${g.prefix || "?"}-${String(i + 1).padStart(width, "0")}`,
+  );
 }
 
 export function emptyDraft(): Draft {
@@ -141,8 +254,23 @@ export function emptyDraft(): Draft {
     business: { name: "", types: [], phone: "" },
     branch: { name: "สาขาหลัก", address: "" },
     groups: [],
-    billing: { billDay: 1, dueDays: 5, depositMonths: 1, promptpay: "", bank: "", bankAccount: "", taxId: "" },
-    contract: { lessor: "", lateFee: 50, reclaimDay: 15, overstayFee: 200, dueSoonDays: 5, expiringSoonDays: 30 },
+    billing: {
+      billDay: 1,
+      dueDays: 5,
+      depositMonths: 1,
+      promptpay: "",
+      bank: "",
+      bankAccount: "",
+      taxId: "",
+    },
+    contract: {
+      lessor: "",
+      lateFee: 50,
+      reclaimDay: 15,
+      overstayFee: 200,
+      dueSoonDays: 5,
+      expiringSoonDays: 30,
+    },
     updatedAt: 0,
   };
 }
@@ -173,7 +301,11 @@ export function loadDraft(owner?: string): Draft | null {
       ...base,
       ...d,
       // ร่างรุ่นก่อนยังไม่มีหมวด/ข้อมูลสัญญา: เติมให้
-      groups: (d.groups ?? []).map((g) => ({ ...g, category: g.category ?? categoryOf({ name: g.name, rate_period: g.period }) })),
+      groups: (d.groups ?? []).map((g) => ({
+        ...g,
+        category:
+          g.category ?? categoryOf({ name: g.name, rate_period: g.period }),
+      })),
       contract: { ...base.contract, ...d.contract },
       v: 2,
     };
@@ -184,7 +316,10 @@ export function loadDraft(owner?: string): Draft | null {
 
 export function saveDraft(d: Draft, owner?: string) {
   try {
-    localStorage.setItem(keyOf(owner), JSON.stringify({ ...d, updatedAt: Date.now() }));
+    localStorage.setItem(
+      keyOf(owner),
+      JSON.stringify({ ...d, updatedAt: Date.now() }),
+    );
   } catch {
     /* เก็บร่างไม่ได้ (โหมดส่วนตัว) ก็ยังใช้งานต่อได้ */
   }

@@ -5,6 +5,7 @@ import { thaiError } from "@/lib/errors";
 import { type Category, isCategory } from "@/lib/categories";
 import {
   defaultTemplateFor,
+  templateKey,
   type TemplatePeriod,
 } from "@/lib/contract-template";
 import type { Draft, LogoDraft } from "@/lib/onboarding";
@@ -181,14 +182,12 @@ export async function finishOnboarding(
       .insert(fullRows(false)));
   // ยังไม่ได้รัน 0020: บันทึกแบบเดิม (ต่อท้ายชื่อด้วยวิธีคิดราคา) พอรัน 0020 ระบบแปลงให้เอง
   if (missingRateColumns(typeErr)) {
-    ({ error: typeErr } = await supabase
-      .from("unit_types")
-      .insert(
-        draft.groups.map((g, i) => ({
-          ...baseRow(g, i),
-          name: `${g.name.trim()}${PERIOD_NOTE[g.period]}`,
-        })),
-      ));
+    ({ error: typeErr } = await supabase.from("unit_types").insert(
+      draft.groups.map((g, i) => ({
+        ...baseRow(g, i),
+        name: `${g.name.trim()}${PERIOD_NOTE[g.period]}`,
+      })),
+    ));
   }
   if (typeErr)
     return { error: thaiError(typeErr, "บันทึกของให้เช่าไม่สำเร็จ") };
@@ -213,16 +212,29 @@ export async function finishOnboarding(
     const period: TemplatePeriod = g.period === "month" ? "month" : "short";
     templates.set(`${category}:${period}`, { category, period });
   }
+  // ข้อความที่แก้เองตอนตั้งค่า (ถ้ามี) ไม่งั้นใช้แม่แบบตั้งต้นของหมวด
+  const own = (t: { category: Category; period: TemplatePeriod }) => {
+    const v = draft.templates?.[templateKey(t.category, t.period)];
+    return typeof v === "string" && v.trim() && v.length <= 100000 ? v : null;
+  };
   const { error: tplErr } = await supabase.from("contract_templates").upsert(
     [...templates.values()].map((t) => ({
       org_id: orgId,
       ...t,
-      body: defaultTemplateFor(t.category, t.period),
+      body: own(t) ?? defaultTemplateFor(t.category, t.period),
     })),
     { onConflict: "org_id,category,period" },
   );
-  // ยังไม่ได้รัน 0025: ใช้แม่แบบตั้งต้นตามหมวดตอนพิมพ์แทน (ผลเหมือนกัน)
-  if (tplErr && !missing(tplErr, /contract_templates|period/))
+  if (tplErr && missing(tplErr, /contract_templates|period/)) {
+    // ยังไม่ได้รัน 0025: เก็บฉบับที่แก้เองของห้องเก็บของ/ที่จอดรถรายเดือนไว้ที่เดิมก่อน
+    const legacy: Record<string, string> = {};
+    const st = own({ category: "storage", period: "month" });
+    const pk = own({ category: "parking", period: "month" });
+    if (st) legacy.contract_template_storage = st;
+    if (pk) legacy.contract_template_parking = pk;
+    if (Object.keys(legacy).length)
+      await supabase.from("settings").update(legacy).eq("org_id", orgId);
+  } else if (tplErr)
     console.error("onboarding contract_templates", tplErr.message);
 
   // โลโก้/ลายน้ำบนเอกสารของกิจการนี้ (ไม่บังคับ)

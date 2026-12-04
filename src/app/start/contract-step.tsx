@@ -2,6 +2,10 @@
 
 import clsx from "clsx";
 import {
+  AlertTriangle,
+  Eye,
+  PencilLine,
+  RotateCcw,
   BellRing,
   Check,
   FileText,
@@ -21,6 +25,7 @@ import {
   useState,
 } from "react";
 import { prepareImage } from "@/app/(app)/settings/watermark-form";
+import { ContractBlockEditor } from "@/app/(app)/settings/contract-template/block-editor";
 import { ContractDocument } from "@/components/contract-document";
 import { toneStyle } from "@/components/print-kit";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
@@ -28,8 +33,12 @@ import {
   buildBookingFields,
   buildContractFields,
   defaultTemplateFor,
+  FIELD_GROUPS,
   parseTemplate,
+  SHORT_FIELD_GROUPS,
+  templateKey,
   type TemplatePeriod,
+  unknownFields,
 } from "@/lib/contract-template";
 import { addDays, addMonths, thDateLong, todayTH } from "@/lib/format";
 import {
@@ -493,13 +502,22 @@ function ScaledPaper({
   );
 }
 
+/** เนื้อหาสัญญาที่จะใช้: ที่แก้เองตอนตั้งค่า หรือแม่แบบตั้งต้นของหมวด */
+export function bodyFor(
+  draft: Draft,
+  category: Category,
+  period: TemplatePeriod,
+) {
+  const own = draft.templates?.[templateKey(category, period)];
+  return own?.trim() ? own : defaultTemplateFor(category, period);
+}
+
 /** ข้อมูลตัวอย่างของสัญญาแต่ละฉบับ จากค่าที่กรอกในขั้นตั้งค่า */
-function sampleDoc(
+function sampleFields(
   draft: Draft,
   category: Category,
   period: TemplatePeriod,
   name: string,
-  highlight: boolean,
 ) {
   const biz = draft.business.name || "กิจการของคุณ";
   const lessor = draft.contract.lessor.trim() || biz;
@@ -579,9 +597,26 @@ function sampleDoc(
             overstay_fee_per_day: draft.contract.overstayFee,
           },
         });
+  return { fields, biz, lessor, tenantName: tenant.full_name };
+}
+
+function sampleDoc(
+  draft: Draft,
+  category: Category,
+  period: TemplatePeriod,
+  name: string,
+  highlight: boolean,
+  body = bodyFor(draft, category, period),
+) {
+  const { fields, biz, lessor, tenantName } = sampleFields(
+    draft,
+    category,
+    period,
+    name,
+  );
   return (
     <ContractDocument
-      blocks={parseTemplate(defaultTemplateFor(category, period), fields)}
+      blocks={parseTemplate(body, fields)}
       fields={fields}
       kind={category === "parking" ? "parking" : "storage"}
       category={category}
@@ -594,7 +629,7 @@ function sampleDoc(
         tax_id: draft.billing.taxId || null,
       }}
       lessorName={lessor}
-      tenantName={tenant.full_name}
+      tenantName={tenantName}
       preview={highlight}
     />
   );
@@ -905,24 +940,56 @@ export function LogoStep({
   );
 }
 
-/* ===== ขั้นที่ 6: ตรวจสัญญาและเปิดใช้ ===== */
+/* ===== หน้าสุดท้าย: ตรวจสัญญา แก้ข้อความได้ แล้วเปิดใช้ ===== */
 export function ReviewStep({
   draft,
+  update,
   headRef,
   logo,
 }: {
   draft: Draft;
+  update: Update;
   headRef: HeadRef;
   logo: LogoDraft;
 }) {
   const contracts = contractsFor(draft);
   const [sel, setSel] = useState(0);
+  const [mode, setMode] = useState<"view" | "edit">("view");
+  // เปลี่ยนเมื่อแทนที่เนื้อหาทั้งฉบับ (คืนค่าแม่แบบ) ให้ช่องแก้ไขโหลดใหม่
+  const [resets, setResets] = useState(0);
   const cur = contracts[Math.min(sel, contracts.length - 1)];
   const many = (c: Category) =>
     contracts.filter((x) => x.category === c).length > 1;
   const total = draft.groups.reduce((a, g) => a + g.count, 0);
   const cats = new Set(draft.groups.map((g) => g.category)).size;
   const monthly = draftMode(draft) !== "short";
+  const isOwn = (c: { category: Category; period: TemplatePeriod }) => {
+    const own = draft.templates?.[templateKey(c.category, c.period)];
+    return (
+      !!own?.trim() &&
+      own.trim() !== defaultTemplateFor(c.category, c.period).trim()
+    );
+  };
+  const edited = contracts.filter(isOwn).length;
+
+  const key = cur ? templateKey(cur.category, cur.period) : "";
+  const body = cur ? bodyFor(draft, cur.category, cur.period) : "";
+  const unknown = cur ? unknownFields(body) : [];
+  const setBody = (v: string) =>
+    update((d) => ({ ...d, templates: { ...d.templates, [key]: v } }));
+  const resetBody = () => {
+    if (
+      !cur ||
+      !confirm(`ใช้ข้อความตั้งต้นของ${contractTitle(cur, false)}แทนที่แก้ไว้?`)
+    )
+      return;
+    update((d) => {
+      const next = { ...d.templates };
+      delete next[key];
+      return { ...d, templates: next };
+    });
+    setResets((n) => n + 1);
+  };
 
   const ready: { icon: typeof Check; text: ReactNode }[] = [
     {
@@ -950,6 +1017,9 @@ export function ReviewStep({
       text: (
         <>
           สัญญาพร้อมพิมพ์ <b>{contracts.length} ฉบับ</b>
+          {edited > 0 && (
+            <span className="text-muted"> · แก้ข้อความเอง {edited} ฉบับ</span>
+          )}
         </>
       ),
     },
@@ -966,12 +1036,18 @@ export function ReviewStep({
     },
   ];
 
+  const paper = cur && (
+    <ScaledPaper key={`${key}:${mode}`} logo={logo}>
+      {sampleDoc(draft, cur.category, cur.period, cur.name, true, body)}
+    </ScaledPaper>
+  );
+
   return (
     <>
       <Head
         headRef={headRef}
         title="ตรวจสัญญา แล้วเปิดใช้งาน"
-        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
+        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก อยากเปลี่ยนข้อความตรงไหน กด “แก้ข้อความ” ได้เลย ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
       />
       <ul className="mb-8 grid gap-2 sm:grid-cols-2">
         {ready.map(({ icon: Icon, text }, i) => (
@@ -1007,37 +1083,123 @@ export function ReviewStep({
                 aria-selected={c === cur}
                 onClick={() => setSel(i)}
                 className={clsx(
-                  "min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition",
+                  "flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition",
                   c === cur
                     ? "bg-ink text-white shadow-sm"
                     : "text-ink-2 hover:bg-surface",
                 )}
               >
                 {contractTitle(c, many(c.category))}
+                {isOwn(c) && (
+                  <PenLine
+                    className="size-3.5 opacity-70"
+                    aria-label="แก้ข้อความแล้ว"
+                  />
+                )}
               </button>
             ))}
           </div>
         </div>
       )}
+
       {cur && (
         <>
-          <p className="mb-3 text-sm text-muted">
-            {cur.period === "short"
-              ? "พิมพ์จากหน้าการจอง ให้ลูกค้าเซ็นตอนรับของ"
-              : "พิมพ์จากหน้าสัญญาเช่า ตอนทำสัญญากับผู้เช่า"}
-          </p>
-          <div className="max-h-[75dvh] overflow-y-auto rounded-2xl bg-line/40 p-3 sm:p-6">
-            <div className="mx-auto max-w-2xl">
-              <ScaledPaper key={`${cur.category}:${cur.period}`} logo={logo}>
-                {sampleDoc(draft, cur.category, cur.period, cur.name, true)}
-              </ScaledPaper>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">
+              {cur.period === "short"
+                ? "พิมพ์จากหน้าการจอง ให้ลูกค้าเซ็นตอนรับของ"
+                : "พิมพ์จากหน้าสัญญาเช่า ตอนทำสัญญากับผู้เช่า"}
+              {isOwn(cur) && (
+                <span className="ml-1 font-medium text-ink">
+                  {" "}
+                  · แก้ข้อความแล้ว
+                </span>
+              )}
+            </p>
+            <div
+              className="grid grid-cols-2 gap-1 rounded-2xl bg-line/50 p-1"
+              role="radiogroup"
+              aria-label="ดูหรือแก้สัญญา"
+            >
+              {(
+                [
+                  ["view", Eye, "ดูสัญญา"],
+                  ["edit", PencilLine, "แก้ข้อความ"],
+                ] as const
+              ).map(([m, Icon, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => setMode(m)}
+                  className={clsx(
+                    "flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition",
+                    mode === m
+                      ? "bg-ink text-white shadow-sm"
+                      : "text-ink-2 hover:bg-surface",
+                  )}
+                >
+                  <Icon className="size-4" /> {label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {mode === "view" ? (
+            <div className="max-h-[75dvh] overflow-y-auto rounded-2xl bg-line/40 p-3 sm:p-6">
+              <div className="mx-auto max-w-2xl">{paper}</div>
+            </div>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="space-y-3 rounded-3xl border border-line bg-surface p-3 sm:p-5">
+                <p className="text-sm text-muted">
+                  คลิกที่ข้อความแล้วพิมพ์แก้ได้เลย
+                  ป้ายสีเหลืองคือข้อมูลที่ระบบเติมให้ ลบได้ หรือกด
+                  “ใส่ข้อมูลอัตโนมัติ” เพื่อเพิ่ม
+                </p>
+                <ContractBlockEditor
+                  key={key}
+                  value={body}
+                  version={`${key}:${resets}`}
+                  onChange={setBody}
+                  samples={
+                    sampleFields(draft, cur.category, cur.period, cur.name)
+                      .fields
+                  }
+                  groups={
+                    cur.period === "short" ? SHORT_FIELD_GROUPS : FIELD_GROUPS
+                  }
+                />
+                {unknown.length > 0 && (
+                  <p className="flex gap-2 rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    ป้ายสีแดง ({unknown.join(", ")}) ระบบไม่รู้จัก ลบออกแล้วกด
+                    “ใส่ข้อมูลอัตโนมัติ” เพื่อเลือกใหม่
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={resetBody}
+                  disabled={!isOwn(cur)}
+                >
+                  <RotateCcw className="size-4" /> ใช้ข้อความตั้งต้น
+                </button>
+              </div>
+              {/* คอม: เห็นผลข้างๆ ทันที · มือถือ: กด “ดูสัญญา” */}
+              <div className="hidden lg:block">
+                <div className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl bg-line/40 p-4">
+                  {paper}
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
       <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
-        อยากแก้ข้อความในสัญญา ทำได้ทีหลังที่ <b>ตั้งค่า › เนื้อหาสัญญาเช่า</b>{" "}
-        แก้ได้เหมือนพิมพ์เอกสาร ไม่ต้องกลัวพัง
+        แก้ข้อความสัญญาต่อได้ทุกเมื่อหลังเปิดใช้งาน ที่{" "}
+        <b>ตั้งค่า › เนื้อหาสัญญาเช่า</b>
       </p>
     </>
   );
