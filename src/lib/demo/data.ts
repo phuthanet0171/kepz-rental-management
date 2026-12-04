@@ -147,7 +147,7 @@ function build(t: string): DemoDb {
     }
   });
 
-  // ทรัพย์สินเช่ารายวัน/ชั่วโมงในสาขาแรก
+  // รายการเช่ารายวัน/ชั่วโมงในสาขาแรก
   for (const [code, n] of [["DRESS", 6], ["CAM", 3]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
       un++;

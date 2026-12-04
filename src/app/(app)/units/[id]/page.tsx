@@ -29,7 +29,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   const unitTypes = await getUnitTypes((unitData as UnitView).branch_id);
   const [owner, cats] = await Promise.all([isOwner(), getTypeCategories()]);
   const unit = unitData as UnitView;
-  // กลับไปหมวดเดียวกับทรัพย์สินนี้ (หอพัก / ที่จอดรถ / รถ ...)
+  // กลับไปหมวดเดียวกับรายการเช่านี้ (หอพัก / ที่จอดรถ / รถ ...)
   const cat = cats.find((t) => t.code === unit.unit_type_code)?.category;
   const backHref = `/units?${new URLSearchParams({ branch: unit.branch_id, ...(cat ? { cat } : {}) })}`;
   const contracts = (history ?? []) as ContractView[];
@@ -49,7 +49,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
     lastPayment = data ? { paid_on: data.paid_on, amount: data.amount } : null;
   }
 
-  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
+  // รายการเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
   const ratePeriod = unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period ?? "month";
   const shortTerm = ratePeriod !== "month";
   // ห้อง (รายเดือน) หรือ ของ (รายวัน/ชั่วโมง)

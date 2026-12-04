@@ -253,7 +253,7 @@ export function TermsStep({
 
         {/* ร้านเช่ารายวันอย่างเดียว: ยืนยันว่าเงื่อนไขของแต่ละแบบจะอยู่ในสัญญา (ร้านแบบผสมตั้งไว้แล้วหน้าก่อน) */}
         {!monthly && shortGroups.length > 0 && (
-          <Section icon={FileText} title="ทรัพย์สินเช่ารายวัน/ชั่วโมง">
+          <Section icon={FileText} title="รายการเช่ารายวัน/ชั่วโมง">
             <div>
               <p className="text-sm text-muted">
                 ในสัญญาจะใส่มัดจำและค่าปรับคืนช้าตามที่ตั้งไว้ในหน้า
@@ -1004,7 +1004,7 @@ export function ReviewStep({
       icon: Check,
       text: (
         <>
-          ทรัพย์สิน{" "}
+          รายการเช่า{" "}
           <b>
             {total} {unitWord(draft)}
           </b>

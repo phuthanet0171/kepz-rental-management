@@ -73,7 +73,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const typeOf = new Map(types.map((t) => [t.code, t]));
   // หมวด (หอพัก / ที่จอดรถ / รถ / สิ่งของ ...): แต่ละหมวดดูแยกกัน ไม่ปนในรายการหรือผังเดียวกัน
   const catOf = (code: string): Category | null => typeOf.get(code)?.category ?? null;
-  // ทรัพย์สินทุกสาขา (เฉพาะคอลัมน์ที่ใช้นับ): มีหมวดไหนบ้าง และหมวดไหนอยู่สาขาไหน
+  // รายการเช่าทุกสาขา (เฉพาะคอลัมน์ที่ใช้นับ): มีหมวดไหนบ้าง และหมวดไหนอยู่สาขาไหน
   const everyUnit = await fetchAll<PickerUnit>((from, to) =>
     supabase
       .from("v_units")
@@ -93,12 +93,12 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         <Card>
           <EmptyState
             icon={<LayoutGrid className="size-6" />}
-            title="ยังไม่มีทรัพย์สิน"
+            title="ยังไม่มีรายการเช่า"
             description="เพิ่มห้อง ช่องจอด รถ หรือสิ่งของที่ให้เช่า แล้วจะแยกเป็นหมวดให้เลือกที่นี่"
             action={
               owner && (
                 <Link href={`/branches/${scope ?? branches[0].id}/floor-plan`} className="btn btn-primary">
-                  <Plus className="size-4" /> เพิ่มทรัพย์สิน
+                  <Plus className="size-4" /> เพิ่มรายการเช่า
                 </Link>
               )
             }
@@ -132,7 +132,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   }
 
   const cat: Category | null = isCategory(sp.cat) && cats.includes(sp.cat) ? sp.cat : null;
-  // สาขาที่มีทรัพย์สินหมวดนี้ (หมวดรถอาจมีแค่บางสาขา)
+  // สาขาที่มีรายการเช่าหมวดนี้ (หมวดรถอาจมีแค่บางสาขา)
   const catBranches = cat
     ? branches.filter((b) => everyUnit.some((u) => u.branch_id === b.id && catOf(u.unit_type_code) === cat))
     : branches;
@@ -175,7 +175,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const info = cat ? categoryInfo(cat) : null;
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
-  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
+  // รายการเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
   const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
   const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
   const isShortType = (code: string) => {
@@ -197,7 +197,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const plans = ((planRows ?? []) as FloorPlan[]).filter((p) => !cat || !p.category || p.category === cat);
 
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
-  // ทรัพย์สินเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
+  // รายการเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
   const view =
     sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !plans.length || shortCat ? "list" : "plan";
   const overdue = new Set([...overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id), ...lateItems]);
@@ -449,7 +449,7 @@ async function PlanView({
 }
 
 /**
- * หน้าเลือกหมวดก่อนดูทรัพย์สิน: แสดงเฉพาะหมวดที่มีทรัพย์สินจริง (หอพัก ที่จอดรถ รถ สิ่งของ ...)
+ * หน้าเลือกหมวดก่อนดูรายการเช่า: แสดงเฉพาะหมวดที่มีรายการเช่าจริง (หอพัก ที่จอดรถ รถ สิ่งของ ...)
  * การ์ดละหมวด บอกจำนวน ว่าง/มีผู้เช่า และสาขาที่มี · กดแล้วเข้าไปดูเฉพาะหมวดนั้น
  */
 async function CategoryPicker({
@@ -470,7 +470,7 @@ async function CategoryPicker({
   scope: string | null;
 }) {
   const shortCodes = new Set(types.filter((t) => t.rate_period !== "month").map((t) => t.code));
-  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
+  // รายการเช่ารายวัน/ชั่วโมง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
   const outRows = units.some((u) => shortCodes.has(u.unit_type_code))
     ? await fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
         (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),

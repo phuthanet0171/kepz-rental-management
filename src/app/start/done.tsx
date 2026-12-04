@@ -65,7 +65,7 @@ export function Done({ draft }: { draft: Draft }) {
             {draft.business.name} พร้อมใช้งาน
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-ink/75">
-            ใส่ทรัพย์สิน {total} {unitWord(draft)} และเตรียมสัญญาไว้ให้แล้ว{" "}
+            ใส่รายการเช่า {total} {unitWord(draft)} และเตรียมสัญญาไว้ให้แล้ว{" "}
             {steps.length === 2
               ? "เริ่มจากตรงนี้ได้เลย"
               : "เริ่มจาก 3 อย่างนี้ได้เลย"}

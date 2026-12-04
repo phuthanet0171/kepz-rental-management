@@ -89,7 +89,7 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("rate_period, late_fee")
     .eq("code", unit.unit_type_code)
     .maybeSingle();
-  if (typeErr) return { error: bookingError(typeErr, "โหลดข้อมูลทรัพย์สินไม่สำเร็จ") };
+  if (typeErr) return { error: bookingError(typeErr, "โหลดข้อมูลรายการเช่าไม่สำเร็จ") };
   const type = typeRow as { rate_period: string; late_fee: number } | null;
   if (!type || !isShortPeriod(type.rate_period)) return { error: "ของชิ้นนี้ให้เช่ารายเดือน ใช้การทำสัญญาแทนการจอง" };
 
@@ -320,7 +320,7 @@ export async function cancelBooking(_: ActionState, fd: FormData): Promise<Actio
   return done(id, "ยกเลิกการจองแล้ว");
 }
 
-/* ===== ตั้งค่าทรัพย์สิน: วิธีคิดราคา มัดจำ ค่าปรับ (เฉพาะ Owner) ===== */
+/* ===== ตั้งค่ารายการเช่า: วิธีคิดราคา มัดจำ ค่าปรับ (เฉพาะ Owner) ===== */
 export async function saveRentalType(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
@@ -328,7 +328,7 @@ export async function saveRentalType(_: ActionState, fd: FormData): Promise<Acti
   const period = reqStr(fd, "rate_period");
   const deposit = num(fd, "default_deposit") ?? 0;
   const lateFee = num(fd, "late_fee") ?? 0;
-  if (!code) return { error: "ไม่พบประเภททรัพย์สิน" };
+  if (!code) return { error: "ไม่พบประเภทรายการเช่า" };
   if (period !== "month" && !isShortPeriod(period)) return { error: "กรุณาเลือกวิธีคิดราคา" };
   if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
   if (!isMoney(lateFee)) return { error: "ค่าปรับไม่ถูกต้อง" };

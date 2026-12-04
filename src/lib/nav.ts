@@ -52,7 +52,7 @@ export type Nav = {
 export function words(mode: RentalMode) {
   return mode === "month"
     ? { units: "ห้องและที่จอด", unitsShort: "ห้อง", people: "ผู้เช่า" }
-    : { units: "ทรัพย์สิน", unitsShort: "ทรัพย์สิน", people: "ผู้เช่า" };
+    : { units: "รายการเช่า", unitsShort: "รายการเช่า", people: "ผู้เช่า" };
 }
 
 export function buildNav({ role, mode, branchCount }: NavContext): Nav {

@@ -265,7 +265,7 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
   );
 }
 
-/* ===== ขั้นที่ 2: ทรัพย์สินที่ให้เช่า ===== */
+/* ===== ขั้นที่ 2: รายการเช่า ===== */
 export function UnitsStep({
   draft,
   update,
@@ -355,7 +355,7 @@ export function UnitsStep({
           className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
         >
           <Plus className="size-5" />{" "}
-          {multi ? `เพิ่ม${label}อีกแบบ` : "เพิ่มทรัพย์สินอีกแบบ"}
+          {multi ? `เพิ่ม${label}อีกแบบ` : "เพิ่มรายการเช่าอีกแบบ"}
         </button>
         <Err msg={errors.groups} />
       </section>
@@ -383,7 +383,7 @@ function GroupCard({
           {/* ช่องกรอกต้องเห็นเป็นกล่องเสมอ (ห้ามทำเป็นข้อความที่ต้องเดาว่าแตะแก้ได้) */}
           <label className="block">
             <span className="mb-1.5 block text-sm text-muted">
-              ชื่อทรัพย์สินที่ให้เช่า
+              ชื่อรายการเช่า
             </span>
             <input
               value={g.name}
@@ -641,7 +641,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
   );
 }
 
-/* ===== การเก็บเงิน: มัดจำและค่าปรับทรัพย์สินเช่ารายวัน/ชั่วโมง ===== */
+/* ===== การเก็บเงิน: มัดจำและค่าปรับรายการเช่ารายวัน/ชั่วโมง ===== */
 export function ShortFeesStep({ draft, update, headRef }: StepProps) {
   const monthly = draft.groups.some((g) => g.period === "month");
   const shortGroups = draft.groups.filter((g) => g.period !== "month");
@@ -670,7 +670,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
               className="rounded-2xl border border-line bg-white p-4"
             >
               <p className="font-semibold">
-                {g.name || "ทรัพย์สิน"}
+                {g.name || "รายการเช่า"}
                 <span className="ml-1.5 font-normal text-muted">
                   ฿{g.price.toLocaleString("th-TH")} {PERIOD_LABEL[g.period]}
                 </span>

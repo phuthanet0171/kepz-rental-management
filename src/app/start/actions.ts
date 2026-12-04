@@ -45,7 +45,7 @@ function missingRateColumns(error: { code?: string; message?: string } | null) {
 }
 
 /**
- * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภททรัพย์สิน และสาขาแรกพร้อมช่องเช่า
+ * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภทรายการเช่า และสาขาแรกพร้อมช่องเช่า
  * ทำได้ครั้งเดียวต่อกิจการ (ถ้ามีสาขาแล้ว ให้ไปแก้ในหน้าสาขา/ตั้งค่าแทน)
  */
 export async function finishOnboarding(
@@ -63,7 +63,7 @@ export async function finishOnboarding(
   const branchName = draft.branch.name.trim() || "สาขาหลัก";
   if (!bizName) return { error: "กรุณาใส่ชื่อกิจการ" };
   if (!draft.groups.length)
-    return { error: "กรุณาเพิ่มทรัพย์สินอย่างน้อย 1 แบบ" };
+    return { error: "กรุณาเพิ่มรายการเช่าอย่างน้อย 1 แบบ" };
   for (const g of draft.groups) {
     if (!/^[A-Z0-9]{1,6}$/.test(g.prefix))
       return {
@@ -147,12 +147,12 @@ export async function finishOnboarding(
   if (setErr)
     return { error: thaiError(setErr, "บันทึกข้อมูลกิจการไม่สำเร็จ") };
 
-  // ทรัพย์สิน = ประเภทห้องของกิจการนี้ (แทนค่าตั้งต้นที่ระบบใส่ไว้ตอนสมัคร)
+  // รายการเช่า = ประเภทห้องของกิจการนี้ (แทนค่าตั้งต้นที่ระบบใส่ไว้ตอนสมัคร)
   const { error: delErr } = await supabase
     .from("unit_types")
     .delete()
     .eq("org_id", orgId);
-  if (delErr) return { error: thaiError(delErr, "บันทึกทรัพย์สินไม่สำเร็จ") };
+  if (delErr) return { error: thaiError(delErr, "บันทึกรายการเช่าไม่สำเร็จ") };
   const baseRow = (g: Draft["groups"][number], i: number) => ({
     org_id: orgId,
     code: g.prefix,
@@ -190,7 +190,7 @@ export async function finishOnboarding(
     ));
   }
   if (typeErr)
-    return { error: thaiError(typeErr, "บันทึกทรัพย์สินไม่สำเร็จ") };
+    return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 
   // สาขาแรก พร้อมช่องเช่าตามจำนวนที่กรอก
   const { error: brErr } = await supabase.rpc("create_branch", {

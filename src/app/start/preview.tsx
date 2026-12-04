@@ -146,7 +146,7 @@ export function BusinessTag({ draft }: { draft: Draft }) {
   );
 }
 
-/** ใบจองตัวอย่าง (กิจการที่มีแต่ทรัพย์สินเช่ารายวัน/ชั่วโมง) */
+/** ใบจองตัวอย่าง (กิจการที่มีแต่รายการเช่ารายวัน/ชั่วโมง) */
 function BookingPreview({ draft }: { draft: Draft }) {
   const g = draft.groups[0];
   const code = g ? unitCodes(g, 1)[0] : "A-01";

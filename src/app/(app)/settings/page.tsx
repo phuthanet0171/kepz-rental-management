@@ -194,7 +194,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   );
 }
 
-/** ทรัพย์สินเช่ารายวัน/ชั่วโมง: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
+/** รายการเช่ารายวัน/ชั่วโมง: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
 async function RentalPricesCard() {
   const supabase = await createClient();
   const { data } = await supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee").order("sort_order");

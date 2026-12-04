@@ -1,7 +1,7 @@
 import { BedDouble, CarFront, Shapes, SquareParking, Store, Tent, Warehouse, type LucideIcon } from "lucide-react";
 import type { Category } from "@/lib/categories";
 
-/** ไอคอนของแต่ละหมวดทรัพย์สิน (ชุดเดียวกับหน้าตั้งค่ากิจการ) */
+/** ไอคอนของแต่ละหมวดรายการเช่า (ชุดเดียวกับหน้าตั้งค่ากิจการ) */
 export const CATEGORY_ICON: Record<Category, LucideIcon> = {
   storage: Warehouse,
   dorm: BedDouble,
