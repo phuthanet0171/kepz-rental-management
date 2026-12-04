@@ -3,7 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
-import { Alert, Card, CardHeader, Field } from "@/components/ui";
+import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
 import { rentDueDate } from "@/lib/due-date";
@@ -268,11 +268,11 @@ export function InvoiceForm({
         <textarea name="note" rows={2} className="input min-h-0" />
       </Field>
 
-      <div className="flex justify-end">
-        <SubmitButton className="btn btn-primary w-full sm:w-auto" pendingText="กำลังออกใบวางบิล…">
+      <FormActions>
+        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังออกใบวางบิล…">
           ออกใบวางบิล {money(total)} บาท
         </SubmitButton>
-      </div>
+      </FormActions>
     </ActionForm>
   );
 }

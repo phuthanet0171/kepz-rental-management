@@ -39,6 +39,19 @@ export function PageHeader({
   );
 }
 
+/**
+ * ปุ่มบันทึกท้ายฟอร์มยาว: มือถือติดล่างจอเหนือแถบเมนู กดได้ทันทีไม่ต้องเลื่อนหา
+ * (summary = ยอดสรุปสั้นๆ ที่เห็นคู่กับปุ่ม เฉพาะมือถือ) · คอมอยู่ท้ายฟอร์มตามปกติ
+ */
+export function FormActions({ children, summary }: { children: ReactNode; summary?: ReactNode }) {
+  return (
+    <div className="sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+      {summary && <div className="mb-2 flex items-center justify-between gap-3 text-sm lg:hidden">{summary}</div>}
+      <div className="flex items-center justify-end gap-2 max-lg:[&>*]:flex-1">{children}</div>
+    </div>
+  );
+}
+
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={clsx("card", className)} {...props} />;
 }

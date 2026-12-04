@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Card, CardHeader, Field } from "@/components/ui";
+import { Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import {
   addLocal,
@@ -435,9 +435,20 @@ export function BookingForm({
         </div>
       </Card>
 
-      <SubmitButton className="btn btn-primary w-full" pendingText="กำลังบันทึกการจอง…" disabled={!chosen || !validTime}>
-        บันทึกการจอง
-      </SubmitButton>
+      <FormActions
+        summary={
+          chosen && (
+            <>
+              <span className="text-muted">รวมค่าเช่าและมัดจำ</span>
+              <b className="tabular">{baht(total)}</b>
+            </>
+          )
+        }
+      >
+        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังบันทึกการจอง…" disabled={!chosen || !validTime}>
+          {chosen ? "บันทึกการจอง" : "เลือกของที่จะเช่าก่อน"}
+        </SubmitButton>
+      </FormActions>
     </ActionForm>
   );
 }

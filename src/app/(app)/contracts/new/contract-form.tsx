@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Card, CardHeader, Field } from "@/components/ui";
+import { Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, money, thDate } from "@/lib/format";
 import type { BillingCycle } from "@/lib/types";
@@ -360,11 +360,20 @@ export function ContractForm({
         </Card>
       )}
 
-      <div className="flex justify-end">
-        <SubmitButton className="btn btn-primary w-full sm:w-auto" pendingText="กำลังสร้างสัญญา…">
+      <FormActions
+        summary={
+          rentNum > 0 && (
+            <>
+              <span className="text-muted">ชำระแรกเข้ารวม</span>
+              <b className="tabular">{money(rentNum * BILLING_CYCLE_MONTHS[cycle] + (Number(deposit) || 0))} บาท</b>
+            </>
+          )
+        }
+      >
+        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังสร้างสัญญา…">
           สร้างสัญญาเช่า
         </SubmitButton>
-      </div>
+      </FormActions>
     </ActionForm>
   );
 }
