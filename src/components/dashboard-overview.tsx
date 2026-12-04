@@ -51,9 +51,9 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold">
-          {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"} <span className="font-normal text-muted">(ย้อนหลัง 6 เดือน)</span>
+      <div className="mb-3 flex items-center justify-between gap-2 sm:gap-3">
+        <h2 className="min-w-0 text-sm font-semibold sm:text-[15px]">
+          {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"} <span className="font-normal text-muted max-sm:hidden">(ย้อนหลัง 6 เดือน)</span>
         </h2>
         <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-[13px] font-medium" role="tablist">
           {(
@@ -68,7 +68,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
               role="tab"
               aria-selected={mode === k}
               onClick={() => setMode(k)}
-              className={clsx("rounded-lg px-3 py-1.5 transition", mode === k ? "bg-brand text-ink shadow-sm" : "text-muted hover:text-ink")}
+              className={clsx("rounded-lg px-2.5 py-1.5 whitespace-nowrap transition sm:px-3", mode === k ? "bg-brand text-ink shadow-sm" : "text-muted hover:text-ink")}
             >
               {l}
             </button>
@@ -103,7 +103,18 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                       className={clsx("tabular absolute inset-x-0 text-center text-[10px] font-semibold whitespace-nowrap sm:text-xs", cur ? "text-ink" : "text-ink-2")}
                       style={{ bottom: `calc(${pct}% + 4px)` }}
                     >
-                      {v > 0 ? (mode === "revenue" ? short(v) : `${Math.round(v)}%`) : "–"}
+                      {v > 0 ? (
+                        mode === "revenue" ? (
+                          <>
+                            <span className="lg:hidden">{short(v)}</span>
+                            <span className="max-lg:hidden">{baht(v)}</span>
+                          </>
+                        ) : (
+                          `${Math.round(v)}%`
+                        )
+                      ) : (
+                        "–"
+                      )}
                     </span>
                     <div
                       className={clsx("absolute inset-x-0.5 bottom-0 rounded-t-lg transition-[height] duration-500 sm:inset-x-2", cur ? "bg-brand" : "bg-brand/45")}
@@ -141,7 +152,7 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
   ];
   let offset = 0;
   return (
-    <div className="relative size-28 shrink-0">
+    <div className="relative size-24 shrink-0 sm:size-28">
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r={r} fill="none" stroke="#efeee9" strokeWidth="12" />
         {total > 0 &&
@@ -166,8 +177,8 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="tabular text-2xl leading-none font-bold">{rate}%</div>
-          <div className="mt-0.5 text-[11px] text-muted">อัตราการเช่า</div>
+          <div className="tabular text-xl leading-none font-bold sm:text-2xl">{rate}%</div>
+          <div className="mt-0.5 text-[10px] text-muted sm:text-[11px]">อัตราการเช่า</div>
         </div>
       </div>
     </div>

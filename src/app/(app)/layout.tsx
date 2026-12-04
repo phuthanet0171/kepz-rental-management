@@ -151,7 +151,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <span className="max-sm:hidden">โหมดทดลอง · ข้อมูลทั้งหมดเป็นตัวอย่าง ดูได้ทุกหน้า แต่บันทึกหรือแก้ไขไม่ได้</span>
         </div>
       )}
-      <main className="pb-nav mx-auto max-w-6xl overflow-x-clip px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
+      <main className="pb-nav mx-auto max-w-5xl overflow-x-clip px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
       <Suspense fallback={<BottomNavView pathname="" items={null} />}>
         <MobileNav />
       </Suspense>
