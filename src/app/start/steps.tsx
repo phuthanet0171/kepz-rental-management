@@ -44,7 +44,7 @@ const TYPE_ICON: Record<BusinessType, LucideIcon> = {
   other: Shapes,
 };
 
-function Head({ headRef, title, sub }: { headRef: StepProps["headRef"]; title: string; sub: string }) {
+export function Head({ headRef, title, sub }: { headRef: StepProps["headRef"]; title: string; sub: string }) {
   return (
     <div className="mb-8">
       <h1 ref={headRef} tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight outline-none sm:text-4xl">
@@ -64,7 +64,7 @@ function Err({ msg }: { msg?: string }) {
   );
 }
 
-function Field({ label, hint, error, children }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode }) {
+export function Field({ label, hint, error, children }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="label text-[15px]">{label}</span>
@@ -199,41 +199,70 @@ export function UnitsStep({ draft, update, errors, headRef }: StepProps) {
   const setGroup = (id: string, patch: Partial<RentalGroup>) =>
     update((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
   const remove = (id: string) => update((d) => ({ ...d, groups: d.groups.filter((g) => g.id !== id) }));
-  const add = () =>
+  const add = (category: BusinessType) =>
     update((d) => {
       const used = new Set(d.groups.map((g) => g.prefix));
       const prefix = "ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((c) => !used.has(c)) ?? "X";
+      const same = d.groups.find((g) => g.category === category);
+      const period: Period = same?.period ?? (category === "vehicle" || category === "equipment" || category === "market" ? "day" : "month");
       return {
         ...d,
-        groups: [...d.groups, { id: uid(), name: "", prefix, count: 1, price: 0, period: d.groups[0]?.period ?? "month", size: "" }],
+        groups: [...d.groups, { id: uid(), category, name: "", prefix, count: 1, price: 0, period, size: "" }],
       };
     });
+
+  // แยกตามหมวด: หอพัก / ที่จอดรถ / ชุด ... (แต่ละหมวดแยกหน้า แยกผัง แยกสัญญาในระบบ)
+  const cats: BusinessType[] = [...draft.business.types];
+  for (const g of draft.groups) if (!cats.includes(g.category)) cats.push(g.category);
+  if (!cats.length) cats.push("other");
+  const multi = cats.length > 1;
+  const label = (c: BusinessType) => BUSINESS_TYPES.find((t) => t.key === c)?.label ?? "อื่นๆ";
 
   return (
     <>
       <Head
         headRef={headRef}
         title="มีอะไรให้เช่า กี่ชิ้น ราคาเท่าไร"
-        sub="ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
+        sub={
+          multi
+            ? "แยกตามหมวดให้แล้ว แต่ละหมวดจะดูแยกกันในระบบ ไม่ปนกัน แก้ตัวอย่างให้ตรงกับของจริง"
+            : "ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
+        }
       />
-      <div className="space-y-4">
-        {draft.groups.map((g) => (
-          <GroupCard
-            key={g.id}
-            g={g}
-            errors={errors}
-            onChange={(p) => setGroup(g.id, p)}
-            onRemove={draft.groups.length > 1 ? () => remove(g.id) : undefined}
-          />
-        ))}
+      <div className="space-y-8">
+        {cats.map((c) => {
+          const Icon = TYPE_ICON[c];
+          const list = draft.groups.filter((g) => g.category === c);
+          return (
+            <section key={c} aria-label={label(c)} className="space-y-4">
+              {multi && (
+                <h2 className="flex items-center gap-2.5 text-lg font-bold">
+                  <span className="grid size-9 place-items-center rounded-xl bg-brand">
+                    <Icon className="size-5" />
+                  </span>
+                  {label(c)}
+                </h2>
+              )}
+              {list.map((g) => (
+                <GroupCard
+                  key={g.id}
+                  g={g}
+                  errors={errors}
+                  onChange={(p) => setGroup(g.id, p)}
+                  onRemove={draft.groups.length > 1 ? () => remove(g.id) : undefined}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() => add(c)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
+              >
+                <Plus className="size-5" /> {multi ? `เพิ่ม${label(c)}อีกแบบ` : "เพิ่มของให้เช่าอีกแบบ"}
+              </button>
+            </section>
+          );
+        })}
         <Err msg={errors.groups} />
-        <button
-          type="button"
-          onClick={add}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
-        >
-          <Plus className="size-5" /> เพิ่มของให้เช่าอีกแบบ
-        </button>
       </div>
     </>
   );
@@ -600,7 +629,7 @@ function Choice({
   );
 }
 
-function Chips({
+export function Chips({
   label,
   hint,
   value,

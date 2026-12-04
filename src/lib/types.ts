@@ -33,6 +33,8 @@ export interface Settings {
   overstay_fee_per_day: number;
   contract_template_storage: string | null;
   contract_template_parking: string | null;
+  /** เก็บเงินประกันกี่เดือน (0025 · ไม่มีค่า = ยังไม่ได้รัน ใช้ 1) */
+  deposit_months?: number;
 }
 
 export interface DocWatermark {
@@ -258,6 +260,8 @@ export interface FloorPlan {
   cols: number;
   rows: number;
   sort_order: number;
+  /** หมวดของผัง (0025) · null/ไม่มีค่า = ยังไม่ระบุ แสดงในทุกหมวด */
+  category?: string | null;
 }
 
 export interface Placement {

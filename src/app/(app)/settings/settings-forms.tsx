@@ -201,6 +201,9 @@ export function PaymentAccountForm({ s }: { s: Settings }) {
           />
         </Field>
         <SaveBar>
+          <Link href="/settings/contract-template" className="btn btn-outline mr-auto w-full sm:w-auto">
+            <FilePen className="size-4" /> แก้ไขเนื้อหาสัญญาเช่า
+          </Link>
           <SubmitButton className={SAVE_CLASS}>บันทึกบัญชีรับเงิน</SubmitButton>
         </SaveBar>
       </ActionForm>
@@ -217,6 +220,18 @@ export function ContractSettingsForm({ s }: { s: Settings }) {
     >
       <ActionForm action={saveContractSettings} resetOnSuccess={false}>
         <ContractTermsFields values={s} required />
+        {s.deposit_months !== undefined && (
+          <Field label="เก็บเงินประกัน" hint="ระบบคิดเงินประกันให้ตอนทำสัญญาใหม่ (ค่าเช่า × จำนวนเดือน) แก้รายสัญญาได้">
+            <select name="deposit_months" defaultValue={String(s.deposit_months)} className="input sm:max-w-xs">
+              <option value="0">ไม่เก็บเงินประกัน</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} เดือน
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <SaveBar>
           <Link href="/settings/contract-template" className="btn btn-outline mr-auto w-full sm:w-auto">
             <FilePen className="size-4" /> แก้ไขเนื้อหาสัญญา

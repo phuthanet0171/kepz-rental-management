@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { num, reqStr } from "@/lib/form";
+import { isCategory } from "@/lib/categories";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, PlanColor, PlanShape } from "@/lib/types";
 
@@ -21,20 +22,28 @@ export async function createFloorPlan(_: ActionState, fd: FormData): Promise<Act
     return { error: "ขนาดผังต้องอยู่ระหว่าง 10–300 ช่อง" };
   }
 
+  const rawCat = fd.get("category");
+  const category = isCategory(rawCat) ? rawCat : null;
+
   const supabase = await createClient();
   const { count } = await supabase.from("floor_plans").select("id", { count: "exact", head: true }).eq("branch_id", branchId);
-  const { data, error } = await supabase
+  const row: Record<string, unknown> = { branch_id: branchId, name, cols, rows, sort_order: count ?? 0 };
+  let { data, error } = await supabase
     .from("floor_plans")
-    .insert({ branch_id: branchId, name, cols, rows, sort_order: count ?? 0 })
+    .insert(category ? { ...row, category } : row)
     .select("id")
     .single();
+  // ยังไม่ได้รัน 0025 = ยังไม่มีคอลัมน์หมวด: สร้างผังแบบเดิม
+  if (error && category && (error.code === "PGRST204" || error.code === "42703")) {
+    ({ data, error } = await supabase.from("floor_plans").insert(row).select("id").single());
+  }
   if (error) {
     if (error.code === "23505") return { error: "มีชั้น / โซนชื่อนี้อยู่แล้ว" };
     return { error: thaiError(error, "สร้างผังไม่สำเร็จ") };
   }
 
   revalidatePath("/", "layout");
-  redirect(`/branches/${branchId}/floor-plan?plan=${data.id}`);
+  redirect(`/branches/${branchId}/floor-plan?plan=${data!.id}${category ? `&cat=${category}` : ""}`);
 }
 
 export async function deleteFloorPlan(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -46,7 +55,8 @@ export async function deleteFloorPlan(_: ActionState, fd: FormData): Promise<Act
   const { error } = await supabase.from("floor_plans").delete().eq("id", id);
   if (error) return { error: thaiError(error, "ลบผังไม่สำเร็จ") };
   revalidatePath("/", "layout");
-  redirect(`/branches/${branchId}/floor-plan`);
+  const cat = fd.get("category");
+  redirect(`/branches/${branchId}/floor-plan${isCategory(cat) ? `?cat=${cat}` : ""}`);
 }
 
 type BoxInput = { x: number; y: number; w: number; h: number; shape: PlanShape };

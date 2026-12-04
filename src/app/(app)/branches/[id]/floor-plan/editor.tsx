@@ -123,6 +123,7 @@ export function FloorPlanEditor({
   units,
   unitTypes,
   placedElsewhere,
+  catCodes = null,
 }: {
   plan: FloorPlan;
   placements: Placement[];
@@ -131,7 +132,10 @@ export function FloorPlanEditor({
   unitTypes: UnitType[];
   /** unit_id → ชื่อผังอื่นที่ห้องนี้ถูกวางไว้ */
   placedElsewhere: Record<string, string>;
+  /** ประเภทของหมวดที่กำลังจัดผัง (null = ทุกประเภท): รายการ "ยังไม่ได้วาง" และ "ใช้เป็น" แสดงเฉพาะหมวดนี้ */
+  catCodes?: string[] | null;
 }) {
+  const inCat = (code: string) => !catCodes || catCodes.includes(code);
   const router = useRouter();
   const unitById = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
   const typeByCode = useMemo(() => new Map(unitTypes.map((t) => [t.code, t])), [unitTypes]);
@@ -173,7 +177,9 @@ export function FloorPlanEditor({
   const [resync, setResync] = useState(false);
   const [focusName, setFocusName] = useState(0);
   // ค่าที่ใช้ล่าสุด ใช้กับรูปถัดไปที่เพิ่ม
-  const [lastUse, setLastUse] = useState(() => unitTypes.find((t) => t.kind === "storage")?.code ?? unitTypes[0]?.code ?? "");
+  const [lastUse, setLastUse] = useState(
+    () => unitTypes.find((t) => inCat(t.code))?.code ?? unitTypes.find((t) => t.kind === "storage")?.code ?? unitTypes[0]?.code ?? "",
+  );
   const [lastColor, setLastColor] = useState<PlanColor | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -355,11 +361,12 @@ export function FloorPlanEditor({
   const unplaced = useMemo(
     () =>
       units
-        .filter((u) => !items[u.id] && !placedElsewhere[u.id] && u.status !== "inactive")
+        .filter((u) => !items[u.id] && !placedElsewhere[u.id] && u.status !== "inactive" && inCat(u.unit_type_code))
         .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code)),
-    [units, items, placedElsewhere, collator],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inCat ขึ้นกับ catCodes เท่านั้น
+    [units, items, placedElsewhere, collator, catCodes],
   );
-  const elsewhereCount = units.filter((u) => !items[u.id] && placedElsewhere[u.id]).length;
+  const elsewhereCount = units.filter((u) => !items[u.id] && placedElsewhere[u.id] && inCat(u.unit_type_code)).length;
 
   const cellFromClient = useCallback(
     (clientX: number, clientY: number) => {
@@ -818,7 +825,7 @@ export function FloorPlanEditor({
               <div>
                 <span className="label">ใช้เป็น</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {unitTypes.map((t) => (
+                  {unitTypes.filter((t) => inCat(t.code) || selItem.use === t.code).map((t) => (
                     <Chip key={t.code} active={selItem.use === t.code} disabled={selLocked} onClick={() => setUse(t.code)}>
                       {t.name}
                     </Chip>

@@ -1,7 +1,8 @@
 /**
  * ข้อมูลตั้งต้นกิจการ (ขั้นตอนเริ่มใช้งาน)
- * ตอนนี้เป็นต้นแบบหน้าเว็บ: เก็บร่างไว้ในเครื่อง (localStorage) ยังไม่บันทึกลงฐานข้อมูล
+ * ร่างเก็บไว้ในเครื่อง (localStorage แยกตามบัญชี) จนกดเสร็จ แล้วบันทึกลงฐานข้อมูลของกิจการนั้น
  */
+import { categoryOf } from "./categories";
 
 export type Period = "month" | "day" | "hour";
 
@@ -9,6 +10,8 @@ export type BusinessType = "storage" | "dorm" | "parking" | "market" | "vehicle"
 
 export type RentalGroup = {
   id: string;
+  /** หมวด (หอพัก ที่จอดรถ ชุด...) ของให้เช่าแต่ละหมวดแยกหน้า แยกผัง และแยกสัญญา */
+  category: BusinessType;
   name: string;
   /** อักษรหน้ารหัส เช่น S → S-01, S-02 */
   prefix: string;
@@ -39,6 +42,16 @@ export type Draft = {
     bankAccount: string;
     taxId: string;
   };
+  /** สัญญาและการแจ้งเตือน (ขั้นสุดท้าย) */
+  contract: {
+    /** ชื่อผู้ลงนามฝั่งผู้ให้เช่าในสัญญา (ว่าง = ใช้ชื่อกิจการ) */
+    lessor: string;
+    lateFee: number;
+    reclaimDay: number;
+    overstayFee: number;
+    dueSoonDays: number;
+    expiringSoonDays: number;
+  };
   updatedAt: number;
 };
 
@@ -62,7 +75,7 @@ export const BUSINESS_TYPES: { key: BusinessType; label: string; hint: string }[
 ];
 
 /** ของให้เช่าที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
-const PRESET: Record<BusinessType, Omit<RentalGroup, "id">[]> = {
+const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   storage: [
     { name: "ห้องเก็บของเล็ก", prefix: "S", count: 10, price: 1600, period: "month", size: "1.5 × 1 ม." },
     { name: "ห้องเก็บของกลาง", prefix: "M", count: 6, price: 2500, period: "month", size: "2 × 2 ม." },
@@ -82,9 +95,26 @@ export function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-export function presetGroups(types: BusinessType[]): RentalGroup[] {
-  const list = (types.length ? types : (["other"] as BusinessType[])).flatMap((t) => PRESET[t]);
-  return list.map((g) => ({ ...g, id: uid() }));
+export function presetGroups(types: BusinessType[], used: Set<string> = new Set()): RentalGroup[] {
+  const out: RentalGroup[] = [];
+  for (const t of types.length ? types : (["other"] as BusinessType[])) {
+    for (const g of PRESET[t]) {
+      // อักษรหน้ารหัสห้ามซ้ำกับแบบที่มีอยู่แล้ว
+      let prefix = g.prefix;
+      for (let n = 2; used.has(prefix); n++) prefix = `${g.prefix}${n}`;
+      used.add(prefix);
+      out.push({ ...g, prefix, category: t, id: uid() });
+    }
+  }
+  return out;
+}
+
+/** เลือกประเภทกิจการเพิ่มทีหลัง: เติมตัวอย่างของหมวดที่ยังไม่มี ไม่แตะของเดิม */
+export function addMissingGroups(d: Draft): RentalGroup[] {
+  const have = new Set(d.groups.map((g) => g.category));
+  const missing = d.business.types.filter((t) => !have.has(t));
+  if (!missing.length) return d.groups;
+  return [...d.groups, ...presetGroups(missing, new Set(d.groups.map((g) => g.prefix)))];
 }
 
 export function unitCodes(g: RentalGroup, limit = Infinity) {
@@ -102,6 +132,7 @@ export function emptyDraft(): Draft {
     branch: { name: "สาขาหลัก", address: "" },
     groups: [],
     billing: { billDay: 1, dueDays: 5, depositMonths: 1, promptpay: "", bank: "", bankAccount: "", taxId: "" },
+    contract: { lessor: "", lateFee: 50, reclaimDay: 15, overstayFee: 200, dueSoonDays: 5, expiringSoonDays: 30 },
     updatedAt: 0,
   };
 }
@@ -127,7 +158,15 @@ export function loadDraft(owner?: string): Draft | null {
     const d = JSON.parse(raw) as Draft;
     // ร่างจากรุ่น 4 ขั้น: ขั้นสาขารวมเข้าขั้นแรกแล้ว เลื่อนขั้นลง 1
     if (!d.v) d.step = Math.max(0, (d.step ?? 0) - 1);
-    return { ...emptyDraft(), ...d, v: 2 };
+    const base = emptyDraft();
+    return {
+      ...base,
+      ...d,
+      // ร่างรุ่นก่อนยังไม่มีหมวด/ข้อมูลสัญญา: เติมให้
+      groups: (d.groups ?? []).map((g) => ({ ...g, category: g.category ?? categoryOf({ name: g.name, rate_period: g.period }) })),
+      contract: { ...base.contract, ...d.contract },
+      v: 2,
+    };
   } catch {
     return null;
   }

@@ -22,7 +22,7 @@ function readAsDataUrl(blob: Blob) {
 }
 
 /** ย่อรูปให้พอดีงานพิมพ์ เก็บพื้นใสไว้ (PNG) ถ้าใหญ่เกินจะลดขนาดลงอีก */
-async function prepareImage(file: File): Promise<string> {
+export async function prepareImage(file: File): Promise<string> {
   if (file.type === "image/svg+xml") {
     const url = await readAsDataUrl(file);
     if (url.length > MAX_DATA_URL) throw new Error("ไฟล์ SVG ใหญ่เกินไป (ไม่เกิน 1.5 MB)");

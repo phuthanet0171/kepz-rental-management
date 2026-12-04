@@ -7,6 +7,7 @@ import { num, reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 import { readContractTerms } from "@/lib/contract-terms-form";
+import { isCategory } from "@/lib/categories";
 
 async function saveSettings(patch: Record<string, unknown>): Promise<ActionState> {
   const supabase = await createClient();
@@ -62,7 +63,13 @@ export async function saveContractSettings(_: ActionState, fd: FormData): Promis
   if (denied) return { error: denied };
   const r = readContractTerms(fd, false);
   if ("error" in r) return { error: r.error };
-  return saveSettings(r.patch);
+  const patch: Record<string, unknown> = { ...r.patch };
+  if (fd.has("deposit_months")) {
+    const m = Number(fd.get("deposit_months"));
+    if (!Number.isInteger(m) || m < 0 || m > 12) return { error: "จำนวนเดือนเงินประกันไม่ถูกต้อง" };
+    patch.deposit_months = m;
+  }
+  return saveSettings(patch);
 }
 
 /** บัญชีรับเงิน (ร้านเช่ารายวัน/ชั่วโมงที่ไม่มีสัญญารายเดือน) */
@@ -78,16 +85,37 @@ const TEMPLATE_MAX = 30_000;
 export async function saveContractTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
-  const kind = reqStr(fd, "kind");
-  if (kind !== "storage" && kind !== "parking") return { error: "ประเภทแม่แบบไม่ถูกต้อง" };
+  const category = fd.get("category");
+  const period = fd.get("period") === "short" ? "short" : "month";
+  if (!isCategory(category)) return { error: "ประเภทสัญญาไม่ถูกต้อง" };
   const reset = fd.get("reset") === "1";
   const text = String(fd.get("template") ?? "").replace(/\r\n?/g, "\n").trim();
-  if (!reset && !text) return { error: "แม่แบบว่างเปล่า ถ้าต้องการใช้ฉบับตั้งต้นให้กด “คืนค่าแม่แบบเดิม”" };
-  if (text.length > TEMPLATE_MAX) return { error: `แม่แบบยาวเกิน ${TEMPLATE_MAX.toLocaleString()} ตัวอักษร` };
-  const col = kind === "parking" ? "contract_template_parking" : "contract_template_storage";
-  const r = await saveSettings({ [col]: reset ? null : text });
-  if (r?.ok) r.message = reset ? "คืนค่าแม่แบบเดิมแล้ว" : "บันทึกแม่แบบแล้ว สัญญาที่พิมพ์ต่อจากนี้ใช้เนื้อหาใหม่ทันที";
-  return r;
+  if (!reset && !text) return { error: "สัญญาว่างเปล่า ถ้าต้องการใช้ฉบับตั้งต้นให้กด “คืนค่าแม่แบบตั้งต้น”" };
+  if (text.length > TEMPLATE_MAX) return { error: `สัญญายาวเกิน ${TEMPLATE_MAX.toLocaleString()} ตัวอักษร` };
+
+  const supabase = await createClient();
+  // แต่ละกิจการเก็บสัญญาของตัวเอง (org_id ใส่ให้อัตโนมัติ · RLS ไม่ให้เห็นของกิจการอื่น)
+  const { error } = reset
+    ? await supabase.from("contract_templates").delete().eq("category", category).eq("period", period)
+    : await supabase.from("contract_templates").upsert({ category, period, body: text }, { onConflict: "org_id,category,period" });
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || error.code === "PGRST204";
+    // ยังไม่ได้รัน 0025: สัญญารายเดือนห้องเก็บของ/ที่จอดเก็บแบบเดิมได้
+    if (missing && period === "month" && (category === "storage" || category === "parking")) {
+      const col = category === "parking" ? "contract_template_parking" : "contract_template_storage";
+      const r = await saveSettings({ [col]: reset ? null : text });
+      if (r?.ok) r.message = reset ? "คืนค่าแม่แบบตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว";
+      return r;
+    }
+    if (missing) return { error: "ฐานข้อมูลยังไม่รองรับสัญญาแยกตามหมวด กรุณารันไฟล์ 0025_categories_templates.sql ใน Supabase ก่อน" };
+    return { error: thaiError(error, "บันทึกสัญญาไม่สำเร็จ") };
+  }
+  // ฉบับเก่าใน settings ไม่ใช้แล้วเมื่อคืนค่า (ไม่งั้นจะกลับไปใช้ฉบับเก่าแทนแม่แบบตั้งต้น)
+  if (reset && period === "month" && (category === "storage" || category === "parking")) {
+    await saveSettings({ [category === "parking" ? "contract_template_parking" : "contract_template_storage"]: null });
+  }
+  revalidatePath("/settings/contract-template");
+  return { ok: true, message: reset ? "คืนค่าแม่แบบตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว สัญญาที่พิมพ์ต่อจากนี้ใช้เนื้อหาใหม่ทันที" };
 }
 
 const WATERMARK_RE = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;

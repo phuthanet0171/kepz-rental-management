@@ -6,10 +6,11 @@ import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { createFloorPlan, deleteFloorPlan } from "./actions";
 
-export function NewPlanFields({ branchId, defaultName }: { branchId: string; defaultName: string }) {
+export function NewPlanFields({ branchId, defaultName, category }: { branchId: string; defaultName: string; category?: string | null }) {
   return (
     <>
       <input type="hidden" name="branch_id" value={branchId} />
+      {category && <input type="hidden" name="category" value={category} />}
       <Field label="ชื่อชั้น / โซน" required hint="เช่น ชั้น 1, อาคาร B, ลานจอดรถ">
         <input name="name" required maxLength={50} defaultValue={defaultName} className="input" />
       </Field>
@@ -17,16 +18,16 @@ export function NewPlanFields({ branchId, defaultName }: { branchId: string; def
   );
 }
 
-export function FirstPlanForm({ branchId }: { branchId: string }) {
+export function FirstPlanForm({ branchId, category }: { branchId: string; category?: string | null }) {
   return (
     <ActionForm action={createFloorPlan} className="mx-auto max-w-sm space-y-4 text-left">
-      <NewPlanFields branchId={branchId} defaultName="ชั้น 1" />
+      <NewPlanFields branchId={branchId} defaultName="ชั้น 1" category={category} />
       <SubmitButton className="btn btn-primary w-full">สร้างผัง</SubmitButton>
     </ActionForm>
   );
 }
 
-export function AddPlanButton({ branchId, nextIndex }: { branchId: string; nextIndex: number }) {
+export function AddPlanButton({ branchId, nextIndex, category }: { branchId: string; nextIndex: number; category?: string | null }) {
   return (
     <Sheet
       title="เพิ่มชั้น / โซน"
@@ -39,7 +40,7 @@ export function AddPlanButton({ branchId, nextIndex }: { branchId: string; nextI
     >
       {() => (
         <ActionForm action={createFloorPlan}>
-          <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} />
+          <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} category={category} />
           <SubmitButton className="btn btn-primary w-full">สร้าง</SubmitButton>
         </ActionForm>
       )}
@@ -47,7 +48,17 @@ export function AddPlanButton({ branchId, nextIndex }: { branchId: string; nextI
   );
 }
 
-export function DeletePlanButton({ planId, branchId, name }: { planId: string; branchId: string; name: string }) {
+export function DeletePlanButton({
+  planId,
+  branchId,
+  name,
+  category,
+}: {
+  planId: string;
+  branchId: string;
+  name: string;
+  category?: string | null;
+}) {
   return (
     <Sheet
       title={`ลบผัง “${name}”`}
@@ -62,6 +73,7 @@ export function DeletePlanButton({ planId, branchId, name }: { planId: string; b
         <ActionForm action={deleteFloorPlan}>
           <input type="hidden" name="id" value={planId} />
           <input type="hidden" name="branch_id" value={branchId} />
+          {category && <input type="hidden" name="category" value={category} />}
           <p className="text-sm text-ink-2">
             ลบเฉพาะผังและตำแหน่งกล่อง ห้อง ผู้เช่า และสัญญาไม่ได้รับผลกระทบ ห้องในผังนี้จะกลับไปอยู่ในรายการ “ยังไม่ได้วาง”
           </p>
@@ -80,11 +92,13 @@ export function PlanMenuButton({
   planId,
   planName,
   nextIndex,
+  category,
 }: {
   branchId: string;
   planId: string;
   planName: string;
   nextIndex: number;
+  category?: string | null;
 }) {
   return (
     <Sheet
@@ -97,17 +111,29 @@ export function PlanMenuButton({
         </>
       }
     >
-      {() => <PlanMenuBody branchId={branchId} planId={planId} planName={planName} nextIndex={nextIndex} />}
+      {() => <PlanMenuBody branchId={branchId} planId={planId} planName={planName} nextIndex={nextIndex} category={category} />}
     </Sheet>
   );
 }
 
-function PlanMenuBody({ branchId, planId, planName, nextIndex }: { branchId: string; planId: string; planName: string; nextIndex: number }) {
+function PlanMenuBody({
+  branchId,
+  planId,
+  planName,
+  nextIndex,
+  category,
+}: {
+  branchId: string;
+  planId: string;
+  planName: string;
+  nextIndex: number;
+  category?: string | null;
+}) {
   const [view, setView] = useState<"menu" | "add" | "delete">("menu");
   if (view === "add") {
     return (
       <ActionForm action={createFloorPlan}>
-        <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} />
+        <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} category={category} />
         <SubmitButton className="btn btn-primary w-full">สร้างชั้น / โซนใหม่</SubmitButton>
       </ActionForm>
     );
@@ -117,6 +143,7 @@ function PlanMenuBody({ branchId, planId, planName, nextIndex }: { branchId: str
       <ActionForm action={deleteFloorPlan}>
         <input type="hidden" name="id" value={planId} />
         <input type="hidden" name="branch_id" value={branchId} />
+        {category && <input type="hidden" name="category" value={category} />}
         <p className="text-sm text-ink-2">
           ลบผัง <b>“{planName}”</b> เฉพาะผังและตำแหน่งกล่อง ห้อง ผู้เช่า และสัญญาไม่ได้รับผลกระทบ ห้องในผังนี้จะกลับไปอยู่ในรายการ “ยังไม่ได้วาง”
         </p>

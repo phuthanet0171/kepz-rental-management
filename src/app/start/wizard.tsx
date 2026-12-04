@@ -5,9 +5,10 @@ import { ArrowLeft, Check, CloudCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { type Draft, clearDraft, emptyDraft, loadDraft, presetGroups, saveDraft } from "@/lib/onboarding";
+import { type Draft, addMissingGroups, clearDraft, emptyDraft, loadDraft, saveDraft } from "@/lib/onboarding";
 import { actionErrorText } from "@/lib/client-errors";
 import { finishOnboarding } from "./actions";
+import { ContractStep } from "./contract-step";
 import { Done } from "./done";
 import { Preview } from "./preview";
 import { BillingStep, BusinessStep, UnitsStep, type Errors } from "./steps";
@@ -15,7 +16,8 @@ import { BillingStep, BusinessStep, UnitsStep, type Errors } from "./steps";
 const STEPS = [
   { label: "กิจการ", next: "ต่อไป: ของที่ให้เช่า" },
   { label: "ของที่ให้เช่า", next: "ต่อไป: การเก็บเงิน" },
-  { label: "การเก็บเงิน", next: "เสร็จแล้ว เปิดใช้งาน" },
+  { label: "การเก็บเงิน", next: "ต่อไป: สัญญาและเอกสาร" },
+  { label: "สัญญาและเอกสาร", next: "เสร็จแล้ว เปิดใช้งาน" },
 ];
 
 function validate(step: number, d: Draft): Errors {
@@ -47,6 +49,8 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
   const [saved, setSaved] = useState(false);
   const [finishing, startFinish] = useTransition();
   const [finishError, setFinishError] = useState<string | null>(null);
+  // โลโก้เก็บแค่ในหน้านี้ (รูปใหญ่เกินจะเก็บในร่าง) ส่งไปพร้อมตอนกดเสร็จ
+  const [logo, setLogo] = useState<string | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const step = draft.step;
@@ -78,8 +82,8 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
 
   const go = (to: number) => {
     update((d) => {
-      // ครั้งแรกที่ถึงขั้นของให้เช่า: ใส่ตัวอย่างตามประเภทกิจการให้ก่อน
-      if (to === 1 && d.groups.length === 0) return { ...d, step: to, groups: presetGroups(d.business.types) };
+      // ถึงขั้นของให้เช่า: ใส่ตัวอย่างของหมวดที่เลือกแต่ยังไม่มี (ของเดิมไม่แตะ)
+      if (to === 1) return { ...d, step: to, groups: addMissingGroups(d) };
       return { ...d, step: to };
     });
     setErrors({});
@@ -102,7 +106,7 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
     startFinish(async () => {
       let res;
       try {
-        res = await finishOnboarding(draft);
+        res = await finishOnboarding(draft, logo);
       } catch (err) {
         // เน็ตหลุดระหว่างบันทึก: แจ้งในหน้าเดิม ร่างยังอยู่ กดอีกครั้งได้
         // (ถ้าบันทึกสำเร็จไปแล้วแต่คำตอบหาย กดซ้ำจะได้ "ตั้งค่าไปแล้ว" แล้วพาไปหน้าภาพรวม)
@@ -161,6 +165,7 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
             {step === 0 && <BusinessStep {...props} />}
             {step === 1 && <UnitsStep {...props} />}
             {step === 2 && <BillingStep {...props} />}
+            {step === 3 && <ContractStep draft={draft} update={update} headRef={headRef} logo={logo} setLogo={setLogo} />}
             {finishError && (
               <p role="alert" className="mt-6 rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
                 {finishError}

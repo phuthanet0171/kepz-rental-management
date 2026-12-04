@@ -2,7 +2,7 @@ import { Building2, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings } from "@/lib/data";
 import { todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ContractForm, type TenantOption, type UnitOption } from "./contract-form";
@@ -70,6 +70,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         defaultUnitId={typeof sp.unit === "string" ? sp.unit : null}
         defaultTenantId={typeof sp.tenant === "string" ? sp.tenant : null}
         today={todayTH()}
+        depositMonths={(await getSettings()).deposit_months ?? 1}
       />
     </div>
   );

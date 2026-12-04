@@ -8,7 +8,7 @@ const MAX_TILES = 40;
 
 /** ตัวอย่างสดด้านข้าง: ขั้น 1–2 เป็นป้ายกิจการ ขั้นสุดท้ายเป็นบิล/ใบจองตัวอย่างที่ลูกค้าจะได้รับ */
 export function Preview({ draft, step }: { draft: Draft; step: number }) {
-  const last = step === 2;
+  const last = step >= 2;
   const doc = draftMode(draft) === "short" ? "ใบจองที่ลูกค้าจะได้รับ" : "บิลที่ผู้เช่าจะได้รับ";
   return (
     <div>

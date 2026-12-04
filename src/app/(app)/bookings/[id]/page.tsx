@@ -1,4 +1,4 @@
-import { Phone } from "lucide-react";
+import { Phone, Printer } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,6 +59,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           {due > 0 && <ReceiveButton b={b} />}
           <ExtendButton b={b} />
           {b.status === "reserved" && <CancelButton b={b} />}
+        </div>
+      )}
+      {b.status !== "cancelled" && (
+        <div className="mb-4">
+          <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline w-full sm:w-auto">
+            <Printer className="size-4" /> พิมพ์สัญญาเช่า ให้ลูกค้าเซ็น
+          </Link>
         </div>
       )}
 

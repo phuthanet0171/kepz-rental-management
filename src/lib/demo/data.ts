@@ -81,6 +81,7 @@ function build(t: string): DemoDb {
     overstay_fee_per_day: 100,
     contract_template_storage: null,
     contract_template_parking: null,
+    deposit_months: 1,
   };
 
   const unit_types: Row[] = [
@@ -93,6 +94,7 @@ function build(t: string): DemoDb {
     { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 150, sort_order: 6, rate_period: "hour", default_deposit: 3000, late_fee: 200 },
   ];
   for (const ut of unit_types) {
+    ut.category = ut.code === "PARKING" ? "parking" : ut.rate_period ? "equipment" : "storage";
     ut.rate_period ??= "month";
     ut.default_deposit ??= 0;
     ut.late_fee ??= 0;
@@ -338,11 +340,13 @@ function build(t: string): DemoDb {
   const unit_placements: Row[] = [];
   const plan_objects: Row[] = [];
   branches.forEach((b, bi) => {
-    const fp = { id: uid("f0000001", bi + 1), branch_id: b.id, name: "ชั้น 1", cols: 30, rows: 14, sort_order: 0, created_at: ts(addMonths(t, -12)) };
-    floor_plans.push(fp);
+    const fp = { id: uid("f0000001", bi + 1), branch_id: b.id, name: "ชั้น 1", cols: 30, rows: 14, sort_order: 0, category: "storage", created_at: ts(addMonths(t, -12)) };
+    // ที่จอดรถ: ผังแยกของหมวดที่จอด (ไม่ปนกับผังห้องเก็บของ)
+    const pk = { id: uid("f0000002", bi + 1), branch_id: b.id, name: "ลานจอดรถ", cols: 12, rows: 14, sort_order: 1, category: "parking", created_at: ts(addMonths(t, -12)) };
+    floor_plans.push(fp, pk);
     const bu = units.filter((u) => u.branch_id === b.id);
     const place = (u: Row, x: number, y: number, w: number, h: number) =>
-      unit_placements.push({ unit_id: u.id, floor_plan_id: fp.id, x, y, w, h, shape: "rect", color: null });
+      unit_placements.push({ unit_id: u.id, floor_plan_id: u.unit_type_code === "PARKING" ? pk.id : fp.id, x, y, w, h, shape: "rect", color: null });
     let x = 1;
     for (const u of bu.filter((u) => u.unit_type_code === "S")) {
       place(u, x, 1, 3, 3);
@@ -359,7 +363,7 @@ function build(t: string): DemoDb {
     }
     let y = 1;
     for (const u of bu.filter((u) => u.unit_type_code === "PARKING")) {
-      place(u, 26, y, 3, 2);
+      place(u, 1, y, 3, 2);
       y += 2;
     }
     plan_objects.push(
@@ -378,6 +382,7 @@ function build(t: string): DemoDb {
   const db: DemoDb = {
     bookings,
     settings: [settings],
+    contract_templates: [],
     doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50 }],
     unit_types,
     branches,

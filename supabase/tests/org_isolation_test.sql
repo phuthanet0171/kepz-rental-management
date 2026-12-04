@@ -247,6 +247,9 @@ begin
 
   insert into public.staff_members (id, data)
   values ('emp' || p_tag, jsonb_build_object('id', 'emp' || p_tag, 'firstName', 'พนักงาน ' || p_tag, 'salary', 15000));
+
+  insert into public.contract_templates (category, body)
+  values ('dorm', '# สัญญาเช่าห้องพักของกิจการ ' || p_tag || E'\nผู้เช่า {ชื่อผู้เช่า}');
 end;
 $$;
 grant execute on function kepz_test.seed(text) to authenticated;
@@ -448,6 +451,8 @@ select kepz_test.zero('พนักงาน A: อ่านข้อมูล�
   'select count(*) from public.staff_members');
 select kepz_test.attack('พนักงาน A: แก้ข้อมูลพนักงานของกิจการตัวเอง',
   'update public.staff_members set data = data || ''{"salary": 1}''::jsonb');
+select kepz_test.attack('พนักงาน A: แก้แม่แบบสัญญาของกิจการตัวเอง (เฉพาะเจ้าของ)',
+  'update public.contract_templates set body = ''x''');
 select kepz_test.zero('พนักงาน A: อ่านบิลของ B',
   format('select count(*) from public.v_invoices where branch_id in (select (row_data ->> ''id'')::uuid from kepz_test.samples where tag = ''B'' and tbl = ''branches'')'));
 

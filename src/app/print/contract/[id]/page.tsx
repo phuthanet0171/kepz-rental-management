@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ContractDocument } from "@/components/contract-document";
 import { buildContractFields, parseTemplate, resolveContractTerms, templateFor } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { categoryOf } from "@/lib/categories";
+import { getContractTemplates, getSettings } from "@/lib/data";
 import { dateOfTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, ContractView, Tenant, UnitKind } from "@/lib/types";
@@ -13,17 +14,18 @@ export const metadata: Metadata = { title: "สัญญาเช่า" };
 export default async function PrintContractPage({ params }: PageProps<"/print/contract/[id]">) {
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: cData }, { data: extra }, settings] = await Promise.all([
+  const [{ data: cData }, { data: extra }, settings, saved] = await Promise.all([
     supabase.from("v_contracts").select("*").eq("id", id).maybeSingle(),
     supabase.from("contracts").select("purpose, created_at").eq("id", id).maybeSingle(),
     getSettings(),
+    getContractTemplates(),
   ]);
   if (!cData) notFound();
   const c = cData as ContractView;
 
   const [{ data: tenantData }, { data: unitType }, { data: branchData }, { data: branchType }] = await Promise.all([
     supabase.from("tenants").select("*").eq("id", c.tenant_id).single(),
-    supabase.from("unit_types").select("kind, size_label").eq("code", c.unit_type_code).single(),
+    supabase.from("unit_types").select("*").eq("code", c.unit_type_code).single(),
     supabase.from("branches").select("*").eq("id", c.branch_id).single(),
     // ขนาดห้องของสาขานี้ (ไม่มีตาราง = ยังไม่ได้รัน 0012 ใช้ขนาดของประเภท)
     supabase
@@ -36,6 +38,7 @@ export default async function PrintContractPage({ params }: PageProps<"/print/co
   const t = tenantData as Tenant;
   const branch = branchData as Branch | null;
   const kind = (unitType?.kind ?? "storage") as UnitKind;
+  const category = categoryOf(unitType ?? {});
   const terms = resolveContractTerms(settings, branch);
 
   const fields = buildContractFields({
@@ -54,10 +57,11 @@ export default async function PrintContractPage({ params }: PageProps<"/print/co
     unit_code: c.unit_code,
     unit_type_name: c.unit_type_name,
     size_label: branchType ? branchType.size_label : (unitType?.size_label ?? null),
+    category,
     tenant: t,
     terms,
   });
-  const blocks = parseTemplate(templateFor(settings, kind), fields);
+  const blocks = parseTemplate(templateFor(saved, settings, category), fields);
 
   return (
     <Paper title={`สัญญาเช่า ${c.contract_no}`}>
@@ -65,6 +69,7 @@ export default async function PrintContractPage({ params }: PageProps<"/print/co
         blocks={blocks}
         fields={fields}
         kind={kind}
+        category={category}
         business={{
           name: settings.business_name,
           address: settings.business_address,

@@ -30,6 +30,7 @@ export function ContractForm({
   defaultUnitId,
   defaultTenantId,
   today,
+  depositMonths = 0,
 }: {
   units: UnitOption[];
   tenants: TenantOption[];
@@ -37,6 +38,8 @@ export function ContractForm({
   defaultUnitId: string | null;
   defaultTenantId: string | null;
   today: string;
+  /** เงินประกันตั้งต้น = ค่าเช่า × จำนวนเดือนนี้ (จากตั้งค่า) */
+  depositMonths?: number;
 }) {
   const defaultUnit = units.find((u) => u.id === defaultUnitId);
   const [branchId, setBranchId] = useState(defaultUnit?.branch_id ?? branches[0]?.id ?? "");
@@ -48,7 +51,10 @@ export function ContractForm({
   const [customEnd, setCustomEnd] = useState(addDays(addMonths(today, 12), -1));
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [rent, setRent] = useState(defaultUnit ? String(defaultUnit.effective_price) : "");
-  const [deposit, setDeposit] = useState("");
+  const depositFor = (price: number) => (depositMonths > 0 && price > 0 ? String(price * depositMonths) : "");
+  const [deposit, setDeposit] = useState(defaultUnit ? depositFor(defaultUnit.effective_price) : "");
+  // แก้เงินประกันเองแล้ว = ไม่คำนวณทับ
+  const [depositTouched, setDepositTouched] = useState(false);
 
   const branchUnits = units.filter((u) => u.branch_id === branchId);
   const unit = units.find((u) => u.id === unitId);
@@ -97,7 +103,10 @@ export function ContractForm({
               onChange={(e) => {
                 setUnitId(e.target.value);
                 const u = units.find((x) => x.id === e.target.value);
-                if (u) setRent(String(u.effective_price));
+                if (u) {
+                  setRent(String(u.effective_price));
+                  if (!depositTouched) setDeposit(depositFor(u.effective_price));
+                }
               }}
             >
               <option value="" disabled>
@@ -265,10 +274,21 @@ export function ContractForm({
                 required
                 className="input tabular"
                 value={rent}
-                onChange={(e) => setRent(e.target.value)}
+                onChange={(e) => {
+                  setRent(e.target.value);
+                  if (!depositTouched) setDeposit(depositFor(Number(e.target.value) || 0));
+                }}
               />
             </Field>
-            <Field label="เงินประกัน (บาท)" required hint="ไม่เก็บเงินประกัน ใส่ 0 · ระบบใส่ไว้ในใบวางบิลแรกให้">
+            <Field
+              label="เงินประกัน (บาท)"
+              required
+              hint={
+                depositMonths > 0 && !depositTouched
+                  ? `คิดให้ ${depositMonths} เดือนตามที่ตั้งไว้ แก้ได้ · ระบบใส่ไว้ในใบวางบิลแรกให้`
+                  : "ไม่เก็บเงินประกัน ใส่ 0 · ระบบใส่ไว้ในใบวางบิลแรกให้"
+              }
+            >
               <input
                 name="deposit_amount"
                 required
@@ -279,7 +299,10 @@ export function ContractForm({
                 placeholder="0"
                 className="input tabular"
                 value={deposit}
-                onChange={(e) => setDeposit(e.target.value)}
+                onChange={(e) => {
+                  setDeposit(e.target.value);
+                  setDepositTouched(true);
+                }}
               />
             </Field>
           </div>

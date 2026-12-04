@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowRight, Bell, Building2, FileText, History, Settings as SettingsIcon, Tag, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Building2, FilePen, FileText, History, Settings as SettingsIcon, Tag, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
@@ -130,6 +130,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             );
           })}
         </div>
+        <Link
+          href="/settings/contract-template"
+          className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
+            <FilePen className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">เนื้อหาสัญญาเช่า</span>
+            <span className="block text-xs text-muted">แก้ข้อความสัญญาของแต่ละหมวด เหมือนพิมพ์เอกสาร</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted" />
+        </Link>
         {mode !== "month" && <RentalPricesCard />}
         <Link
           href="/branches"

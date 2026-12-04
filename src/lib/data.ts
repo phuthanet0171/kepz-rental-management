@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { loadError } from "./app-errors";
+import { type Category, categoryOf, ORDER } from "./categories";
 import { createClient } from "./supabase/server";
 import type { Branch, DocWatermark, Settings, UnitType } from "./types";
 
@@ -71,6 +73,44 @@ export async function getMonthlyTypeCodes(): Promise<Set<string> | null> {
   const { data, error } = await supabase.from("unit_types").select("code, rate_period");
   if (error || !data) return null;
   return new Set((data as { code: string; rate_period: string | null }[]).filter((t) => t.rate_period !== "day" && t.rate_period !== "hour").map((t) => t.code));
+}
+
+export type TypeCategory = {
+  code: string;
+  name: string;
+  category: Category;
+  rate_period: "month" | "day" | "hour";
+  sort_order: number;
+};
+
+/**
+ * ประเภทของให้เช่าทั้งหมดของกิจการ พร้อมหมวด (ยังไม่ได้รัน 0025 = เดาหมวดจากชื่อ/ชนิด)
+ * เรียงตามหมวด แล้วตามลำดับประเภท · อ่านไม่ได้ = รายการว่าง (หน้ายังเปิดได้ แค่ไม่แยกหมวด)
+ */
+export const getTypeCategories = cache(async (): Promise<TypeCategory[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("unit_types").select("*").order("sort_order");
+  if (error || !data) return [];
+  return (data as (UnitType & { category?: string | null })[])
+    .map((t) => ({
+      code: t.code,
+      name: t.name,
+      category: categoryOf(t),
+      rate_period: t.rate_period === "day" || t.rate_period === "hour" ? t.rate_period : ("month" as const),
+      sort_order: t.sort_order,
+    }))
+    .sort((a, b) => (ORDER.get(a.category) ?? 99) - (ORDER.get(b.category) ?? 99) || a.sort_order - b.sort_order);
+});
+
+/**
+ * แม่แบบสัญญาที่กิจการนี้บันทึกไว้ ("หมวด:month|short" → เนื้อหา) · null = ยังไม่ได้รัน 0025 หรืออ่านไม่ได้ (ใช้แม่แบบตั้งต้น)
+ * RLS ให้เห็นเฉพาะของกิจการตัวเองเท่านั้น
+ */
+export async function getContractTemplates(): Promise<Map<string, string> | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("contract_templates").select("category, period, body");
+  if (error || !data) return null;
+  return new Map((data as { category: string; period: string; body: string }[]).map((r) => [`${r.category}:${r.period}`, r.body]));
 }
 
 export async function getBranches({ activeOnly = false } = {}): Promise<Branch[]> {
