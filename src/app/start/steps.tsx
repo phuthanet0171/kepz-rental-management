@@ -44,13 +44,27 @@ const TYPE_ICON: Record<BusinessType, LucideIcon> = {
   other: Shapes,
 };
 
-export function Head({ headRef, title, sub }: { headRef: StepProps["headRef"]; title: string; sub: string }) {
+export function Head({
+  headRef,
+  title,
+  sub,
+}: {
+  headRef: StepProps["headRef"];
+  title: string;
+  sub: string;
+}) {
   return (
     <div className="mb-8">
-      <h1 ref={headRef} tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight outline-none sm:text-4xl">
+      <h1
+        ref={headRef}
+        tabIndex={-1}
+        className="text-3xl leading-tight font-bold tracking-tight outline-none sm:text-4xl"
+      >
         {title}
       </h1>
-      <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-muted">{sub}</p>
+      <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-muted">
+        {sub}
+      </p>
     </div>
   );
 }
@@ -64,17 +78,33 @@ function Err({ msg }: { msg?: string }) {
   );
 }
 
-export function Field({ label, hint, error, children }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <label className="block">
       <span className="label text-[15px]">{label}</span>
       {children}
-      {error ? <Err msg={error} /> : hint && <span className="mt-1.5 block text-sm text-muted">{hint}</span>}
+      {error ? (
+        <Err msg={error} />
+      ) : (
+        hint && <span className="mt-1.5 block text-sm text-muted">{hint}</span>
+      )}
     </label>
   );
 }
 
-const Optional = () => <span className="ml-1 font-normal text-muted">(ไม่บังคับ)</span>;
+const Optional = () => (
+  <span className="ml-1 font-normal text-muted">(ไม่บังคับ)</span>
+);
 
 /* ===== ขั้นที่ 1: กิจการ ===== */
 export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
@@ -85,7 +115,9 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
       ...d,
       business: {
         ...d.business,
-        types: d.business.types.includes(k) ? d.business.types.filter((t) => t !== k) : [...d.business.types, k],
+        types: d.business.types.includes(k)
+          ? d.business.types.filter((t) => t !== k)
+          : [...d.business.types, k],
       },
     }));
 
@@ -93,14 +125,27 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
     <>
       <Head
         headRef={headRef}
-        title={first ? `สวัสดีคุณ${first} มาเริ่มจากกิจการของคุณ` : "มาเริ่มจากกิจการของคุณ"}
+        title={
+          first
+            ? `สวัสดีคุณ${first} มาเริ่มจากกิจการของคุณ`
+            : "มาเริ่มจากกิจการของคุณ"
+        }
         sub="ชื่อนี้ขึ้นบนบิล ใบจอง และใบเสร็จ แก้ทีหลังได้ในหน้าตั้งค่า"
       />
       <div className="space-y-8">
-        <Field label="ชื่อกิจการ" hint="เช่น ชื่อหอ ชื่อร้าน หรือชื่อตลาด" error={errors["business.name"]}>
+        <Field
+          label="ชื่อกิจการ"
+          hint="เช่น ชื่อหอ ชื่อร้าน หรือชื่อตลาด"
+          error={errors["business.name"]}
+        >
           <input
             value={draft.business.name}
-            onChange={(e) => update((d) => ({ ...d, business: { ...d.business, name: e.target.value } }))}
+            onChange={(e) =>
+              update((d) => ({
+                ...d,
+                business: { ...d.business, name: e.target.value },
+              }))
+            }
             aria-invalid={Boolean(errors["business.name"]) || undefined}
             autoFocus
             maxLength={80}
@@ -111,7 +156,8 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
 
         <fieldset>
           <legend className="label text-[15px]">
-            ให้เช่าอะไรบ้าง <span className="font-normal text-muted">เลือกได้มากกว่า 1</span>
+            ให้เช่าอะไรบ้าง{" "}
+            <span className="font-normal text-muted">เลือกได้มากกว่า 1</span>
           </legend>
           <div
             className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
@@ -126,10 +172,17 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
                   key={key}
                   className={clsx(
                     "relative flex cursor-pointer flex-col gap-2 rounded-2xl border-2 bg-white p-3.5 transition select-none has-focus-visible:ring-2 has-focus-visible:ring-brand",
-                    on ? "border-ink shadow-[3px_3px_0_0_var(--color-ink)]" : "border-line hover:border-ink/30",
+                    on
+                      ? "border-ink shadow-[3px_3px_0_0_var(--color-ink)]"
+                      : "border-line hover:border-ink/30",
                   )}
                 >
-                  <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={on}
+                    onChange={() => toggle(key)}
+                  />
                   <span
                     className={clsx(
                       "grid size-10 place-items-center rounded-xl transition",
@@ -140,7 +193,9 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
                   </span>
                   <span>
                     <span className="block font-semibold">{label}</span>
-                    <span className="block text-sm leading-snug text-muted">{hint}</span>
+                    <span className="block text-sm leading-snug text-muted">
+                      {hint}
+                    </span>
                   </span>
                   <span
                     aria-hidden
@@ -149,7 +204,9 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
                       on ? "border-ink bg-ink" : "border-line",
                     )}
                   >
-                    {on && <span className="absolute inset-1 rounded-full bg-brand" />}
+                    {on && (
+                      <span className="absolute inset-1 rounded-full bg-brand" />
+                    )}
                   </span>
                 </label>
               );
@@ -157,113 +214,151 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
           </div>
           <Err msg={errors["business.types"]} />
         </fieldset>
+      </div>
+    </>
+  );
+}
 
-        <details
-          open={Boolean(draft.business.phone || draft.branch.address) || undefined}
-          className="rounded-2xl border border-line bg-white px-4 py-3"
-        >
-          <summary className="cursor-pointer font-medium select-none">
-            เบอร์โทรและที่อยู่ร้าน <span className="font-normal text-muted">· ใส่ทีหลังได้</span>
-          </summary>
-          <div className="mt-3 space-y-5">
-        <Field label="เบอร์โทรของกิจการ" hint="ขึ้นบนเอกสาร ให้ลูกค้าโทรหาได้">
+/* ===== ติดต่อและที่อยู่ (ไม่บังคับ) ===== */
+export function ContactStep({ draft, update, headRef }: StepProps) {
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="เบอร์โทรและที่อยู่ร้าน"
+        sub="ขึ้นบนหัวสัญญา บิล และใบเสร็จ ให้ลูกค้าติดต่อได้ ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
+      />
+      <div className="space-y-8">
+        <Field label="เบอร์โทรของกิจการ" hint="ให้ลูกค้าโทรหาได้">
           <input
             value={draft.business.phone}
-            onChange={(e) => update((d) => ({ ...d, business: { ...d.business, phone: e.target.value } }))}
+            onChange={(e) =>
+              update((d) => ({
+                ...d,
+                business: { ...d.business, phone: e.target.value },
+              }))
+            }
             inputMode="tel"
             autoComplete="tel"
+            autoFocus
             className="input h-12 sm:max-w-xs"
             placeholder="08x-xxx-xxxx"
           />
         </Field>
-
-        <Field label="ที่อยู่ร้าน" hint="ขึ้นบนเอกสาร · มีหลายสาขา เพิ่มได้ทีหลังในหน้าตั้งค่า">
+        <Field label="ที่อยู่ร้าน" hint="มีหลายสาขา เพิ่มได้ทีหลังในหน้าสาขา">
           <textarea
             value={draft.branch.address}
-            onChange={(e) => update((d) => ({ ...d, branch: { ...d.branch, address: e.target.value } }))}
-            rows={2}
+            onChange={(e) =>
+              update((d) => ({
+                ...d,
+                branch: { ...d.branch, address: e.target.value },
+              }))
+            }
+            rows={3}
             autoComplete="street-address"
             className="input"
             placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
           />
         </Field>
-          </div>
-        </details>
       </div>
     </>
   );
 }
 
 /* ===== ขั้นที่ 2: ของที่ให้เช่า ===== */
-export function UnitsStep({ draft, update, errors, headRef }: StepProps) {
+export function UnitsStep({
+  draft,
+  update,
+  errors,
+  headRef,
+  category,
+}: StepProps & { category: BusinessType }) {
   const setGroup = (id: string, patch: Partial<RentalGroup>) =>
-    update((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
-  const remove = (id: string) => update((d) => ({ ...d, groups: d.groups.filter((g) => g.id !== id) }));
+    update((d) => ({
+      ...d,
+      groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    }));
+  const remove = (id: string) =>
+    update((d) => ({ ...d, groups: d.groups.filter((g) => g.id !== id) }));
   const add = (category: BusinessType) =>
     update((d) => {
       const used = new Set(d.groups.map((g) => g.prefix));
-      const prefix = "ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((c) => !used.has(c)) ?? "X";
+      const prefix =
+        "ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((c) => !used.has(c)) ?? "X";
       const same = d.groups.find((g) => g.category === category);
-      const period: Period = same?.period ?? (category === "vehicle" || category === "equipment" || category === "market" ? "day" : "month");
+      const period: Period =
+        same?.period ??
+        (category === "vehicle" ||
+        category === "equipment" ||
+        category === "market"
+          ? "day"
+          : "month");
       return {
         ...d,
-        groups: [...d.groups, { id: uid(), category, name: "", prefix, count: 1, price: 0, period, size: "" }],
+        groups: [
+          ...d.groups,
+          {
+            id: uid(),
+            category,
+            name: "",
+            prefix,
+            count: 1,
+            price: 0,
+            period,
+            size: "",
+          },
+        ],
       };
     });
 
-  // แยกตามหมวด: หอพัก / ที่จอดรถ / ชุด ... (แต่ละหมวดแยกหน้า แยกผัง แยกสัญญาในระบบ)
-  const cats: BusinessType[] = [...draft.business.types];
-  for (const g of draft.groups) if (!cats.includes(g.category)) cats.push(g.category);
-  if (!cats.length) cats.push("other");
-  const multi = cats.length > 1;
-  const label = (c: BusinessType) => BUSINESS_TYPES.find((t) => t.key === c)?.label ?? "อื่นๆ";
+  // หน้านี้แสดงเฉพาะหมวดเดียว (หลายหมวด = หลายหน้า ไม่ปนกัน)
+  const cats = new Set<BusinessType>([
+    ...draft.business.types,
+    ...draft.groups.map((g) => g.category),
+  ]);
+  const multi = cats.size > 1;
+  const info = BUSINESS_TYPES.find((t) => t.key === category);
+  const label = info?.label ?? "อื่นๆ";
+  const Icon = TYPE_ICON[category];
+  const list = draft.groups.filter((g) => g.category === category);
 
   return (
     <>
       <Head
         headRef={headRef}
-        title="มีอะไรให้เช่า กี่ชิ้น ราคาเท่าไร"
-        sub={
-          multi
-            ? "แยกตามหมวดให้แล้ว แต่ละหมวดจะดูแยกกันในระบบ ไม่ปนกัน แก้ตัวอย่างให้ตรงกับของจริง"
-            : "ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
+        title={
+          multi ? `${label} มีแบบไหนบ้าง` : "มีอะไรให้เช่า กี่ชิ้น ราคาเท่าไร"
         }
+        sub="ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
       />
-      <div className="space-y-8">
-        {cats.map((c) => {
-          const Icon = TYPE_ICON[c];
-          const list = draft.groups.filter((g) => g.category === c);
-          return (
-            <section key={c} aria-label={label(c)} className="space-y-4">
-              {multi && (
-                <h2 className="flex items-center gap-2.5 text-lg font-bold">
-                  <span className="grid size-9 place-items-center rounded-xl bg-brand">
-                    <Icon className="size-5" />
-                  </span>
-                  {label(c)}
-                </h2>
-              )}
-              {list.map((g) => (
-                <GroupCard
-                  key={g.id}
-                  g={g}
-                  errors={errors}
-                  onChange={(p) => setGroup(g.id, p)}
-                  onRemove={draft.groups.length > 1 ? () => remove(g.id) : undefined}
-                />
-              ))}
-              <button
-                type="button"
-                onClick={() => add(c)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
-              >
-                <Plus className="size-5" /> {multi ? `เพิ่ม${label(c)}อีกแบบ` : "เพิ่มของให้เช่าอีกแบบ"}
-              </button>
-            </section>
-          );
-        })}
+      <section aria-label={label} className="space-y-4">
+        {multi && (
+          <p className="flex items-center gap-2.5 text-lg font-bold">
+            <span className="grid size-9 place-items-center rounded-xl bg-brand">
+              <Icon className="size-5" />
+            </span>
+            {label}
+          </p>
+        )}
+        {list.map((g) => (
+          <GroupCard
+            key={g.id}
+            g={g}
+            errors={errors}
+            onChange={(p) => setGroup(g.id, p)}
+            onRemove={list.length > 1 ? () => remove(g.id) : undefined}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => add(category)}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
+        >
+          <Plus className="size-5" />{" "}
+          {multi ? `เพิ่ม${label}อีกแบบ` : "เพิ่มของให้เช่าอีกแบบ"}
+        </button>
         <Err msg={errors.groups} />
-      </div>
+      </section>
     </>
   );
 }
@@ -287,7 +382,9 @@ function GroupCard({
         <div className="min-w-0 flex-1">
           {/* ช่องกรอกต้องเห็นเป็นกล่องเสมอ (ห้ามทำเป็นข้อความที่ต้องเดาว่าแตะแก้ได้) */}
           <label className="block">
-            <span className="mb-1.5 block text-sm text-muted">ชื่อของที่ให้เช่า</span>
+            <span className="mb-1.5 block text-sm text-muted">
+              ชื่อของที่ให้เช่า
+            </span>
             <input
               value={g.name}
               onChange={(ev) => onChange({ name: ev.target.value })}
@@ -325,7 +422,14 @@ function GroupCard({
             </button>
             <input
               value={g.count}
-              onChange={(ev) => onChange({ count: Math.min(500, Math.max(0, Math.floor(Number(ev.target.value) || 0))) })}
+              onChange={(ev) =>
+                onChange({
+                  count: Math.min(
+                    500,
+                    Math.max(0, Math.floor(Number(ev.target.value) || 0)),
+                  ),
+                })
+              }
               inputMode="numeric"
               aria-label="จำนวน"
               aria-invalid={Boolean(e("count")) || undefined}
@@ -344,10 +448,19 @@ function GroupCard({
         <label className="block">
           <span className="mb-1.5 block text-sm text-muted">ราคา</span>
           <span className="relative block">
-            <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted">฿</span>
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted">
+              ฿
+            </span>
             <input
               value={g.price || ""}
-              onChange={(ev) => onChange({ price: Math.max(0, Number(ev.target.value.replace(/[^\d.]/g, "")) || 0) })}
+              onChange={(ev) =>
+                onChange({
+                  price: Math.max(
+                    0,
+                    Number(ev.target.value.replace(/[^\d.]/g, "")) || 0,
+                  ),
+                })
+              }
               inputMode="decimal"
               aria-invalid={Boolean(e("price")) || undefined}
               placeholder="0"
@@ -358,7 +471,11 @@ function GroupCard({
         </label>
         <div className="col-span-2 sm:col-span-1">
           <span className="mb-1.5 block text-sm text-muted">คิดราคา</span>
-          <div className="grid h-12 grid-cols-3 rounded-xl bg-canvas p-1" role="radiogroup" aria-label="คิดราคา">
+          <div
+            className="grid h-12 grid-cols-3 rounded-xl bg-canvas p-1"
+            role="radiogroup"
+            aria-label="คิดราคา"
+          >
             {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
               <button
                 key={p}
@@ -368,7 +485,9 @@ function GroupCard({
                 onClick={() => onChange({ period: p })}
                 className={clsx(
                   "rounded-lg text-sm font-semibold transition",
-                  g.period === p ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink",
+                  g.period === p
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-muted hover:text-ink",
                 )}
               >
                 {PERIOD_LABEL[p]}
@@ -392,17 +511,27 @@ function GroupCard({
         </summary>
         <div className="mt-3 grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
           <label className="block">
-            <span className="mb-1.5 block text-sm text-muted">อักษรหน้ารหัส</span>
+            <span className="mb-1.5 block text-sm text-muted">
+              อักษรหน้ารหัส
+            </span>
             <input
               value={g.prefix}
-              onChange={(ev) => onChange({ prefix: ev.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) })}
+              onChange={(ev) =>
+                onChange({
+                  prefix: ev.target.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9]/g, "")
+                    .slice(0, 4),
+                })
+              }
               aria-invalid={Boolean(e("prefix")) || undefined}
               className="input h-12 text-center font-semibold uppercase"
             />
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm text-muted">
-              ขนาด / รายละเอียด<Optional />
+              ขนาด / รายละเอียด
+              <Optional />
             </span>
             <input
               value={g.size}
@@ -427,66 +556,40 @@ function GroupCard({
             {c}
           </span>
         ))}
-        {codes.length > 24 && <span className="px-1 text-xs text-muted">+{codes.length - 24}</span>}
+        {codes.length > 24 && (
+          <span className="px-1 text-xs text-muted">+{codes.length - 24}</span>
+        )}
       </div>
     </div>
   );
 }
 
 /* ===== ขั้นที่ 4: การเก็บเงิน ===== */
+/* ===== การเก็บเงิน: รอบบิล (ของเช่ารายเดือน) ===== */
 export function BillingStep({ draft, update, headRef }: StepProps) {
   const b = draft.billing;
-  const set = (patch: Partial<Draft["billing"]>) => update((d) => ({ ...d, billing: { ...d.billing, ...patch } }));
+  const set = (patch: Partial<Draft["billing"]>) =>
+    update((d) => ({ ...d, billing: { ...d.billing, ...patch } }));
   const fixed = b.billDay !== "start";
-  // รายเดือน = ทำสัญญาและออกบิลทุกเดือน · รายวัน/ชั่วโมง = จอง เก็บเงินตอนจองหรือตอนรับของ
-  const monthly = draft.groups.some((g) => g.period === "month");
-  const shortGroups = draft.groups.filter((g) => g.period !== "month");
-  const setGroup = (id: string, patch: Partial<RentalGroup>) =>
-    update((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
-
   return (
     <>
       <Head
         headRef={headRef}
-        title={monthly ? "เก็บค่าเช่าแบบไหน" : "มัดจำและค่าปรับ"}
-        sub={
-          monthly
-            ? "ตั้งครั้งเดียว Kepz ใช้กับทุกสัญญาใหม่ให้อัตโนมัติ ถ้าผู้เช่าคนไหนต่างออกไป ปรับเป็นรายคนได้ตอนทำสัญญา"
-            : "ของที่เช่าเป็นวันหรือชั่วโมง เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ ไม่ต้องออกบิลรายเดือน คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
-        }
+        title="ออกบิลค่าเช่ารายเดือนแบบไหน"
+        sub="ตั้งครั้งเดียว Kepz ใช้กับทุกสัญญาใหม่ให้อัตโนมัติ ผู้เช่าคนไหนต่างออกไป ปรับเป็นรายคนได้ตอนทำสัญญา"
       />
       <div className="space-y-9">
-        {shortGroups.length > 0 && (
-          <fieldset className="space-y-3">
-            <legend className="label text-[15px]">{monthly ? "ของที่เช่ารายวัน / รายชั่วโมง" : "ตั้งต่อชิ้น แก้ได้ทีหลัง"}</legend>
-            {shortGroups.map((g) => (
-              <div key={g.id} className="rounded-2xl border border-line bg-white p-4">
-                <p className="font-semibold">
-                  {g.name || "ของให้เช่า"}
-                  <span className="ml-1.5 font-normal text-muted">
-                    ฿{g.price.toLocaleString("th-TH")} {PERIOD_LABEL[g.period]}
-                  </span>
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <MoneyBox label="มัดจำต่อชิ้น" value={g.deposit ?? 0} onChange={(v) => setGroup(g.id, { deposit: v })} />
-                  <MoneyBox
-                    label={`คืนช้า ปรับต่อ${g.period === "hour" ? "ชั่วโมง" : "วัน"}`}
-                    value={g.lateFee ?? 0}
-                    onChange={(v) => setGroup(g.id, { lateFee: v })}
-                  />
-                </div>
-              </div>
-            ))}
-            <p className="text-sm text-muted">ใส่ 0 ถ้าไม่เก็บมัดจำหรือไม่ปรับ</p>
-          </fieldset>
-        )}
-
-        {monthly && (
-        <>
         <fieldset>
           <legend className="label text-[15px]">ออกบิลเมื่อไร</legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <Choice on={fixed} onSelect={() => set({ billDay: typeof b.billDay === "number" ? b.billDay : 1 })} title="วันเดียวกันทุกคน" desc="ออกบิลพร้อมกันทุกห้อง ทำงานรวบเดียวจบ">
+            <Choice
+              on={fixed}
+              onSelect={() =>
+                set({ billDay: typeof b.billDay === "number" ? b.billDay : 1 })
+              }
+              title="วันเดียวกันทุกคน"
+              desc="ออกบิลพร้อมกันทุกห้อง ทำงานรวบเดียวจบ"
+            >
               <span className="mt-2 flex items-center gap-2 text-sm">
                 ทุกวันที่
                 <select
@@ -506,11 +609,23 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
                 ของเดือน
               </span>
             </Choice>
-            <Choice on={!fixed} onSelect={() => set({ billDay: "start" })} title="ตามวันเริ่มสัญญา" desc="แต่ละคนถึงรอบไม่พร้อมกัน เช่น เริ่มเช่าวันที่ 15 ก็ออกบิลทุกวันที่ 15" />
+            <Choice
+              on={!fixed}
+              onSelect={() => set({ billDay: "start" })}
+              title="ตามวันเริ่มสัญญา"
+              desc="แต่ละคนถึงรอบไม่พร้อมกัน เช่น เริ่มเช่าวันที่ 15 ก็ออกบิลทุกวันที่ 15"
+            />
           </div>
         </fieldset>
 
-        <Chips label="ให้ผู้เช่าจ่ายภายใน" hint="นับจากวันที่ออกบิล เลยกำหนดแล้ว Kepz จะเตือนให้" value={b.dueDays} options={[3, 5, 7, 15]} unit="วัน" onChange={(v) => set({ dueDays: v })} />
+        <Chips
+          label="ให้ผู้เช่าจ่ายภายใน"
+          hint="นับจากวันที่ออกบิล เลยกำหนดแล้ว Kepz จะเตือนให้"
+          value={b.dueDays}
+          options={[3, 5, 7, 15]}
+          unit="วัน"
+          onChange={(v) => set({ dueDays: v })}
+        />
 
         <Chips
           label="เก็บเงินประกัน"
@@ -521,18 +636,80 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
           zero="ไม่เก็บ"
           onChange={(v) => set({ depositMonths: v })}
         />
-        </>
-        )}
+      </div>
+    </>
+  );
+}
 
-        <details
-          open={Boolean(b.promptpay || b.bank || b.bankAccount) || undefined}
-          className="group rounded-2xl border border-line bg-white px-4 py-3"
-        >
-          <summary className="cursor-pointer font-medium select-none">
-            ช่องทางรับเงิน <span className="font-normal text-muted">· ใส่ทีหลังได้</span>
-          </summary>
-          <div className="mt-3 space-y-4">
-          <p className="text-sm text-muted">ขึ้นบนเอกสาร ให้ลูกค้าโอนได้ถูกบัญชี</p>
+/* ===== การเก็บเงิน: มัดจำและค่าปรับของเช่ารายวัน/ชั่วโมง ===== */
+export function ShortFeesStep({ draft, update, headRef }: StepProps) {
+  const monthly = draft.groups.some((g) => g.period === "month");
+  const shortGroups = draft.groups.filter((g) => g.period !== "month");
+  const setGroup = (id: string, patch: Partial<RentalGroup>) =>
+    update((d) => ({
+      ...d,
+      groups: d.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    }));
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="มัดจำและค่าปรับคืนช้า"
+        sub="ของที่เช่าเป็นวันหรือชั่วโมง เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
+      />
+      <div className="space-y-9">
+        <fieldset className="space-y-3">
+          <legend className="label text-[15px]">
+            {monthly
+              ? "ของที่เช่ารายวัน / รายชั่วโมง"
+              : "ตั้งต่อชิ้น แก้ได้ทีหลัง"}
+          </legend>
+          {shortGroups.map((g) => (
+            <div
+              key={g.id}
+              className="rounded-2xl border border-line bg-white p-4"
+            >
+              <p className="font-semibold">
+                {g.name || "ของให้เช่า"}
+                <span className="ml-1.5 font-normal text-muted">
+                  ฿{g.price.toLocaleString("th-TH")} {PERIOD_LABEL[g.period]}
+                </span>
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <MoneyBox
+                  label="มัดจำต่อชิ้น"
+                  value={g.deposit ?? 0}
+                  onChange={(v) => setGroup(g.id, { deposit: v })}
+                />
+                <MoneyBox
+                  label={`คืนช้า ปรับต่อ${g.period === "hour" ? "ชั่วโมง" : "วัน"}`}
+                  value={g.lateFee ?? 0}
+                  onChange={(v) => setGroup(g.id, { lateFee: v })}
+                />
+              </div>
+            </div>
+          ))}
+          <p className="text-sm text-muted">ใส่ 0 ถ้าไม่เก็บมัดจำหรือไม่ปรับ</p>
+        </fieldset>
+      </div>
+    </>
+  );
+}
+
+/* ===== การเก็บเงิน: ช่องทางรับเงิน (ไม่บังคับ) ===== */
+export function PaymentStep({ draft, update, headRef }: StepProps) {
+  const b = draft.billing;
+  const set = (patch: Partial<Draft["billing"]>) =>
+    update((d) => ({ ...d, billing: { ...d.billing, ...patch } }));
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="รับเงินช่องทางไหน"
+        sub="ขึ้นบนบิลและสัญญา ให้ลูกค้าโอนได้ถูกบัญชี ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
+      />
+      <div className="space-y-8">
+        <div className="space-y-4">
           <Field label="พร้อมเพย์">
             <input
               value={b.promptpay}
@@ -544,45 +721,72 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="ธนาคาร">
-              <input value={b.bank} onChange={(e) => set({ bank: e.target.value })} className="input h-12" placeholder="เช่น กสิกรไทย" />
+              <input
+                value={b.bank}
+                onChange={(e) => set({ bank: e.target.value })}
+                className="input h-12"
+                placeholder="เช่น กสิกรไทย"
+              />
             </Field>
             <Field label="เลขบัญชี">
-              <input value={b.bankAccount} onChange={(e) => set({ bankAccount: e.target.value })} inputMode="numeric" className="input tabular h-12" placeholder="xxx-x-xxxxx-x" />
-            </Field>
-          </div>
-          </div>
-        </details>
-
-        <details className="rounded-2xl border border-line bg-white px-4 py-3">
-          <summary className="cursor-pointer font-medium select-none">
-            ออกใบกำกับภาษี <span className="font-normal text-muted">· ถ้าจดทะเบียน VAT</span>
-          </summary>
-          <div className="mt-3">
-            <Field label="เลขประจำตัวผู้เสียภาษี" hint="ใส่เมื่อต้องออกใบกำกับภาษี ไม่มีก็ข้ามได้">
               <input
-                value={b.taxId}
-                onChange={(e) => set({ taxId: e.target.value.replace(/\D/g, "").slice(0, 13) })}
+                value={b.bankAccount}
+                onChange={(e) => set({ bankAccount: e.target.value })}
                 inputMode="numeric"
-                className="input tabular h-12 sm:max-w-xs"
-                placeholder="13 หลัก"
+                className="input tabular h-12"
+                placeholder="xxx-x-xxxxx-x"
               />
             </Field>
           </div>
-        </details>
+        </div>
+        <div className="border-t border-line pt-7">
+          <Field
+            label={
+              <>
+                เลขประจำตัวผู้เสียภาษี <Optional />
+              </>
+            }
+            hint="ใส่เฉพาะกิจการที่จด VAT และต้องออกใบกำกับภาษี"
+          >
+            <input
+              value={b.taxId}
+              onChange={(e) =>
+                set({ taxId: e.target.value.replace(/\D/g, "").slice(0, 13) })
+              }
+              inputMode="numeric"
+              className="input tabular h-12 sm:max-w-xs"
+              placeholder="13 หลัก"
+            />
+          </Field>
+        </div>
       </div>
     </>
   );
 }
 
-function MoneyBox({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function MoneyBox({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm text-muted">{label}</span>
       <span className="relative block">
-        <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted">฿</span>
+        <span className="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-muted">
+          ฿
+        </span>
         <input
           value={value || ""}
-          onChange={(e) => onChange(Math.max(0, Number(e.target.value.replace(/[^\d.]/g, "")) || 0))}
+          onChange={(e) =>
+            onChange(
+              Math.max(0, Number(e.target.value.replace(/[^\d.]/g, "")) || 0),
+            )
+          }
           inputMode="decimal"
           placeholder="0"
           className="input tabular h-12 pl-8 font-semibold"
@@ -611,19 +815,30 @@ function Choice({
       aria-checked={on}
       tabIndex={0}
       onClick={onSelect}
-      onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), onSelect())}
+      onKeyDown={(e) =>
+        (e.key === " " || e.key === "Enter") && (e.preventDefault(), onSelect())
+      }
       className={clsx(
         "cursor-pointer rounded-2xl border-2 bg-white p-4 transition outline-none focus-visible:ring-2 focus-visible:ring-brand",
-        on ? "border-ink shadow-[3px_3px_0_0_var(--color-ink)]" : "border-line hover:border-ink/30",
+        on
+          ? "border-ink shadow-[3px_3px_0_0_var(--color-ink)]"
+          : "border-line hover:border-ink/30",
       )}
     >
       <span className="flex items-center gap-2.5">
-        <span className={clsx("grid size-5 place-items-center rounded-full border-2", on ? "border-ink" : "border-line")}>
+        <span
+          className={clsx(
+            "grid size-5 place-items-center rounded-full border-2",
+            on ? "border-ink" : "border-line",
+          )}
+        >
           {on && <span className="size-2.5 rounded-full bg-ink" />}
         </span>
         <span className="font-semibold">{title}</span>
       </span>
-      <span className="mt-1.5 block pl-7.5 text-sm leading-snug text-muted">{desc}</span>
+      <span className="mt-1.5 block pl-7.5 text-sm leading-snug text-muted">
+        {desc}
+      </span>
       {children && <span className="block pl-7.5">{children}</span>}
     </div>
   );
@@ -639,7 +854,7 @@ export function Chips({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint: ReactNode;
   value: number;
   options: number[];
   unit: string;
@@ -649,7 +864,11 @@ export function Chips({
   return (
     <fieldset>
       <legend className="label text-[15px]">{label}</legend>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+      <div
+        className="flex flex-wrap gap-2"
+        role="radiogroup"
+        aria-label={label}
+      >
         {options.map((o) => (
           <button
             key={o}
@@ -659,14 +878,16 @@ export function Chips({
             onClick={() => onChange(o)}
             className={clsx(
               "h-11 min-w-[4.5rem] rounded-full border-2 px-4 font-semibold transition",
-              value === o ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-ink/30",
+              value === o
+                ? "border-ink bg-ink text-white"
+                : "border-line bg-white text-ink-2 hover:border-ink/30",
             )}
           >
             {o === 0 && zero ? zero : `${o} ${unit}`}
           </button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-muted">{hint}</p>
+      <div className="mt-2 text-sm text-muted">{hint}</div>
     </fieldset>
   );
 }

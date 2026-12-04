@@ -62,6 +62,10 @@ export function draftMode(d: Pick<Draft, "groups">): "month" | "short" | "both" 
   return month && short ? "both" : short ? "short" : "month";
 }
 
+/** โลโก้/ลายน้ำที่เลือกตอนตั้งค่า (ไม่เก็บในร่าง เพราะรูปใหญ่เกินพื้นที่เก็บในเครื่อง) */
+export type LogoDraft = { image: string | null; opacity: number; size: number; x: number; y: number };
+export const EMPTY_LOGO: LogoDraft = { image: null, opacity: 10, size: 55, x: 50, y: 50 };
+
 /** ลักษณนามของของให้เช่าทั้งหมด: หมวดเดียวใช้ของหมวดนั้น (ห้อง/ช่อง/ชิ้น) หลายหมวดใช้ "รายการ" */
 export function unitWord(d: Pick<Draft, "groups">) {
   const cats = new Set(d.groups.map((g) => g.category));

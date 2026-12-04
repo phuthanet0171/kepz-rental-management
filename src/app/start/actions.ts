@@ -3,64 +3,117 @@
 import { getCurrentUser } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
 import { type Category, isCategory } from "@/lib/categories";
-import { defaultTemplateFor, type TemplatePeriod } from "@/lib/contract-template";
-import type { Draft } from "@/lib/onboarding";
+import {
+  defaultTemplateFor,
+  type TemplatePeriod,
+} from "@/lib/contract-template";
+import type { Draft, LogoDraft } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
-const PERIOD_NOTE = { month: "", day: " (ราคาต่อวัน)", hour: " (ราคาต่อชั่วโมง)" } as const;
+const PERIOD_NOTE = {
+  month: "",
+  day: " (ราคาต่อวัน)",
+  hour: " (ราคาต่อชั่วโมง)",
+} as const;
 
 /** ฐานข้อมูลยังไม่มีคอลัมน์/ตารางนี้ (ยังไม่ได้รันไฟล์อัปเดต) */
-function missing(error: { code?: string; message?: string } | null, pattern: RegExp) {
-  return !!error && ["PGRST204", "42703", "PGRST205", "42P01"].includes(error.code ?? "") && pattern.test(error.message ?? "");
+function missing(
+  error: { code?: string; message?: string } | null,
+  pattern: RegExp,
+) {
+  return (
+    !!error &&
+    ["PGRST204", "42703", "PGRST205", "42P01"].includes(error.code ?? "") &&
+    pattern.test(error.message ?? "")
+  );
 }
 
 const clampInt = (v: unknown, min: number, max: number, fallback: number) =>
-  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(max, Math.max(min, Math.round(v)))
+    : fallback;
 
 /** ฐานข้อมูลยังไม่ได้รัน 0020 = ยังไม่มีคอลัมน์ rate_period */
 function missingRateColumns(error: { code?: string; message?: string } | null) {
-  return !!error && (error.code === "PGRST204" || error.code === "42703") && /rate_period|default_deposit|late_fee/.test(error.message ?? "");
+  return (
+    !!error &&
+    (error.code === "PGRST204" || error.code === "42703") &&
+    /rate_period|default_deposit|late_fee/.test(error.message ?? "")
+  );
 }
 
 /**
  * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภทของให้เช่า และสาขาแรกพร้อมช่องเช่า
  * ทำได้ครั้งเดียวต่อกิจการ (ถ้ามีสาขาแล้ว ให้ไปแก้ในหน้าสาขา/ตั้งค่าแทน)
  */
-export async function finishOnboarding(draft: Draft, logo?: string | null): Promise<ActionState> {
+export async function finishOnboarding(
+  draft: Draft,
+  logo?: LogoDraft | null,
+): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return { error: "กรุณาสมัครหรือเข้าสู่ระบบก่อน แล้วค่อยตั้งค่ากิจการ" };
-  if (me.role !== "owner") return { error: "ตั้งค่ากิจการได้เฉพาะเจ้าของกิจการ" };
+  if (!me)
+    return { error: "กรุณาสมัครหรือเข้าสู่ระบบก่อน แล้วค่อยตั้งค่ากิจการ" };
+  if (me.role !== "owner")
+    return { error: "ตั้งค่ากิจการได้เฉพาะเจ้าของกิจการ" };
 
   const bizName = draft.business.name.trim();
   // ขั้นตั้งค่าไม่ถามชื่อสาขาแล้ว (ร้านส่วนใหญ่มีที่เดียว): ใช้ "สาขาหลัก" เปลี่ยนชื่อ/เพิ่มสาขาได้ในหน้าสาขา
   const branchName = draft.branch.name.trim() || "สาขาหลัก";
   if (!bizName) return { error: "กรุณาใส่ชื่อกิจการ" };
-  if (!draft.groups.length) return { error: "กรุณาเพิ่มของให้เช่าอย่างน้อย 1 แบบ" };
+  if (!draft.groups.length)
+    return { error: "กรุณาเพิ่มของให้เช่าอย่างน้อย 1 แบบ" };
   for (const g of draft.groups) {
-    if (!/^[A-Z0-9]{1,6}$/.test(g.prefix)) return { error: `อักษรหน้ารหัสของ "${g.name}" ใช้ได้เฉพาะ A–Z และตัวเลข` };
-    if (!(g.count >= 1 && g.count <= 500)) return { error: `จำนวนของ "${g.name}" ต้องอยู่ระหว่าง 1–500` };
+    if (!/^[A-Z0-9]{1,6}$/.test(g.prefix))
+      return {
+        error: `อักษรหน้ารหัสของ "${g.name}" ใช้ได้เฉพาะ A–Z และตัวเลข`,
+      };
+    if (!(g.count >= 1 && g.count <= 500))
+      return { error: `จำนวนของ "${g.name}" ต้องอยู่ระหว่าง 1–500` };
     if (!(g.price > 0)) return { error: `กรุณาใส่ราคาของ "${g.name}"` };
   }
-  if (logo && (logo.length > 2_500_000 || !/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(logo)))
+  const image = logo?.image ?? null;
+  if (
+    image &&
+    (image.length > 2_500_000 ||
+      !/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(image))
+  )
     return { error: "รูปโลโก้ใช้ไม่ได้ ลองเลือกรูปใหม่ (PNG หรือ JPG)" };
-  const categoryOfGroup = (g: Draft["groups"][number]): Category => (isCategory(g.category) ? g.category : "other");
+  const categoryOfGroup = (g: Draft["groups"][number]): Category =>
+    isCategory(g.category) ? g.category : "other";
 
   const supabase = await createClient();
-  const { count } = await supabase.from("branches").select("id", { count: "exact", head: true });
-  if ((count ?? 0) > 0) return { error: "กิจการนี้ตั้งค่าไปแล้ว ไปหน้าภาพรวมได้เลย" };
+  const { count } = await supabase
+    .from("branches")
+    .select("id", { count: "exact", head: true });
+  if ((count ?? 0) > 0)
+    return { error: "กิจการนี้ตั้งค่าไปแล้ว ไปหน้าภาพรวมได้เลย" };
 
-  const { data: meRow } = await supabase.from("app_users").select("org_id").eq("user_id", me.id).maybeSingle();
+  const { data: meRow } = await supabase
+    .from("app_users")
+    .select("org_id")
+    .eq("user_id", me.id)
+    .maybeSingle();
   const orgId = (meRow as { org_id: string } | null)?.org_id;
   if (!orgId) return { error: "ไม่พบกิจการของบัญชีนี้ กรุณาเข้าสู่ระบบใหม่" };
 
   // ชื่อกิจการ + ข้อมูลบนเอกสาร
   const b = draft.billing;
-  const bankLines = [b.bank && b.bankAccount ? `${b.bank} ${b.bankAccount}` : b.bankAccount, b.promptpay && `พร้อมเพย์ ${b.promptpay}`]
+  const bankLines = [
+    b.bank && b.bankAccount ? `${b.bank} ${b.bankAccount}` : b.bankAccount,
+    b.promptpay && `พร้อมเพย์ ${b.promptpay}`,
+  ]
     .filter(Boolean)
     .join("\n");
   await supabase.from("orgs").update({ name: bizName }).eq("id", orgId);
-  const c = draft.contract ?? { lessor: "", lateFee: 50, reclaimDay: 15, overstayFee: 200, dueSoonDays: 5, expiringSoonDays: 30 };
+  const c = draft.contract ?? {
+    lessor: "",
+    lateFee: 50,
+    reclaimDay: 15,
+    overstayFee: 200,
+    dueSoonDays: 5,
+    expiringSoonDays: 30,
+  };
   const settingsPatch: Record<string, unknown> = {
     business_name: bizName,
     business_phone: draft.business.phone.trim() || null,
@@ -74,18 +127,30 @@ export async function finishOnboarding(draft: Draft, logo?: string | null): Prom
     due_soon_days: clampInt(c.dueSoonDays, 1, 60, 5),
     expiring_soon_days: clampInt(c.expiringSoonDays, 1, 180, 30),
     deposit_months: clampInt(b.depositMonths, 0, 12, 1),
-    ...(typeof b.billDay === "number" ? { rent_due_day: Math.min(31, Math.max(1, b.billDay)) } : {}),
+    ...(typeof b.billDay === "number"
+      ? { rent_due_day: Math.min(31, Math.max(1, b.billDay)) }
+      : {}),
   };
-  let { error: setErr } = await supabase.from("settings").update(settingsPatch).eq("org_id", orgId);
+  let { error: setErr } = await supabase
+    .from("settings")
+    .update(settingsPatch)
+    .eq("org_id", orgId);
   // ยังไม่ได้รัน 0025: บันทึกส่วนอื่นไปก่อน
   if (missing(setErr, /deposit_months/)) {
     delete settingsPatch.deposit_months;
-    ({ error: setErr } = await supabase.from("settings").update(settingsPatch).eq("org_id", orgId));
+    ({ error: setErr } = await supabase
+      .from("settings")
+      .update(settingsPatch)
+      .eq("org_id", orgId));
   }
-  if (setErr) return { error: thaiError(setErr, "บันทึกข้อมูลกิจการไม่สำเร็จ") };
+  if (setErr)
+    return { error: thaiError(setErr, "บันทึกข้อมูลกิจการไม่สำเร็จ") };
 
   // ของให้เช่า = ประเภทห้องของกิจการนี้ (แทนค่าตั้งต้นที่ระบบใส่ไว้ตอนสมัคร)
-  const { error: delErr } = await supabase.from("unit_types").delete().eq("org_id", orgId);
+  const { error: delErr } = await supabase
+    .from("unit_types")
+    .delete()
+    .eq("org_id", orgId);
   if (delErr) return { error: thaiError(delErr, "บันทึกของให้เช่าไม่สำเร็จ") };
   const baseRow = (g: Draft["groups"][number], i: number) => ({
     org_id: orgId,
@@ -106,16 +171,27 @@ export async function finishOnboarding(draft: Draft, logo?: string | null): Prom
       default_deposit: g.period === "month" ? 0 : Math.max(0, g.deposit ?? 0),
       late_fee: g.period === "month" ? 0 : Math.max(0, g.lateFee ?? 0),
     }));
-  let { error: typeErr } = await supabase.from("unit_types").insert(fullRows(true));
+  let { error: typeErr } = await supabase
+    .from("unit_types")
+    .insert(fullRows(true));
   // ยังไม่ได้รัน 0025 (ยังไม่มีหมวด): ระบบเดาหมวดจากชื่อแทน
-  if (missing(typeErr, /category/)) ({ error: typeErr } = await supabase.from("unit_types").insert(fullRows(false)));
+  if (missing(typeErr, /category/))
+    ({ error: typeErr } = await supabase
+      .from("unit_types")
+      .insert(fullRows(false)));
   // ยังไม่ได้รัน 0020: บันทึกแบบเดิม (ต่อท้ายชื่อด้วยวิธีคิดราคา) พอรัน 0020 ระบบแปลงให้เอง
   if (missingRateColumns(typeErr)) {
     ({ error: typeErr } = await supabase
       .from("unit_types")
-      .insert(draft.groups.map((g, i) => ({ ...baseRow(g, i), name: `${g.name.trim()}${PERIOD_NOTE[g.period]}` }))));
+      .insert(
+        draft.groups.map((g, i) => ({
+          ...baseRow(g, i),
+          name: `${g.name.trim()}${PERIOD_NOTE[g.period]}`,
+        })),
+      ));
   }
-  if (typeErr) return { error: thaiError(typeErr, "บันทึกของให้เช่าไม่สำเร็จ") };
+  if (typeErr)
+    return { error: thaiError(typeErr, "บันทึกของให้เช่าไม่สำเร็จ") };
 
   // สาขาแรก พร้อมช่องเช่าตามจำนวนที่กรอก
   const { error: brErr } = await supabase.rpc("create_branch", {
@@ -128,22 +204,50 @@ export async function finishOnboarding(draft: Draft, logo?: string | null): Prom
   if (brErr) return { error: thaiError(brErr, "สร้างสาขาไม่สำเร็จ") };
 
   // สัญญาของกิจการนี้: 1 ฉบับต่อหมวดและชนิดการเช่า เก็บเป็นของบัญชีนี้เอง แก้ได้ในหน้าตั้งค่า > สัญญาเช่า
-  const templates = new Map<string, { category: Category; period: TemplatePeriod }>();
+  const templates = new Map<
+    string,
+    { category: Category; period: TemplatePeriod }
+  >();
   for (const g of draft.groups) {
     const category = categoryOfGroup(g);
     const period: TemplatePeriod = g.period === "month" ? "month" : "short";
     templates.set(`${category}:${period}`, { category, period });
   }
   const { error: tplErr } = await supabase.from("contract_templates").upsert(
-    [...templates.values()].map((t) => ({ org_id: orgId, ...t, body: defaultTemplateFor(t.category, t.period) })),
+    [...templates.values()].map((t) => ({
+      org_id: orgId,
+      ...t,
+      body: defaultTemplateFor(t.category, t.period),
+    })),
     { onConflict: "org_id,category,period" },
   );
   // ยังไม่ได้รัน 0025: ใช้แม่แบบตั้งต้นตามหมวดตอนพิมพ์แทน (ผลเหมือนกัน)
-  if (tplErr && !missing(tplErr, /contract_templates|period/)) console.error("onboarding contract_templates", tplErr.message);
+  if (tplErr && !missing(tplErr, /contract_templates|period/))
+    console.error("onboarding contract_templates", tplErr.message);
 
   // โลโก้/ลายน้ำบนเอกสารของกิจการนี้ (ไม่บังคับ)
-  if (logo) {
-    const { error: wmErr } = await supabase.from("doc_watermark").update({ image: logo, enabled: true }).eq("org_id", orgId);
+  if (image && logo) {
+    const wm: Record<string, unknown> = {
+      image,
+      enabled: true,
+      opacity: clampInt(logo.opacity, 2, 30, 10),
+      size: clampInt(logo.size, 20, 90, 55),
+      pos_x: clampInt(logo.x, 0, 100, 50),
+      pos_y: clampInt(logo.y, 0, 100, 50),
+    };
+    let { error: wmErr } = await supabase
+      .from("doc_watermark")
+      .update(wm)
+      .eq("org_id", orgId);
+    // ยังไม่ได้รัน 0013 (ตำแหน่งลายน้ำ): บันทึกแบบกลางหน้า
+    if (wmErr && /pos_/.test(wmErr.message ?? "")) {
+      delete wm.pos_x;
+      delete wm.pos_y;
+      ({ error: wmErr } = await supabase
+        .from("doc_watermark")
+        .update(wm)
+        .eq("org_id", orgId));
+    }
     if (wmErr) console.error("onboarding watermark", wmErr.message);
   }
 

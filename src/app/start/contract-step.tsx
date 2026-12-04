@@ -1,10 +1,28 @@
 "use client";
 
-import { Check, Eye, ImagePlus, Loader2, Trash2 } from "lucide-react";
-import { type RefObject, useState } from "react";
+import clsx from "clsx";
+import {
+  BellRing,
+  Check,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Move,
+  PenLine,
+  Scale,
+  Stamp,
+  Trash2,
+} from "lucide-react";
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { prepareImage } from "@/app/(app)/settings/watermark-form";
 import { ContractDocument } from "@/components/contract-document";
-import { Sheet } from "@/components/ui/client";
+import { toneStyle } from "@/components/print-kit";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
 import {
   buildBookingFields,
@@ -14,107 +32,185 @@ import {
   type TemplatePeriod,
 } from "@/lib/contract-template";
 import { addDays, addMonths, thDateLong, todayTH } from "@/lib/format";
-import { type Draft, draftMode } from "@/lib/onboarding";
+import {
+  type Draft,
+  draftMode,
+  type LogoDraft,
+  money,
+  unitCodes,
+  unitWord,
+} from "@/lib/onboarding";
 import { Chips, Field, Head } from "./steps";
 
-type Props = {
-  draft: Draft;
-  update: (fn: (d: Draft) => Draft) => void;
-  headRef: RefObject<HTMLHeadingElement | null>;
-  logo: string | null;
-  setLogo: (v: string | null) => void;
-};
+type Update = (fn: (d: Draft) => Draft) => void;
+type HeadRef = RefObject<HTMLHeadingElement | null>;
 
 /** สัญญาที่ระบบจะเตรียมให้: 1 ฉบับต่อหมวด และต่อชนิดการเช่า (รายเดือน / รายวัน-ชั่วโมง) */
 export function contractsFor(d: Draft) {
-  const out: { category: Category; period: TemplatePeriod; name: string }[] = [];
+  const out: { category: Category; period: TemplatePeriod; name: string }[] =
+    [];
   for (const category of sortCategories(d.groups.map((g) => g.category))) {
     const inCat = d.groups.filter((g) => g.category === category);
     const month = inCat.find((g) => g.period === "month");
     const short = inCat.find((g) => g.period !== "month");
-    if (month) out.push({ category, period: "month", name: month.name || categoryInfo(category).thing });
-    if (short) out.push({ category, period: "short", name: short.name || categoryInfo(category).thing });
+    if (month)
+      out.push({
+        category,
+        period: "month",
+        name: month.name || categoryInfo(category).thing,
+      });
+    if (short)
+      out.push({
+        category,
+        period: "short",
+        name: short.name || categoryInfo(category).thing,
+      });
   }
   return out;
 }
 
-/* ===== ขั้นที่ 4: สัญญาและเอกสาร ===== */
-export function ContractStep({ draft, update, headRef, logo, setLogo }: Props) {
+const contractTitle = (
+  c: { category: Category; period: TemplatePeriod },
+  many: boolean,
+) =>
+  `สัญญาเช่า${categoryInfo(c.category).thing}${many ? (c.period === "short" ? " (รายวัน)" : " (รายเดือน)") : ""}`;
+
+/** ค่าที่ผู้ใช้เลือก ไฮไลต์ในประโยคตัวอย่าง */
+const Val = ({ children }: { children: ReactNode }) => (
+  <mark className="rounded bg-brand px-1 font-semibold text-ink">
+    {children}
+  </mark>
+);
+
+/** ประโยคที่จะไปอยู่ในสัญญา/การแจ้งเตือน ตามค่าที่เลือก */
+function clauses(c: Draft["contract"]) {
+  return {
+    late:
+      c.lateFee > 0 ? (
+        <>
+          ชำระค่าเช่าเกินกำหนด ผู้เช่ายินยอมเสียค่าปรับวันละ{" "}
+          <Val>{money(c.lateFee)} บาท</Val>
+        </>
+      ) : (
+        <>
+          ชำระค่าเช่าเกินกำหนด <Val>ไม่มีค่าปรับ</Val>
+        </>
+      ),
+    reclaim: (
+      <>
+        หากค้างชำระเกิน<Val>วันที่ {c.reclaimDay}</Val> ของเดือน
+        ผู้ให้เช่ามีสิทธิ์ให้ผู้อื่นเช่าแทน
+      </>
+    ),
+    overstay:
+      c.overstayFee > 0 ? (
+        <>
+          หมดสัญญาแล้วยังไม่ย้ายออก/ไม่คืน ปรับวันละ{" "}
+          <Val>{money(c.overstayFee)} บาท</Val>
+        </>
+      ) : (
+        <>
+          หมดสัญญาแล้วยังไม่ย้ายออก <Val>ไม่มีค่าปรับ</Val>
+        </>
+      ),
+    due: (
+      <>
+        กระดิ่งเตือนให้ออกบิล <Val>{c.dueSoonDays} วัน</Val> ก่อนถึงรอบ
+      </>
+    ),
+    expiring: (
+      <>
+        เตือนว่าสัญญาใกล้หมด ล่วงหน้า <Val>{c.expiringSoonDays} วัน</Val>
+      </>
+    ),
+  };
+}
+
+/** คำอธิบายใต้ตัวเลือก: บอกว่าเอาไปใช้ตรงไหน + (มือถือ) ประโยคจริงที่จะขึ้นในสัญญา */
+function Hint({ use, quote }: { use: string; quote: ReactNode }) {
+  return (
+    <>
+      <span>{use}</span>
+      <span className="mt-1.5 block rounded-xl bg-canvas px-3 py-2 text-ink-2 lg:hidden">
+        “{quote}”
+      </span>
+    </>
+  );
+}
+
+function Section({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Scale;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
+      <h2 className="mb-5 flex items-center gap-2.5 text-lg font-semibold">
+        <span className="grid size-9 place-items-center rounded-full bg-brand-soft">
+          <Icon className="size-5" />
+        </span>
+        {title}
+      </h2>
+      <div className="space-y-7">{children}</div>
+    </section>
+  );
+}
+
+/* ===== ขั้นที่ 4: เงื่อนไขในสัญญา (กรอกอย่างเดียว ตัวอย่างสัญญาดูในขั้นสุดท้าย) ===== */
+export function TermsStep({
+  draft,
+  update,
+  headRef,
+}: {
+  draft: Draft;
+  update: Update;
+  headRef: HeadRef;
+}) {
   const c = draft.contract;
-  const set = (patch: Partial<Draft["contract"]>) => update((d) => ({ ...d, contract: { ...d.contract, ...patch } }));
+  const set = (patch: Partial<Draft["contract"]>) =>
+    update((d) => ({ ...d, contract: { ...d.contract, ...patch } }));
   const mode = draftMode(draft);
   const monthly = mode !== "short";
-  const contracts = contractsFor(draft);
-  const [busy, setBusy] = useState(false);
-  const [fileError, setFileError] = useState<string | null>(null);
-
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setFileError(null);
-    setBusy(true);
-    try {
-      setLogo(await prepareImage(file));
-    } catch (e) {
-      setFileError(e instanceof Error ? e.message : "อ่านไฟล์รูปไม่สำเร็จ");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const q = clauses(c);
+  const shortGroups = draft.groups.filter((g) => g.period !== "month");
 
   return (
     <>
       <Head
         headRef={headRef}
-        title={monthly ? "สัญญาและการแจ้งเตือน" : "สัญญาเช่าและเอกสาร"}
-        sub="Kepz เตรียมสัญญาของแต่ละหมวดให้พร้อมพิมพ์แล้ว ตั้งค่าด้านล่างครั้งเดียว ใช้กับทุกสัญญา แก้ข้อความได้ทีหลังในหน้าตั้งค่า"
+        title="เงื่อนไขในสัญญา"
+        sub="เลือกครั้งเดียว ใช้กับสัญญาทุกฉบับของกิจการ หน้าสุดท้ายจะให้ดูสัญญาฉบับจริงก่อนเปิดใช้"
       />
-      <div className="space-y-9">
-        <section aria-label="สัญญาที่เตรียมไว้ให้">
-          <h2 className="label text-[15px]">สัญญาที่เตรียมไว้ให้</h2>
-          <ul className="space-y-2">
-            {contracts.map((k) => (
-              <li key={`${k.category}:${k.period}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ok text-white">
-                  <Check className="size-5" strokeWidth={3} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">สัญญาเช่า{categoryInfo(k.category).thing}</span>
-                  <span className="block text-sm text-muted">
-                    {k.period === "short" ? "เช่ารายวัน/ชั่วโมง · พิมพ์จากหน้าการจอง" : "เช่ารายเดือน · พิมพ์จากหน้าสัญญา"}
-                  </span>
-                </span>
-                <Sheet
-                  title={`สัญญาเช่า${categoryInfo(k.category).thing}`}
-                  description="ตัวอย่างเมื่อพิมพ์ ข้อมูลลูกค้าและการเช่าระบบเติมให้เอง"
-                  triggerClassName="btn btn-outline btn-sm min-h-10 shrink-0"
-                  trigger={
-                    <>
-                      <Eye className="size-4" /> ดูตัวอย่าง
-                    </>
-                  }
-                >
-                  {() => <SamplePreview draft={draft} category={k.category} period={k.period} name={k.name} />}
-                </Sheet>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <Field label={<>ชื่อผู้ให้เช่า (ลงนามในสัญญา)</>} hint="ชื่อบุคคลหรือบริษัทที่เซ็นสัญญา ว่างไว้ = ใช้ชื่อกิจการ">
-          <input
-            value={c.lessor}
-            onChange={(e) => set({ lessor: e.target.value })}
-            maxLength={120}
-            className="input h-12"
-            placeholder={draft.business.name || "เช่น นายสมชาย ใจดี"}
-          />
-        </Field>
+      <div className="space-y-5">
+        <Section icon={PenLine} title="ใครเป็นผู้ให้เช่า">
+          <Field
+            label="ชื่อผู้ลงนามฝั่งผู้ให้เช่า"
+            hint="ชื่อบุคคลหรือบริษัทที่เซ็นในสัญญา ว่างไว้ = ใช้ชื่อกิจการ"
+          >
+            <input
+              value={c.lessor}
+              onChange={(e) => set({ lessor: e.target.value })}
+              maxLength={120}
+              className="input h-12"
+              placeholder={draft.business.name || "เช่น นายสมชาย ใจดี"}
+            />
+          </Field>
+        </Section>
 
         {monthly && (
-          <>
+          <Section icon={Scale} title="ค่าปรับและสิทธิ์ของผู้ให้เช่า">
             <Chips
               label="จ่ายค่าเช่าช้า ปรับวันละ"
-              hint="ใส่ในสัญญา และคิดในบิลเมื่อเลยกำหนด"
+              hint={
+                <Hint
+                  use="ใส่ในสัญญา และระบบคิดในบิลให้เองเมื่อเลยกำหนด"
+                  quote={q.late}
+                />
+              }
               value={c.lateFee}
               options={[0, 50, 100, 200]}
               unit="บาท"
@@ -122,104 +218,329 @@ export function ContractStep({ draft, update, headRef, logo, setLogo }: Props) {
               onChange={(v) => set({ lateFee: v })}
             />
             <Chips
-              label="ค้างเกินวันที่ … ของเดือน มีสิทธิ์ให้ผู้อื่นเช่า"
-              hint="ข้อความในสัญญา เพื่อคุ้มครองผู้ให้เช่า"
+              label="ค้างจ่ายเกินวันที่เท่าไรของเดือน ให้คนอื่นเช่าแทนได้"
+              hint={
+                <Hint
+                  use="เขียนไว้ในสัญญา เพื่อคุ้มครองผู้ให้เช่า"
+                  quote={q.reclaim}
+                />
+              }
               value={c.reclaimDay}
               options={[10, 15, 20, 25]}
               unit=""
               onChange={(v) => set({ reclaimDay: v })}
             />
             <Chips
-              label="หมดสัญญาแล้วไม่ย้ายออก / ไม่คืน ปรับวันละ"
-              hint="ใส่ในสัญญา"
+              label="หมดสัญญาแล้วไม่ย้ายออก ปรับวันละ"
+              hint={<Hint use="เขียนไว้ในสัญญา" quote={q.overstay} />}
               value={c.overstayFee}
               options={[0, 100, 200, 500]}
               unit="บาท"
               zero="ไม่ปรับ"
               onChange={(v) => set({ overstayFee: v })}
             />
-            <Chips
-              label="เตือนให้ออกบิลล่วงหน้า"
-              hint="กระดิ่งแจ้งเตือนก่อนถึงรอบบิล"
-              value={c.dueSoonDays}
-              options={[3, 5, 7, 10]}
-              unit="วัน"
-              onChange={(v) => set({ dueSoonDays: v })}
-            />
-            <Chips
-              label="เตือนสัญญาใกล้หมดก่อน"
-              hint="จะได้ถามผู้เช่าว่าต่อสัญญาไหม"
-              value={c.expiringSoonDays}
-              options={[15, 30, 45, 60]}
-              unit="วัน"
-              onChange={(v) => set({ expiringSoonDays: v })}
-            />
-          </>
+          </Section>
         )}
 
-        <fieldset>
-          <legend className="label text-[15px]">
-            โลโก้บนเอกสาร <span className="font-normal text-muted">(ไม่บังคับ)</span>
-          </legend>
-          <p className="mb-3 text-sm text-muted">ขึ้นเป็นลายน้ำจางๆ บนสัญญา บิล และใบเสร็จของกิจการคุณเท่านั้น</p>
-          <div className="flex flex-wrap items-center gap-3">
-            {logo && (
-              // eslint-disable-next-line @next/next/no-img-element -- รูปจากเครื่องผู้ใช้ (data URL)
-              <img src={logo} alt="โลโก้" className="size-16 rounded-xl border border-line bg-white object-contain p-1" />
-            )}
-            <label className="btn btn-outline min-h-11 cursor-pointer">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
-              {logo ? "เปลี่ยนรูป" : "เลือกรูปโลโก้"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                className="sr-only"
-                onChange={(e) => {
-                  onFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            {logo && (
-              <button type="button" className="btn btn-ghost min-h-11 text-bad" onClick={() => setLogo(null)}>
-                <Trash2 className="size-4" /> เอาออก
-              </button>
-            )}
-          </div>
-          {fileError && <p className="mt-2 text-sm font-medium text-bad">{fileError}</p>}
-        </fieldset>
+        {/* ร้านเช่ารายวันอย่างเดียว: ยืนยันว่าเงื่อนไขของแต่ละแบบจะอยู่ในสัญญา (ร้านแบบผสมตั้งไว้แล้วหน้าก่อน) */}
+        {!monthly && shortGroups.length > 0 && (
+          <Section icon={FileText} title="ของเช่ารายวัน/ชั่วโมง">
+            <div>
+              <p className="text-sm text-muted">
+                ในสัญญาจะใส่มัดจำและค่าปรับคืนช้าตามที่ตั้งไว้ในหน้า
+                “มัดจำและค่าปรับ”
+              </p>
+              <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white">
+                {shortGroups.map((g) => (
+                  <li
+                    key={g.id}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm"
+                  >
+                    <span className="font-semibold">
+                      {g.name || "ไม่มีชื่อ"}
+                    </span>
+                    <span className="text-muted">
+                      มัดจำ {money(g.deposit ?? 0)} บาท · คืนช้าปรับ{" "}
+                      {money(g.lateFee ?? 0)} บาท/
+                      {g.period === "hour" ? "ชม." : "วัน"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Section>
+        )}
       </div>
     </>
   );
 }
 
-/** ตัวอย่างสัญญาจากข้อมูลที่กรอกในขั้นตั้งค่า */
-function SamplePreview({ draft, category, period, name }: { draft: Draft; category: Category; period: TemplatePeriod; name: string }) {
+/* ===== การแจ้งเตือน (กิจการรายเดือน) ===== */
+export function AlertsStep({
+  draft,
+  update,
+  headRef,
+}: {
+  draft: Draft;
+  update: Update;
+  headRef: HeadRef;
+}) {
+  const c = draft.contract;
+  const set = (patch: Partial<Draft["contract"]>) =>
+    update((d) => ({ ...d, contract: { ...d.contract, ...patch } }));
+  const q = clauses(c);
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="ให้ Kepz เตือนอะไรบ้าง"
+        sub="Kepz เตือนที่กระดิ่งมุมจอทุกครั้งที่เปิดระบบ ไม่ต้องจำเอง ค่าที่แนะนำเหมาะกับกิจการส่วนใหญ่แล้ว"
+      />
+      <div className="space-y-5">
+        <Section icon={BellRing} title="ให้ Kepz เตือนอะไรบ้าง">
+          <Chips
+            label="เตือนให้ออกบิลล่วงหน้า"
+            hint={
+              <Hint use="ขึ้นที่กระดิ่งมุมจอ ก่อนถึงรอบบิล" quote={q.due} />
+            }
+            value={c.dueSoonDays}
+            options={[3, 5, 7, 10]}
+            unit="วัน"
+            onChange={(v) => set({ dueSoonDays: v })}
+          />
+          <Chips
+            label="เตือนสัญญาใกล้หมดก่อน"
+            hint={
+              <Hint use="จะได้ถามผู้เช่าว่าต่อสัญญาไหม" quote={q.expiring} />
+            }
+            value={c.expiringSoonDays}
+            options={[15, 30, 45, 60]}
+            unit="วัน"
+            onChange={(v) => set({ expiringSoonDays: v })}
+          />
+        </Section>
+      </div>
+    </>
+  );
+}
+
+/** ด้านข้าง (คอม) ของขั้นเงื่อนไข: ข้อความที่จะขึ้นในสัญญาจริง เปลี่ยนตามที่เลือก */
+export function ClausePreview({ draft }: { draft: Draft }) {
+  const c = draft.contract;
+  const q = clauses(c);
+  const monthly = draftMode(draft) !== "short";
+  const lessor = c.lessor.trim() || draft.business.name || "ชื่อกิจการ";
+  return (
+    <div>
+      <p className="hand mb-3 text-center text-xl text-[#2d4bc9]">
+        ในสัญญาจะเขียนแบบนี้
+      </p>
+      <div className="-rotate-1 rounded-sm bg-white px-6 pt-6 pb-7 text-[15px] leading-relaxed shadow-[0_24px_50px_-24px_rgb(0_0_0/0.45)]">
+        <p className="text-xs font-semibold tracking-wider text-muted uppercase">
+          ข้อตกลงสำคัญ
+        </p>
+        <ol className="mt-3 list-decimal space-y-2.5 pl-5 marker:text-muted">
+          <li>
+            ผู้ให้เช่า <Val>{lessor}</Val>
+          </li>
+          {monthly && (
+            <>
+              <li>{q.late}</li>
+              <li>{q.reclaim}</li>
+              <li>{q.overstay}</li>
+            </>
+          )}
+          {!monthly && <li>คืนของช้า คิดค่าปรับตามที่ตั้งไว้ในของแต่ละแบบ</li>}
+        </ol>
+        {monthly && (
+          <>
+            <p className="mt-6 text-xs font-semibold tracking-wider text-muted uppercase">
+              Kepz จะเตือนคุณ
+            </p>
+            <ul className="mt-3 space-y-2">
+              <li className="flex gap-2">
+                <BellRing className="mt-1 size-4 shrink-0 text-muted" />
+                <span>{q.due}</span>
+              </li>
+              <li className="flex gap-2">
+                <BellRing className="mt-1 size-4 shrink-0 text-muted" />
+                <span>{q.expiring}</span>
+              </li>
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ===== กระดาษ A4 ย่อส่วน: แสดงเอกสารจริงพร้อมลายน้ำ ===== */
+
+const PAPER_W = 794; // 210 มม. ที่ 96 dpi
+const PAPER_H = 1123; // 297 มม.
+
+function WatermarkImg({ logo }: { logo: LogoDraft }) {
+  if (!logo.image) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- รูปจากเครื่องผู้ใช้ (data URL)
+    <img
+      src={logo.image}
+      alt=""
+      draggable={false}
+      className="pointer-events-none absolute max-h-[80%] -translate-x-1/2 -translate-y-1/2 object-contain select-none"
+      style={{
+        left: `${logo.x}%`,
+        top: `${logo.y}%`,
+        width: `${logo.size}%`,
+        opacity: logo.opacity / 100,
+      }}
+    />
+  );
+}
+
+/**
+ * วางเอกสารขนาดจริง (กว้าง 210 มม.) แล้วย่อให้พอดีกรอบ: เห็นหน้าตาเหมือนตอนพิมพ์
+ * onePage = ตัดแค่หน้าแรก · onPick = แตะ/ลากบนหน้าแรกเพื่อย้ายลายน้ำ
+ */
+function ScaledPaper({
+  children,
+  logo,
+  onePage,
+  onPick,
+  placeholder,
+}: {
+  children: ReactNode;
+  logo: LogoDraft;
+  onePage?: boolean;
+  onPick?: (p: { x: number; y: number }) => void;
+  placeholder?: ReactNode;
+}) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  const [height, setHeight] = useState(PAPER_H);
+  const [dragging, setDragging] = useState(false);
+
+  useLayoutEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const measure = () => {
+      setScale(o.clientWidth / PAPER_W);
+      setHeight(Math.max(PAPER_H, i.scrollHeight));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const pageH = PAPER_H * scale;
+    const x = Math.round(
+      Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)),
+    );
+    const y = Math.round(
+      Math.min(100, Math.max(0, ((e.clientY - r.top) / pageH) * 100)),
+    );
+    onPick?.({ x, y });
+  };
+  const canDrag = !!onPick && !!logo.image;
+
+  return (
+    <div
+      ref={outer}
+      className={clsx(
+        "relative w-full overflow-hidden rounded-md border border-line bg-white shadow-[0_20px_40px_-24px_rgb(0_0_0/0.35)]",
+        canDrag && "cursor-move touch-none select-none",
+        dragging && "ring-2 ring-brand",
+      )}
+      style={{ height: (onePage ? PAPER_H : height) * scale }}
+      onPointerDown={(e) => {
+        if (!canDrag) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragging(true);
+        pick(e);
+      }}
+      onPointerMove={(e) => dragging && pick(e)}
+      onPointerUp={() => setDragging(false)}
+      onPointerCancel={() => setDragging(false)}
+    >
+      <div
+        ref={inner}
+        aria-hidden={!!onPick}
+        className="absolute top-0 left-0 p-[53px] text-[14.5px] leading-relaxed text-ink"
+        style={{
+          width: PAPER_W,
+          transform: `scale(${scale})`,
+          transformOrigin: "0 0",
+          ...toneStyle("contract"),
+        }}
+      >
+        {/* ลายน้ำอยู่หลังเนื้อหา เหมือนตอนพิมพ์จริง */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-0"
+          style={{ height: PAPER_H }}
+        >
+          <WatermarkImg logo={logo} />
+          {!logo.image && placeholder}
+        </div>
+        <div className="relative z-[1]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** ข้อมูลตัวอย่างของสัญญาแต่ละฉบับ จากค่าที่กรอกในขั้นตั้งค่า */
+function sampleDoc(
+  draft: Draft,
+  category: Category,
+  period: TemplatePeriod,
+  name: string,
+  highlight: boolean,
+) {
   const biz = draft.business.name || "กิจการของคุณ";
   const lessor = draft.contract.lessor.trim() || biz;
-  const g = draft.groups.find((x) => x.category === category && (period === "month" ? x.period === "month" : x.period !== "month"));
+  const g = draft.groups.find(
+    (x) =>
+      x.category === category &&
+      (period === "month" ? x.period === "month" : x.period !== "month"),
+  );
   const price = g?.price || 1000;
-  const code = g ? `${g.prefix}-01` : "A-01";
-  const tenant = { full_name: "ลูกค้า ตัวอย่าง", phone: "081-234-5678", address: "ที่อยู่ลูกค้า", id_number: null, line_id: null };
-  const bank = [draft.billing.bank, draft.billing.bankAccount].filter(Boolean).join(" ") || null;
+  const code = g ? unitCodes(g, 1)[0] : "A-01";
+  const tenant = {
+    full_name: "ลูกค้า ตัวอย่าง",
+    phone: "081-234-5678",
+    address: "ที่อยู่ลูกค้า",
+    id_number: null,
+    line_id: null,
+  };
+  const bank =
+    [draft.billing.bank, draft.billing.bankAccount].filter(Boolean).join(" ") ||
+    null;
   const today = todayTH();
+  const hourly = g?.period === "hour";
   const fields =
     period === "short"
       ? buildBookingFields({
           booking_no: "BK0000-0001",
           created_at: thDateLong(today),
           start_label: `${thDateLong(today)} 10:00 น.`,
-          end_label: `${thDateLong(addDays(today, 2))} 10:00 น.`,
-          duration: g?.period === "hour" ? "4 ชั่วโมง" : "2 วัน",
-          period_unit: g?.period === "hour" ? "ชั่วโมง" : "วัน",
+          end_label: hourly
+            ? `${thDateLong(today)} 14:00 น.`
+            : `${thDateLong(addDays(today, 2))} 10:00 น.`,
+          duration: hourly ? "4 ชั่วโมง" : "2 วัน",
+          period_unit: hourly ? "ชั่วโมง" : "วัน",
           rate: price,
-          rent_amount: price * (g?.period === "hour" ? 4 : 2),
+          rent_amount: price * (hourly ? 4 : 2),
           deposit_amount: g?.deposit ?? 0,
           late_fee_rate: g?.lateFee ?? 0,
           out_condition: "สภาพดี",
           note: null,
           business_name: biz,
-          branch_name: "สาขาหลัก",
+          branch_name: draft.branch.name || "สาขาหลัก",
           branch_address: draft.branch.address,
           unit_code: code,
           unit_type_name: name,
@@ -239,7 +560,7 @@ function SamplePreview({ draft, category, period, name }: { draft: Draft; catego
           purpose: null,
           note: null,
           business_name: biz,
-          branch_name: "สาขาหลัก",
+          branch_name: draft.branch.name || "สาขาหลัก",
           branch_address: draft.branch.address,
           unit_code: code,
           unit_type_name: name,
@@ -249,25 +570,475 @@ function SamplePreview({ draft, category, period, name }: { draft: Draft; catego
           terms: {
             lessor_name: lessor,
             bank_account: bank,
-            rent_due_day: typeof draft.billing.billDay === "number" ? draft.billing.billDay : 5,
+            rent_due_day:
+              typeof draft.billing.billDay === "number"
+                ? draft.billing.billDay
+                : 5,
             late_fee_per_day: draft.contract.lateFee,
             reclaim_day: draft.contract.reclaimDay,
             overstay_fee_per_day: draft.contract.overstayFee,
           },
         });
   return (
-    <div className="max-h-[70dvh] overflow-y-auto rounded-xl border border-line bg-white p-4 text-ink">
-      <ContractDocument
-        blocks={parseTemplate(defaultTemplateFor(category, period), fields)}
-        fields={fields}
-        kind={category === "parking" ? "parking" : "storage"}
-        category={category}
-        short={period === "short"}
-        business={{ name: biz, address: draft.branch.address || null, phone: draft.business.phone || null, email: null, tax_id: draft.billing.taxId || null }}
-        lessorName={lessor}
-        tenantName={tenant.full_name}
-        preview
+    <ContractDocument
+      blocks={parseTemplate(defaultTemplateFor(category, period), fields)}
+      fields={fields}
+      kind={category === "parking" ? "parking" : "storage"}
+      category={category}
+      short={period === "short"}
+      business={{
+        name: biz,
+        address: draft.branch.address || null,
+        phone: draft.business.phone || null,
+        email: null,
+        tax_id: draft.billing.taxId || null,
+      }}
+      lessorName={lessor}
+      tenantName={tenant.full_name}
+      preview={highlight}
+    />
+  );
+}
+
+/* ===== ขั้นที่ 5: โลโก้บนเอกสาร ===== */
+
+const SPOTS = [
+  { x: 20, y: 15, label: "บนซ้าย" },
+  { x: 50, y: 15, label: "บนกลาง" },
+  { x: 80, y: 15, label: "บนขวา" },
+  { x: 20, y: 50, label: "กลางซ้าย" },
+  { x: 50, y: 50, label: "กลางหน้า" },
+  { x: 80, y: 50, label: "กลางขวา" },
+  { x: 20, y: 85, label: "ล่างซ้าย" },
+  { x: 50, y: 85, label: "ล่างกลาง" },
+  { x: 80, y: 85, label: "ล่างขวา" },
+];
+
+const STRENGTH = [
+  { v: 5, label: "จางมาก" },
+  { v: 10, label: "จาง" },
+  { v: 18, label: "ชัด" },
+];
+
+const SIZES = [
+  { v: 30, label: "เล็ก" },
+  { v: 55, label: "กลาง" },
+  { v: 85, label: "เต็มหน้า" },
+];
+
+function Range({
+  label,
+  value,
+  min,
+  max,
+  presets,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  presets: { v: number; label: string }[];
+  onChange: (v: number) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="label text-[15px]">{label}</legend>
+      <div
+        className="grid grid-cols-3 gap-2"
+        role="radiogroup"
+        aria-label={label}
+      >
+        {presets.map((p) => (
+          <button
+            key={p.v}
+            type="button"
+            role="radio"
+            aria-checked={value === p.v}
+            onClick={() => onChange(p.v)}
+            className={clsx(
+              "h-11 rounded-full border-2 font-semibold transition",
+              value === p.v
+                ? "border-ink bg-ink text-white"
+                : "border-line bg-white text-ink-2 hover:border-ink/30",
+            )}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label={`${label} ปรับละเอียด`}
+        className="mt-3 w-full accent-ink"
       />
-    </div>
+    </fieldset>
+  );
+}
+
+export function LogoStep({
+  draft,
+  headRef,
+  logo,
+  setLogo,
+}: {
+  draft: Draft;
+  headRef: HeadRef;
+  logo: LogoDraft;
+  setLogo: (fn: (l: LogoDraft) => LogoDraft) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const first = contractsFor(draft)[0] ?? {
+    category: "storage" as Category,
+    period: "month" as TemplatePeriod,
+    name: "ห้องเก็บของ",
+  };
+  const set = (patch: Partial<LogoDraft>) =>
+    setLogo((l) => ({ ...l, ...patch }));
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setFileError(null);
+    setBusy(true);
+    try {
+      const image = await prepareImage(file);
+      setLogo((l) => ({ ...l, image }));
+    } catch (e) {
+      setFileError(e instanceof Error ? e.message : "อ่านไฟล์รูปไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const picker = (
+    <label
+      className={clsx(
+        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed px-5 py-8 text-center transition",
+        over
+          ? "border-ink bg-brand-soft"
+          : "border-line bg-white hover:border-ink/40",
+        busy && "pointer-events-none opacity-60",
+      )}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onFile(e.dataTransfer.files?.[0]);
+      }}
+    >
+      <span className="grid size-14 place-items-center rounded-full bg-brand">
+        {busy ? (
+          <Loader2 className="size-6 animate-spin" />
+        ) : (
+          <ImagePlus className="size-6" />
+        )}
+      </span>
+      <span className="text-lg font-semibold">เลือกรูปโลโก้</span>
+      <span className="text-sm text-muted">
+        แตะเพื่อเลือก หรือลากไฟล์มาวาง · PNG พื้นใสสวยที่สุด
+      </span>
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="sr-only"
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </label>
+  );
+
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="โลโก้บนเอกสาร"
+        sub="ใส่โลโก้เป็นลายน้ำจางๆ บนสัญญา บิล และใบเสร็จ ช่วยให้เอกสารดูน่าเชื่อถือ ไม่มีก็ข้ามได้ เพิ่มทีหลังในหน้าตั้งค่า"
+      />
+      <div className="grid gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-start">
+        <div className="mx-auto w-full max-w-[18rem] md:max-w-none">
+          <ScaledPaper
+            logo={logo}
+            onePage
+            onPick={(p) => set(p)}
+            placeholder={
+              <span
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-3xl border-[6px] border-dashed border-ink/15 px-10 py-16 text-center text-5xl font-bold whitespace-nowrap text-ink/20"
+                style={{ left: "50%", top: "50%" }}
+              >
+                โลโก้ของคุณ
+              </span>
+            }
+          >
+            {sampleDoc(draft, first.category, first.period, first.name, false)}
+          </ScaledPaper>
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-sm text-muted">
+            {logo.image ? (
+              <>
+                <Move className="size-4" /> ลากบนกระดาษเพื่อย้ายโลโก้
+              </>
+            ) : (
+              "ตัวอย่างหน้าแรกของสัญญา"
+            )}
+          </p>
+        </div>
+
+        <div className="space-y-7">
+          {!logo.image ? (
+            picker
+          ) : (
+            <div className="flex items-center gap-4 rounded-3xl border border-line bg-white p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element -- รูปจากเครื่องผู้ใช้ (data URL) */}
+              <img
+                src={logo.image}
+                alt="โลโก้ที่เลือก"
+                className="size-16 shrink-0 rounded-xl border border-line object-contain p-1"
+              />
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                <label
+                  className={clsx(
+                    "btn btn-outline min-h-11 cursor-pointer",
+                    busy && "pointer-events-none opacity-60",
+                  )}
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <ImagePlus className="size-4" />
+                  )}
+                  เปลี่ยนรูป
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="sr-only"
+                    onChange={(e) => {
+                      onFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost min-h-11 text-bad"
+                  onClick={() => set({ image: null })}
+                >
+                  <Trash2 className="size-4" /> ไม่ใช้โลโก้
+                </button>
+              </div>
+            </div>
+          )}
+          {fileError && (
+            <p role="alert" className="text-sm font-medium text-bad">
+              {fileError}
+            </p>
+          )}
+
+          <div
+            className={clsx(
+              "space-y-7 transition-opacity",
+              !logo.image && "pointer-events-none opacity-40",
+            )}
+            aria-disabled={!logo.image}
+          >
+            <fieldset>
+              <legend className="label text-[15px]">ตำแหน่ง</legend>
+              <div className="flex items-center gap-4">
+                <div className="grid aspect-[210/297] w-24 shrink-0 grid-cols-3 grid-rows-3 gap-1 rounded-lg border-2 border-line bg-white p-1.5">
+                  {SPOTS.map((s) => {
+                    const on = logo.x === s.x && logo.y === s.y;
+                    return (
+                      <button
+                        key={s.label}
+                        type="button"
+                        aria-label={s.label}
+                        aria-pressed={on}
+                        onClick={() => set({ x: s.x, y: s.y })}
+                        className="grid place-items-center rounded hover:bg-ink/5"
+                      >
+                        <span
+                          className={clsx(
+                            "rounded-full transition-all",
+                            on ? "size-3.5 bg-ink" : "size-2 bg-ink/20",
+                          )}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-sm text-muted">
+                  แตะจุดเพื่อวางโลโก้ หรือลากบนกระดาษตัวอย่างได้เลย
+                  ส่วนใหญ่วางไว้กลางหน้า
+                </p>
+              </div>
+            </fieldset>
+            <Range
+              label="ความจาง"
+              value={logo.opacity}
+              min={3}
+              max={25}
+              presets={STRENGTH}
+              onChange={(v) => set({ opacity: v })}
+            />
+            <Range
+              label="ขนาด"
+              value={logo.size}
+              min={20}
+              max={90}
+              presets={SIZES}
+              onChange={(v) => set({ size: v })}
+            />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ===== ขั้นที่ 6: ตรวจสัญญาและเปิดใช้ ===== */
+export function ReviewStep({
+  draft,
+  headRef,
+  logo,
+}: {
+  draft: Draft;
+  headRef: HeadRef;
+  logo: LogoDraft;
+}) {
+  const contracts = contractsFor(draft);
+  const [sel, setSel] = useState(0);
+  const cur = contracts[Math.min(sel, contracts.length - 1)];
+  const many = (c: Category) =>
+    contracts.filter((x) => x.category === c).length > 1;
+  const total = draft.groups.reduce((a, g) => a + g.count, 0);
+  const cats = new Set(draft.groups.map((g) => g.category)).size;
+  const monthly = draftMode(draft) !== "short";
+
+  const ready: { icon: typeof Check; text: ReactNode }[] = [
+    {
+      icon: Check,
+      text: (
+        <>
+          ข้อมูลกิจการ <b>{draft.business.name}</b>
+        </>
+      ),
+    },
+    {
+      icon: Check,
+      text: (
+        <>
+          ของให้เช่า{" "}
+          <b>
+            {total} {unitWord(draft)}
+          </b>
+          {cats > 1 && <> แยก {cats} หมวด</>}
+        </>
+      ),
+    },
+    {
+      icon: Check,
+      text: (
+        <>
+          สัญญาพร้อมพิมพ์ <b>{contracts.length} ฉบับ</b>
+        </>
+      ),
+    },
+    ...(monthly
+      ? [{ icon: Check, text: <>แจ้งเตือนรอบบิลและสัญญาใกล้หมด</> }]
+      : []),
+    {
+      icon: logo.image ? Check : Stamp,
+      text: logo.image ? (
+        <>โลโก้บนเอกสาร</>
+      ) : (
+        <span className="text-muted">ไม่ใส่โลโก้ (เพิ่มทีหลังได้)</span>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="ตรวจสัญญา แล้วเปิดใช้งาน"
+        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
+      />
+      <ul className="mb-8 grid gap-2 sm:grid-cols-2">
+        {ready.map(({ icon: Icon, text }, i) => (
+          <li
+            key={i}
+            className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3"
+          >
+            <span
+              className={clsx(
+                "grid size-7 shrink-0 place-items-center rounded-full",
+                Icon === Check ? "bg-ok text-white" : "bg-line text-muted",
+              )}
+            >
+              <Icon className="size-4" strokeWidth={3} />
+            </span>
+            <span className="min-w-0">{text}</span>
+          </li>
+        ))}
+      </ul>
+
+      {contracts.length > 1 && (
+        <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div
+            className="inline-flex gap-1 rounded-2xl bg-line/50 p-1"
+            role="tablist"
+            aria-label="เลือกสัญญา"
+          >
+            {contracts.map((c, i) => (
+              <button
+                key={`${c.category}:${c.period}`}
+                type="button"
+                role="tab"
+                aria-selected={c === cur}
+                onClick={() => setSel(i)}
+                className={clsx(
+                  "min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition",
+                  c === cur
+                    ? "bg-ink text-white shadow-sm"
+                    : "text-ink-2 hover:bg-surface",
+                )}
+              >
+                {contractTitle(c, many(c.category))}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {cur && (
+        <>
+          <p className="mb-3 text-sm text-muted">
+            {cur.period === "short"
+              ? "พิมพ์จากหน้าการจอง ให้ลูกค้าเซ็นตอนรับของ"
+              : "พิมพ์จากหน้าสัญญาเช่า ตอนทำสัญญากับผู้เช่า"}
+          </p>
+          <div className="max-h-[75dvh] overflow-y-auto rounded-2xl bg-line/40 p-3 sm:p-6">
+            <div className="mx-auto max-w-2xl">
+              <ScaledPaper key={`${cur.category}:${cur.period}`} logo={logo}>
+                {sampleDoc(draft, cur.category, cur.period, cur.name, true)}
+              </ScaledPaper>
+            </div>
+          </div>
+        </>
+      )}
+      <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
+        อยากแก้ข้อความในสัญญา ทำได้ทีหลังที่ <b>ตั้งค่า › เนื้อหาสัญญาเช่า</b>{" "}
+        แก้ได้เหมือนพิมพ์เอกสาร ไม่ต้องกลัวพัง
+      </p>
+    </>
   );
 }
