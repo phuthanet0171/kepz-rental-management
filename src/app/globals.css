@@ -1012,74 +1012,38 @@ dialog::backdrop {
   }
 }
 
-/* ===== Kepz อยู่ตรงกลาง: จุดวิ่งบนเส้นเชื่อม + วงแหวนขยายออก ===== */
-.flow-dot {
-  left: 50%;
-  top: 0;
-  translate: -50% -50%;
+/* ===== หน้าแรก: Kepz คืออะไร · แถบเวลาของขั้นที่กำลังเล่น (เต็มแล้วไปขั้นถัดไป) ===== */
+.stage-progress {
+  animation: stage-progress 6s linear forwards;
 }
-@media (min-width: 1024px) {
-  .flow-dot {
-    top: 50%;
-    left: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .flow-a {
-    animation: flow-y 2.4s ease-in-out infinite;
-  }
-  .flow-b {
-    animation: flow-y 2.4s ease-in-out infinite reverse;
-  }
-  @media (min-width: 1024px) {
-    .flow-a {
-      animation-name: flow-x;
-    }
-    .flow-b {
-      animation-name: flow-x;
-    }
-  }
-  .hub-ring {
-    animation: hub-ring 3.6s ease-out infinite;
-  }
-}
-@keyframes flow-y {
-  0% {
-    top: 0;
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
-  }
-}
-@keyframes flow-x {
-  0% {
-    left: 0;
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-@keyframes hub-ring {
+@keyframes stage-progress {
   from {
-    scale: 1;
-    opacity: 0.9;
+    transform: scaleX(0);
   }
+}
+
+/* ===== หน้าแรก: ต่างจากแบบเดิม · แถบเวลาวิ่งจากซ้ายเมื่อเลื่อนถึง/เปลี่ยนงาน ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-ready .bar-grow {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .motion-ready [data-shown] .bar-grow {
+    animation: bar-grow 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+  }
+}
+@keyframes bar-grow {
   to {
-    scale: 3.2;
-    opacity: 0;
+    transform: scaleX(1);
   }
+}
+
+/* ปากกาเน้นข้อความสีเหลืองใต้คำสำคัญในหัวข้อ */
+.marker {
+  padding: 0 0.12em;
+  background: linear-gradient(transparent 55%, var(--color-brand) 55% 90%, transparent 90%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 /* ===== ค่อยๆ ปรากฏ (ปุ่มเริ่มใช้งานบนแถบด้านบน) ===== */

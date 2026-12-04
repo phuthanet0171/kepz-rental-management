@@ -5,6 +5,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { gridBackground, TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { OverdueBadge, PendingBadge } from "@/components/floor-plan/viewer";
 import { ShinyButton } from "@/components/ui/shiny-button";
+import { Eyebrow } from "./eyebrow";
 import { Phrases } from "./phrases";
 
 /** แต่ละขั้น: สิ่งที่ทำ (ขึ้นต้นด้วยคำกริยา) + ตัวอย่างหน้าจอเล็กๆ ว่าทำแล้วได้อะไร */
@@ -41,11 +42,12 @@ export function StartSteps() {
     <section
       id="start"
       aria-labelledby="start-title"
-      className="scroll-mt-16 border-t-[3px] border-ink bg-brand"
+      className="relative z-30 -mt-8 scroll-mt-8 rounded-[2rem] bg-brand shadow-[0_-24px_48px_-28px_rgb(0_0_0/0.4)] sm:rounded-[2.75rem]"
     >
-      <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-20 pb-20 sm:pt-28 sm:pb-28 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-16 pb-20 sm:pt-24 sm:pb-28 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
         <Reveal className="lg:col-start-1 lg:row-start-1">
-          <h2 id="start-title" className="text-3xl leading-[1.2] font-bold tracking-tight sm:text-[2.6rem]">
+          <Eyebrow>เริ่มใช้ยังไง</Eyebrow>
+          <h2 id="start-title" className="mt-5 text-3xl leading-[1.2] font-bold tracking-tight sm:text-[2.6rem]">
             เริ่มใช้ได้<span className="inline-block">ใน 3 ขั้นตอน</span>
           </h2>
         </Reveal>

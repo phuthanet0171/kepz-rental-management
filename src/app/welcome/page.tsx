@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { ShinyButton } from "@/components/ui/shiny-button";
 import { CompareStory } from "./compare-story";
-import { MiddleDiagram } from "./middle-diagram";
+import { CycleStory } from "./cycle-story";
 import { Phrases } from "./phrases";
 import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
@@ -34,10 +34,10 @@ export default function WelcomePage() {
       <ScrollReset />
       <TopBar />
       <Hero />
-      <MiddleDiagram />
+      <CycleStory />
       <CompareStory />
       <StartSteps />
-      <footer className="flex flex-wrap items-center justify-between gap-3 bg-ink px-5 py-8 text-sm text-white/55 sm:px-10">
+      <footer className="-mt-8 flex flex-wrap items-center justify-between gap-3 bg-ink px-5 pt-16 pb-8 text-sm text-white/55 sm:px-10">
         <span className="text-lg font-bold text-white">
           kepz<span className="text-brand">.</span>
         </span>
@@ -53,7 +53,7 @@ export default function WelcomePage() {
  */
 function Hero() {
   return (
-    <section id="top" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-brand pt-16">
+    <section id="top" className="relative flex min-h-[calc(100svh+2rem)] flex-col overflow-hidden bg-brand pt-16 pb-8">
       <div className="flex flex-1 items-center justify-center px-5 py-10 sm:py-12">
         <div className="mx-auto max-w-3xl text-center">
           {/* ขนาดตัวอักษรตามความกว้างจอ: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ */}
