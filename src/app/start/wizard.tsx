@@ -67,7 +67,8 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
 
   // บันทึกร่างอัตโนมัติทุกครั้งที่แก้
   useEffect(() => {
-    if (!ready) return;
+    // ตั้งค่าเสร็จ (บันทึกเข้าระบบแล้ว): ไม่เก็บร่างอีก
+    if (!ready || draft.step >= STEPS.length) return;
     const t = setTimeout(() => {
       saveDraft(draft, ownerId);
       setSaved(true);
@@ -127,7 +128,7 @@ export function Wizard({ ownerId }: { ownerId?: string }) {
     });
   }
 
-  if (step >= STEPS.length) return <Done draft={draft} onEdit={() => go(STEPS.length - 1)} />;
+  if (step >= STEPS.length) return <Done draft={draft} />;
 
   const props = { draft, update, errors, headRef };
 

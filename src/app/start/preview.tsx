@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { MapPin } from "lucide-react";
-import { BUSINESS_TYPES, type Draft, draftMode, money, PERIOD_LABEL, unitCodes } from "@/lib/onboarding";
+import { BUSINESS_TYPES, type Draft, draftMode, money, PERIOD_LABEL, unitCodes, unitWord } from "@/lib/onboarding";
 
 const MAX_TILES = 40;
 
@@ -64,11 +64,11 @@ export function BusinessTag({ draft }: { draft: Draft }) {
                 </span>
               ))}
             </div>
-            {total > MAX_TILES && <p className="mt-1.5 text-xs text-white/50">และอีก {total - MAX_TILES} ช่อง</p>}
+            {total > MAX_TILES && <p className="mt-1.5 text-xs text-white/50">และอีก {total - MAX_TILES} {unitWord(draft)}</p>}
             <dl className="mt-4 space-y-1 text-sm">
               <div className="flex justify-between">
                 <dt className="text-white/60">ทั้งหมด</dt>
-                <dd className="tabular font-semibold">{total} ช่อง · ว่างพร้อมให้เช่า</dd>
+                <dd className="tabular font-semibold">{total} {unitWord(draft)} · ว่างพร้อมให้เช่า</dd>
               </div>
               {monthly > 0 && (
                 <div className="flex justify-between">

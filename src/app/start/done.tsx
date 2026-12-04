@@ -2,7 +2,7 @@
 
 import { ArrowRight, CalendarDays, CalendarPlus, FileSignature, ReceiptText, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { type Draft, draftMode, unitCodes } from "@/lib/onboarding";
+import { type Draft, draftMode, unitCodes, unitWord } from "@/lib/onboarding";
 import { BusinessTag } from "./preview";
 
 /** สิ่งที่ควรทำต่อ ตามสิ่งที่กิจการปล่อยเช่า (กดไปทำได้เลย) */
@@ -16,7 +16,7 @@ function nextSteps(mode: ReturnType<typeof draftMode>) {
 }
 
 /** ตั้งค่าเสร็จ: สรุป + บอกสิ่งที่ต้องทำต่อไปตามลำดับ */
-export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
+export function Done({ draft }: { draft: Draft }) {
   const total = draft.groups.reduce((a, g) => a + unitCodes(g).length, 0);
   const mode = draftMode(draft);
   const steps = nextSteps(mode);
@@ -29,7 +29,7 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
             {draft.business.name} พร้อมใช้งาน
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-ink/75">
-            ใส่ของให้เช่า {total} {mode === "month" ? "ช่อง" : "ชิ้น"}แล้ว {steps.length === 2 ? "เริ่มจากตรงนี้ได้เลย" : "เริ่มจาก 3 อย่างนี้ได้เลย"}
+            ใส่ของให้เช่า {total} {unitWord(draft)} และเตรียมสัญญาไว้ให้แล้ว {steps.length === 2 ? "เริ่มจากตรงนี้ได้เลย" : "เริ่มจาก 3 อย่างนี้ได้เลย"}
           </p>
 
           <ol className="mt-8 space-y-3">
@@ -57,9 +57,10 @@ export function Done({ draft, onEdit }: { draft: Draft; onEdit: () => void }) {
                 <ArrowRight className="ink-cta-arrow" strokeWidth={2.5} />
               </span>
             </Link>
-            <button type="button" onClick={onEdit} className="btn btn-ghost h-12 text-base">
-              กลับไปแก้ข้อมูล
-            </button>
+            {/* บันทึกเข้าระบบแล้ว: แก้ต่อในหน้าตั้งค่า (กลับไปขั้นตั้งค่าเดิมจะบันทึกซ้ำไม่ได้) */}
+            <Link href="/settings" className="btn btn-ghost h-12 text-base">
+              แก้ข้อมูลในหน้าตั้งค่า
+            </Link>
           </div>
         </div>
         <div className="hidden lg:block">

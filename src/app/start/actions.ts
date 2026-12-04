@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
 import { type Category, isCategory } from "@/lib/categories";
@@ -148,6 +147,7 @@ export async function finishOnboarding(draft: Draft, logo?: string | null): Prom
     if (wmErr) console.error("onboarding watermark", wmErr.message);
   }
 
-  revalidatePath("/", "layout");
+  // ไม่สั่ง revalidatePath ตรงนี้: จะทำให้หน้า /start โหลดใหม่ เห็นว่ามีสาขาแล้ว และพาไปหน้าภาพรวมทันที
+  // จนหน้า "เรียบร้อย" ขึ้นแวบเดียวแล้วหาย (หน้าในระบบอ่านข้อมูลสดทุกครั้งอยู่แล้ว)
   return { ok: true };
 }

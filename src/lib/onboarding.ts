@@ -2,7 +2,7 @@
  * ข้อมูลตั้งต้นกิจการ (ขั้นตอนเริ่มใช้งาน)
  * ร่างเก็บไว้ในเครื่อง (localStorage แยกตามบัญชี) จนกดเสร็จ แล้วบันทึกลงฐานข้อมูลของกิจการนั้น
  */
-import { categoryOf } from "./categories";
+import { categoryInfo, categoryOf } from "./categories";
 
 export type Period = "month" | "day" | "hour";
 
@@ -60,6 +60,12 @@ export function draftMode(d: Pick<Draft, "groups">): "month" | "short" | "both" 
   const month = d.groups.some((g) => g.period === "month");
   const short = d.groups.some((g) => g.period !== "month");
   return month && short ? "both" : short ? "short" : "month";
+}
+
+/** ลักษณนามของของให้เช่าทั้งหมด: หมวดเดียวใช้ของหมวดนั้น (ห้อง/ช่อง/ชิ้น) หลายหมวดใช้ "รายการ" */
+export function unitWord(d: Pick<Draft, "groups">) {
+  const cats = new Set(d.groups.map((g) => g.category));
+  return cats.size === 1 ? categoryInfo([...cats][0]).unit : "รายการ";
 }
 
 export const PERIOD_LABEL: Record<Period, string> = { month: "ต่อเดือน", day: "ต่อวัน", hour: "ต่อชั่วโมง" };
