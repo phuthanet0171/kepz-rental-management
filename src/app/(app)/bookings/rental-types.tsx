@@ -9,12 +9,12 @@ import { saveRentalType } from "./actions";
 
 export type RentalTypeRow = { code: string; name: string; rate_period: RatePeriod; default_deposit: number; late_fee: number };
 
-/** ตั้งค่าของให้เช่าแต่ละประเภท: คิดราคาต่อเดือน/วัน/ชั่วโมง มัดจำต่อชิ้น และค่าปรับคืนช้า (เฉพาะ Owner) */
+/** ตั้งค่าทรัพย์สินแต่ละประเภท: คิดราคาต่อเดือน/วัน/ชั่วโมง มัดจำต่อชิ้น และค่าปรับคืนช้า (เฉพาะ Owner) */
 export function RentalTypesButton({ types }: { types: RentalTypeRow[] }) {
   return (
     <Sheet
       trigger="ราคาและค่าปรับ"
-      title="ของให้เช่ารายวัน / รายชั่วโมง"
+      title="ทรัพย์สินรายวัน / รายชั่วโมง"
       description="เลือกว่าของแต่ละประเภทคิดราคาแบบไหน ของที่คิดต่อวันหรือต่อชั่วโมงจะใช้การจอง ส่วนรายเดือนใช้การทำสัญญาเหมือนเดิม ราคาต่อชิ้นแก้ได้ในหน้าสาขา"
     >
       {() => (

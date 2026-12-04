@@ -30,7 +30,7 @@ export function TagRiver() {
     <section aria-label="ตัวอย่างสิ่งที่จัดการได้บน Kepz" className="overflow-hidden">
       <TagRow tags={ROW_A} speed={34} />
       <TagRow tags={ROW_B} speed={-28} />
-      <p className="mt-2 px-5 text-center text-[11px] text-ink/45">ตัวอย่างของให้เช่าที่ดูแลบน Kepz ได้ ทั้งรายเดือน รายวัน และรายชั่วโมง</p>
+      <p className="mt-2 px-5 text-center text-[11px] text-ink/45">ตัวอย่างทรัพย์สินที่ดูแลบน Kepz ได้ ทั้งรายเดือน รายวัน และรายชั่วโมง</p>
     </section>
   );
 }
@@ -120,7 +120,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
   );
 }
 
-/** การ์ดของให้เช่า: พื้นขาวทุกใบให้รูปเด่น สถานะใช้สีเล็กๆ ที่บรรทัดล่าง */
+/** การ์ดทรัพย์สิน: พื้นขาวทุกใบให้รูปเด่น สถานะใช้สีเล็กๆ ที่บรรทัดล่าง */
 function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="tag-item shrink-0">

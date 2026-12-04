@@ -1,4 +1,4 @@
-/** ชื่อรูปตัวอย่างของให้เช่า: ไฟล์อยู่ที่ public/rentals/<key>.webp (รูปจาก Unsplash ใช้ได้ฟรี) */
+/** ชื่อรูปตัวอย่างทรัพย์สิน: ไฟล์อยู่ที่ public/rentals/<key>.webp (รูปจาก Unsplash ใช้ได้ฟรี) */
 export type ArtKey =
   | "storage"
   | "stall"

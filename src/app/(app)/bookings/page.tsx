@@ -96,11 +96,11 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
-            title="ยังไม่มีของที่ให้เช่ารายวันหรือรายชั่วโมง"
+            title="ยังไม่มีทรัพย์สินที่ให้เช่ารายวันหรือรายชั่วโมง"
             description={
               owner
                 ? "กด “ราคาและค่าปรับ” แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นต่อวันหรือต่อชั่วโมง"
-                : "ให้เจ้าของกิจการตั้งของที่ให้เช่ารายวันหรือรายชั่วโมงก่อน"
+                : "ให้เจ้าของกิจการตั้งทรัพย์สินที่ให้เช่ารายวันหรือรายชั่วโมงก่อน"
             }
           />
         </Card>
@@ -243,7 +243,7 @@ async function Calendar({
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีของที่ให้เช่ารายวันหรือรายชั่วโมง</p>
+        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีทรัพย์สินที่ให้เช่ารายวันหรือรายชั่วโมง</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-xs">

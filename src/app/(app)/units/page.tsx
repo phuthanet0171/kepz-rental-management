@@ -2,19 +2,23 @@ import { billDueUnitIds } from "@/lib/floor-plans";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { Building2, LayoutGrid, Map as MapIcon, Pencil, Plus, Search } from "lucide-react";
+import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CATEGORY_ICON } from "@/components/category-icon";
 import { FloorPlanViewer } from "@/components/floor-plan/viewer";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/unit-grid";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { type Category, categoryInfo, isCategory, sortCategories } from "@/lib/categories";
-import { fetchAll, getBranches, getTypeCategories } from "@/lib/data";
+import { fetchAll, getBranches, getTypeCategories, type TypeCategory } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import type { FloorPlan, UnitView } from "@/lib/types";
+import type { Branch, FloorPlan, UnitView } from "@/lib/types";
+
+type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: words((await getNavContext()).mode).units };
@@ -64,12 +68,78 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     );
   }
 
-  const branchId = typeof sp.branch === "string" && branches.some((b) => b.id === sp.branch) ? sp.branch : branches[0].id;
-  const status = typeof sp.status === "string" ? sp.status : "all";
-  const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const supabase = await createClient();
   const types = await getTypeCategories();
   const typeOf = new Map(types.map((t) => [t.code, t]));
+  // หมวด (หอพัก / ที่จอดรถ / รถ / สิ่งของ ...): แต่ละหมวดดูแยกกัน ไม่ปนในรายการหรือผังเดียวกัน
+  const catOf = (code: string): Category | null => typeOf.get(code)?.category ?? null;
+  // ทรัพย์สินทุกสาขา (เฉพาะคอลัมน์ที่ใช้นับ): มีหมวดไหนบ้าง และหมวดไหนอยู่สาขาไหน
+  const everyUnit = await fetchAll<PickerUnit>((from, to) =>
+    supabase
+      .from("v_units")
+      .select("id, branch_id, unit_type_code, status, is_expiring")
+      .neq("status", "inactive")
+      .order("id")
+      .range(from, to),
+  );
+  const cats = sortCategories(everyUnit.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
+  const scope = typeof sp.branch === "string" && branches.some((b) => b.id === sp.branch) ? sp.branch : null;
+
+  if (everyUnit.length === 0) {
+    const owner = await isOwner();
+    return (
+      <>
+        <PageHeader title={w.units} />
+        <Card>
+          <EmptyState
+            icon={<LayoutGrid className="size-6" />}
+            title="ยังไม่มีทรัพย์สิน"
+            description="เพิ่มห้อง ช่องจอด รถ หรือสิ่งของที่ให้เช่า แล้วจะแยกเป็นหมวดให้เลือกที่นี่"
+            action={
+              owner && (
+                <Link href={`/branches/${scope ?? branches[0].id}/floor-plan`} className="btn btn-primary">
+                  <Plus className="size-4" /> เพิ่มทรัพย์สิน
+                </Link>
+              )
+            }
+          />
+        </Card>
+      </>
+    );
+  }
+
+  // ยังไม่ได้เลือกหมวด: เปิดหน้าเลือกหมวดก่อน (หมวดเดียว = เข้าหมวดนั้นเลย)
+  if (!(isCategory(sp.cat) && cats.includes(sp.cat)) && cats.length > 0) {
+    const scoped = scope ? everyUnit.filter((u) => u.branch_id === scope) : everyUnit;
+    const scopedCats = sortCategories(scoped.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
+    if (scopedCats.length <= 1) {
+      const keep = Object.fromEntries(
+        Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "cat"),
+      );
+      redirect(`/units?${new URLSearchParams({ ...keep, cat: scopedCats[0] ?? cats[0] })}`);
+    }
+    return (
+      <CategoryPicker
+        title={w.units}
+        units={scoped}
+        cats={scopedCats}
+        catOf={catOf}
+        types={types}
+        branches={branches}
+        scope={scope}
+      />
+    );
+  }
+
+  const cat: Category | null = isCategory(sp.cat) && cats.includes(sp.cat) ? sp.cat : null;
+  // สาขาที่มีทรัพย์สินหมวดนี้ (หมวดรถอาจมีแค่บางสาขา)
+  const catBranches = cat
+    ? branches.filter((b) => everyUnit.some((u) => u.branch_id === b.id && catOf(u.unit_type_code) === cat))
+    : branches;
+  const branchList = catBranches.length ? catBranches : branches;
+  const branchId = scope && branchList.some((b) => b.id === scope) ? scope : branchList[0].id;
+  const status = typeof sp.status === "string" ? sp.status : "all";
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const hasShort = types.some((t) => t.rate_period !== "month") || mode !== "month";
   const [rawUnits, overdueRows, { data: planRows }, owner, outRows] = await Promise.all([
     fetchAll<UnitView>((from, to) =>
@@ -99,17 +169,13 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         ).catch(() => []),
   ]);
 
-  // หมวด (หอพัก / ที่จอดรถ / ชุด ...): แต่ละหมวดดูแยกกัน ไม่ปนในรายการหรือผังเดียวกัน
-  const catOf = (code: string): Category | null => typeOf.get(code)?.category ?? null;
-  const cats = sortCategories(rawUnits.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
-  const cat: Category | null = isCategory(sp.cat) && cats.includes(sp.cat) ? sp.cat : (cats[0] ?? null);
   const catTypes = types.filter((t) => t.category === cat);
   // หมวดนี้เช่ารายวัน/ชั่วโมงทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
   const shortCat = catTypes.length ? catTypes.every((t) => t.rate_period !== "month") : mode === "short";
   const info = cat ? categoryInfo(cat) : null;
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
-  // ของเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
+  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
   const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
   const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
   const isShortType = (code: string) => {
@@ -128,11 +194,10 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         is_expiring: false,
       };
     });
-  const catCount = new Map(cats.map((c) => [c, rawUnits.filter((u) => catOf(u.unit_type_code) === c).length]));
   const plans = ((planRows ?? []) as FloorPlan[]).filter((p) => !cat || !p.category || p.category === cat);
 
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
-  // ของเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
+  // ทรัพย์สินเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
   const view =
     sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !plans.length || shortCat ? "list" : "plan";
   const overdue = new Set([...overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id), ...lateItems]);
@@ -171,7 +236,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   return (
     <>
       <PageHeader
-        title={w.units}
+        back={cats.length > 1 ? { href: "/units", label: w.units } : undefined}
+        title={info ? info.label : w.units}
         actions={
           owner && (
             <Link href={editHref} className="btn btn-brand max-lg:hidden">
@@ -181,36 +247,12 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         }
       />
 
-      {/* หมวด: แต่ละหมวดดูแยกกัน (รายการ ผัง สถานะ) */}
-      {cats.length > 1 && (
-        <nav aria-label="หมวด" className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <div className="inline-flex min-w-full gap-1 rounded-2xl bg-line/50 p-1 sm:min-w-0">
-            {cats.map((c) => (
-              <Link
-                key={c}
-                href={`/units?${new URLSearchParams({ branch: branchId, cat: c })}`}
-                aria-current={c === cat ? "page" : undefined}
-                className={clsx(
-                  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition sm:flex-none",
-                  c === cat ? "bg-ink text-white shadow-sm" : "text-ink-2 hover:bg-surface",
-                )}
-              >
-                {categoryInfo(c).label}
-                <span className={clsx("tabular rounded-full px-1.5 text-xs", c === cat ? "bg-white/15" : "bg-surface")}>
-                  {catCount.get(c) ?? 0}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </nav>
-      )}
-
       {/* สาขา + แบบการดู (ผัง/รายการ) + ปุ่มจัดผังบนมือถือ รวมเป็นแถวเดียว */}
       <div className="mb-3 flex items-center gap-2">
-        {branches.length > 1 ? (
+        {branchList.length > 1 ? (
           <div className="no-scrollbar -ml-4 min-w-0 flex-1 overflow-x-auto pl-4 sm:ml-0 sm:pl-0">
             <div className="flex gap-2">
-              {branches.map((b) => (
+              {branchList.map((b) => (
                 <Link
                   key={b.id}
                   href={`/units?${new URLSearchParams({ branch: b.id, ...catParam })}`}
@@ -402,6 +444,147 @@ async function PlanView({
           </Link>
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * หน้าเลือกหมวดก่อนดูทรัพย์สิน: แสดงเฉพาะหมวดที่มีทรัพย์สินจริง (หอพัก ที่จอดรถ รถ สิ่งของ ...)
+ * การ์ดละหมวด บอกจำนวน ว่าง/มีผู้เช่า และสาขาที่มี · กดแล้วเข้าไปดูเฉพาะหมวดนั้น
+ */
+async function CategoryPicker({
+  title,
+  units,
+  cats,
+  catOf,
+  types,
+  branches,
+  scope,
+}: {
+  title: string;
+  units: PickerUnit[];
+  cats: Category[];
+  catOf: (code: string) => Category | null;
+  types: TypeCategory[];
+  branches: Branch[];
+  scope: string | null;
+}) {
+  const shortCodes = new Set(types.filter((t) => t.rate_period !== "month").map((t) => t.code));
+  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
+  const outRows = units.some((u) => shortCodes.has(u.unit_type_code))
+    ? await fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
+        (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),
+      ).catch(() => [])
+    : [];
+  const out = new Map(outRows.map((b) => [b.unit_id, b.is_overdue]));
+  const branchName = new Map(branches.map((b) => [b.id, b.name]));
+
+  const cards = cats.map((c) => {
+    const list = units.filter((u) => catOf(u.unit_type_code) === c);
+    const short = list.length > 0 && list.every((u) => shortCodes.has(u.unit_type_code));
+    let busy = 0;
+    let fix = 0;
+    let warn = 0;
+    for (const u of list) {
+      if (u.status === "maintenance") fix++;
+      else if (shortCodes.has(u.unit_type_code)) {
+        if (out.has(u.id)) {
+          busy++;
+          if (out.get(u.id)) warn++;
+        }
+      } else if (u.status === "occupied") {
+        busy++;
+        if (u.is_expiring) warn++;
+      }
+    }
+    const inBranches = [...new Set(list.map((u) => u.branch_id))];
+    return { c, info: categoryInfo(c), total: list.length, busy, free: list.length - busy - fix, fix, warn, short, inBranches };
+  });
+
+  const scopeName = scope ? branchName.get(scope) : null;
+  return (
+    <>
+      <PageHeader title={title} subtitle={scopeName ? `${scopeName} · เลือกหมวดที่ต้องการดู` : "เลือกหมวดที่ต้องการดู"} />
+
+      {branches.length > 1 && (
+        <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div className="flex gap-2">
+            {[{ id: "", name: "ทุกสาขา" }, ...branches].map((b) => (
+              <Link
+                key={b.id || "all"}
+                href={b.id ? `/units?branch=${b.id}` : "/units"}
+                className={clsx(
+                  "rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition",
+                  (scope ?? "") === b.id ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                )}
+              >
+                {b.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        {cards.map(({ c, info, total, busy, free, fix, warn, short, inBranches }) => {
+          const Icon = CATEGORY_ICON[c];
+          const pct = total ? Math.round((busy / total) * 100) : 0;
+          const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });
+          return (
+            <li key={c}>
+              <Link
+                href={`/units?${params}`}
+                className="card group flex h-full flex-col gap-3 p-4 transition hover:shadow-md active:scale-[0.99] sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-brand/20 text-ink sm:size-12">
+                    <Icon className="size-5 sm:size-6" />
+                  </span>
+                  <ChevronRight className="mt-1 size-5 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-bold sm:text-base">{info.label}</p>
+                  <p className="mt-0.5 text-sm text-muted">
+                    <span className="tabular text-xl font-bold text-ink sm:text-2xl">{total}</span> {info.unit}
+                    {!scope && branches.length > 1 && (
+                      <span className="max-sm:block sm:before:content-['_·_']">
+                        {inBranches.length === 1 ? branchName.get(inBranches[0]) : `${inBranches.length} สาขา`}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div className="mt-auto space-y-1.5">
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-line/70"
+                    role="img"
+                    aria-label={`${short ? "อยู่กับผู้เช่า" : "มีผู้เช่า"} ${pct}%`}
+                  >
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="flex flex-wrap gap-x-2 text-xs text-muted">
+                    <span>
+                      ว่าง <b className="tabular text-ink">{free}</b>
+                    </span>
+                    <span>
+                      {short ? "อยู่กับผู้เช่า" : "มีผู้เช่า"} <b className="tabular text-ink">{busy}</b>
+                    </span>
+                    {fix > 0 && (
+                      <span>
+                        ปิดปรับปรุง <b className="tabular text-ink">{fix}</b>
+                      </span>
+                    )}
+                  </p>
+                  {warn > 0 && (
+                    <p className={clsx("text-xs font-medium", short ? "text-bad" : "text-warn")}>
+                      {short ? `คืนช้า ${warn} ${info.unit}` : `ใกล้หมดสัญญา ${warn} ${info.unit}`}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

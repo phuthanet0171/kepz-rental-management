@@ -17,7 +17,7 @@ export type BusinessType =
 
 export type RentalGroup = {
   id: string;
-  /** หมวด (หอพัก ที่จอดรถ ชุด...) ของให้เช่าแต่ละหมวดแยกหน้า แยกผัง และแยกสัญญา */
+  /** หมวด (หอพัก ที่จอดรถ ชุด...) ทรัพย์สินแต่ละหมวดแยกหน้า แยกผัง และแยกสัญญา */
   category: BusinessType;
   name: string;
   /** อักษรหน้ารหัส เช่น S → S-01, S-02 */
@@ -26,7 +26,7 @@ export type RentalGroup = {
   price: number;
   period: Period;
   size: string;
-  /** เฉพาะของเช่ารายวัน/ชั่วโมง: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน/ชั่วโมง */
+  /** เฉพาะทรัพย์สินเช่ารายวัน/ชั่วโมง: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน/ชั่วโมง */
   deposit?: number;
   lateFee?: number;
 };
@@ -89,7 +89,7 @@ export const EMPTY_LOGO: LogoDraft = {
   y: 50,
 };
 
-/** ลักษณนามของของให้เช่าทั้งหมด: หมวดเดียวใช้ของหมวดนั้น (ห้อง/ช่อง/ชิ้น) หลายหมวดใช้ "รายการ" */
+/** ลักษณนามของทรัพย์สินทั้งหมด: หมวดเดียวใช้ของหมวดนั้น (ห้อง/ช่อง/ชิ้น) หลายหมวดใช้ "รายการ" */
 export function unitWord(d: Pick<Draft, "groups">) {
   const cats = new Set(d.groups.map((g) => g.category));
   return cats.size === 1 ? categoryInfo([...cats][0]).unit : "รายการ";
@@ -115,7 +115,7 @@ export const BUSINESS_TYPES: {
   { key: "other", label: "อย่างอื่น", hint: "ตั้งชื่อเองได้" },
 ];
 
-/** ของให้เช่าที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
+/** ทรัพย์สินที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
 const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   storage: [
     {
@@ -195,7 +195,7 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   ],
   other: [
     {
-      name: "ของให้เช่า",
+      name: "ทรัพย์สิน",
       prefix: "R",
       count: 5,
       price: 1000,

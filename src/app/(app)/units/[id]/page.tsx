@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { ContractStatusBadge, UnitStatusBadge } from "@/components/status";
 import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { getUnitTypes } from "@/lib/data";
+import { categoryInfo } from "@/lib/categories";
+import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, daysBetween, money, thDate, todayTH } from "@/lib/format";
 import { periodSuffix, RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
 import { words } from "@/lib/nav";
@@ -26,8 +27,11 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   ]);
   if (!unitData) notFound();
   const unitTypes = await getUnitTypes((unitData as UnitView).branch_id);
-  const owner = await isOwner();
+  const [owner, cats] = await Promise.all([isOwner(), getTypeCategories()]);
   const unit = unitData as UnitView;
+  // กลับไปหมวดเดียวกับทรัพย์สินนี้ (หอพัก / ที่จอดรถ / รถ ...)
+  const cat = cats.find((t) => t.code === unit.unit_type_code)?.category;
+  const backHref = `/units?${new URLSearchParams({ branch: unit.branch_id, ...(cat ? { cat } : {}) })}`;
   const contracts = (history ?? []) as ContractView[];
   const current = contracts.find((c) => c.status === "active");
 
@@ -45,7 +49,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
     lastPayment = data ? { paid_on: data.paid_on, amount: data.amount } : null;
   }
 
-  // ของเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
+  // ทรัพย์สินเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
   const ratePeriod = unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period ?? "month";
   const shortTerm = ratePeriod !== "month";
   // ห้อง (รายเดือน) หรือ ของ (รายวัน/ชั่วโมง)
@@ -69,7 +73,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   return (
     <>
       <PageHeader
-        back={{ href: `/units?branch=${unit.branch_id}`, label: w.units }}
+        back={{ href: backHref, label: cat ? categoryInfo(cat).label : w.units }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {unit.code} <UnitStatusBadge status={unit.status} expiring={unit.is_expiring} />
@@ -243,7 +247,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                       </>
                     ),
                   },
-                  { label: "สาขา", value: <Link href={`/units?branch=${unit.branch_id}`} className="underline">{unit.branch_name}</Link> },
+                  { label: "สาขา", value: <Link href={backHref} className="underline">{unit.branch_name}</Link> },
                   ...(unit.note ? [{ label: "หมายเหตุ", value: unit.note, full: true }] : []),
                 ]}
               />

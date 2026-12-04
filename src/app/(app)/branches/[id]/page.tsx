@@ -121,7 +121,7 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
             <Warehouse className="size-4" /> ดู{w.units}
           </Link>
           <Link href={`/branches/${b.id}/floor-plan`} className="btn btn-outline">
-            <MapIcon className="size-4" /> {w.units === "ของให้เช่า" ? "เพิ่ม / จัดผังของ" : "จัดผัง / เพิ่มห้อง"}
+            <MapIcon className="size-4" /> {w.units === "ทรัพย์สิน" ? "เพิ่ม / จัดผังของ" : "จัดผัง / เพิ่มห้อง"}
           </Link>
         </div>
       </Card>

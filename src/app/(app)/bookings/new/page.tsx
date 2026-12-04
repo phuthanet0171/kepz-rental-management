@@ -74,7 +74,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
-            title="ยังไม่มีของที่ให้เช่ารายวันหรือรายชั่วโมง"
+            title="ยังไม่มีทรัพย์สินที่ให้เช่ารายวันหรือรายชั่วโมง"
             description="ตั้งให้ของประเภทไหนคิดราคาต่อวันหรือต่อชั่วโมง ในหน้าการจอง ปุ่ม “ราคาและค่าปรับ”"
             action={
               <Link href="/bookings" className="btn btn-primary">
