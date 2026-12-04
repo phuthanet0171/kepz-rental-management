@@ -107,7 +107,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                           <span className="block text-xs text-muted">{thRange(k.start_at, k.end_at)}</span>
                         </span>
                         <span className="text-xs whitespace-nowrap text-muted">
-                          {k.is_overdue ? "คืนช้า" : k.status === "out" ? "อยู่กับลูกค้า" : "จองไว้"}
+                          {k.is_overdue ? "คืนช้า" : k.status === "out" ? "อยู่กับผู้เช่า" : "จองไว้"}
                         </span>
                       </Link>
                     </li>

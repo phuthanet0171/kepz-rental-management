@@ -19,7 +19,7 @@ import { TemplateEditor, type PreviewSource, type TemplateTab } from "./template
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
 
-const SAMPLE_TENANT = { full_name: "ลูกค้า ตัวอย่าง", phone: "081-234-5678", address: "ที่อยู่ตัวอย่าง", id_number: null, line_id: null };
+const SAMPLE_TENANT = { full_name: "ผู้เช่า ตัวอย่าง", phone: "081-234-5678", address: "ที่อยู่ตัวอย่าง", id_number: null, line_id: null };
 
 /** ข้อมูลตัวอย่างเมื่อยังไม่มีสัญญาจริงของหมวดนั้น */
 function sampleMonth(s: Settings, category: Category, typeName: string): PreviewSource {
@@ -160,7 +160,7 @@ export default async function ContractTemplatePage() {
         label: `สัญญา${info.label}${multiPeriod(w.category) ? (w.period === "short" ? " (รายวัน)" : " (รายเดือน)") : ""}`,
         hint:
           w.period === "short"
-            ? `ใช้กับ: ${w.names.join(", ")} · พิมพ์ได้จากหน้าการจอง ให้ลูกค้าเซ็นตอนรับของ`
+            ? `ใช้กับ: ${w.names.join(", ")} · พิมพ์ได้จากหน้าการจอง ให้ผู้เช่าเซ็นตอนรับของ`
             : `ใช้กับ: ${w.names.join(", ")} · พิมพ์ได้จากหน้าสัญญาเช่า`,
         category: w.category,
         period: w.period,
@@ -175,7 +175,7 @@ export default async function ContractTemplatePage() {
     <>
       <PageHeader
         title="สัญญาเช่า"
-        subtitle="แก้ข้อความได้เหมือนพิมพ์เอกสาร ข้อมูลของลูกค้าและการเช่าระบบเติมให้เองตอนพิมพ์"
+        subtitle="แก้ข้อความได้เหมือนพิมพ์เอกสาร ข้อมูลของผู้เช่าและการเช่าระบบเติมให้เองตอนพิมพ์"
         back={{ href: "/settings?section=documents", label: "ตั้งค่า" }}
       />
       <TemplateEditor

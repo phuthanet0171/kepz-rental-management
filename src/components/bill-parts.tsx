@@ -15,7 +15,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** ลูกค้า | รายละเอียดการเช่า วางคู่กัน ไม่มีกรอบ */
+/** ผู้เช่า | รายละเอียดการเช่า วางคู่กัน ไม่มีกรอบ */
 export function PartyBoxes({ partyTitle, tenant, inv }: { partyTitle: string; tenant: Tenant; inv: InvoiceView }) {
   return (
     <div className="mt-7 grid grid-cols-2 gap-10 text-[14.5px] leading-relaxed">

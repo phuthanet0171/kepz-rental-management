@@ -529,9 +529,9 @@ function sampleFields(
   const price = g?.price || 1000;
   const code = g ? unitCodes(g, 1)[0] : "A-01";
   const tenant = {
-    full_name: "ลูกค้า ตัวอย่าง",
+    full_name: "ผู้เช่า ตัวอย่าง",
     phone: "081-234-5678",
-    address: "ที่อยู่ลูกค้า",
+    address: "ที่อยู่ผู้เช่า",
     id_number: null,
     line_id: null,
   };
@@ -1107,7 +1107,7 @@ export function ReviewStep({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">
               {cur.period === "short"
-                ? "พิมพ์จากหน้าการจอง ให้ลูกค้าเซ็นตอนรับของ"
+                ? "พิมพ์จากหน้าการจอง ให้ผู้เช่าเซ็นตอนรับของ"
                 : "พิมพ์จากหน้าสัญญาเช่า ตอนทำสัญญากับผู้เช่า"}
               {isOwn(cur) && (
                 <span className="ml-1 font-medium text-ink">

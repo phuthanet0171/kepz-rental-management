@@ -18,7 +18,7 @@ function nextSteps(mode: ReturnType<typeof draftMode>) {
     href: "/bookings/new",
     icon: CalendarPlus,
     title: "รับจองครั้งแรก",
-    desc: "เลือกของ วันรับ-คืน และลูกค้า",
+    desc: "เลือกของ วันรับ-คืน และผู้เช่า",
   };
   const calendar = {
     href: "/bookings?view=calendar",

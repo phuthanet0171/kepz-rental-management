@@ -84,7 +84,7 @@ export function TaxPicker({
           on={value.wht}
           onClick={() => onChange({ ...value, wht: !value.wht })}
           title={`หัก ณ ที่จ่าย ${WHT_RATE}%`}
-          hint="ลูกค้านิติบุคคลหักภาษีค่าเช่าไว้ก่อนโอน"
+          hint="ผู้เช่านิติบุคคลหักภาษีค่าเช่าไว้ก่อนโอน"
           disabled={disabled}
         />
       </div>

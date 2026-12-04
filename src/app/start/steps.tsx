@@ -226,10 +226,10 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
       <Head
         headRef={headRef}
         title="เบอร์โทรและที่อยู่ร้าน"
-        sub="ขึ้นบนหัวสัญญา บิล และใบเสร็จ ให้ลูกค้าติดต่อได้ ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
+        sub="ขึ้นบนหัวสัญญา บิล และใบเสร็จ ให้ผู้เช่าติดต่อได้ ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
       />
       <div className="space-y-8">
-        <Field label="เบอร์โทรของกิจการ" hint="ให้ลูกค้าโทรหาได้">
+        <Field label="เบอร์โทรของกิจการ" hint="ให้ผู้เช่าโทรหาได้">
           <input
             value={draft.business.phone}
             onChange={(e) =>
@@ -706,7 +706,7 @@ export function PaymentStep({ draft, update, headRef }: StepProps) {
       <Head
         headRef={headRef}
         title="รับเงินช่องทางไหน"
-        sub="ขึ้นบนบิลและสัญญา ให้ลูกค้าโอนได้ถูกบัญชี ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
+        sub="ขึ้นบนบิลและสัญญา ให้ผู้เช่าโอนได้ถูกบัญชี ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
       />
       <div className="space-y-8">
         <div className="space-y-4">

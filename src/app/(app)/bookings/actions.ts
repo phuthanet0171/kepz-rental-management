@@ -96,17 +96,17 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
   const clash = await findClash(supabase, unitId, startIso, endIso);
   if (clash) return { error: clash };
 
-  // ลูกค้าใหม่ (กรอกชื่อและเบอร์ในหน้าจอง)
+  // ผู้เช่าใหม่ (กรอกชื่อและเบอร์ในหน้าจอง)
   if (!tenantId) {
     const name = str(fd, "new_name");
     const phone = str(fd, "new_phone");
-    if (!name || !phone) return { error: "กรุณาเลือกลูกค้า หรือกรอกชื่อและเบอร์โทรลูกค้าใหม่" };
+    if (!name || !phone) return { error: "กรุณาเลือกผู้เช่า หรือกรอกชื่อและเบอร์โทรผู้เช่าใหม่" };
     const { data: t, error: tErr } = await supabase
       .from("tenants")
       .insert({ full_name: name.slice(0, 120), phone: phone.slice(0, 30), id_number: str(fd, "new_id_number") })
       .select("id")
       .single();
-    if (tErr || !t) return { error: thaiError(tErr, "บันทึกลูกค้าใหม่ไม่สำเร็จ") };
+    if (tErr || !t) return { error: thaiError(tErr, "บันทึกผู้เช่าใหม่ไม่สำเร็จ") };
     tenantId = t.id as string;
   }
 
@@ -167,7 +167,7 @@ function done(id: string, message: string): ActionState {
   return { ok: true, message };
 }
 
-/* ===== ส่งของให้ลูกค้า ===== */
+/* ===== ส่งของให้ผู้เช่า ===== */
 export async function handOver(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = reqStr(fd, "id");
   const more = num(fd, "receive_now") ?? 0;

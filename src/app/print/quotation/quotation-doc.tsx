@@ -45,7 +45,7 @@ export function QuotationDoc({ business, lessor, userId }: { business: DocBusine
           { label: "ยืนราคาถึง", value: thDateLong(q.validUntil) },
         ]}
       />
-      {/* ลูกค้า | สิ่งที่เสนอ วางคู่กันแบบเดียวกับใบวางบิล */}
+      {/* ผู้เช่า | สิ่งที่เสนอ วางคู่กันแบบเดียวกับใบวางบิล */}
       <div className="mt-7 grid grid-cols-2 gap-10 text-[14.5px] leading-relaxed">
         <div>
           <SectionLabel>เสนอราคาให้</SectionLabel>

@@ -572,7 +572,7 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
     returned_at: null,
   };
   const rows: [string, number, number, number, string, number, number, Partial<Row>][] = [
-    // ชิ้น, เริ่ม(ชม.จากตอนนี้), จบ, ลูกค้า, สถานะ, ค่าเช่า, รับแล้ว, อื่นๆ
+    // ชิ้น, เริ่ม(ชม.จากตอนนี้), จบ, ผู้เช่า, สถานะ, ค่าเช่า, รับแล้ว, อื่นๆ
     ["D01", -50, -2, 0, "out", 1600, 3100, { picked_up_at: at(-50), out_condition: "ครบชุด สภาพดี" }],
     ["D02", 1, 49, 1, "reserved", 1600, 1500, {}],
     ["D03", -46, 3, 2, "out", 1600, 3100, { picked_up_at: at(-46), out_condition: "ซิปด้านหลังฝืดเล็กน้อย" }],
@@ -582,7 +582,7 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       picked_up_at: at(-170), returned_at: at(-110), out_condition: "ครบชุด", in_condition: "มีคราบไวน์ที่ชายกระโปรง",
       late_fee: 300, damage_fee: 500, refund_amount: 700,
     }],
-    ["C02", 30, 34, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ลูกค้าเลื่อนงาน", refund_amount: 600 }],
+    ["C02", 30, 34, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
   ];
   return rows.map(([code, s, e, ti, status, rent, received, extra], i) => {
     const isCam = code.startsWith("C");

@@ -285,14 +285,14 @@ export function BookingForm({
         </div>
       </Card>
 
-      {/* 4. ลูกค้า */}
+      {/* 4. ผู้เช่า */}
       <Card>
         <CardHeader
-          title="4. ลูกค้า"
+          title="4. ผู้เช่า"
           action={
             tenants.length > 0 && (
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setNewCustomer((v) => !v)}>
-                {newCustomer ? "เลือกลูกค้าเดิม" : "ลูกค้าใหม่"}
+                {newCustomer ? "เลือกผู้เช่าเดิม" : "ผู้เช่าใหม่"}
               </button>
             )
           }
@@ -302,7 +302,7 @@ export function BookingForm({
             <>
               <input type="hidden" name="tenant_id" value="" />
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="ชื่อลูกค้า" required>
+                <Field label="ชื่อผู้เช่า" required>
                   <input name="new_name" required maxLength={120} className="input" autoComplete="off" />
                 </Field>
                 <Field label="เบอร์โทร" required>
@@ -324,10 +324,10 @@ export function BookingForm({
                   onChange={(e) => setTenantFilter(e.target.value)}
                 />
               )}
-              <Field label="เลือกลูกค้า" required>
+              <Field label="เลือกผู้เช่า" required>
                 <select name="tenant_id" required className="input" value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
                   <option value="" disabled>
-                    เลือกลูกค้า
+                    เลือกผู้เช่า
                   </option>
                   {filteredTenants.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -430,7 +430,7 @@ export function BookingForm({
           </div>
 
           <Field label="หมายเหตุ">
-            <textarea name="note" rows={2} maxLength={500} className="input" placeholder="เช่น ไซซ์ที่ลูกค้าต้องการ ส่งของที่ไหน" />
+            <textarea name="note" rows={2} maxLength={500} className="input" placeholder="เช่น ไซซ์ที่ผู้เช่าต้องการ ส่งของที่ไหน" />
           </Field>
         </div>
       </Card>

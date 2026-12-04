@@ -204,7 +204,7 @@ function PaidScreen() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[12px] font-semibold">ใบเสร็จ RC2569-0031</span>
-          <span className="block text-[10px] text-muted">พร้อมส่งให้ลูกค้า</span>
+          <span className="block text-[10px] text-muted">พร้อมส่งให้ผู้เช่า</span>
         </span>
         <span className="flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-[10px] font-semibold">
           <Download className="size-3" /> PDF

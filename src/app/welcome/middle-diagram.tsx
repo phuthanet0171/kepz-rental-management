@@ -31,7 +31,7 @@ export function MiddleDiagram() {
               icon={<Store className="size-9" strokeWidth={1.75} />}
               tone="bg-brand text-ink"
               title="เจ้าของกิจการ"
-              items={["ใส่ห้อง ราคา และผู้เช่า", "กดออกบิลเมื่อถึงรอบ", "กดรับเงินเมื่อลูกค้าโอน"]}
+              items={["ใส่ห้อง ราคา และผู้เช่า", "กดออกบิลเมื่อถึงรอบ", "กดรับเงินเมื่อผู้เช่าโอน"]}
             />
           </Reveal>
           <Reveal variant="fade" delay={500}>

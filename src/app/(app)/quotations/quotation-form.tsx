@@ -35,7 +35,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
 
   const open = () => {
     const rent = Number(f.monthlyRent);
-    if (!f.customerName.trim()) return setErr("กรุณาใส่ชื่อลูกค้า");
+    if (!f.customerName.trim()) return setErr("กรุณาใส่ชื่อผู้เช่า");
     if (!unitId) return setErr("กรุณาเลือกห้องหรือที่จอด");
     if (!(rent > 0)) return setErr("กรุณาใส่ค่าเช่าต่อเดือน");
     setErr(null);
@@ -54,7 +54,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
       startDate: f.startDate,
       note: f.note.trim(),
     };
-    // ส่งข้อมูลไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ใส่ชื่อ/เบอร์ลูกค้าในที่อยู่เว็บ)
+    // ส่งข้อมูลไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ใส่ชื่อ/เบอร์ผู้เช่าในที่อยู่เว็บ)
     try {
       localStorage.removeItem(QUOTE_KEY);
       localStorage.setItem(quoteKey(userId), JSON.stringify(q));
@@ -74,7 +74,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
     >
       <Card className="space-y-4 p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="ชื่อลูกค้า" required>
+          <Field label="ชื่อผู้เช่า" required>
             <input className="input" value={f.customerName} onChange={(e) => set({ customerName: e.target.value })} />
           </Field>
           <Field label="เบอร์โทร">

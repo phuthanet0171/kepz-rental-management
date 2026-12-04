@@ -13,7 +13,7 @@ export type TaxBreakdown = {
   wht: number;
   /** เงินประกัน (ไม่คิดภาษี) */
   deposit: number;
-  /** ยอดที่ลูกค้าต้องโอนจริง */
+  /** ยอดที่ผู้เช่าต้องโอนจริง */
   total: number;
 };
 

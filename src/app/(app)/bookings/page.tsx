@@ -136,13 +136,13 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
 
       {view === "today" && (
         <div className="space-y-4">
-          {overdue.length > 0 && <Section title="คืนช้า" tone="bad" description="เลยเวลาคืนแล้ว โทรตามลูกค้า" list={overdue} multi={multiBranch} />}
+          {overdue.length > 0 && <Section title="คืนช้า" tone="bad" description="เลยเวลาคืนแล้ว โทรตามผู้เช่า" list={overdue} multi={multiBranch} />}
           <Section title="ต้องส่งของวันนี้" list={toHandOut} multi={multiBranch} empty="วันนี้ไม่มีของที่ต้องส่ง" />
           <Section title="ต้องรับคืนวันนี้" list={toReturn} multi={multiBranch} empty="วันนี้ไม่มีของที่ต้องรับคืน" />
         </div>
       )}
       {view === "upcoming" && <Section title="จองล่วงหน้า" list={upcoming} multi={multiBranch} empty="ยังไม่มีการจองล่วงหน้า" />}
-      {view === "out" && <Section title="กำลังเช่า" list={out} multi={multiBranch} empty="ไม่มีของที่อยู่กับลูกค้า" />}
+      {view === "out" && <Section title="กำลังเช่า" list={out} multi={multiBranch} empty="ไม่มีของที่อยู่กับผู้เช่า" />}
       {view === "done" && <Section title="เสร็จแล้ว (100 รายการล่าสุด)" list={done} multi={multiBranch} empty="ยังไม่มีรายการที่ปิดแล้ว" />}
       {view === "calendar" && (
         <Calendar
@@ -301,7 +301,7 @@ async function Calendar({
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-xs text-muted sm:px-5">
         <Legend cls="bg-ok-soft" label="ว่าง" />
         <Legend cls="bg-info/70" label="จองไว้" />
-        <Legend cls="bg-ink" label="อยู่กับลูกค้า" />
+        <Legend cls="bg-ink" label="อยู่กับผู้เช่า" />
         <Legend cls="bg-bad" label="คืนช้า" />
         <span>แตะชื่อชิ้นเพื่อจอง · แตะช่องสีเพื่อดูการจอง</span>
       </div>

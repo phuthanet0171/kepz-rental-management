@@ -118,7 +118,7 @@ export function HandOverButton({ b }: { b: BookingView }) {
     <Sheet
       trigger={
         <>
-          <PackageOpen className="size-4" /> ส่งของให้ลูกค้า
+          <PackageOpen className="size-4" /> ส่งของให้ผู้เช่า
         </>
       }
       triggerClassName="btn btn-primary"
@@ -130,7 +130,7 @@ export function HandOverButton({ b }: { b: BookingView }) {
           <input type="hidden" name="id" value={b.id} />
           {due > 0 && (
             <Alert tone="warn">
-              ลูกค้ายังค้าง {baht(due)} (ค่าเช่า {baht(b.rent_amount)} + มัดจำ {baht(b.deposit_amount)} − รับแล้ว {baht(b.received_amount)})
+              ผู้เช่ายังค้าง {baht(due)} (ค่าเช่า {baht(b.rent_amount)} + มัดจำ {baht(b.deposit_amount)} − รับแล้ว {baht(b.received_amount)})
             </Alert>
           )}
           {due > 0 && <MoneyInput name="receive_now" label="รับเงินตอนนี้" defaultValue={due} hint="แก้ได้ถ้ารับไม่ครบ" />}
@@ -228,19 +228,19 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
         </Field>
       </div>
       <div className="rounded-2xl bg-canvas p-4 text-sm">
-        <Row label="รับจากลูกค้าแล้ว" value={baht(b.received_amount)} />
+        <Row label="รับจากผู้เช่าแล้ว" value={baht(b.received_amount)} />
         <Row label="ค่าเช่า" value={`− ${baht(b.rent_amount)}`} />
         {(Number(late) || 0) > 0 && <Row label="ค่าปรับคืนช้า" value={`− ${baht(late)}`} />}
         {(Number(damage) || 0) > 0 && <Row label="ค่าเสียหาย" value={`− ${baht(damage)}`} />}
         <div className="mt-2 flex justify-between border-t border-line pt-2 text-base">
           {s.collect > 0 ? (
             <>
-              <span>เก็บเงินลูกค้าเพิ่ม</span>
+              <span>เก็บเงินผู้เช่าเพิ่ม</span>
               <b className="tabular text-bad">{baht(s.collect)}</b>
             </>
           ) : (
             <>
-              <span>คืนเงินลูกค้า</span>
+              <span>คืนเงินผู้เช่า</span>
               <b className="tabular text-ok">{baht(s.refund)}</b>
             </>
           )}
@@ -271,7 +271,7 @@ export function ReceiveButton({ b }: { b: BookingView }) {
           <Wallet className="size-4" /> รับเงิน
         </>
       }
-      title="รับเงินจากลูกค้า"
+      title="รับเงินจากผู้เช่า"
       description={`ค้างรับ ${baht(due)}`}
     >
       {(close) => (
@@ -353,12 +353,12 @@ export function CancelButton({ b }: { b: BookingView }) {
         <ActionForm action={cancelBooking} onSuccess={close}>
           <input type="hidden" name="id" value={b.id} />
           <Field label="เหตุผล">
-            <input name="reason" maxLength={200} className="input" placeholder="เช่น ลูกค้าเปลี่ยนใจ" />
+            <input name="reason" maxLength={200} className="input" placeholder="เช่น ผู้เช่าเปลี่ยนใจ" />
           </Field>
           {received > 0 && (
             <MoneyInput
               name="refund"
-              label="คืนเงินลูกค้า"
+              label="คืนเงินผู้เช่า"
               defaultValue={received}
               hint={`รับไว้แล้ว ${baht(received)} ถ้าร้านเก็บค่ายกเลิก ใส่ยอดที่คืนจริง`}
             />

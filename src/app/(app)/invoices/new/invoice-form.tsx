@@ -255,7 +255,7 @@ export function InvoiceForm({
       </Card>
 
       <Card>
-        <CardHeader title="ภาษี" description="เลือกให้ตรงกับลูกค้ารายนี้ ใบถัดไปของสัญญานี้จะใช้ค่าเดียวกันให้อัตโนมัติ" />
+        <CardHeader title="ภาษี" description="เลือกให้ตรงกับผู้เช่ารายนี้ ใบถัดไปของสัญญานี้จะใช้ค่าเดียวกันให้อัตโนมัติ" />
         <div className="space-y-3 p-4 sm:p-5">
           <TaxPicker value={tax} onChange={setTax} />
           {tax.vat && !hasTaxId && (

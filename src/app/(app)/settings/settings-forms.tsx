@@ -190,7 +190,7 @@ export function ContractTermsFields({
 /** ร้านเช่ารายวัน/ชั่วโมง: มีแค่บัญชีรับเงิน (ไม่มีเงื่อนไขสัญญารายเดือน) */
 export function PaymentAccountForm({ s }: { s: Settings }) {
   return (
-    <Section icon={Building2} title="บัญชีรับเงิน" description="พิมพ์บนใบจองและใบเสร็จ ให้ลูกค้าโอนได้ถูกบัญชี">
+    <Section icon={Building2} title="บัญชีรับเงิน" description="พิมพ์บนใบจองและใบเสร็จ ให้ผู้เช่าโอนได้ถูกบัญชี">
       <ActionForm action={savePaymentAccount} resetOnSuccess={false}>
         <Field label="บัญชีธนาคาร / พร้อมเพย์">
           <input

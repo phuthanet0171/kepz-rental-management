@@ -90,7 +90,7 @@ async function vatNeedsTaxId(supabase: Awaited<ReturnType<typeof createClient>>,
   return data?.tax_id ? null : "กรุณากรอกเลขประจำตัวผู้เสียภาษีของกิจการก่อน (ตั้งค่า → ข้อมูลกิจการ) จึงจะออกบิลแบบมี VAT ได้";
 }
 
-/** เปลี่ยนภาษีของใบที่ยังไม่มีการรับชำระ (ก่อนพิมพ์/ส่งให้ลูกค้า) */
+/** เปลี่ยนภาษีของใบที่ยังไม่มีการรับชำระ (ก่อนพิมพ์/ส่งให้ผู้เช่า) */
 export async function setInvoiceTax(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = reqStr(fd, "id");
   const tax = readTax(fd);

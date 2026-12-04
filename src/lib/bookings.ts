@@ -96,8 +96,8 @@ export function round2(n: number) {
 
 /**
  * สรุปเงินตอนรับคืน
- * ลูกค้าจ่ายมาแล้ว received (ค่าเช่า + มัดจำ) · ต้องจ่ายจริง = ค่าเช่า + ค่าปรับ + ค่าเสียหาย
- * เหลือ = คืนลูกค้า · ขาด = เก็บเพิ่ม
+ * ผู้เช่าจ่ายมาแล้ว received (ค่าเช่า + มัดจำ) · ต้องจ่ายจริง = ค่าเช่า + ค่าปรับ + ค่าเสียหาย
+ * เหลือ = คืนผู้เช่า · ขาด = เก็บเพิ่ม
  */
 export function settle({ received, rent, lateFee, damageFee }: { received: number; rent: number; lateFee: number; damageFee: number }) {
   const owed = round2(rent + lateFee + damageFee);

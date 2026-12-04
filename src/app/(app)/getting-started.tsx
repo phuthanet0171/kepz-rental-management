@@ -26,7 +26,7 @@ async function has(table: string, notNull?: string) {
  */
 export async function GettingStarted({ mode }: { mode: RentalMode }) {
   const supabase = await createClient();
-  const people = mode === "month" ? "ผู้เช่า" : "ลูกค้า";
+  const people = "ผู้เช่า";
   const [customer, booking, handedOut, contract, invoice, payment, settings] = await Promise.all([
     has("tenants"),
     mode === "month" ? Promise.resolve(false) : has("bookings"),
@@ -45,7 +45,7 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
       ? [
           { key: "customer", title: `เพิ่ม${people}คนแรก`, href: "/tenants/new", done: customer },
           { key: "booking", title: "รับจองครั้งแรก", href: "/bookings/new", done: booking },
-          { key: "out", title: "ส่งของให้ลูกค้าครั้งแรก", href: "/bookings", done: handedOut },
+          { key: "out", title: "ส่งของให้ผู้เช่าครั้งแรก", href: "/bookings", done: handedOut },
           pay,
         ]
       : mode === "month"

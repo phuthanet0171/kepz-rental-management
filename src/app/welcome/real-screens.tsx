@@ -97,7 +97,7 @@ export function BillScreen() {
           ]}
         />
         <BillDuePanel label="ยอดที่ต้องชำระ" amount={TOTAL} dueDate="2026-12-05" settled={false} />
-        <PartyBoxes partyTitle="ลูกค้า" tenant={TENANT} inv={INV} />
+        <PartyBoxes partyTitle="ผู้เช่า" tenant={TENANT} inv={INV} />
         <ItemsTable items={ITEMS} />
         <div className="mt-6">
           <PayToBox text={"ธนาคารตัวอย่าง 000-0-00000-0\nชื่อบัญชี หอพักบ้านสวน"} />

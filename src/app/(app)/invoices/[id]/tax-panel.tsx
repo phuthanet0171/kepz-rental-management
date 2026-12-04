@@ -40,7 +40,7 @@ export function InvoiceTaxPanel({
     <Card>
       <CardHeader
         title={payButton ? "พิมพ์ใบวางบิลและรับชำระ" : "ภาษีและพิมพ์ใบวางบิล"}
-        description={lockedReason ? undefined : "เลือกภาษีให้ตรงกับลูกค้า แล้วกดพิมพ์"}
+        description={lockedReason ? undefined : "เลือกภาษีให้ตรงกับผู้เช่า แล้วกดพิมพ์"}
       />
       <ActionForm
         action={setInvoiceTax}

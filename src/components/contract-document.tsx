@@ -95,7 +95,7 @@ export function ContractDocument({
 
   const v = (k: string) => fields[k] || "-";
   const shortSummary: InfoRow[] = [
-    { label: "ลูกค้า", value: v("ชื่อผู้เช่า") },
+    { label: "ผู้เช่า", value: v("ชื่อผู้เช่า") },
     { label: "เบอร์โทร", value: v("เบอร์ผู้เช่า") },
     {
       label: thing,

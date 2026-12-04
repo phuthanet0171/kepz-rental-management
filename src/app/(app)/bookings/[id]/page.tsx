@@ -64,7 +64,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       {b.status !== "cancelled" && (
         <div className="mb-4">
           <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline w-full sm:w-auto">
-            <Printer className="size-4" /> พิมพ์สัญญาเช่า ให้ลูกค้าเซ็น
+            <Printer className="size-4" /> พิมพ์สัญญาเช่า ให้ผู้เช่าเซ็น
           </Link>
         </div>
       )}
@@ -76,7 +76,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             <DefinitionList
               items={[
                 {
-                  label: "ลูกค้า",
+                  label: "ผู้เช่า",
                   value: (
                     <Link href={`/tenants/${b.tenant_id}`} className="underline underline-offset-2">
                       {b.tenant_name}
@@ -110,7 +110,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           <div className="space-y-1 p-4 text-sm sm:p-5">
             <Line label="ค่าเช่า" value={baht(b.rent_amount)} />
             <Line label="มัดจำ" value={baht(b.deposit_amount)} />
-            <Line label="รับจากลูกค้าแล้ว" value={baht(b.received_amount)} strong />
+            <Line label="รับจากผู้เช่าแล้ว" value={baht(b.received_amount)} strong />
             {open && due > 0 && <Line label="ค้างรับ" value={<span className="text-warn">{baht(due)}</span>} strong />}
             {b.status === "returned" && (
               <>
@@ -120,7 +120,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 {Number(b.extra_received) > 0 ? (
                   <Line label="เก็บเพิ่มตอนรับคืน" value={<span className="text-bad">{baht(b.extra_received)}</span>} strong />
                 ) : (
-                  <Line label="คืนเงินลูกค้า" value={<span className="text-ok">{baht(b.refund_amount)}</span>} strong />
+                  <Line label="คืนเงินผู้เช่า" value={<span className="text-ok">{baht(b.refund_amount)}</span>} strong />
                 )}
                 <Line
                   label="รายได้จากการเช่าครั้งนี้"
@@ -131,7 +131,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             )}
             {b.status === "cancelled" && Number(b.received_amount) > 0 && (
               <>
-                <Line label="คืนเงินลูกค้า" value={baht(b.refund_amount)} />
+                <Line label="คืนเงินผู้เช่า" value={baht(b.refund_amount)} />
                 <Line label="ร้านเก็บไว้" value={baht(Number(b.received_amount) - Number(b.refund_amount))} strong />
               </>
             )}

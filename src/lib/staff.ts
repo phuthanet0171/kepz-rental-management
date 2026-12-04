@@ -47,7 +47,7 @@ export const EVAL_CRITERIA = [
   { key: "responsibility", label: "ความรับผิดชอบต่องาน" },
   { key: "punctuality", label: "ความตรงต่อเวลา" },
   { key: "quality", label: "คุณภาพของงาน" },
-  { key: "service", label: "การบริการผู้เช่าและลูกค้า" },
+  { key: "service", label: "การบริการผู้เช่า" },
   { key: "teamwork", label: "การทำงานร่วมกับผู้อื่น" },
   { key: "honesty", label: "ความซื่อสัตย์ ดูแลทรัพย์สิน" },
 ];

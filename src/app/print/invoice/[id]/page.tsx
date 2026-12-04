@@ -78,7 +78,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
         />
       )}
 
-      <PartyBoxes partyTitle="ลูกค้า" tenant={tenant} inv={inv} />
+      <PartyBoxes partyTitle="ผู้เช่า" tenant={tenant} inv={inv} />
       <ItemsTable items={items} foot={foot} />
 
       {(payTo || inv.note) && (

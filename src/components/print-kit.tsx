@@ -98,7 +98,7 @@ export function BrandBar({ className }: { className?: string }) {
   );
 }
 
-/** กล่องหัวดำ เช่น "ข้อมูลสัญญาโดยสรุป", "ลูกค้า" */
+/** กล่องหัวดำ เช่น "ข้อมูลสัญญาโดยสรุป", "ผู้เช่า" */
 export function InfoBox({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
     <section className={clsx("overflow-hidden rounded-lg border border-ink/15 break-inside-avoid", className)}>

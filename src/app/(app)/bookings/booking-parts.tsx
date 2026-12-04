@@ -11,7 +11,7 @@ export function BookingStatusBadge({ b }: { b: Pick<BookingView, "status" | "is_
   return <Badge tone={tone[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>;
 }
 
-/** แถวการจอง 1 รายการ: ของ ลูกค้า ช่วงเวลา ยอดค้าง */
+/** แถวการจอง 1 รายการ: ของ ผู้เช่า ช่วงเวลา ยอดค้าง */
 export function BookingRow({ b, showBranch }: { b: BookingView; showBranch?: boolean }) {
   return (
     <li>

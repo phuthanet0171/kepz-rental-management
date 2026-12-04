@@ -108,7 +108,7 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
   const prevIncome = revenue(lastMonth);
   const pct = prevIncome > 0 ? ((income - prevIncome) / prevIncome) * 100 : null;
   const bookings = thisMonth.filter((b) => b.status !== "cancelled").length;
-  // มัดจำที่ยังถืออยู่ (ต้องคืนลูกค้าตอนรับของคืน): รับมาแล้วเกินค่าเช่า แต่ไม่เกินมัดจำ
+  // มัดจำที่ยังถืออยู่ (ต้องคืนผู้เช่าตอนรับของคืน): รับมาแล้วเกินค่าเช่า แต่ไม่เกินมัดจำ
   const depositHeld = t.open.reduce(
     (s, b) => s + Math.min(Math.max(Number(b.received_amount) - Number(b.rent_amount), 0), Number(b.deposit_amount)),
     0,
@@ -149,7 +149,7 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
 
       <section className="mb-4 grid grid-cols-2 gap-3">
         <Card className="p-4">
-          <div className="text-xs font-medium text-muted sm:text-sm">ของที่อยู่กับลูกค้าตอนนี้</div>
+          <div className="text-xs font-medium text-muted sm:text-sm">ของที่อยู่กับผู้เช่าตอนนี้</div>
           <div className="tabular mt-1 text-2xl font-bold">
             {t.out.length} <span className="text-base font-medium text-muted">/ {units.length} ชิ้น</span>
           </div>

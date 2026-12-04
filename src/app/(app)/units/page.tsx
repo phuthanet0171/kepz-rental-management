@@ -31,7 +31,7 @@ const STATUS_FILTERS = [
 const ITEM_FILTERS = [
   { key: "all", label: "ทั้งหมด" },
   { key: "available", label: "ว่าง" },
-  { key: "occupied", label: "อยู่กับลูกค้า" },
+  { key: "occupied", label: "อยู่กับผู้เช่า" },
   { key: "maintenance", label: "ปิดปรับปรุง" },
 ];
 
@@ -39,7 +39,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const sp = await searchParams;
   const { mode } = await getNavContext();
   const w = words(mode);
-  // ร้านที่ให้เช่าสิ่งของ: เรียก "ชิ้น/ลูกค้า" แทน "ห้อง/ผู้เช่า"
+  // ร้านที่ให้เช่าสิ่งของ: เรียก "ชิ้น/ผู้เช่า" แทน "ห้อง/ผู้เช่า"
   const item = mode !== "month";
   const branches = await getBranches();
   if (branches.length === 0) {
@@ -109,7 +109,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const info = cat ? categoryInfo(cat) : null;
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
-  // ของเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับลูกค้าไหม) ไม่ใช่สัญญารายเดือน
+  // ของเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
   const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
   const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
   const isShortType = (code: string) => {
@@ -166,7 +166,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   };
   const here = (patch: Record<string, string>) => `/units?${new URLSearchParams({ branch: branchId, ...catParam, ...patch })}`;
   const editHref = `/branches/${branchId}/floor-plan${cat ? `?cat=${cat}` : ""}`;
-  const people = shortCat ? "ลูกค้า" : "ผู้เช่า";
+  const people = "ผู้เช่า";
 
   return (
     <>
