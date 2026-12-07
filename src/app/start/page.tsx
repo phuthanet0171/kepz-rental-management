@@ -15,7 +15,7 @@ export default function StartPage() {
   return (
     <div className={sriracha.variable}>
       {/* ตรวจบัญชีตอนมีคำขอจริง (อยู่ใน Suspense ตามกติกาของ Next ไม่งั้น build ไม่ผ่าน) */}
-      <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
+      <Suspense fallback={<div className="min-h-dvh bg-white" />}>
         <Gate />
       </Suspense>
     </div>
@@ -32,5 +32,5 @@ async function Gate() {
     .from("branches")
     .select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) redirect("/");
-  return <Wizard ownerId={me.id} />;
+  return <Wizard ownerId={me.id} ownerName={me.display_name ?? undefined} />;
 }

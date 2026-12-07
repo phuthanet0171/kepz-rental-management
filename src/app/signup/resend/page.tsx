@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "ส่งอีเมลยืนย
 /** สมัครแล้วแต่ไม่ได้รับ/ทำอีเมลยืนยันหาย: ส่งลิงก์ใหม่ */
 export default function ResendPage() {
   return (
-    <AuthShell tag={<p className="text-3xl leading-snug font-bold">ยืนยันอีเมล แล้วเริ่มตั้งค่ากิจการต่อได้เลย</p>}>
+    <AuthShell>
       <h1 className="mb-6 text-3xl font-bold tracking-tight">ส่งลิงก์ยืนยันอีกครั้ง</h1>
       <CheckEmail email={null} />
       <p className="mt-8 text-center text-[15px] text-muted">

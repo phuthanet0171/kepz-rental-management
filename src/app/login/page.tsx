@@ -39,31 +39,10 @@ async function Form({ searchParams }: { searchParams: PageProps<"/login">["searc
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <AuthShell
-      mobile={
-        <>
-          <p className="hand text-lg leading-snug">ยินดีต้อนรับกลับมา</p>
-          <p className="mt-1 text-[1.4rem] leading-snug font-bold tracking-tight">
-            งานเช่าของวันนี้
-            <br />
-            รออยู่ในแอปแล้ว
-          </p>
-        </>
-      }
-      tag={
-        <>
-          <p className="hand text-2xl">ยินดีต้อนรับกลับมา</p>
-          <p className="mt-3 text-[2.5rem] leading-[1.2] font-bold tracking-tight">
-            วันนี้มีบิลถึงรอบ
-            <br />
-            และห้องว่างรออยู่
-          </p>
-          <p className="mt-4 text-lg leading-relaxed text-ink/70">เข้าระบบแล้วเห็นงานที่ต้องทำวันนี้ที่หน้าแรกทันที</p>
-        </>
-      }
-    >
-      <h1 className="text-[1.75rem] font-bold tracking-tight sm:text-3xl">เข้าสู่ระบบ</h1>
-      <p className="mt-1.5 text-[15px] text-muted">ใช้อีเมลและรหัสผ่านของบัญชี Kepz</p>
+    <AuthShell>
+      <p className="hand text-lg text-ink/60">ยินดีต้อนรับกลับมา</p>
+      <h1 className="mt-0.5 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">เข้าสู่ระบบ</h1>
+      <p className="mt-2 text-[15px] text-muted">ใช้อีเมลและรหัสผ่านของบัญชี Kepz</p>
 
       <div className="mt-7">
         <Suspense>

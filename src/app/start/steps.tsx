@@ -25,6 +25,7 @@ import {
   uid,
   unitCodes,
 } from "@/lib/onboarding";
+import { toneOf } from "./tones";
 
 export type Errors = Record<string, string>;
 type StepProps = {
@@ -54,15 +55,15 @@ export function Head({
   sub: string;
 }) {
   return (
-    <div className="mb-8">
+    <div className="mb-7 sm:mb-8">
       <h1
         ref={headRef}
         tabIndex={-1}
-        className="text-3xl leading-tight font-bold tracking-tight outline-none sm:text-4xl"
+        className="text-[1.75rem] leading-[1.2] font-bold tracking-tight text-balance outline-none sm:text-[2.35rem]"
       >
         {title}
       </h1>
-      <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-muted">
+      <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-[17px]">
         {sub}
       </p>
     </div>
@@ -102,13 +103,39 @@ export function Field({
   );
 }
 
+/** กล่องขาวรอบเนื้อหาของแต่ละหน้า (ทุกหน้าหน้าตาเดียวกัน) */
+export function Card({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={clsx(
+        "rounded-[1.75rem] border border-line bg-white p-5 shadow-[0_1px_0_rgb(0_0_0/0.02)] sm:p-7",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 const Optional = () => (
   <span className="ml-1 font-normal text-muted">(ไม่บังคับ)</span>
 );
 
 /* ===== ขั้นที่ 1: กิจการ ===== */
-export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
-  const first = draft.owner.name.trim().split(/\s+/)[0];
+export function BusinessStep({
+  draft,
+  update,
+  errors,
+  headRef,
+  greet,
+}: StepProps & { greet?: string }) {
+  const first = greet || draft.owner.name.trim().split(/\s+/)[0];
   const types = draft.business.types;
   const toggle = (k: BusinessType) =>
     update((d) => ({
@@ -132,7 +159,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
         }
         sub="ชื่อนี้ขึ้นบนบิล ใบจอง และใบเสร็จ แก้ทีหลังได้ในหน้าตั้งค่า"
       />
-      <div className="space-y-8">
+      <Card className="space-y-8">
         <Field
           label="ชื่อกิจการ"
           hint="เช่น ชื่อหอ ชื่อร้าน หรือชื่อตลาด"
@@ -214,7 +241,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
           </div>
           <Err msg={errors["business.types"]} />
         </fieldset>
-      </div>
+      </Card>
     </>
   );
 }
@@ -228,7 +255,7 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
         title="เบอร์โทรและที่อยู่ร้าน"
         sub="ขึ้นบนหัวสัญญา บิล และใบเสร็จ ให้ผู้เช่าติดต่อได้ ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
       />
-      <div className="space-y-8">
+      <Card className="space-y-8">
         <Field label="เบอร์โทรของกิจการ" hint="ให้ผู้เช่าโทรหาได้">
           <input
             value={draft.business.phone}
@@ -260,7 +287,7 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
             placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
           />
         </Field>
-      </div>
+      </Card>
     </>
   );
 }
@@ -319,7 +346,6 @@ export function UnitsStep({
   const multi = cats.size > 1;
   const info = BUSINESS_TYPES.find((t) => t.key === category);
   const label = info?.label ?? "อื่นๆ";
-  const Icon = TYPE_ICON[category];
   const list = draft.groups.filter((g) => g.category === category);
 
   return (
@@ -332,18 +358,11 @@ export function UnitsStep({
         sub="ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
       />
       <section aria-label={label} className="space-y-4">
-        {multi && (
-          <p className="flex items-center gap-2.5 text-lg font-bold">
-            <span className="grid size-9 place-items-center rounded-xl bg-brand">
-              <Icon className="size-5" />
-            </span>
-            {label}
-          </p>
-        )}
         {list.map((g) => (
           <GroupCard
             key={g.id}
             g={g}
+            tone={toneOf(draft, g.id)}
             errors={errors}
             onChange={(p) => setGroup(g.id, p)}
             onRemove={list.length > 1 ? () => remove(g.id) : undefined}
@@ -365,11 +384,13 @@ export function UnitsStep({
 
 function GroupCard({
   g,
+  tone,
   errors,
   onChange,
   onRemove,
 }: {
   g: RentalGroup;
+  tone: string;
   errors: Errors;
   onChange: (p: Partial<RentalGroup>) => void;
   onRemove?: () => void;
@@ -382,7 +403,11 @@ function GroupCard({
         <div className="min-w-0 flex-1">
           {/* ช่องกรอกต้องเห็นเป็นกล่องเสมอ (ห้ามทำเป็นข้อความที่ต้องเดาว่าแตะแก้ได้) */}
           <label className="block">
-            <span className="mb-1.5 block text-sm text-muted">
+            <span className="mb-1.5 flex items-center gap-2 text-sm text-muted">
+              <i
+                aria-hidden
+                className={clsx("size-3 rounded-[4px] border-2", tone)}
+              />
               ชื่อรายการเช่า
             </span>
             <input
@@ -550,7 +575,10 @@ function GroupCard({
         {codes.slice(0, 24).map((c, i) => (
           <span
             key={c}
-            className="unit-pop rounded-md border-2 border-ok bg-ok-soft px-1.5 py-0.5 text-[11px] font-bold"
+            className={clsx(
+              "unit-pop rounded-md border-2 px-1.5 py-0.5 text-[11px] font-bold",
+              tone,
+            )}
             style={{ ["--i" as string]: i }}
           >
             {c}
@@ -578,7 +606,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
         title="ออกบิลค่าเช่ารายเดือนแบบไหน"
         sub="ตั้งครั้งเดียว Kepz ใช้กับทุกสัญญาใหม่ให้อัตโนมัติ ผู้เช่าคนไหนต่างออกไป ปรับเป็นรายคนได้ตอนทำสัญญา"
       />
-      <div className="space-y-9">
+      <Card className="space-y-9">
         <fieldset>
           <legend className="label text-[15px]">ออกบิลเมื่อไร</legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -636,7 +664,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
           zero="ไม่เก็บ"
           onChange={(v) => set({ depositMonths: v })}
         />
-      </div>
+      </Card>
     </>
   );
 }
@@ -657,7 +685,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
         title="มัดจำและค่าปรับคืนช้า"
         sub="ของที่เช่าเป็นวันหรือชั่วโมง เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
       />
-      <div className="space-y-9">
+      <Card>
         <fieldset className="space-y-3">
           <legend className="label text-[15px]">
             {monthly
@@ -667,7 +695,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
           {shortGroups.map((g) => (
             <div
               key={g.id}
-              className="rounded-2xl border border-line bg-white p-4"
+              className="rounded-2xl border border-line bg-canvas/60 p-4"
             >
               <p className="font-semibold">
                 {g.name || "รายการเช่า"}
@@ -691,7 +719,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
           ))}
           <p className="text-sm text-muted">ใส่ 0 ถ้าไม่เก็บมัดจำหรือไม่ปรับ</p>
         </fieldset>
-      </div>
+      </Card>
     </>
   );
 }
@@ -708,7 +736,7 @@ export function PaymentStep({ draft, update, headRef }: StepProps) {
         title="รับเงินช่องทางไหน"
         sub="ขึ้นบนบิลและสัญญา ให้ผู้เช่าโอนได้ถูกบัญชี ยังไม่สะดวกกด “ข้ามไปก่อน” ใส่ทีหลังในหน้าตั้งค่าได้"
       />
-      <div className="space-y-8">
+      <Card className="space-y-8">
         <div className="space-y-4">
           <Field label="พร้อมเพย์">
             <input
@@ -759,7 +787,7 @@ export function PaymentStep({ draft, update, headRef }: StepProps) {
             />
           </Field>
         </div>
-      </div>
+      </Card>
     </>
   );
 }

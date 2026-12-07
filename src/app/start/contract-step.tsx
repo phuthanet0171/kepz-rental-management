@@ -306,7 +306,7 @@ export function AlertsStep({
         sub="Kepz เตือนที่กระดิ่งมุมจอทุกครั้งที่เปิดระบบ ไม่ต้องจำเอง ค่าที่แนะนำเหมาะกับกิจการส่วนใหญ่แล้ว"
       />
       <div className="space-y-5">
-        <Section icon={BellRing} title="ให้ Kepz เตือนอะไรบ้าง">
+        <Section icon={BellRing} title="เตือนล่วงหน้ากี่วัน">
           <Chips
             label="เตือนให้ออกบิลล่วงหน้า"
             hint={
@@ -333,51 +333,38 @@ export function AlertsStep({
   );
 }
 
-/** ด้านข้าง (คอม) ของขั้นเงื่อนไข: ข้อความที่จะขึ้นในสัญญาจริง เปลี่ยนตามที่เลือก */
+/** ตัวอย่างข้อความในสัญญาจริง เปลี่ยนตามที่เลือก (อยู่ในแผงตัวอย่างของขั้นเงื่อนไข) */
 export function ClausePreview({ draft }: { draft: Draft }) {
   const c = draft.contract;
   const q = clauses(c);
   const monthly = draftMode(draft) !== "short";
   const lessor = c.lessor.trim() || draft.business.name || "ชื่อกิจการ";
   return (
-    <div>
-      <p className="hand mb-3 text-center text-xl text-[#2d4bc9]">
-        ในสัญญาจะเขียนแบบนี้
-      </p>
-      <div className="-rotate-1 rounded-sm bg-white px-6 pt-6 pb-7 text-[15px] leading-relaxed shadow-[0_24px_50px_-24px_rgb(0_0_0/0.45)]">
-        <p className="text-xs font-semibold tracking-wider text-muted uppercase">
-          ข้อตกลงสำคัญ
-        </p>
-        <ol className="mt-3 list-decimal space-y-2.5 pl-5 marker:text-muted">
-          <li>
-            ผู้ให้เช่า <Val>{lessor}</Val>
-          </li>
-          {monthly && (
-            <>
-              <li>{q.late}</li>
-              <li>{q.reclaim}</li>
-              <li>{q.overstay}</li>
-            </>
-          )}
-          {!monthly && <li>คืนของช้า คิดค่าปรับตามที่ตั้งไว้ในของแต่ละแบบ</li>}
-        </ol>
+    <div className="rounded-2xl bg-white p-5 text-[15px] leading-relaxed text-ink shadow-[0_18px_40px_-30px_rgb(0_0_0/0.5)] ring-1 ring-line">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold">สัญญาเช่า</p>
+        <span className="rounded-md bg-ink px-2 py-1 text-[11px] font-bold text-brand">ข้อตกลงสำคัญ</span>
+      </div>
+      <div aria-hidden className="mt-3 flex h-1 overflow-hidden rounded-full">
+        <span className="w-1/3 bg-ink" />
+        <span className="flex-1 bg-brand" />
+      </div>
+      <ol className="mt-4 list-decimal space-y-2.5 pl-5 marker:font-semibold marker:text-muted">
+        <li>
+          ผู้ให้เช่า <Val>{lessor}</Val>
+        </li>
         {monthly && (
           <>
-            <p className="mt-6 text-xs font-semibold tracking-wider text-muted uppercase">
-              Kepz จะเตือนคุณ
-            </p>
-            <ul className="mt-3 space-y-2">
-              <li className="flex gap-2">
-                <BellRing className="mt-1 size-4 shrink-0 text-muted" />
-                <span>{q.due}</span>
-              </li>
-              <li className="flex gap-2">
-                <BellRing className="mt-1 size-4 shrink-0 text-muted" />
-                <span>{q.expiring}</span>
-              </li>
-            </ul>
+            <li>{q.late}</li>
+            <li>{q.reclaim}</li>
+            <li>{q.overstay}</li>
           </>
         )}
+        {!monthly && <li>คืนของช้า คิดค่าปรับตามที่ตั้งไว้ในของแต่ละแบบ</li>}
+      </ol>
+      <div aria-hidden className="mt-5 flex items-end justify-between gap-6 border-t border-dashed border-line pt-4 text-xs text-ink/35">
+        <span className="flex-1 border-b border-ink/20 pb-1">ลงชื่อ ผู้ให้เช่า</span>
+        <span className="flex-1 border-b border-ink/20 pb-1">ลงชื่อ ผู้เช่า</span>
       </div>
     </div>
   );
