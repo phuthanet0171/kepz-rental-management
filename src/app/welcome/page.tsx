@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { ShinyButton } from "@/components/ui/shiny-button";
+import { START_HREF } from "@/lib/features";
 import { CompareStory } from "./compare-story";
 import { CycleStory } from "./cycle-story";
 import { Phrases } from "./phrases";
@@ -72,7 +73,7 @@ function Hero() {
           </p>
           <div className="intro mt-7 flex justify-center sm:mt-8" style={intro(560)}>
             <span className="rainbow-glow">
-              <ShinyButton href="/signup" className="shiny-hero">
+              <ShinyButton href={START_HREF} className="shiny-hero">
                 เริ่มใช้งาน Kepz
               </ShinyButton>
             </span>

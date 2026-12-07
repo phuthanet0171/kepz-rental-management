@@ -21,12 +21,9 @@ export default async function UsersPage() {
   if (isAdminConfigured) {
     const { data: list, error: listError } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
     if (listError) keyError = listError.message;
-    const known = new Set(users.map((u) => u.user_id));
-    for (const u of list?.users ?? []) {
-      lastSignIn.set(u.id, u.last_sign_in_at ?? null);
-      // บัญชีที่สร้างตรงใน Supabase แต่ยังไม่มีสิทธิ์ แสดงไว้ให้ Owner ให้สิทธิ์หรือลบได้
-      if (!known.has(u.id)) users.push({ user_id: u.id, email: u.email ?? null, display_name: null, role: null, is_active: false });
-    }
+    // ใช้แค่เวลาเข้าระบบล่าสุดของบัญชีในกิจการนี้ บัญชีอื่นในระบบ (กิจการอื่น หรือบัญชีที่ผู้ดูแลระบบเพิ่งสร้าง) ไม่แสดงเด็ดขาด
+    const mine = new Set(users.map((u) => u.user_id));
+    for (const u of list?.users ?? []) if (mine.has(u.id)) lastSignIn.set(u.id, u.last_sign_in_at ?? null);
   }
 
   return (

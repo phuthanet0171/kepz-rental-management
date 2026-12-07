@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isDemo } from "@/lib/demo/mode";
+import { SIGNUP_OPEN } from "@/lib/features";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm"];
@@ -10,6 +11,11 @@ const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start"];
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  // ปิดรับสมัครเอง: หน้าสมัครทั้งหมดพาไปหน้าเข้าสู่ระบบ (บัญชีสร้างโดยผู้ดูแลระบบ)
+  if (!SIGNUP_OPEN && (pathname === "/signup" || pathname.startsWith("/signup/"))) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
 
   if (isDemo) {
     // โหมดทดลอง (ไม่มีฐานข้อมูลจริงให้เข้าถึง): เปิดได้ทุกหน้าด้วยข้อมูลสมมติ ไม่ต้องเข้าสู่ระบบ

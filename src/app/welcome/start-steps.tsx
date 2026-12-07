@@ -5,14 +5,17 @@ import { Reveal } from "@/components/motion/reveal";
 import { gridBackground, TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { OverdueBadge, PendingBadge } from "@/components/floor-plan/viewer";
 import { ShinyButton } from "@/components/ui/shiny-button";
+import { SIGNUP_OPEN, START_HREF } from "@/lib/features";
 import { Eyebrow } from "./eyebrow";
 import { Phrases } from "./phrases";
 
 /** แต่ละขั้น: สิ่งที่ทำ (ขึ้นต้นด้วยคำกริยา) + ตัวอย่างหน้าจอเล็กๆ ว่าทำแล้วได้อะไร */
 const STEPS: { title: string; body: string; preview: ReactNode; tilt: string }[] = [
   {
-    title: "สมัคร แล้วตั้งชื่อกิจการ",
-    body: "ใช้แค่อีเมล แล้วใส่ชื่อหอพัก ร้าน หรือตลาดของคุณ",
+    title: SIGNUP_OPEN ? "สมัคร แล้วตั้งชื่อกิจการ" : "เข้าสู่ระบบ แล้วตั้งชื่อกิจการ",
+    body: SIGNUP_OPEN
+      ? "ใช้แค่อีเมล แล้วใส่ชื่อหอพัก ร้าน หรือตลาดของคุณ"
+      : "ใช้บัญชีที่ได้รับจากผู้ดูแลระบบ แล้วใส่ชื่อหอพัก ร้าน หรือตลาดของคุณ",
     preview: <NamePreview />,
     tilt: "lg:-rotate-[0.8deg]",
   },
@@ -122,7 +125,7 @@ function StartCta() {
           <path d="M6.5 21.5 L12 27.5 L16.5 21" fill="none" stroke="#1b1a17" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <span className="rainbow-glow mt-2 inline-block w-full sm:w-auto">
-          <ShinyButton href="/signup" className="shiny-hero w-full">
+          <ShinyButton href={START_HREF} className="shiny-hero w-full">
             เริ่มใช้งาน Kepz
           </ShinyButton>
         </span>

@@ -173,6 +173,7 @@ with expected(kind, name) as (
     ('function', 'is_member'),
     ('function', 'is_owner'),
     ('function', 'keep_one_owner'),
+    ('function', 'kepz_add_owner'),
     ('function', 'next_billing_period'),
     ('function', 'next_doc_no'),
     ('function', 'purge_branch'),

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { SIGNUP_OPEN } from "@/lib/features";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { sriracha } from "@/lib/hand-font";
@@ -25,7 +26,7 @@ async function Gate() {
   // ยังไม่ต่อฐานข้อมูล: เปิดดูหน้าตาได้อย่างเดียว (กดบันทึกขั้นสุดท้ายแล้วจะแจ้งให้สมัครก่อน)
   if (!isSupabaseConfigured) return <Wizard />;
   const me = await getCurrentUser();
-  if (!me) redirect("/signup");
+  if (!me) redirect(SIGNUP_OPEN ? "/signup" : "/login");
   const supabase = await createClient();
   const { count } = await supabase
     .from("branches")

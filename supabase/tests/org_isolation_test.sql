@@ -255,12 +255,34 @@ $$;
 grant execute on function kepz_test.seed(text) to authenticated;
 
 -- ---------------------------------------------------------------------
--- 1) สร้างกิจการ A และ B (สมัครผ่านหน้าเว็บ = trigger สร้างกิจการให้) แล้วใส่ข้อมูล
+-- 1) สร้างกิจการ A และ B (ผู้ดูแลระบบสร้างบัญชี แล้วรัน kepz_add_owner) แล้วใส่ข้อมูล
 -- ---------------------------------------------------------------------
 insert into auth.users (id, email, raw_user_meta_data) values
-  (:a_owner, 'owner-a@test.kepz', '{"kepz_signup":"true","business_name":"กิจการ A","display_name":"เจ้าของ A"}'),
-  (:b_owner, 'owner-b@test.kepz', '{"kepz_signup":"true","business_name":"กิจการ B","display_name":"เจ้าของ B"}'),
+  (:a_owner, 'owner-a@test.kepz', '{}'),
+  (:b_owner, 'owner-b@test.kepz', '{}'),
   (:a_staff, 'staff-a@test.kepz', '{}');
+select public.kepz_add_owner('owner-a@test.kepz', 'กิจการ A', 'เจ้าของ A');
+select public.kepz_add_owner('OWNER-B@test.kepz', 'กิจการ B', 'เจ้าของ B');
+
+-- ปิดสมัครเอง: สมัครผ่าน API พร้อม kepz_signup ต้องไม่ได้กิจการ และเรียก kepz_add_owner จากแอปไม่ได้
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-0000-4000-8000-000000000001', 'self-signup@test.kepz', '{"kepz_signup":"true","business_name":"แอบสมัคร"}');
+select kepz_test.rec('สมัครเองผ่าน API ไม่ได้กิจการและเข้าระบบไม่ได้',
+  not exists (select 1 from public.app_users where user_id = 'cccccccc-0000-4000-8000-000000000001')
+  and not exists (select 1 from public.orgs where name = 'แอบสมัคร'), null);
+select kepz_test.rec('ผู้ใช้ในแอปและคนที่ไม่ได้ล็อกอินเรียก kepz_add_owner ไม่ได้',
+  not has_function_privilege('authenticated', 'public.kepz_add_owner(text, text, text)', 'execute')
+  and not has_function_privilege('anon', 'public.kepz_add_owner(text, text, text)', 'execute'), null);
+select kepz_test.rec('kepz_add_owner สร้างกิจการซ้ำให้บัญชีเดิมไม่ได้',
+  (select count(*) from public.app_users where user_id = :a_owner) = 1, null);
+do $$
+begin
+  perform public.kepz_add_owner('owner-a@test.kepz', 'ซ้ำ', null);
+  perform kepz_test.rec('kepz_add_owner ปฏิเสธบัญชีที่มีกิจการแล้ว', false, 'สร้างซ้ำได้');
+exception when others then
+  perform kepz_test.rec('kepz_add_owner ปฏิเสธบัญชีที่มีกิจการแล้ว', true, null);
+end;
+$$;
 -- พนักงานที่เจ้าของสร้างให้ แอปผูกเข้ากิจการเดิม (ใช้ service role)
 insert into public.app_users (user_id, org_id, role, display_name, email, is_active)
 select :a_staff, org_id, 'staff', 'พนักงาน A', 'staff-a@test.kepz', true from public.app_users where user_id = :a_owner;

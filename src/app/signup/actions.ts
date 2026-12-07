@@ -2,14 +2,18 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { SIGNUP_OPEN } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
+
+const CLOSED = "ตอนนี้ปิดรับสมัครเอง บัญชีใหม่สร้างโดยผู้ดูแลระบบเท่านั้น";
 
 /**
  * สมัครใช้งาน: สร้างบัญชี + กิจการใหม่ของผู้สมัคร (ฐานข้อมูลสร้างกิจการให้จาก metadata kepz_signup)
  * แล้วพาไปตั้งค่ากิจการ · ถ้าโปรเจกต์ Supabase ยังเปิดยืนยันอีเมล จะบอกให้ไปกดลิงก์ในอีเมลก่อน
  */
 export async function signUp(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!SIGNUP_OPEN) return { error: CLOSED };
   const name = String(fd.get("name") ?? "").trim();
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
@@ -60,6 +64,7 @@ async function confirmUrl() {
 
 /** ส่งอีเมลยืนยันอีกครั้ง (ไม่บอกว่าอีเมลนี้มีบัญชีหรือไม่ เพื่อไม่ให้ใช้เดาอีเมลคนอื่น) */
 export async function resendConfirmation(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!SIGNUP_OPEN) return { error: CLOSED };
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "รูปแบบอีเมลไม่ถูกต้อง" };
   const supabase = await createClient();
@@ -75,6 +80,7 @@ export async function resendConfirmation(_: ActionState, fd: FormData): Promise<
  * ต้องใส่ {{ .Token }} ในแม่แบบอีเมล "Confirm signup" ของ Supabase · ความยาวรหัส 6–10 หลักตามที่ตั้งใน Supabase
  */
 export async function verifySignupCode(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!SIGNUP_OPEN) return { error: CLOSED };
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const token = String(fd.get("code") ?? "").replace(/\D/g, "");
   if (!email) return { error: "ไม่พบอีเมล กรุณาสมัครใหม่อีกครั้ง" };
