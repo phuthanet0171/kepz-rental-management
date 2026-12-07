@@ -8,13 +8,13 @@ import { AuthShowcase } from "./auth-showcase";
 
 /**
  * โครงหน้าเข้าสู่ระบบ (และหน้าสมัคร ถ้าเปิดภายหลัง)
- * - คอม: ซ้ายฟอร์มบนพื้นขาว · ขวาแผงเหลืองแสดงหน้าจอจริงของ Kepz (จอคอม + มือถือ) สลับตามงาน
+ * - คอม: ซ้ายแผงเหลืองแสดงหน้าจอจริงของ Kepz (จอคอม + มือถือ) สลับตามงาน · ขวาฟอร์มบนพื้นขาว
  * - มือถือ: แถบเหลืองด้านบนมีจอมือถือจริง 3 จอ แล้วแผ่นขาวขอบโค้งเลื่อนทับขึ้นมา ฟอร์มอยู่ใกล้นิ้ว
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${sriracha.variable} flex min-h-dvh flex-col bg-brand lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.22fr)] lg:bg-white`}
+      className={`${sriracha.variable} flex min-h-dvh flex-col bg-brand lg:grid lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] lg:bg-white`}
     >
       {/* มือถือ: หน้าจอจริง 3 จอบนแถบเหลือง */}
       <div className="relative overflow-hidden lg:hidden">
@@ -35,7 +35,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <p className="mt-6 hidden text-sm text-muted lg:block">ระบบจัดการธุรกิจให้เช่า · ห้อง ที่จอด รถ และสิ่งของ</p>
       </div>
 
-      <aside className="hidden p-3 lg:sticky lg:top-0 lg:block lg:h-dvh">
+      <aside className="hidden p-3 lg:sticky lg:top-0 lg:order-first lg:block lg:h-dvh">
         <AuthShowcase />
       </aside>
     </div>

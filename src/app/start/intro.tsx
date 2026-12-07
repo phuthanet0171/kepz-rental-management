@@ -72,7 +72,6 @@ export function Intro({ name, cancel, onStart }: { name: string; cancel: ReactNo
           <p className="absolute top-8 left-8 inline-flex items-center gap-2 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-brand">
             <span className="size-1.5 rounded-full bg-current" />
             เสร็จแล้วได้แบบนี้
-            <span className="font-normal text-white/60">· ภาพจากแอปจริง</span>
           </p>
           <PhoneShot shot="map" className="absolute top-24 left-[9%] w-[13.5rem] -rotate-[6deg]" sizes="220px" float="-2s" />
           <PhoneShot shot="bills" className="absolute top-16 right-[9%] z-10 w-[15rem] rotate-[4deg]" sizes="240px" float="0s" />

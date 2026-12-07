@@ -40,12 +40,7 @@ export function AuthShowcase() {
       <div aria-hidden className="pointer-events-none absolute -right-48 -bottom-72 size-[46rem] rounded-full bg-brand-strong/70" />
 
       <div className="relative z-10 px-10 pt-10 xl:px-14 xl:pt-12">
-        <p className="inline-flex items-center gap-2 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-brand">
-          <span aria-hidden className="size-1.5 rounded-full bg-current" />
-          ภาพจากแอปจริง
-          <span className="font-normal text-white/60">· ข้อมูลตัวอย่าง</span>
-        </p>
-        <h2 className="mt-5 text-[2.1rem] leading-[1.2] font-bold tracking-tight xl:text-[2.6rem]">
+        <h2 className="text-[2.1rem] leading-[1.2] font-bold tracking-tight xl:text-[2.6rem]">
           งานเช่าทั้งเดือน
           <br />
           จบในแอปเดียว
