@@ -34,12 +34,12 @@ export function AuthShowcase() {
   const topic = TOPICS[active];
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-[2rem] bg-brand">
+    <div className="group relative flex h-full flex-col justify-center overflow-hidden rounded-[2rem] bg-brand py-10">
       {/* พื้นหลัง: แสงขาวมุมบน + วงเหลืองเข้มด้านล่าง (ไม่มีลายจุด) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_0%,rgb(255_255_255/0.55),transparent_42%)]" />
       <div aria-hidden className="pointer-events-none absolute -right-48 -bottom-72 size-[46rem] rounded-full bg-brand-strong/70" />
 
-      <div className="relative z-10 px-10 pt-10 xl:px-14 xl:pt-12">
+      <div className="relative z-10 px-10 xl:px-14">
         <h2 className="text-[2.1rem] leading-[1.2] font-bold tracking-tight xl:text-[2.6rem]">
           งานเช่าทั้งเดือน
           <br />
@@ -84,28 +84,28 @@ export function AuthShowcase() {
         </p>
       </div>
 
-      {/* จอคอม (ล้นขอบขวาและล่าง) + จอมือถือทับด้านซ้าย */}
-      <div aria-hidden className="relative mt-9 min-h-[18rem] flex-1">
-        <div className="absolute inset-0 origin-top-left max-xl:scale-[0.82]">
-          <div className="absolute top-0 left-[6.5rem] w-[56rem] overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-36px_rgb(0_0_0/0.6)] ring-1 ring-ink/10">
-            <div className="flex h-10 items-center gap-4 border-b border-line bg-[#f3f2ee] px-4">
+      {/* จอคอม (เห็นเต็มจอ รวมเมนูด้านซ้าย) + จอมือถือข้างกัน ไม่ทับกัน · ขนาดตามความกว้างของแผง */}
+      <div aria-hidden className="relative z-10 mt-10 px-10 xl:mt-12 xl:px-14">
+        <div className="flex w-full items-end gap-4 xl:gap-6">
+          <div className="min-w-0 flex-1 overflow-hidden rounded-xl bg-white shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)] ring-1 ring-ink/10">
+            <div className="flex h-8 items-center gap-3 border-b border-line bg-[#f3f2ee] px-3">
               <span className="flex gap-1.5">
-                <i className="size-3 rounded-full bg-[#ff5f57]" />
-                <i className="size-3 rounded-full bg-[#febc2e]" />
-                <i className="size-3 rounded-full bg-[#28c840]" />
+                <i className="size-2.5 rounded-full bg-[#ff5f57]" />
+                <i className="size-2.5 rounded-full bg-[#febc2e]" />
+                <i className="size-2.5 rounded-full bg-[#28c840]" />
               </span>
-              <span className="flex h-6 items-center gap-1.5 rounded-md bg-white px-3 text-xs font-medium text-ink-2 ring-1 ring-line">
+              <span className="flex h-5 min-w-0 items-center gap-1.5 truncate rounded-md bg-white px-2.5 text-[11px] font-medium text-ink-2 ring-1 ring-line">
                 <b className="font-bold">
                   kepz<span className="text-brand-strong">.</span>
                 </b>
                 {SCREEN[topic.key].page}
               </span>
             </div>
-            <Shots kind="pc" active={active} className="aspect-[1920/1200]" sizes="(min-width: 1024px) 900px, 1px" />
+            <Shots kind="pc" active={active} className="aspect-[1920/1200]" sizes="(min-width: 1024px) 640px, 1px" />
           </div>
 
-          <div className="absolute top-16 left-10 w-[14.5rem] rounded-[2.4rem] bg-[#1b1a17] p-2 shadow-[0_40px_70px_-28px_rgb(0_0_0/0.7)]">
-            <Shots kind="m" active={active} className="aspect-[390/844] rounded-[1.9rem]" sizes="(min-width: 1024px) 232px, 1px" />
+          <div className="w-[24%] shrink-0 rounded-[1.5rem] bg-[#1b1a17] p-[5px] shadow-[0_30px_50px_-24px_rgb(0_0_0/0.6)] xl:rounded-[1.8rem] xl:p-1.5">
+            <Shots kind="m" active={active} className="aspect-[390/844] rounded-[1.2rem] xl:rounded-[1.45rem]" sizes="(min-width: 1024px) 190px, 1px" />
           </div>
         </div>
       </div>
