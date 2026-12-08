@@ -21,7 +21,8 @@ export function ScrollCue() {
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : undefined}
       className={clsx(
-        "fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center text-xs font-medium text-ink/50 transition-[opacity,translate] duration-500 hover:text-ink",
+        // มือถือไม่แสดง: จอแอปที่โผล่จากขอบล่างบอกอยู่แล้วว่ามีต่อ
+        "fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-col max-md:hidden items-center text-xs font-medium text-ink/50 transition-[opacity,translate] duration-500 hover:text-ink",
         hidden && "pointer-events-none translate-y-4 opacity-0",
       )}
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}

@@ -237,7 +237,8 @@ export function CycleStory() {
           </p>
           <a href="#story" className="group flex flex-col items-center gap-3 text-lg font-semibold">
             แล้วต่างจากจดสมุดแบบเดิมแค่ไหน?
-            <span className="grid size-11 place-items-center rounded-full bg-brand text-ink transition group-hover:translate-y-1">
+            {/* มือถือ: เหลือแค่หัวข้อ ไม่มีปุ่มวงกลม (หน้าสั้นลง ไม่สะดุด) */}
+            <span className="grid size-11 place-items-center rounded-full bg-brand text-ink transition group-hover:translate-y-1 max-md:hidden">
               <ArrowDown className="size-5" strokeWidth={2.5} />
             </span>
           </a>

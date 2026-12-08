@@ -112,10 +112,10 @@ export function CompareStory() {
                   </div>
                 }
               />
-              {/* ตัวเชื่อม: จากแบบเดิม → Kepz */}
+              {/* ตัวเชื่อม: จากแบบเดิม → Kepz (มือถือไม่แสดง การ์ดสองใบมีป้ายบอกอยู่แล้ว) */}
               <span
                 aria-hidden
-                className="relative z-10 mx-auto -my-7 grid size-11 place-items-center rounded-full bg-brand text-ink ring-[5px] ring-white lg:absolute lg:top-[10.25rem] lg:left-1/2 lg:my-0 lg:-translate-x-1/2"
+                className="relative z-10 mx-auto -my-7 grid size-11 place-items-center rounded-full bg-brand text-ink ring-[5px] ring-white max-md:hidden lg:absolute lg:top-[10.25rem] lg:left-1/2 lg:my-0 lg:-translate-x-1/2"
               >
                 <ArrowDown className="size-5 lg:hidden" strokeWidth={2.5} />
                 <ArrowRight className="size-5 max-lg:hidden" strokeWidth={2.5} />
@@ -133,7 +133,7 @@ export function CompareStory() {
         <Reveal className="mt-14 flex flex-col items-center sm:mt-20">
           <a href="#start" className="group flex flex-col items-center gap-3 text-center text-lg font-semibold">
             อยากลองแล้ว? เริ่มได้ใน 3 ขั้นตอน
-            <span className="grid size-11 place-items-center rounded-full bg-ink text-brand transition group-hover:translate-y-1">
+            <span className="grid size-11 place-items-center rounded-full bg-ink text-brand transition group-hover:translate-y-1 max-md:hidden">
               <ArrowDown className="size-5" strokeWidth={2.5} />
             </span>
           </a>
