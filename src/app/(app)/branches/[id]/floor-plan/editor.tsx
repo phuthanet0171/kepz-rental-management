@@ -328,6 +328,40 @@ export function FloorPlanEditor({
     return () => els.forEach((el, i) => (el.style.overscrollBehavior = before[i]));
   }, []);
 
+  // มือถือ: นิ้วที่แตะห้อง มุมปรับขนาด หรือห้องในแถบข้าง ใช้ลากอย่างเดียว
+  // ต้องกันตั้งแต่ touchstart (listener แบบ passive: false) เพราะ CSS touch-action อย่างเดียวไม่พอ:
+  // iPhone กดค้างแล้วระบบยึดนิ้วไป (touchcancel) ลากต่อเลยกลายเป็นดึงทั้งหน้าลง
+  // = รีเฟรช หรือปัดปิดหน้าต่างเบราว์เซอร์ในแอปแชท ผังที่จัดค้างไว้หายหมด
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const onDragTarget = (e: Event) => e.target instanceof Element && !!e.target.closest("[data-item], [data-drag]");
+    const grab = (e: TouchEvent) => {
+      if (e.touches.length === 1 && onDragTarget(e)) e.preventDefault();
+    };
+    const noMenu = (e: Event) => {
+      if (onDragTarget(e)) e.preventDefault();
+    };
+    el.addEventListener("touchstart", grab, { passive: false });
+    el.addEventListener("contextmenu", noMenu);
+    return () => {
+      el.removeEventListener("touchstart", grab);
+      el.removeEventListener("contextmenu", noMenu);
+    };
+  }, []);
+
+  // ระหว่างลาก: ไม่ให้นิ้วเลื่อนอะไรเลย (สำรองไว้กับเบราว์เซอร์ที่ไม่สนใจข้อบน)
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const block = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("touchmove", block, { passive: false });
+    return () => document.removeEventListener("touchmove", block);
+  }, [dragging]);
+
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -738,7 +772,7 @@ export function FloorPlanEditor({
   const ordered = Object.entries(items).sort((a, b) => Number(!!a[1].use) - Number(!!b[1].use));
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
+    <div ref={rootRef} className="grid grid-cols-1 gap-4 [-webkit-touch-callout:none] lg:grid-cols-[18rem_1fr]">
       {/* แผงซ้าย: รายละเอียดรูปที่เลือก หรือ ตั้งค่าผัง */}
       {/* มือถือ: แถบเครื่องมือ + ผังขึ้นก่อน แผงรายละเอียดอยู่ใต้ผัง */}
       <aside
@@ -971,6 +1005,7 @@ export function FloorPlanEditor({
                       <button
                         key={u.id}
                         type="button"
+                        data-drag
                         onPointerDown={(e) => {
                           if (e.button !== 0) return;
                           const { w, h } = defaultBox(u.unit_type_code);

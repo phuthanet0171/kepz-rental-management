@@ -145,6 +145,12 @@ textarea.input {
 .pb-nav {
   padding-bottom: calc(9rem + env(safe-area-inset-bottom)); /* เผื่อปุ่ม + ลอย */
 }
+/* หน้าจัดผังบนมือถือ: ผังสูงพอดีจออยู่แล้ว ไม่เผื่อที่ใต้หน้า ทั้งหน้าจะไม่เลื่อน (ไม่มีที่ให้ดึงหน้าลง) */
+@media (width < 64rem) {
+  .pb-nav:has([data-editor-bar]) {
+    padding-bottom: 0;
+  }
+}
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }
