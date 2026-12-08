@@ -24,13 +24,24 @@ const ROW_B: Tag[] = [
   { title: "ห้องประชุม B", line: "จอง 13:00–15:00", tone: "busy", art: "meeting" },
 ];
 
-/** ป้ายเช่าไหลผ่านจอเป็นแนวโค้ง: โค้งเข้ามาจากขอบ แบนราบตรงกลาง แล้วจางหายอีกฝั่ง */
+/** มือถือ: แถวเดียวรวมทุกป้าย (สลับจากสองแถว) ยังเห็นรายการเช่าครบทุกแบบ */
+const ROW_ALL: Tag[] = ROW_A.flatMap((t, i) => [t, ROW_B[i]]);
+
+/**
+ * ป้ายเช่าไหลผ่านจอเป็นแนวโค้ง: โค้งเข้ามาจากขอบ แบนราบตรงกลาง แล้วจางหายอีกฝั่ง
+ * คอม 2 แถว · มือถือแถวเดียว (แถวที่ซ่อนอยู่หยุดเคลื่อนไหวเอง เพราะมองไม่เห็น)
+ */
 export function TagRiver() {
   return (
     <section aria-label="ตัวอย่างสิ่งที่จัดการได้บน Kepz" className="overflow-hidden">
-      <TagRow tags={ROW_A} speed={34} />
-      <TagRow tags={ROW_B} speed={-28} />
-      <p className="mt-2 px-5 text-center text-[11px] text-ink/45">ตัวอย่างรายการเช่าที่ดูแลบน Kepz ได้ ทั้งรายเดือน รายวัน และรายชั่วโมง</p>
+      <div className="md:hidden">
+        <TagRow tags={ROW_ALL} speed={30} />
+      </div>
+      <div className="max-md:hidden">
+        <TagRow tags={ROW_A} speed={34} />
+        <TagRow tags={ROW_B} speed={-28} />
+        <p className="mt-2 px-5 text-center text-[11px] text-ink/45">ตัวอย่างรายการเช่าที่ดูแลบน Kepz ได้ ทั้งรายเดือน รายวัน และรายชั่วโมง</p>
+      </div>
     </section>
   );
 }

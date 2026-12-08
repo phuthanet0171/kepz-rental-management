@@ -102,7 +102,8 @@ export function CompareStory() {
           <div key={topic.key} id="compare-panel" role="tabpanel" aria-label={topic.label}>
             <TimeBars old={c.old} kepz={c.kepz} />
 
-            <div className="relative mt-5 grid gap-4 lg:grid-cols-2 lg:gap-6">
+            {/* มือถือ: ไม่แสดงการ์ดสมุด/หน้าจอ แถบเวลาด้านบนบอกครบแล้ว (หน้าสั้นลง) */}
+            <div className="relative mt-5 grid gap-4 max-md:hidden lg:grid-cols-2 lg:gap-6">
               <SideCard
                 kind="old"
                 side={c.old}
@@ -112,10 +113,10 @@ export function CompareStory() {
                   </div>
                 }
               />
-              {/* ตัวเชื่อม: จากแบบเดิม → Kepz (มือถือไม่แสดง การ์ดสองใบมีป้ายบอกอยู่แล้ว) */}
+              {/* ตัวเชื่อม: จากแบบเดิม → Kepz */}
               <span
                 aria-hidden
-                className="relative z-10 mx-auto -my-7 grid size-11 place-items-center rounded-full bg-brand text-ink ring-[5px] ring-white max-md:hidden lg:absolute lg:top-[10.25rem] lg:left-1/2 lg:my-0 lg:-translate-x-1/2"
+                className="relative z-10 mx-auto -my-7 grid size-11 place-items-center rounded-full bg-brand text-ink ring-[5px] ring-white lg:absolute lg:top-[10.25rem] lg:left-1/2 lg:my-0 lg:-translate-x-1/2"
               >
                 <ArrowDown className="size-5 lg:hidden" strokeWidth={2.5} />
                 <ArrowRight className="size-5 max-lg:hidden" strokeWidth={2.5} />
@@ -150,7 +151,9 @@ function TimeBars({ old, kepz }: { old: Side; kepz: Side }) {
     <dl className="space-y-4 rounded-3xl bg-canvas p-5 ring-1 ring-line sm:p-6">
       <div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-sm font-semibold text-ink/55">แบบเดิม</dt>
+          <dt className="text-sm font-semibold text-ink/55">
+            แบบเดิม<span className="md:hidden"> · {old.steps.length} ขั้นตอน</span>
+          </dt>
           <dd className="text-base font-semibold text-ink/55 sm:text-lg">{old.time}</dd>
         </div>
         <div aria-hidden className="mt-2 h-4 overflow-hidden rounded-full bg-white ring-1 ring-line">
@@ -159,12 +162,23 @@ function TimeBars({ old, kepz }: { old: Side; kepz: Side }) {
       </div>
       <div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-sm font-bold">ใช้ Kepz</dt>
+          <dt className="text-sm font-bold">
+            ใช้ Kepz<span className="md:hidden"> · {kepz.steps.length} ขั้นตอน</span>
+          </dt>
           <dd className="text-xl font-bold sm:text-2xl">{kepz.time}</dd>
         </div>
         <div aria-hidden className="mt-2 h-4 overflow-hidden rounded-full bg-white ring-1 ring-line">
           <span className="bar-grow block h-full rounded-full bg-brand ring-1 ring-ink/20" style={{ width: `${kepzPct}%` }} />
         </div>
+        {/* มือถือ: ไม่มีการ์ดด้านล่าง บอกสั้นๆ ว่าบน Kepz ทำยังไง */}
+        <ul className="mt-3 space-y-1.5 md:hidden">
+          {kepz.steps.map((s) => (
+            <li key={s} className="flex items-start gap-2 text-[15px] leading-snug font-medium">
+              <Check className="mt-0.5 size-4 shrink-0 text-ok" strokeWidth={3} />
+              {s}
+            </li>
+          ))}
+        </ul>
       </div>
     </dl>
   );

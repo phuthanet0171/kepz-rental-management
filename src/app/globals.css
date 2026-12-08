@@ -424,21 +424,6 @@ dialog::backdrop {
 .shiny-cta:active {
   translate: 0 1px;
 }
-/* จุดเล็กๆ ไล่แสงตามขอบ */
-.shiny-cta::before {
-  --size: calc(100% - var(--shadow-size) * 3);
-  --position: 2px;
-  --space: calc(var(--position) * 2);
-  width: var(--size);
-  height: var(--size);
-  background: radial-gradient(circle at var(--position) var(--position), white calc(var(--position) / 4), transparent 0) padding-box;
-  background-size: var(--space) var(--space);
-  background-repeat: space;
-  mask-image: conic-gradient(from calc(var(--gradient-angle) + 45deg), black, transparent 10% 90%, black);
-  border-radius: inherit;
-  opacity: 0.4;
-  z-index: -1;
-}
 /* แสงหมุนด้านใน */
 .shiny-cta::after {
   --animation: shiny-shimmer linear infinite;
@@ -920,8 +905,11 @@ dialog::backdrop {
     0 14px 30px -14px rgb(0 0 0 / 0.55),
     inset 0 0 0 1px #2a2a2a;
 }
-.shiny-cta.shiny-hero::before {
-  opacity: 0.7;
+/* ปุ่มเริ่มใช้งาน: เหลือแค่แสงรุ้งรอบปุ่ม ไม่มีลายจุด ไม่มีแสงขาวด้านใน (ทุกแพลตฟอร์ม) */
+.shiny-cta.shiny-hero::before,
+.shiny-cta.shiny-hero::after,
+.shiny-cta.shiny-hero span::before {
+  content: none;
 }
 /* มือถือ: ปุ่มกะทัดรัดขึ้น ไม่ใหญ่จนดูหนัก */
 @media (max-width: 639px) {

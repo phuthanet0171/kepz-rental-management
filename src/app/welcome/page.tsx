@@ -1,16 +1,12 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import type { CSSProperties } from "react";
-import { ShinyButton } from "@/components/ui/shiny-button";
-import { START_HREF } from "@/lib/features";
 import { CompareStory } from "./compare-story";
 import { CycleStory } from "./cycle-story";
 import { Phrases } from "./phrases";
 import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
 import { ScrollReset } from "./scroll-reset";
+import { StartButton } from "./start-button";
 import { sriracha } from "@/lib/hand-font";
 import { StartSteps } from "./start-steps";
 import { TagRiver } from "./tag-river";
@@ -53,15 +49,16 @@ export default function WelcomePage() {
 
 /**
  * ส่วนบน
- * - คอม/แท็บเล็ต: สูงพอดีหนึ่งจอ กลุ่มหัวข้ออยู่กึ่งกลางเหนือแถบการ์ดที่ไหลผ่าน + "เลื่อนลง"
- * - มือถือ: เหลือ 4 อย่าง หัวข้อ คำอธิบาย ปุ่ม และจอแอปจริงที่โผล่จากขอบล่าง (บอกเองว่ามีต่อ)
- *   สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป: ไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
+ * - คอม/แท็บเล็ต: กลุ่มหัวข้ออยู่กึ่งกลางเหนือการ์ด 2 แถว + คำอธิบาย + "เลื่อนลง" · สูงพอดีหนึ่งจอ
+ * - มือถือ: การ์ดแถวเดียวต่อจากปุ่ม ทั้งกลุ่มอยู่กลางจอ ไม่มีคำอธิบายตัวเล็กและ "เลื่อนลง" (ไม่รก)
+ *   สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป: ส่วนถัดไปไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
+ *   ระยะใต้แถวการ์ด = ความสูงแถบเครื่องมือ (lvh − svh) + ส่วนโค้ง + ช่องว่าง การ์ดจึงอยู่เหนือแถบเสมอ
  */
 function Hero() {
   return (
-    <section id="top" className="relative flex min-h-[calc(100lvh+2rem)] flex-col overflow-hidden bg-brand pt-16 md:min-h-[calc(100svh+2rem)] md:pb-8">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_100%,rgb(255_255_255/0.55),transparent_60%)] md:hidden" />
-      <div className="relative flex justify-center px-5 pt-[clamp(1.75rem,8svh,4.5rem)] md:flex-1 md:items-center md:py-12">
+    <section id="top" className="relative flex min-h-[calc(100lvh+2rem)] flex-col overflow-hidden bg-brand pt-16 max-md:justify-center md:min-h-[calc(100svh+2rem)] md:pb-8">
+      {/* มือถือ: หัวข้อ + แถวการ์ดเป็นกลุ่มเดียวกันกลางจอ (จอสูงไม่เหลือที่ว่างโล่งระหว่างกัน) */}
+      <div className="flex items-center justify-center px-5 py-8 md:flex-1 md:py-12">
         <div className="mx-auto max-w-3xl text-center">
           {/* ขนาดตัวอักษรตามความกว้างจอ: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ */}
           <h1 className="text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
@@ -78,39 +75,14 @@ function Hero() {
             <Phrases text="ระบบจัดการธุรกิจให้เช่าครบวงจร จัดการรายการเช่าได้ในที่เดียว" />
           </p>
           <div className="intro mt-7 flex flex-col items-center sm:mt-8" style={intro(560)}>
-            {/* มือถือ: ปุ่มดำเรียบ (แสงรุ้งและประกายบนจอเล็กดูรก) · คอม: ปุ่มเรืองแสงเดิม */}
-            <Link
-              href={START_HREF}
-              className="inline-flex h-14 items-center gap-2 rounded-full bg-ink pr-6 pl-8 text-[17px] font-bold text-white shadow-[0_18px_32px_-16px_rgb(0_0_0/0.65)] transition active:scale-[0.97] md:hidden"
-            >
-              เริ่มใช้งาน Kepz
-              <ArrowRight className="size-5 text-brand" strokeWidth={2.5} />
-            </Link>
-            <p className="mt-3 text-sm text-ink/60 md:hidden">ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย</p>
-            <div className="hidden md:flex">
-              <span className="rainbow-glow">
-                <ShinyButton href={START_HREF} className="shiny-hero">
-                  เริ่มใช้งาน Kepz
-                </ShinyButton>
-              </span>
-            </div>
+            <StartButton />
+            <p className="mt-4 text-sm text-ink/60 md:hidden">ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย</p>
           </div>
         </div>
       </div>
 
-      {/* มือถือ: จอแอปจริง (หน้าภาพรวม) โผล่จากขอบล่าง ส่วนล่างของจอถูกตัดด้วยขอบส่วนนี้ */}
-      <div aria-hidden className="intro relative mt-9 min-h-[15rem] flex-1 md:hidden" style={intro(700)}>
-        <div className="absolute top-0 left-1/2 w-[min(64vw,17.5rem)] -translate-x-1/2">
-          <div className="rounded-[2.4rem] bg-[#1b1a17] p-2 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.55)]">
-            <div className="relative aspect-[390/844] overflow-hidden rounded-[1.9rem] bg-canvas">
-              <Image src="/screens/home-m.webp" alt="" fill priority sizes="(max-width: 767px) 280px, 1px" className="object-cover object-top" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* คอม: รายการเช่าที่ไหลผ่าน + ที่ว่างให้ "เลื่อนลง" ไม่ทับคำอธิบาย */}
-      <div className="hidden pb-20 md:block">
+      {/* แถบล่าง: รายการเช่าที่ไหลผ่าน (มือถือแถวเดียว) + ที่ว่างให้ "เลื่อนลง" ไม่ทับคำอธิบาย */}
+      <div className="mt-2 pb-[calc(100lvh_-_100svh_+_3.5rem)] md:mt-0 md:pb-20">
         <TagRiver />
       </div>
       <ScrollCue />
