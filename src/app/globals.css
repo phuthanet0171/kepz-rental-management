@@ -898,7 +898,7 @@ dialog::backdrop {
 .shiny-cta.shiny-hero {
   --shiny-cta-highlight: #ffffff;
   --shiny-cta-highlight-subtle: #fff6c8;
-  --duration: 2.6s;
+  --duration: 7s; /* แสงรุ้งวิ่งรอบปุ่มช้าๆ (ต้องเท่ากับ .rainbow-glow) */
   border-width: 2.5px;
   padding: 1.15rem 2.75rem;
   box-shadow:
@@ -956,7 +956,7 @@ dialog::backdrop {
   background: conic-gradient(from var(--gradient-angle), transparent 0 58%, #ffd21f 72%, #ff8a3d 82%, #ff4d8d 90%, transparent 100%);
   filter: blur(10px);
   opacity: 0.55;
-  animation: gradient-angle 2.6s linear infinite;
+  animation: gradient-angle 7s linear infinite; /* ช้าเท่าขอบปุ่ม */
 }
 @media (prefers-reduced-motion: reduce) {
   .rainbow-glow::before {
