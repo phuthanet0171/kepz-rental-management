@@ -5,23 +5,24 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import type { ArtKey } from "./rental-art";
 
-type Tag = { title: string; line: string; tone: "free" | "busy" | "late" | "info"; art: ArtKey };
+/** ป้าย = สถานะหรือรอบเช่า (สีเดียวกับผังในแอป) · detail = ราคา เวลา หรือจำนวน */
+type Tag = { title: string; badge: string; detail: string; tone: "free" | "busy" | "late" | "info"; art: ArtKey };
 
 const ROW_A: Tag[] = [
-  { title: "ห้องเก็บของไซส์ M", line: "ว่าง · ฿1,600/เดือน", tone: "free", art: "storage" },
-  { title: "แผง A12", line: "เสาร์–อาทิตย์ ฿250/วัน", tone: "info", art: "stall" },
-  { title: "Yaris กข 1234", line: "คืนวันนี้ 18:00", tone: "busy", art: "car" },
-  { title: "ที่จอด P-03", line: "รายเดือน ฿990", tone: "info", art: "parking" },
-  { title: "ชุดราตรีแดง M", line: "จองแล้ว 14–16 ธ.ค.", tone: "busy", art: "dress" },
-  { title: "เต็นท์ 3×3 ม.", line: "ว่าง 12 จาก 20 หลัง", tone: "free", art: "tent" },
+  { title: "ห้องเก็บของไซส์ M", badge: "ว่าง", detail: "฿1,600/เดือน", tone: "free", art: "storage" },
+  { title: "แผง A12", badge: "รายวัน", detail: "เสาร์–อาทิตย์ ฿250", tone: "info", art: "stall" },
+  { title: "Yaris กข 1234", badge: "เช่าอยู่", detail: "คืนวันนี้ 18:00", tone: "busy", art: "car" },
+  { title: "ที่จอด P-03", badge: "รายเดือน", detail: "฿990", tone: "info", art: "parking" },
+  { title: "ชุดราตรีแดง M", badge: "จองแล้ว", detail: "14–16 ธ.ค.", tone: "busy", art: "dress" },
+  { title: "เต็นท์ 3×3 ม.", badge: "ว่าง", detail: "12 จาก 20 หลัง", tone: "free", art: "tent" },
 ];
 const ROW_B: Tag[] = [
-  { title: "กล้อง A7 IV", line: "฿900/วัน + ประกัน ฿5,000", tone: "info", art: "camera" },
-  { title: "ห้องเช่า 4B", line: "ค้างจ่าย 5 วัน", tone: "late", art: "dorm" },
-  { title: "โกดัง 2", line: "ว่าง · 40 ตร.ม.", tone: "free", art: "warehouse" },
-  { title: "จักรยาน #07", line: "รายชั่วโมง ฿40", tone: "info", art: "bike" },
-  { title: "โต๊ะจัดเลี้ยง", line: "ว่าง 64 จาก 100 ตัว", tone: "free", art: "table" },
-  { title: "ห้องประชุม B", line: "จอง 13:00–15:00", tone: "busy", art: "meeting" },
+  { title: "กล้อง A7 IV", badge: "รายวัน", detail: "฿900 + ประกัน ฿5,000", tone: "info", art: "camera" },
+  { title: "ห้องเช่า 4B", badge: "ค้างจ่าย", detail: "เกินกำหนด 5 วัน", tone: "late", art: "dorm" },
+  { title: "โกดัง 2", badge: "ว่าง", detail: "40 ตร.ม.", tone: "free", art: "warehouse" },
+  { title: "จักรยาน #07", badge: "รายชั่วโมง", detail: "฿40/ชม.", tone: "info", art: "bike" },
+  { title: "โต๊ะจัดเลี้ยง", badge: "ว่าง", detail: "64 จาก 100 ตัว", tone: "free", art: "table" },
+  { title: "ห้องประชุม B", badge: "จองแล้ว", detail: "13:00–15:00", tone: "busy", art: "meeting" },
 ];
 
 /** มือถือ: แถวเดียวรวมทุกป้าย (สลับจากสองแถว) ยังเห็นรายการเช่าครบทุกแบบ */
@@ -40,7 +41,6 @@ export function TagRiver() {
       <div className="max-md:hidden">
         <TagRow tags={ROW_A} speed={34} />
         <TagRow tags={ROW_B} speed={-28} />
-        <p className="mt-2 px-5 text-center text-[11px] text-ink/45">ตัวอย่างรายการเช่าที่ดูแลบน Kepz ได้ ทั้งรายเดือน รายวัน และรายชั่วโมง</p>
       </div>
     </section>
   );
@@ -88,7 +88,8 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
         const n = Math.max(-1.3, Math.min(1.3, ((centers[i] + x) / rowW) * 2 - 1));
         const curve = Math.sign(n) * Math.pow(Math.abs(n), 1.6);
         const fade = 1 - Math.max(0, Math.abs(n) - 0.75) / 0.45;
-        items[i].style.transform = `rotateY(${-curve * 52}deg) translateZ(${Math.abs(curve) * 90}px)`;
+        // โค้งพอให้รู้สึกมีมิติ ไม่มากจนการ์ดริมจอบิดเบี้ยว
+        items[i].style.transform = `rotateY(${-curve * 36}deg) translateZ(${Math.abs(curve) * 48}px)`;
         items[i].style.opacity = String(Math.max(0, fade));
       }
       if (visible) raf = requestAnimationFrame(frame);
@@ -131,12 +132,15 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
   );
 }
 
-/** การ์ดรายการเช่า: พื้นขาวทุกใบให้รูปเด่น สถานะใช้สีเล็กๆ ที่บรรทัดล่าง */
+/**
+ * การ์ดรายการเช่า: แบบเดียวกับการ์ดขั้นตอนท้ายหน้า (ขอบดำ เงาทึบเยื้อง มุมโค้ง)
+ * รูปจริงทางซ้าย · ชื่อ · ป้ายสถานะสีเดียวกับผังในแอป + ราคา/เวลา
+ */
 function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="tag-item shrink-0">
       <div
-        className="flex items-center gap-2.5 rounded-xl bg-white py-1.5 pr-4 pl-1.5 text-ink shadow-[0_10px_22px_-14px_rgb(22_21_19/0.5)]"
+        className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-white py-1.5 pr-4 pl-1.5 text-ink shadow-[3px_3px_0_0_#1b1a17]"
         style={{ rotate: `${tilt * 0.4}deg` }}
       >
         <Image
@@ -147,13 +151,13 @@ function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolea
           draggable={false}
           loading="eager"
           unoptimized
-          className="size-10 shrink-0 rounded-lg object-cover sm:size-12"
+          className="size-11 shrink-0 rounded-[0.7rem] object-cover sm:size-12"
         />
         <div className="whitespace-nowrap">
           <div className="text-[13px] leading-tight font-bold sm:text-sm">{tag.title}</div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink/60 sm:text-xs">
-            <span className={clsx("size-1.5 rounded-full", DOT[tag.tone])} />
-            {tag.line}
+          <div className="mt-1 flex items-center gap-1.5">
+            <span className={clsx("rounded-full px-2 py-px text-[11px] leading-4 font-bold", BADGE[tag.tone])}>{tag.badge}</span>
+            <span className="tabular text-[11px] text-ink/60 sm:text-xs">{tag.detail}</span>
           </div>
         </div>
       </div>
@@ -161,10 +165,10 @@ function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolea
   );
 }
 
-/** สีจุดสถานะ (สีเดียวกับในแอป): ว่าง = เขียว, เช่าอยู่/จองแล้ว = ดำ, ค้างจ่าย = แดง, บอกราคา = เทา */
-const DOT: Record<Tag["tone"], string> = {
-  free: "bg-ok",
-  busy: "bg-ink",
-  late: "bg-bad",
-  info: "bg-ink/30",
+/** สีป้าย (ชุดเดียวกับผังในแอป): ว่าง = เขียว, เช่าอยู่/จองแล้ว = ดำ, ค้างจ่าย = แดง, รอบเช่า = เหลืองอ่อน */
+const BADGE: Record<Tag["tone"], string> = {
+  free: "bg-ok-soft text-ok",
+  busy: "bg-ink text-white",
+  late: "bg-bad text-white",
+  info: "bg-brand-soft text-ink ring-1 ring-brand-strong/50",
 };

@@ -82,7 +82,7 @@ function Hero() {
       </div>
 
       {/* แถบล่าง: รายการเช่าที่ไหลผ่าน (มือถือแถวเดียว) + ที่ว่างให้ "เลื่อนลง" ไม่ทับคำอธิบาย */}
-      <div className="mt-2 pb-[calc(100lvh_-_100svh_+_3.5rem)] md:mt-0 md:pb-20">
+      <div className="mt-[clamp(2.5rem,9svh,5rem)] pb-[calc(100lvh_-_100svh_+_3.5rem)] md:mt-0 md:pb-20">
         <TagRiver />
       </div>
       <ScrollCue />
