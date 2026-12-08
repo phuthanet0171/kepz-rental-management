@@ -56,7 +56,15 @@ function SaveImageButton({ title }: { title: string }) {
     try {
       const { toPng } = await import("html-to-image");
       await document.fonts.ready;
-      const url = await toPng(el, { pixelRatio: 2, backgroundColor: "#ffffff", cacheBust: true });
+      // กระดาษจัดกึ่งกลางจอด้วย margin: ถ้าไม่ล้าง margin รูปจะเลื่อนไปทางขวาและขอบขวาถูกตัด
+      const url = await toPng(el, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+        cacheBust: true,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        style: { margin: "0", boxShadow: "none" },
+      });
       const a = document.createElement("a");
       a.href = url;
       a.download = `${title.replace(/[\/:*?"<>|]/g, "-")}.png`;
