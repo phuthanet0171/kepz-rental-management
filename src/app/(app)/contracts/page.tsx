@@ -2,9 +2,10 @@ import { FileSignature, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
+import { BranchChip } from "@/components/branch-chip";
 import { ContractStatusBadge } from "@/components/status";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
-import { fetchAll } from "@/lib/data";
+import { fetchAll, getBranchName } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView } from "@/lib/types";
@@ -22,10 +23,20 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : "active";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
+  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
+
   const supabase = await createClient();
-  const all = await fetchAll<ContractView>((from, to) =>
-    supabase.from("v_contracts").select("*").order("end_date").range(from, to),
-  );
+  const [everything, branchName] = await Promise.all([
+    fetchAll<ContractView>((from, to) => supabase.from("v_contracts").select("*").order("end_date").range(from, to)),
+    getBranchName(branch),
+  ]);
+  // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
+  const all = branch ? everything.filter((c) => c.branch_id === branch) : everything;
+  const qs = (p: Record<string, string | null>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries({ tab, q: q || null, branch, ...p })) if (v) u.set(k, v);
+    return `/contracts?${u}`;
+  };
 
   const counts = {
     active: all.filter((c) => c.status === "active").length,
@@ -59,15 +70,18 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
 
       <Tabs
         items={TABS.map((t) => ({
-          href: `/contracts?tab=${t.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+          href: qs({ tab: t.key }),
           label: t.label,
           active: tab === t.key,
           count: counts[t.key],
         }))}
       />
 
+      {branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={qs({ branch: null })} />}
+
       <form className="relative mb-4" action="/contracts">
         <input type="hidden" name="tab" value={tab} />
+        {branch && <input type="hidden" name="branch" value={branch} />}
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
         <input
           name="q"

@@ -66,6 +66,13 @@ export function thMonth(ym: string) {
   return monthFmt.format(parseDate(`${ym}-01`));
 }
 
+const monthLongFmt = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** พฤศจิกายน 2569 จาก "2026-11" */
+export function thMonthLong(ym: string) {
+  return monthLongFmt.format(parseDate(`${ym}-01`));
+}
+
 /** เดือนแบบสั้น "พ.ย. 2569" → "พ.ย. 69" (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์) */
 export function shortMonth(ym: string) {
   return thMonth(ym).replace(/\s25(\d\d)$/, " $1");

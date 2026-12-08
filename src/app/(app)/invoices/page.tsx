@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
 import { InvoiceStatusBadge } from "@/components/status";
+import { BranchChip } from "@/components/branch-chip";
 import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { fetchAll } from "@/lib/data";
+import { fetchAll, getBranchName } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
@@ -24,14 +25,21 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const sp = await searchParams;
   const supabase = await createClient();
 
-  const [due, unpaid] = await Promise.all([
+  // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
+  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
+  const inBranch = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
+
+  const [allDue, allUnpaid, branchName] = await Promise.all([
     fetchAll<BillingDue>((from, to) =>
       supabase.from("v_billing_due").select("*").eq("is_due", true).order("period_start").order("contract_id").range(from, to),
     ),
     fetchAll<InvoiceView>((from, to) =>
       supabase.from("v_invoices").select("*").in("status", ["unpaid", "partial"]).order("due_date").order("id").range(from, to),
     ),
+    getBranchName(branch),
   ]);
+  const due = inBranch(allDue);
+  const unpaid = inBranch(allUnpaid);
 
   const defaultTab = due.length > 0 ? "due" : "unpaid";
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : defaultTab;
@@ -43,7 +51,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   if (tab === "all") {
     const [y, m] = month.split("-").map(Number);
     const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
-    list = await fetchAll<InvoiceView>((from, to) =>
+    const inMonth = await fetchAll<InvoiceView>((from, to) =>
       supabase
         .from("v_invoices")
         .select("*")
@@ -53,6 +61,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         .order("invoice_no", { ascending: false })
         .range(from, to),
     );
+    list = inBranch(inMonth);
   }
   if (q) {
     const ql = q.toLowerCase();
@@ -65,12 +74,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
   return (
     <>
-      <PageHeader title="เงิน" subtitle={`ยอดค้างชำระทั้งหมด ${money(outstandingTotal)} บาท`} />
+      <PageHeader title="เงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
       <MoneySwitch active="bills" owner={await isOwner()} />
+      {branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={`/invoices?tab=${tab}`} />}
 
       <Tabs
         items={TABS.map((t) => ({
-          href: `/invoices?tab=${t.key}`,
+          href: `/invoices?tab=${t.key}${branch ? `&branch=${branch}` : ""}`,
           label: t.label,
           active: tab === t.key,
           count: t.key === "due" ? due.length : t.key === "unpaid" ? unpaid.length : undefined,
@@ -93,6 +103,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         <>
           <form className="mb-4 flex flex-col gap-2 sm:flex-row" action="/invoices">
             <input type="hidden" name="tab" value={tab} />
+            {branch && <input type="hidden" name="branch" value={branch} />}
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
               <input

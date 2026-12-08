@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll, getBranches } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { monthRange } from "@/lib/expenses";
+import { getExpenses, getIncomeByBranch } from "@/lib/expenses-server";
+import { baht, thMonthLong, todayTH } from "@/lib/format";
 import type { UnitView } from "@/lib/types";
 
 export const metadata: Metadata = { title: "สาขา" };
@@ -12,12 +15,19 @@ export const metadata: Metadata = { title: "สาขา" };
 export default async function BranchesPage() {
   await requireOwner();
   const supabase = await createClient();
-  const [branches, units] = await Promise.all([
+  const month = todayTH().slice(0, 7);
+  const { from: mFrom, to: mTo } = monthRange(month);
+  const [branches, units, income, expenses] = await Promise.all([
     getBranches(),
     fetchAll<Pick<UnitView, "branch_id" | "status" | "kind">>((from, to) =>
       supabase.from("v_units").select("branch_id, status, kind").neq("status", "inactive").order("id").range(from, to),
     ),
+    getIncomeByBranch(mFrom, mTo),
+    getExpenses({ from: mFrom, to: mTo }),
   ]);
+  // รายจ่ายเดือนนี้ต่อสาขา (ยังไม่ได้รัน 0027 = ไม่แสดง)
+  const spent = new Map<string, number>();
+  for (const e of expenses.rows) spent.set(e.branch_id, (spent.get(e.branch_id) ?? 0) + Number(e.amount));
 
   const stats = new Map<string, { total: number; occupied: number; available: number; parking: number }>();
   for (const u of units) {
@@ -33,7 +43,7 @@ export default async function BranchesPage() {
     <>
       <PageHeader
         title="สาขา"
-        subtitle={`ทั้งหมด ${branches.length} สาขา`}
+        subtitle={`ทั้งหมด ${branches.length} สาขา · แตะสาขาเพื่อจัดการทุกอย่างในสาขานั้น`}
         actions={
           <Link href="/branches/new" className="btn btn-primary">
             <Plus className="size-4" /> เพิ่มสาขา
@@ -102,6 +112,18 @@ export default async function BranchesPage() {
                   <div className="h-2 overflow-hidden rounded-full bg-line">
                     <div className="h-full rounded-full bg-brand" style={{ width: `${rate}%` }} />
                   </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-3 text-xs">
+                  <span className="text-muted">{thMonthLong(month)}</span>
+                  <span className="tabular">
+                    <span className="text-muted">รับ</span> <span className="font-semibold text-ok">{baht(income.get(b.id) ?? 0)}</span>
+                    {!expenses.missing && (
+                      <>
+                        <span className="mx-1.5 text-line">|</span>
+                        <span className="text-muted">จ่าย</span> <span className="font-semibold text-bad">{baht(spent.get(b.id) ?? 0)}</span>
+                      </>
+                    )}
+                  </span>
                 </div>
               </Link>
             );

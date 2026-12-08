@@ -378,9 +378,12 @@ function build(t: string): DemoDb {
   ];
 
   const bookings = demoBookings(units, tenants);
+  const { expense_plans, expenses } = demoExpenses(t, branches, units);
 
   const db: DemoDb = {
     bookings,
+    expense_plans,
+    expenses,
     settings: [settings],
     contract_templates: [],
     doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50 }],
@@ -606,4 +609,81 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       ...extra,
     };
   });
+}
+
+/* ===== รายจ่าย: ค่าเช่าที่/ค่าดูแลรายเดือน (มีทั้งจ่ายแล้ว เลยกำหนด และยังไม่ถึงกำหนด) + ค่าไฟ ค่าน้ำ ค่าซ่อมรายห้อง ===== */
+function demoExpenses(t: string, branches: Row[], units: Row[]) {
+  const ym = t.slice(0, 7);
+  const monthOf = (n: number) => addMonths(`${ym}-01`, n).slice(0, 7);
+  const dayIn = (m: string, day: number) => {
+    const last = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+    return `${m}-${String(Math.min(day, last)).padStart(2, "0")}`;
+  };
+  const [b1, b2, b3] = branches.map((b) => b.id as string);
+  const unitOf = (branch: string, code: string) => units.find((u) => u.branch_id === branch && u.code === code)?.id ?? null;
+
+  const plan = (n: number, branch_id: string, category: string, amount: number, day: number, note: string | null): Row => ({
+    id: uid("e0000001", n),
+    branch_id,
+    unit_id: null,
+    category,
+    amount,
+    day_of_month: day,
+    start_month: `${monthOf(-12)}-01`,
+    end_month: null,
+    is_active: true,
+    note,
+  });
+  const expense_plans: Row[] = [
+    plan(1, b1, "ค่าเช่า", 25000, 5, "ค่าเช่าที่ดิน จ่ายเจ้าของที่"),
+    plan(2, b2, "ค่าเช่า", 18000, 10, "ค่าเช่าอาคาร"),
+    plan(3, b3, "ค่าเช่า", 15000, 1, "ค่าเช่าที่ดิน"),
+    plan(4, b1, "ค่าดูแล", 3500, 25, "ค่าส่วนกลาง รปภ."),
+    plan(5, b2, "ค่าอินเทอร์เน็ต", 899, 15, null),
+  ];
+
+  const expenses: Row[] = [];
+  let n = 0;
+  const add = (paid_on: string, branch_id: string, category: string, amount: number, extra: Partial<Row> = {}) => {
+    if (paid_on > t) return;
+    n++;
+    expenses.push({
+      id: uid("e1000001", n),
+      branch_id,
+      unit_id: null,
+      category,
+      amount,
+      paid_on,
+      method: "transfer",
+      note: null,
+      plan_id: null,
+      period: null,
+      created_at: ts(paid_on),
+      ...extra,
+    });
+  };
+
+  for (const k of [-3, -2, -1, 0]) {
+    const m = monthOf(k);
+    for (const p of expense_plans) {
+      // เดือนนี้: สาขาแรกยังไม่ได้จ่ายค่าเช่า (เลยกำหนด) ให้เห็นการเตือน
+      if (k === 0 && p.id === expense_plans[0].id) continue;
+      add(dayIn(m, p.day_of_month as number), p.branch_id as string, p.category as string, p.amount as number, {
+        plan_id: p.id,
+        period: `${m}-01`,
+        note: p.note,
+      });
+    }
+    add(dayIn(m, 20), b1, "ค่าไฟ", 4200 + 150 * (k + 3), { note: "ไฟส่วนกลาง" });
+    add(dayIn(m, 20), b2, "ค่าไฟ", 3100 + 120 * (k + 3), { note: "ไฟส่วนกลาง" });
+    add(dayIn(m, 20), b3, "ค่าไฟ", 2600 + 90 * (k + 3));
+    add(dayIn(m, 22), b1, "ค่าน้ำ", 650, { method: "cash" });
+    add(dayIn(m, 2), b2, "ค่าทำความสะอาด", 1200, { method: "cash", note: "แม่บ้านรายเดือน" });
+  }
+  // ค่าซ่อมของห้องเฉพาะ (ใส่ห้อง)
+  add(dayIn(monthOf(0), 3), b1, "ค่าซ่อม", 450, { unit_id: unitOf(b1, "S03"), method: "cash", note: "เปลี่ยนกุญแจ" });
+  add(dayIn(monthOf(0), 1), b2, "ค่าซ่อม", 2800, { unit_id: unitOf(b2, "M02"), note: "ซ่อมประตูม้วน" });
+  add(dayIn(monthOf(-1), 14), b1, "ค่าซ่อม", 1900, { unit_id: unitOf(b1, "L01"), note: "ทาสีใหม่ก่อนผู้เช่าเข้า" });
+  add(dayIn(monthOf(-2), 9), b3, "ค่าดูแล", 800, { unit_id: unitOf(b3, "P02"), method: "cash", note: "ตีเส้นที่จอด" });
+  return { expense_plans, expenses };
 }

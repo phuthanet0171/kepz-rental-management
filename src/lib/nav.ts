@@ -30,6 +30,7 @@ export type IconKey =
   | "quote"
   | "report"
   | "branch"
+  | "expense"
   | "staff"
   | "users"
   | "settings"
@@ -55,7 +56,7 @@ export function words(mode: RentalMode) {
     : { units: "รายการเช่า", unitsShort: "รายการเช่า", people: "ผู้เช่า" };
 }
 
-export function buildNav({ role, mode, branchCount }: NavContext): Nav {
+export function buildNav({ role, mode }: NavContext): Nav {
   const owner = role === "owner";
   const w = words(mode);
   const I = {
@@ -68,6 +69,7 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
     quotes: { href: "/quotations", label: "ใบเสนอราคา", icon: "quote" },
     reports: { href: "/reports", label: "รายงาน", icon: "report" },
     branches: { href: "/branches", label: "สาขา", icon: "branch" },
+    expenses: { href: "/expenses", label: "รายจ่าย", icon: "expense" },
     staff: { href: "/staff", label: "พนักงาน", icon: "staff" },
     users: { href: "/users", label: "ผู้ใช้งาน", icon: "users" },
     settings: { href: "/settings", label: "ตั้งค่า", icon: "settings" },
@@ -75,23 +77,17 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
   const menu: NavItem = { href: "/menu", label: "เมนู", icon: "menu" };
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
+  // เจ้าของ: "สาขา" อยู่ในงานประจำเสมอ (เข้าไปจัดการทุกอย่างของสาขานั้นได้ รวมถึงรายจ่าย)
+  // รายจ่าย: รายเดือนเปิดจาก "เงิน" (ใบวางบิล / ใบเสร็จ / รายจ่าย) · เช่าระยะสั้นไม่มีหน้าเงิน จึงมีเมนูของตัวเอง
+  const ownerWork: NavItem[] = owner ? (mode === "short" ? [I.expenses, I.branches] : [I.branches]) : [];
   const work: NavItem[] =
     mode === "short"
-      ? [I.home, I.today, I.units, I.people]
+      ? [I.home, I.today, I.units, I.people, ...ownerWork]
       : mode === "month"
-        ? [I.home, I.units, I.people, I.contracts, I.money, I.quotes]
-        : [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes];
+        ? [I.home, I.units, I.people, I.contracts, I.money, I.quotes, ...ownerWork]
+        : [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes, ...ownerWork];
 
-  const manage: NavItem[] = owner
-    ? [
-        ...(mode === "short" ? [] : [I.reports]),
-        // สาขาเดียว: ไม่ต้องอยู่ในเมนูหลัก (เปิดจากหน้าตั้งค่าได้)
-        ...(branchCount > 1 ? [I.branches] : []),
-        I.staff,
-        I.users,
-        I.settings,
-      ]
-    : [];
+  const manage: NavItem[] = owner ? [...(mode === "short" ? [] : [I.reports]), I.staff, I.users, I.settings] : [];
 
   const bottom: NavItem[] =
     mode === "short"
@@ -107,9 +103,11 @@ export function buildNav({ role, mode, branchCount }: NavContext): Nav {
   return { work, manage, bottom, more };
 }
 
-/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จนับเป็นส่วนของ "เงิน" */
+/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "เงิน" */
 export function activeHref(pathname: string, items: NavItem[]): string | null {
-  const path = pathname.startsWith("/payments") ? "/invoices" : pathname;
+  let path = pathname.startsWith("/payments") ? "/invoices" : pathname;
+  // รายจ่ายอยู่ใต้ "เงิน" เมื่อไม่มีเมนูรายจ่ายแยก
+  if (path.startsWith("/expenses") && !items.some((i) => i.href === "/expenses")) path = "/invoices";
   let best: string | null = null;
   for (const { href } of items) {
     const hit = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);

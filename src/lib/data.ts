@@ -121,3 +121,11 @@ export async function getBranches({ activeOnly = false } = {}): Promise<Branch[]
   if (error) throw loadError("โหลดข้อมูลสาขา", error);
   return (data ?? []) as Branch[];
 }
+
+/** ชื่อสาขา (สำหรับป้าย "กำลังดูเฉพาะสาขา") · ไม่พบ = null */
+export async function getBranchName(id: string | null): Promise<string | null> {
+  if (!id) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("branches").select("name").eq("id", id).maybeSingle();
+  return (data as { name: string } | null)?.name ?? null;
+}
