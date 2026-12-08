@@ -65,7 +65,7 @@ export function buildNav({ role, mode }: NavContext): Nav {
     units: { href: "/units", label: w.units, icon: "units" },
     people: { href: "/tenants", label: w.people, icon: "people" },
     contracts: { href: "/contracts", label: "สัญญาเช่า", icon: "contract" },
-    money: { href: "/invoices", label: "เงิน", icon: "money" },
+    money: { href: "/invoices", label: "รายรับรายจ่าย", icon: "money" },
     quotes: { href: "/quotations", label: "ใบเสนอราคา", icon: "quote" },
     reports: { href: "/reports", label: "รายงาน", icon: "report" },
     branches: { href: "/branches", label: "สาขา", icon: "branch" },
@@ -78,7 +78,7 @@ export function buildNav({ role, mode }: NavContext): Nav {
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
   // เจ้าของ: "สาขา" อยู่ในงานประจำเสมอ (เข้าไปจัดการทุกอย่างของสาขานั้นได้ รวมถึงรายจ่าย)
-  // รายจ่าย: รายเดือนเปิดจาก "เงิน" (ใบวางบิล / ใบเสร็จ / รายจ่าย) · เช่าระยะสั้นไม่มีหน้าเงิน จึงมีเมนูของตัวเอง
+  // รายจ่าย: รายเดือนเปิดจาก "รายรับรายจ่าย" (ใบวางบิล / ใบเสร็จ / รายจ่าย) · เช่าระยะสั้นไม่มีหน้านั้น จึงมีเมนูของตัวเอง
   const ownerWork: NavItem[] = owner ? (mode === "short" ? [I.expenses, I.branches] : [I.branches]) : [];
   const work: NavItem[] =
     mode === "short"
@@ -103,10 +103,10 @@ export function buildNav({ role, mode }: NavContext): Nav {
   return { work, manage, bottom, more };
 }
 
-/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "เงิน" */
+/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "รายรับรายจ่าย" */
 export function activeHref(pathname: string, items: NavItem[]): string | null {
   let path = pathname.startsWith("/payments") ? "/invoices" : pathname;
-  // รายจ่ายอยู่ใต้ "เงิน" เมื่อไม่มีเมนูรายจ่ายแยก
+  // รายจ่ายอยู่ใต้ "รายรับรายจ่าย" เมื่อไม่มีเมนูรายจ่ายแยก
   if (path.startsWith("/expenses") && !items.some((i) => i.href === "/expenses")) path = "/invoices";
   let best: string | null = null;
   for (const { href } of items) {

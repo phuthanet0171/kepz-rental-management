@@ -28,11 +28,13 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const [summary, plans, paid] = await Promise.all([getMonthSummary(month, branchId), getExpensePlans(branchId), getPaidForPeriod(month)]);
 
   const w = words(nav.mode);
+  // อยู่ใต้เมนู "รายรับรายจ่าย" (แท็บที่ 3) · เช่าระยะสั้นมีเมนู "รายจ่าย" ของตัวเอง
+  const title = nav.mode === "short" ? "รายจ่าย" : "รายรับรายจ่าย";
   const switcher = nav.mode !== "short" && <MoneySwitch active="expenses" owner />;
   if (summary.missing || plans.missing) {
     return (
       <>
-        <PageHeader title="รายจ่าย" />
+        <PageHeader title={title} />
         {switcher}
         <Alert tone="warn">
           <p className="font-semibold">ฐานข้อมูลยังไม่มีตารางรายจ่าย</p>
@@ -71,7 +73,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   return (
     <>
       <PageHeader
-        title="รายจ่าย"
+        title={title}
         subtitle={`เงินที่จ่ายออก แยกตามสาขาและ${w.unitsShort}`}
         actions={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} />}
       />

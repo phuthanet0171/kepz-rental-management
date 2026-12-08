@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
 
-export const metadata: Metadata = { title: "เงิน" };
+export const metadata: Metadata = { title: "รายรับรายจ่าย" };
 
 const TABS = [
   { key: "due", label: "ถึงรอบออกบิล" },
@@ -74,7 +74,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
   return (
     <>
-      <PageHeader title="เงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
+      <PageHeader title="รายรับรายจ่าย" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
       <MoneySwitch active="bills" owner={await isOwner()} />
       {branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={`/invoices?tab=${tab}`} />}
 

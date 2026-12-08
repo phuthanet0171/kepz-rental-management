@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 
-/** หน้า "เงิน": สลับระหว่างใบวางบิล ใบเสร็จ และรายจ่าย (ใบเสร็จและรายจ่ายเห็นเฉพาะเจ้าของ) */
+/** หน้า "รายรับรายจ่าย": สลับระหว่างใบวางบิล ใบเสร็จ และรายจ่าย (ใบเสร็จและรายจ่ายเห็นเฉพาะเจ้าของ) */
 export function MoneySwitch({ active, owner }: { active: "bills" | "receipts" | "expenses"; owner: boolean }) {
   if (!owner) return null;
   const items = [
