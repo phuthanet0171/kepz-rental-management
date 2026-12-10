@@ -23,6 +23,8 @@ export type Employee = {
   idCardPhoto: string | null;
   history: WorkHistory[];
   startDate: string;
+  /** สาขาที่ประจำ (null = ยังไม่ระบุ) · เงินเดือนที่กดจ่ายแล้วนับเป็นรายจ่ายของสาขานี้ */
+  branchId?: string | null;
   salary: number;
   ot: OtEntry[];
   advances: Advance[];
@@ -74,6 +76,7 @@ export function emptyEmployee(): Employee {
       { place: "", role: "", period: "" },
     ],
     startDate: "",
+    branchId: null,
     salary: 0,
     ot: [],
     advances: [],
@@ -90,13 +93,24 @@ export function defaultOtRate(salary: number) {
 
 export const monthOf = (date: string) => date.slice(0, 7);
 
-/** สรุปเงินเดือนของเดือนหนึ่ง: เงินเดือน + OT − เบิกล่วงหน้าที่หักเดือนนี้ */
+/**
+ * สรุปเงินเดือนของเดือนหนึ่ง: เงินเดือน + OT − เบิกล่วงหน้าที่หักเดือนนี้
+ * cost = ค่าจ้างทั้งเดือน (เงินเดือน + OT) ที่นับเป็นรายจ่ายของสาขา (เงินเบิกล่วงหน้าคือค่าจ้างส่วนที่จ่ายไปก่อน)
+ */
 export function payroll(e: Employee, month: string) {
   const ot = e.ot.filter((o) => monthOf(o.date) === month);
   const otHours = ot.reduce((a, o) => a + o.hours, 0);
   const otPay = ot.reduce((a, o) => a + o.hours * o.rate, 0);
   const advances = e.advances.filter((a) => a.deductMonth === month).reduce((a, x) => a + x.amount, 0);
-  return { base: e.salary, otHours, otPay, advances, net: e.salary + otPay - advances, paid: e.paidMonths.includes(month) };
+  return {
+    base: e.salary,
+    otHours,
+    otPay,
+    advances,
+    net: e.salary + otPay - advances,
+    cost: Math.round((e.salary + otPay) * 100) / 100,
+    paid: e.paidMonths.includes(month),
+  };
 }
 
 export function attendanceCount(e: Employee, month?: string) {
@@ -114,7 +128,14 @@ export function fullName(e: Pick<Employee, "firstName" | "lastName">) {
 
 const KEY = "kepz:staff";
 
+/** สาขาตัวอย่างของโหมดทดลอง (รหัสคงที่ ตรงกับข้อมูลตัวอย่าง) */
+const DEMO_BRANCHES = ["b0000001-0000-4000-8000-000000000001", "b0000001-0000-4000-8000-000000000002"];
+
 /** ตัวอย่างสมมติ (ไม่ใช่ข้อมูลคนจริง) ใช้เฉพาะโหมดทดลอง */
+export function sampleStaff(): Employee[] {
+  return seed();
+}
+
 function seed(): Employee[] {
   const a = emptyEmployee();
   Object.assign(a, {
@@ -130,6 +151,7 @@ function seed(): Employee[] {
       { place: "", role: "", period: "" },
     ],
     startDate: "2024-03-01",
+    branchId: DEMO_BRANCHES[0],
     salary: 15000,
     ot: [
       { id: uid(), date: "2026-11-08", hours: 3, rate: defaultOtRate(15000), note: "ซ่อมท่อน้ำตึก A" },
@@ -161,6 +183,7 @@ function seed(): Employee[] {
     age: 29,
     address: "12 หมู่ 3 ตำบลตัวอย่าง อำเภอตัวอย่าง นนทบุรี",
     startDate: "2025-07-15",
+    branchId: DEMO_BRANCHES[1],
     salary: 13000,
     ot: [{ id: uid(), date: "2026-11-12", hours: 4, rate: defaultOtRate(13000), note: "เปลี่ยนสายไฟลานจอด" }],
     attendance: [{ id: uid(), date: "2026-11-25", type: "personal", minutes: 0, note: "ต่อวีซ่า" }],

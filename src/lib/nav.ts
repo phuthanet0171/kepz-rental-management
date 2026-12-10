@@ -65,29 +65,29 @@ export function buildNav({ role, mode }: NavContext): Nav {
     units: { href: "/units", label: w.units, icon: "units" },
     people: { href: "/tenants", label: w.people, icon: "people" },
     contracts: { href: "/contracts", label: "สัญญาเช่า", icon: "contract" },
-    money: { href: "/invoices", label: "รายรับรายจ่าย", icon: "money" },
-    quotes: { href: "/quotations", label: "ใบเสนอราคา", icon: "quote" },
+    money: { href: "/invoices", label: "การเงิน", icon: "money" },
     reports: { href: "/reports", label: "รายงาน", icon: "report" },
     branches: { href: "/branches", label: "สาขา", icon: "branch" },
     expenses: { href: "/expenses", label: "รายจ่าย", icon: "expense" },
-    staff: { href: "/staff", label: "พนักงาน", icon: "staff" },
-    users: { href: "/users", label: "ผู้ใช้งาน", icon: "users" },
+    // พนักงาน + บัญชีผู้ใช้ รวมเป็นเมนูเดียว (สลับด้วยแท็บในหน้า)
+    team: { href: "/staff", label: "ทีมงาน", icon: "staff" },
     settings: { href: "/settings", label: "ตั้งค่า", icon: "settings" },
   } satisfies Record<string, NavItem>;
   const menu: NavItem = { href: "/menu", label: "เมนู", icon: "menu" };
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
   // เจ้าของ: "สาขา" อยู่ในงานประจำเสมอ (เข้าไปจัดการทุกอย่างของสาขานั้นได้ รวมถึงรายจ่าย)
-  // รายจ่าย: รายเดือนเปิดจาก "รายรับรายจ่าย" (ใบวางบิล / ใบเสร็จ / รายจ่าย) · เช่าระยะสั้นไม่มีหน้านั้น จึงมีเมนูของตัวเอง
+  // รายจ่าย + รายงาน: รายเดือนเปิดจาก "การเงิน" (ใบวางบิล / ใบเสร็จ / รายจ่าย / รายงาน) · เช่าระยะสั้นไม่มีหน้านั้น จึงมีเมนูรายจ่ายของตัวเอง
+  // ใบเสนอราคา: ปุ่มในหน้าผู้เช่า (ใช้ไม่บ่อย ไม่ต้องมีเมนูของตัวเอง)
   const ownerWork: NavItem[] = owner ? (mode === "short" ? [I.expenses, I.branches] : [I.branches]) : [];
   const work: NavItem[] =
     mode === "short"
       ? [I.home, I.today, I.units, I.people, ...ownerWork]
       : mode === "month"
-        ? [I.home, I.units, I.people, I.contracts, I.money, I.quotes, ...ownerWork]
-        : [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes, ...ownerWork];
+        ? [I.home, I.units, I.people, I.contracts, I.money, ...ownerWork]
+        : [I.home, I.today, I.units, I.people, I.contracts, I.money, ...ownerWork];
 
-  const manage: NavItem[] = owner ? [...(mode === "short" ? [] : [I.reports]), I.staff, I.users, I.settings] : [];
+  const manage: NavItem[] = owner ? [I.team, I.settings] : [];
 
   const bottom: NavItem[] =
     mode === "short"
@@ -97,17 +97,24 @@ export function buildNav({ role, mode }: NavContext): Nav {
         : [I.home, I.today, short(I.units, w.unitsShort), I.money, menu];
 
   const shown = new Set([...work, ...manage].map((i) => i.href));
-  const all = [I.home, I.today, I.units, I.people, I.contracts, I.money, I.quotes, ...(owner ? [I.reports, I.branches] : [])];
+  // รายงานอยู่ในแท็บของ "การเงิน" แล้ว (ไม่ต้องขึ้นซ้ำใน "เมนูอื่น")
+  if (shown.has(I.money.href)) shown.add(I.reports.href);
+  const all = [I.home, I.today, I.units, I.people, I.contracts, I.money, ...(owner ? [I.reports, I.branches] : [])];
   const more = all.filter((i) => !shown.has(i.href));
 
   return { work, manage, bottom, more };
 }
 
-/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "รายรับรายจ่าย" */
+/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จ รายจ่าย และรายงานนับเป็นส่วนของ "การเงิน" */
 export function activeHref(pathname: string, items: NavItem[]): string | null {
+  const has = (href: string) => items.some((i) => i.href === href);
   let path = pathname.startsWith("/payments") ? "/invoices" : pathname;
-  // รายจ่ายอยู่ใต้ "รายรับรายจ่าย" เมื่อไม่มีเมนูรายจ่ายแยก
-  if (path.startsWith("/expenses") && !items.some((i) => i.href === "/expenses")) path = "/invoices";
+  // รายจ่ายอยู่ใต้ "การเงิน" เมื่อไม่มีเมนูรายจ่ายแยก
+  if (path.startsWith("/expenses") && !has("/expenses")) path = "/invoices";
+  if (path.startsWith("/reports") && has("/invoices")) path = "/invoices";
+  // บัญชีผู้ใช้อยู่ใต้ "ทีมงาน" · ใบเสนอราคาเปิดจากหน้าผู้เช่า
+  if (path.startsWith("/users") && has("/staff")) path = "/staff";
+  if (path.startsWith("/quotations") && has("/tenants")) path = "/tenants";
   let best: string | null = null;
   for (const { href } of items) {
     const hit = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);

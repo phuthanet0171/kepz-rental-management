@@ -32,12 +32,24 @@ function monthsOf(e: Employee) {
 
 /* ===== เงินเดือน: สรุปทุกเดือนอัตโนมัติ เงินเดือน + OT − เบิกล่วงหน้า ===== */
 
-export function SalaryTab({ e, onChange }: TabProps) {
+export function SalaryTab({ e, onChange, branchName }: TabProps & { branchName?: string | null }) {
   const toggle = (m: string) =>
     onChange({ ...e, paidMonths: e.paidMonths.includes(m) ? e.paidMonths.filter((x) => x !== m) : [...e.paidMonths, m] });
   return (
     <Card className="overflow-hidden">
-      <CardHeader title="สรุปเงินเดือน" description="คำนวณจาก OT และการเบิกล่วงหน้าให้อัตโนมัติ กดปุ่มเมื่อจ่ายแล้ว" />
+      <CardHeader
+        title="สรุปเงินเดือน"
+        description={
+          <>
+            คำนวณจาก OT และการเบิกล่วงหน้าให้อัตโนมัติ กดปุ่มเมื่อจ่ายแล้ว
+            <span className={clsx("mt-1 block", !branchName && "text-warn")}>
+              {branchName
+                ? `จ่ายแล้ว = ลงเป็นรายจ่าย "ค่าจ้าง" (เงินเดือน + OT) ของ${branchName}`
+                : "ยังไม่ระบุสาขา: ระบุสาขาที่แท็บประวัติ เงินเดือนที่จ่ายจึงจะนับเป็นรายจ่ายของสาขา"}
+            </span>
+          </>
+        }
+      />
       <ul className="divide-y divide-line">
         {monthsOf(e).map((m) => {
           const p = payroll(e, m);

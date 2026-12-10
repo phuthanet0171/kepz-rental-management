@@ -46,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   return (
     <>
       <PageHeader
-        title="รายรับรายจ่าย"
+        title="การเงิน"
         subtitle={`ใบเสร็จเดือน ${thMonth(month)}`}
         actions={
           // เลือกเดือนเป็นภาษาไทย ย้อนหลัง 24 เดือน (เลือกแล้วแสดงทันที ไม่ต้องกดปุ่ม)

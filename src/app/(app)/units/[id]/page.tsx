@@ -14,6 +14,7 @@ import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
 import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
+import { UnitMoneyCard } from "./unit-money";
 
 export const metadata: Metadata = { title: "รายละเอียด" };
 
@@ -227,6 +228,16 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               </ul>
             )}
           </Card>
+          {/* รายรับ-รายจ่ายของห้องนี้ (ข้อมูลเงินเห็นเฉพาะเจ้าของ) */}
+          {owner && (
+            <UnitMoneyCard
+              unitId={unit.id}
+              branchId={unit.branch_id}
+              noun={shortTerm ? "ชิ้นนี้" : "ห้องนี้"}
+              unitWord={w.unitsShort}
+              className="max-lg:order-3"
+            />
+          )}
         </div>
 
         <div className="space-y-4 max-lg:contents">

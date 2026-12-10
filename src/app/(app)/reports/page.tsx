@@ -2,6 +2,7 @@ import clsx from "clsx";
 import {
   Building2,
   ChevronRight,
+  Coins,
   Download,
   FileDown,
   FileSpreadsheet,
@@ -9,16 +10,20 @@ import {
   Hourglass,
   LayoutGrid,
   ReceiptText,
+  Wallet,
   Users,
   Warehouse,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MoneySwitch } from "@/components/money-switch";
 import { Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { fetchAll, getBranches } from "@/lib/data";
+import { getExpenses, getIncomeRows, sumBy } from "@/lib/expenses-server";
 import { baht, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { getNavContext } from "@/lib/nav-context";
 import {
   AGING_BUCKETS,
   agingBucket,
@@ -30,6 +35,7 @@ import {
 } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import type { UnitView } from "@/lib/types";
+import { MoneySummary } from "../expenses/parts";
 
 export const metadata: Metadata = { title: "รายงาน" };
 
@@ -43,21 +49,27 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;
 
-  const [branches, payments, invoices, outstanding, units] = await Promise.all([
+  const [nav, branches, payments, invoices, outstanding, allUnits, incomeRows, expenseRes] = await Promise.all([
+    getNavContext(),
     getBranches(),
     getPaymentsInRange(from, to),
     getInvoicesInRange(from, to),
     getOutstanding(),
-    fetchAll<Pick<UnitView, "branch_id" | "unit_type_code" | "unit_type_name" | "type_sort" | "status" | "effective_price" | "contract_rent">>(
-      (a, b) =>
-        supabase
-          .from("v_units")
-          .select("branch_id, unit_type_code, unit_type_name, type_sort, status, effective_price, contract_rent")
-          .neq("status", "inactive")
-          .order("id")
-          .range(a, b),
+    fetchAll<
+      Pick<UnitView, "id" | "code" | "branch_id" | "unit_type_code" | "unit_type_name" | "type_sort" | "status" | "effective_price" | "contract_rent">
+    >((a, b) =>
+      supabase
+        .from("v_units")
+        .select("id, code, branch_id, unit_type_code, unit_type_name, type_sort, status, effective_price, contract_rent")
+        .order("id")
+        .range(a, b),
     ),
+    // รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน/ชม.) และรายจ่าย ของทั้งปี: ใช้คิดกำไร
+    getIncomeRows(from, to),
+    getExpenses({ from, to }),
   ]);
+  const units = allUnits.filter((u) => u.status !== "inactive");
+  const expenses = expenseRes.rows;
 
   const activePayments = payments.filter((p) => !p.is_void);
   const validInvoices = invoices.filter((i) => i.status !== "void");
@@ -94,18 +106,40 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const sum = (k: Key) => monthly.reduce((a, m) => a + m[k], 0);
   const invoicedDeposit = validInvoices.reduce((a, i) => a + (invDeposit.get(i.id) ?? 0), 0);
 
+  // กำไร = รายรับ − รายจ่าย (รายเดือน แยกสาขา แยกห้อง)
+  const profitMonths = months.map((m) => ({
+    month: m,
+    income: incomeRows.filter((r) => r.on.startsWith(m)).reduce((a, r) => a + r.amount, 0),
+    expense: expenses.filter((e) => e.paid_on.startsWith(m)).reduce((a, e) => a + Number(e.amount), 0),
+  }));
+  const firstProfit = profitMonths.findIndex((m) => m.income > 0 || m.expense > 0);
+  const profitTable = firstProfit < 0 ? [] : profitMonths.slice(firstProfit);
+  const yearIncome = profitMonths.reduce((a, m) => a + m.income, 0);
+  const yearExpense = profitMonths.reduce((a, m) => a + m.expense, 0);
+  const incByBranch = sumBy(incomeRows, (r) => r.branch_id, (r) => r.amount);
+  const expByBranch = sumBy(expenses, (e) => e.branch_id, (e) => Number(e.amount));
+  const incByUnit = sumBy(incomeRows, (r) => r.unit_id, (r) => r.amount);
+  const expByUnit = sumBy(expenses, (e) => e.unit_id ?? `branch:${e.branch_id}`, (e) => Number(e.amount));
+
   const byBranch = branches.map((b) => {
-    const ps = activePayments.filter((p) => p.invoices.contracts.units.branch_id === b.id);
-    const received = ps.reduce((a, p) => a + Number(p.amount), 0);
-    const deposit = ps.reduce((a, p) => a + dep(p), 0);
+    const income = incByBranch.get(b.id) ?? 0;
+    const expense = expByBranch.get(b.id) ?? 0;
+    // ห้องที่มีรายรับหรือรายจ่ายในปีนี้ + ค่าใช้จ่ายรวมของสาขา
+    const unitRows = allUnits
+      .filter((u) => u.branch_id === b.id && (incByUnit.has(u.id) || expByUnit.has(u.id)))
+      .sort((x, y) => x.type_sort - y.type_sort || x.code.localeCompare(y.code, "th", { numeric: true }))
+      .map((u) => ({ id: u.id, code: u.code, type: u.unit_type_name, income: incByUnit.get(u.id) ?? 0, expense: expByUnit.get(u.id) ?? 0 }));
     return {
       id: b.id,
       name: b.name,
-      rent: received - deposit,
-      deposit,
+      income,
+      expense,
+      shared: expByUnit.get(`branch:${b.id}`) ?? 0,
+      unitRows,
       outstanding: outstanding.filter((i) => i.branch_id === b.id).reduce((a, i) => a + Number(i.outstanding), 0),
     };
   });
+  const unitWord = nav.mode === "month" ? "ห้อง" : "รายการ";
 
   const aging = AGING_BUCKETS.map((label) => {
     const rows = outstanding.filter((i) => agingBucket(i) === label);
@@ -134,7 +168,22 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   return (
     <div className="print-report">
-      <PageHeader title="รายงาน" />
+      {/* รายเดือน: อยู่เป็นแท็บสุดท้ายของ "การเงิน" · เช่าระยะสั้นเปิดจากเมนูอื่น · พิมพ์ออกมาเป็นหัว "รายงาน" */}
+      {nav.mode === "short" ? (
+        <PageHeader title="รายงาน" />
+      ) : (
+        <>
+          <PageHeader
+            title={
+              <>
+                <span className="print:hidden">การเงิน</span>
+                <span className="hidden print:inline">รายงาน</span>
+              </>
+            }
+          />
+          <MoneySwitch active="reports" owner />
+        </>
+      )}
       <p className="mb-4 hidden text-sm text-muted print:block">
         ปี พ.ศ. {be} · พิมพ์เมื่อ {thDate(today)}
       </p>
@@ -239,6 +288,55 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </Stat>
       </div>
 
+      {/* กำไร: รายรับ (ไม่รวมเงินประกัน) − รายจ่าย */}
+      <Section icon={<Coins className="size-4" />} title={`กำไรปี ${be}`}>
+        <div className="p-3 sm:p-4">
+          <MoneySummary income={yearIncome} expense={yearExpense} />
+          <p className="mt-2 px-1 text-xs text-muted">
+            รายรับ = ค่าเช่าที่รับแล้ว{nav.mode === "both" ? " รวมเช่ารายวัน/ชม." : ""} ไม่รวมเงินประกันที่ต้องคืน · รายจ่าย = ที่บันทึกในหน้ารายจ่าย
+          </p>
+        </div>
+        {expenseRes.missing ? (
+          <p className="border-t border-line px-4 py-4 text-sm text-muted sm:px-5">ยังไม่มีตารางรายจ่าย กรุณารันไฟล์ 0027_expenses.sql ใน Supabase ก่อน</p>
+        ) : (
+          <div className="table-wrap border-t border-line">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>เดือน</th>
+                  <th className="text-right">รายรับ</th>
+                  <th className="text-right">รายจ่าย</th>
+                  <th className="text-right">กำไร</th>
+                </tr>
+              </thead>
+              <tbody>
+                {profitTable.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-muted">
+                      ยังไม่มีรายรับหรือรายจ่ายในปี {be}
+                    </td>
+                  </tr>
+                )}
+                {profitTable.map((m) => (
+                  <tr key={m.month}>
+                    <td className="whitespace-nowrap">{thMonth(m.month)}</td>
+                    <td className="tabular text-right">{money(m.income)}</td>
+                    <td className="tabular text-right">{money(m.expense)}</td>
+                    <td className={clsx("tabular text-right font-semibold", m.income - m.expense < 0 && "text-bad")}>{signed(m.income - m.expense)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-canvas font-bold">
+                  <td>รวม</td>
+                  <td className="tabular text-right">{money(yearIncome)}</td>
+                  <td className="tabular text-right">{money(yearExpense)}</td>
+                  <td className={clsx("tabular text-right", yearIncome - yearExpense < 0 && "text-bad")}>{signed(yearIncome - yearExpense)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
       {/* รายเดือน */}
       <Section
         icon={<LayoutGrid className="size-4" />}
@@ -318,20 +416,22 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </ul>
         </Section>
 
-        {/* แยกตามสาขา */}
-        <Section icon={<Building2 className="size-4" />} title={`แยกตามสาขา (ปี ${be})`} className="mb-0">
+        {/* แยกตามสาขา: รายรับ รายจ่าย กำไร */}
+        <Section icon={<Building2 className="size-4" />} title={`กำไรแยกตามสาขา (ปี ${be})`} className="mb-0">
           <ul className="divide-y divide-line">
             {byBranch.map((b) => (
               <li key={b.id}>
-                <Link href={`/units?branch=${b.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas/60 sm:px-5">
+                <Link href={`/branches/${b.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas/60 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{b.name}</div>
                     <div className="tabular text-xs text-muted">
-                      ค่าเช่า {money(b.rent)} · เงินประกัน {money(b.deposit)}
+                      รายรับ {money(b.income)} · รายจ่าย {money(b.expense)}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="tabular text-sm font-semibold">{money(b.rent + b.deposit)}</div>
+                    <div className={clsx("tabular text-sm font-semibold", b.income - b.expense < 0 && "text-bad")}>
+                      กำไร {signed(b.income - b.expense)}
+                    </div>
                     <div className={clsx("tabular text-xs", b.outstanding > 0 ? "font-semibold text-bad" : "text-muted")}>
                       {b.outstanding > 0 ? `ค้าง ${money(b.outstanding)}` : "ไม่มีค้าง"}
                     </div>
@@ -343,6 +443,40 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </ul>
         </Section>
       </div>
+
+      {/* แยกตามห้อง: เฉพาะห้องที่มีรายรับหรือรายจ่ายในปีนี้ · เลื่อนดูในกรอบ (พิมพ์ออกมาครบทุกแถว) */}
+      <Section
+        icon={<Wallet className="size-4" />}
+        title={`รายรับ–รายจ่ายแยก${unitWord} (ปี ${be})`}
+        action={<ExportLinks kind="profit" year={year} />}
+      >
+        <div className="table-wrap max-h-[26rem] overflow-y-auto print:max-h-none print:overflow-visible">
+          <table className="table">
+            <thead className="sticky top-0 z-[1] bg-surface">
+              <tr>
+                <th>{unitWord}</th>
+                <th className="text-right">รายรับ</th>
+                <th className="text-right">รายจ่าย</th>
+                <th className="text-right">กำไร</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byBranch.every((b) => b.unitRows.length === 0 && b.shared === 0) && (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-muted">
+                    ยังไม่มีรายรับหรือรายจ่ายในปี {be}
+                  </td>
+                </tr>
+              )}
+              {byBranch
+                .filter((b) => b.unitRows.length > 0 || b.shared > 0)
+                .map((b) => (
+                  <BranchRows key={b.id} branch={b} />
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
 
       {/* ตามประเภทห้อง */}
       <Section
@@ -399,6 +533,20 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             title={`ใบวางบิล ปี ${be}`}
             desc="ยอดบิล ภาษี และเงินประกันในบิล"
           />
+          <ExportTile
+            kind="expenses"
+            year={year}
+            icon={<Wallet className="size-4" />}
+            title={`รายจ่าย ปี ${be}`}
+            desc="ทุกรายการ แยกสาขา ห้อง และหมวด"
+          />
+          <ExportTile
+            kind="profit"
+            year={year}
+            icon={<Coins className="size-4" />}
+            title={`กำไรแยก${unitWord} ปี ${be}`}
+            desc="รายรับ รายจ่าย กำไร ของแต่ละห้อง"
+          />
           <ExportTile kind="outstanding" icon={<Hourglass className="size-4" />} title="ยอดค้างชำระ" desc="ทุกบิลที่ยังไม่ได้รับเงิน" />
           <ExportTile kind="contracts" icon={<FileText className="size-4" />} title="สัญญาเช่า" desc="ทุกสัญญา พร้อมเงินประกันคงเหลือ" />
           <ExportTile kind="tenants" icon={<Users className="size-4" />} title="ผู้เช่า" desc="รายชื่อและข้อมูลติดต่อ" />
@@ -406,6 +554,49 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </div>
       </Section>
     </div>
+  );
+}
+
+/** จำนวนเงินมีเครื่องหมายลบ (ขาดทุน) */
+function signed(n: number) {
+  return `${n < 0 ? "−" : ""}${money(Math.abs(n))}`;
+}
+
+/** แถวของสาขาหนึ่งในตารางแยกห้อง: หัวสาขา → ห้อง → ค่าใช้จ่ายรวมของสาขา */
+function BranchRows({
+  branch,
+}: {
+  branch: { id: string; name: string; shared: number; unitRows: { id: string; code: string; type: string; income: number; expense: number }[] };
+}) {
+  return (
+    <>
+      <tr className="bg-canvas">
+        <td colSpan={4} className="py-1.5 text-xs font-semibold text-ink-2">
+          {branch.name}
+        </td>
+      </tr>
+      {branch.unitRows.map((u) => (
+        <tr key={u.id}>
+          <td className="whitespace-nowrap">
+            <Link href={`/units/${u.id}`} className="font-medium hover:underline">
+              {u.code}
+            </Link>
+            <span className="ml-1.5 text-xs text-muted max-sm:hidden">{u.type}</span>
+          </td>
+          <td className="tabular text-right">{money(u.income)}</td>
+          <td className="tabular text-right">{money(u.expense)}</td>
+          <td className={clsx("tabular text-right font-semibold", u.income - u.expense < 0 && "text-bad")}>{signed(u.income - u.expense)}</td>
+        </tr>
+      ))}
+      {branch.shared > 0 && (
+        <tr>
+          <td className="text-muted">ค่าใช้จ่ายรวมสาขา</td>
+          <td className="tabular text-right text-muted">-</td>
+          <td className="tabular text-right">{money(branch.shared)}</td>
+          <td className="tabular text-right font-semibold text-bad">{signed(-branch.shared)}</td>
+        </tr>
+      )}
+    </>
   );
 }
 

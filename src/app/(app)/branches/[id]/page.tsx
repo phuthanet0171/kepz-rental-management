@@ -20,6 +20,7 @@ import { AddExpenseButton, type ExpenseFormCtx } from "../../expenses/expense-fo
 import { DueList, ExpenseList, MoneySummary, type Names } from "../../expenses/parts";
 import { EditBranchButton } from "./branch-actions";
 import { BranchPhoto } from "./branch-photo";
+import { BranchStaffCard } from "./branch-staff";
 
 export const metadata: Metadata = { title: "จัดการสาขา" };
 
@@ -221,6 +222,8 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
           </div>
         </div>
       </Card>
+
+      <BranchStaffCard branchId={b.id} month={month} />
 
       {expensesReady && (
         <ExpenseList

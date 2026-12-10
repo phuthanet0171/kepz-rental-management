@@ -15,7 +15,7 @@ export type PaymentRow = {
   is_void: boolean;
   invoices: {
     invoice_no: string;
-    contracts: { contract_no: string; units: { code: string; branch_id: string; branches: { name: string } }; tenants: { full_name: string } };
+    contracts: { contract_no: string; unit_id: string; units: { code: string; branch_id: string; branches: { name: string } }; tenants: { full_name: string } };
   };
 };
 
@@ -25,7 +25,7 @@ export async function getPaymentsInRange(from: string, toExclusive: string) {
     supabase
       .from("payments")
       .select(
-        "id, invoice_id, created_at, receipt_no, paid_on, amount, method, reference, is_void, invoices!inner(invoice_no, contracts!inner(contract_no, units!inner(code, branch_id, branches!inner(name)), tenants!inner(full_name)))",
+        "id, invoice_id, created_at, receipt_no, paid_on, amount, method, reference, is_void, invoices!inner(invoice_no, contracts!inner(contract_no, unit_id, units!inner(code, branch_id, branches!inner(name)), tenants!inner(full_name)))",
       )
       .gte("paid_on", from)
       .lt("paid_on", toExclusive)

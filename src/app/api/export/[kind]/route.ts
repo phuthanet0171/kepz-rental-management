@@ -6,8 +6,8 @@ function csv(rows: Cell[][]) {
   const esc = (v: Cell) => {
     if (v === null || v === undefined) return "";
     let s = String(v);
-    // กันสูตร Excel จากข้อมูลที่ผู้ใช้กรอก (CSV injection)
-    if (/^[=+\-@\t\r]/.test(s) && typeof v === "string") s = `'${s}`;
+    // กันสูตร Excel จากข้อมูลที่ผู้ใช้กรอก (CSV injection) · ตัวเลขติดลบ (เช่น ขาดทุน) ยังเป็นตัวเลขให้ Excel รวมได้
+    if (/^[=+\-@\t\r]/.test(s) && typeof v === "string" && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   // ใส่ BOM เพื่อให้ Excel อ่านภาษาไทยถูกต้อง

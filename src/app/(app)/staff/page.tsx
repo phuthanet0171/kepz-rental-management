@@ -1,18 +1,25 @@
 import type { Metadata } from "next";
+import { TeamSwitch } from "@/components/money-switch";
 import { Alert, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { loadError } from "@/lib/app-errors";
+import { getBranches } from "@/lib/data";
 import { isDemo } from "@/lib/demo/mode";
 import type { Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { StaffApp } from "./staff-app";
 
-export const metadata: Metadata = { title: "พนักงาน" };
+export const metadata: Metadata = { title: "ทีมงาน" };
 
 /** ข้อมูลพนักงาน: มีรูปบัตรประชาชน ที่อยู่ เงินเดือน จึงเปิดได้เฉพาะเจ้าของ */
-export default async function StaffPage() {
+export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   await requireOwner();
-  if (isDemo) return <StaffApp initial={null} />;
+  const sp = await searchParams;
+  const branchParam = typeof sp.branch === "string" ? sp.branch : null;
+  // สาขาของกิจการนี้ (สาขาที่ปิดใช้งานยังแสดง เพราะพนักงานเก่าอาจยังผูกอยู่)
+  const branches = (await getBranches()).map((b) => ({ id: b.id, name: b.is_active ? b.name : `${b.name} (ปิดใช้งาน)` }));
+  const initialBranch = branchParam === "none" || branches.some((b) => b.id === branchParam) ? branchParam : null;
+  if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} />;
 
   // เฉพาะพนักงานของกิจการตัวเอง (กฎแยกกิจการในฐานข้อมูลบังคับอีกชั้น)
   const supabase = await createClient();
@@ -29,7 +36,8 @@ export default async function StaffPage() {
       })();
       return (
         <>
-          <PageHeader title="พนักงาน" />
+          <PageHeader title="ทีมงาน" />
+          <TeamSwitch active="staff" />
           <Alert tone="warn">
             <p className="font-semibold">Supabase หาตารางข้อมูลพนักงาน (staff_members) ไม่เจอ</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
@@ -44,5 +52,5 @@ export default async function StaffPage() {
     }
     throw loadError("โหลดข้อมูลพนักงาน", error);
   }
-  return <StaffApp initial={(data ?? []).map((r) => r.data as Employee)} />;
+  return <StaffApp initial={(data ?? []).map((r) => r.data as Employee)} branches={branches} initialBranch={initialBranch} />;
 }

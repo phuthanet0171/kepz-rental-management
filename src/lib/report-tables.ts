@@ -9,6 +9,8 @@ import {
   todayTH,
   UNIT_STATUS_LABEL,
 } from "./format";
+import { EXPENSE_METHOD_LABEL } from "./expenses";
+import { getExpenses, getIncomeRows, sumBy } from "./expenses-server";
 import { agingBucket, depositByInvoice, depositShares, getInvoicesInRange, getOutstanding, getPaymentsInRange } from "./reports";
 import { createClient } from "./supabase/server";
 import type { ContractView, Tenant, UnitView } from "./types";
@@ -39,9 +41,9 @@ export type ReportTable = {
   voided?: boolean[];
 };
 
-export const REPORT_KINDS = ["payments", "invoices", "outstanding", "contracts", "tenants", "units"] as const;
+export const REPORT_KINDS = ["payments", "invoices", "outstanding", "contracts", "tenants", "units", "expenses", "profit"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
-export const YEAR_KINDS: ReportKind[] = ["payments", "invoices"];
+export const YEAR_KINDS: readonly string[] = ["payments", "invoices", "expenses", "profit"];
 
 const col = (label: string, type: ColType = "text", pdf = true): ReportColumn => ({ label, type, pdf });
 
@@ -305,6 +307,64 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
         rows,
         totals: sumCols(columns, rows),
       };
+    }
+    case "expenses": {
+      // รายจ่ายทุกรายการของปี (ทุกสาขา) · ห้องว่าง = ค่าใช้จ่ายรวมของสาขา
+      const [ex, us, bs] = await Promise.all([
+        getExpenses({ from, to }),
+        fetchAll<{ id: string; code: string }>((a, b) => supabase.from("v_units").select("id, code").order("id").range(a, b)),
+        fetchAll<{ id: string; name: string }>((a, b) => supabase.from("branches").select("id, name").order("id").range(a, b)),
+      ]);
+      const unit = new Map(us.map((u) => [u.id, u.code]));
+      const branch = new Map(bs.map((b) => [b.id, b.name]));
+      const rows = [...ex.rows]
+        .sort((a, b) => a.paid_on.localeCompare(b.paid_on) || a.created_at.localeCompare(b.created_at))
+        .map((e) => [
+          e.paid_on,
+          branch.get(e.branch_id) ?? "-",
+          e.unit_id ? (unit.get(e.unit_id) ?? "-") : "ทั้งสาขา",
+          e.category,
+          EXPENSE_METHOD_LABEL[e.method] ?? e.method,
+          e.note,
+          Number(e.amount),
+        ]);
+      const columns = [
+        col("วันที่จ่าย", "date"),
+        col("สาขา"),
+        col("ห้อง/รายการ"),
+        col("หมวด"),
+        col("จ่ายโดย"),
+        col("หมายเหตุ"),
+        col("จำนวนเงิน", "money"),
+      ];
+      return { title: "รายงานรายจ่าย", scope: `ปี พ.ศ. ${be}`, fileBase: `kepz-expenses-${year}`, columns, rows, totals: sumCols(columns, rows) };
+    }
+    case "profit": {
+      // กำไรแยกห้อง: รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน/ชม.) − รายจ่ายที่ระบุห้อง · ค่าใช้จ่ายรวมของสาขาแยกเป็นแถวของสาขา
+      const [income, ex, us] = await Promise.all([
+        getIncomeRows(from, to),
+        getExpenses({ from, to }),
+        fetchAll<{ id: string; code: string; branch_id: string; branch_name: string; unit_type_name: string; type_sort: number }>((a, b) =>
+          supabase.from("v_units").select("id, code, branch_id, branch_name, unit_type_name, type_sort").order("id").range(a, b),
+        ),
+      ]);
+      const inc = sumBy(income, (r) => r.unit_id, (r) => r.amount);
+      const out = sumBy(ex.rows, (e) => e.unit_id ?? `branch:${e.branch_id}`, (e) => Number(e.amount));
+      const names = new Map(us.map((u) => [u.branch_id, u.branch_name]));
+      const unitRows = us
+        .filter((u) => inc.has(u.id) || out.has(u.id))
+        .sort((a, b) => a.branch_name.localeCompare(b.branch_name, "th") || a.type_sort - b.type_sort || a.code.localeCompare(b.code, "th", { numeric: true }))
+        .map((u) => {
+          const i = inc.get(u.id) ?? 0;
+          const o = out.get(u.id) ?? 0;
+          return [u.branch_name, u.code, u.unit_type_name, i, o, i - o];
+        });
+      const branchRows = [...out.entries()]
+        .filter(([k]) => k.startsWith("branch:"))
+        .map(([k, o]) => [names.get(k.slice(7)) ?? "-", "ทั้งสาขา", "ค่าใช้จ่ายรวมของสาขา", 0, o, -o]);
+      const columns = [col("สาขา"), col("ห้อง/รายการ"), col("ประเภท"), col("รายรับ", "money"), col("รายจ่าย", "money"), col("กำไร", "money")];
+      const rows = [...unitRows, ...branchRows];
+      return { title: "รายงานกำไรแยกห้อง", scope: `ปี พ.ศ. ${be}`, fileBase: `kepz-profit-${year}`, columns, rows, totals: sumCols(columns, rows) };
     }
     default:
       return null;

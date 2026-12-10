@@ -1,6 +1,7 @@
 import { initialOf } from "@/lib/format";
 import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
+import { TeamSwitch } from "@/components/money-switch";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { requireOwner, ROLE_LABEL } from "@/lib/auth";
 import { thDateTime } from "@/lib/format";
@@ -8,7 +9,7 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { AddUserButton, DeleteUserButton, EditUserButton, type UserRow } from "./user-forms";
 
-export const metadata: Metadata = { title: "ผู้ใช้งาน" };
+export const metadata: Metadata = { title: "บัญชีเข้าระบบ" };
 
 export default async function UsersPage() {
   const me = await requireOwner();
@@ -27,12 +28,13 @@ export default async function UsersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <PageHeader
-        title="ผู้ใช้งาน"
+        title="ทีมงาน"
         subtitle={`${users.filter((u) => u.role && u.is_active).length} บัญชีที่ใช้งานอยู่ · มีแต่ Owner ที่สร้างบัญชีได้`}
         actions={isAdminConfigured && <AddUserButton />}
       />
+      <TeamSwitch active="users" />
 
       {!isAdminConfigured && (
         <Alert tone="warn" className="mb-4">

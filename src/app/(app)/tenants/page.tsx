@@ -1,4 +1,4 @@
-import { ChevronRight, Phone, Plus, Search, Users } from "lucide-react";
+import { ChevronRight, FileText, Phone, Plus, Search, Users } from "lucide-react";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
@@ -17,7 +17,8 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const supabase = await createClient();
-  const who = words((await getNavContext()).mode).people;
+  const { mode } = await getNavContext();
+  const who = words(mode).people;
 
   const [tenants, contracts] = await Promise.all([
     fetchAll<Tenant>((from, to) => {
@@ -47,9 +48,17 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         title={who}
         subtitle={`${tenants.length} ราย${q ? ` ที่ตรงกับ “${q}”` : ""}`}
         actions={
-          <Link href="/tenants/new" className="btn btn-primary">
-            <Plus className="size-4" /> เพิ่ม{who}
-          </Link>
+          <>
+            {/* ใบเสนอราคาค่าเช่ารายเดือนให้ผู้เช่าใหม่ (ไม่มีเมนูของตัวเอง ใช้ไม่บ่อย) */}
+            {mode !== "short" && (
+              <Link href="/quotations" className="btn btn-outline">
+                <FileText className="size-4" /> ใบเสนอราคา
+              </Link>
+            )}
+            <Link href="/tenants/new" className="btn btn-primary">
+              <Plus className="size-4" /> เพิ่ม{who}
+            </Link>
+          </>
         }
       />
 

@@ -6,7 +6,7 @@ import { Brand } from "@/components/print-kit";
 import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
-import { buildReport, parseYear, REPORT_KINDS, type Cell, type ReportColumn } from "@/lib/report-tables";
+import { buildReport, parseYear, REPORT_KINDS, YEAR_KINDS, type Cell, type ReportColumn } from "@/lib/report-tables";
 import { PrintToolbar } from "../../print-toolbar";
 
 const TITLES: Record<string, string> = {
@@ -16,6 +16,8 @@ const TITLES: Record<string, string> = {
   contracts: "รายงานสัญญาเช่า",
   tenants: "รายชื่อผู้เช่า",
   units: "รายงานห้องและที่จอด",
+  expenses: "รายงานรายจ่าย",
+  profit: "รายงานกำไรแยกห้อง",
 };
 
 // ชื่อหน้า = ชื่อไฟล์ PDF ตอนกดบันทึก
@@ -26,7 +28,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/pri
   const sp = await searchParams;
   const year = parseYear(typeof sp.year === "string" ? sp.year : null);
   const base = TITLES[kind] ?? "รายงาน";
-  return { title: { absolute: `${base} ${["payments", "invoices"].includes(kind) ? `ปี ${year + 543}` : todayTH()}` } };
+  return { title: { absolute: `${base} ${YEAR_KINDS.includes(kind) ? `ปี ${year + 543}` : todayTH()}` } };
 }
 
 function fmt(c: ReportColumn, v: Cell) {

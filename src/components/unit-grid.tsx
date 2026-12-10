@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import type { UnitView } from "@/lib/types";
+import { ExpLegend, ExpTag } from "./exp-tag";
 import { OverdueBadge, PendingBadge } from "./floor-plan/viewer";
 
 export function unitTileState(u: Pick<UnitView, "status" | "is_expiring">) {
@@ -46,6 +47,10 @@ export function UnitTile({ unit, overdue, pending }: { unit: UnitView; overdue?:
       <span className={clsx("truncate text-[11px] leading-snug", state === "available" && "text-ok")}>
         {state === "occupied" || state === "expiring" || state === "overdue" ? (unit.tenant_name ?? "") : subLabel[state]}
       </span>
+      {/* Exp = วันสิ้นสุดสัญญาที่ใช้งานอยู่ */}
+      {unit.status === "occupied" && unit.contract_end_date && (
+        <ExpTag end={unit.contract_end_date} expiring={unit.is_expiring} className="mt-0.5 self-start text-[10.5px]" />
+      )}
     </Link>
   );
 }
@@ -109,6 +114,7 @@ export function UnitLegend({ withOverdue = false, items: itemMode = false }: { w
           ค้างชำระ
         </span>
       )}
+      <ExpLegend />
     </div>
   );
 }

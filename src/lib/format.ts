@@ -55,6 +55,19 @@ export function thDate(d: string | null | undefined) {
   return dateFmt.format(parseDate(d));
 }
 
+const dateShortFmt = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
+  day: "numeric",
+  month: "short",
+  year: "2-digit",
+  timeZone: "UTC",
+});
+
+/** 15 พ.ย. 69 (ใช้ในที่แคบ เช่น ช่องห้องบนผัง) */
+export function thDateShort(d: string | null | undefined) {
+  if (!d) return "-";
+  return dateShortFmt.format(parseDate(d));
+}
+
 /** 15 พฤศจิกายน 2569 */
 export function thDateLong(d: string | null | undefined) {
   if (!d) return "-";

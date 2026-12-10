@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, IdCard, Plus, Trash2, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { TeamSwitch } from "@/components/money-switch";
 import { Alert, Card, CardHeader, Field, PageHeader } from "@/components/ui";
 import { isDemo } from "@/lib/demo/mode";
 import { baht, thDate, thMonth } from "@/lib/format";
@@ -39,14 +40,28 @@ const TABS: { key: Tab; label: string }[] = [
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
+type Branch = { id: string; name: string };
+
 /**
  * หน้าพนักงาน: รายชื่อ → เปิดดูทีละคน (แท็บ ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน)
  * ใช้งานจริง: ข้อมูลอยู่ในฐานข้อมูลของกิจการ (initial มาจากเซิร์ฟเวอร์) ทุกการแก้บันทึกทันที
  * โหมดทดลอง (initial = null): ข้อมูลตัวอย่างในเครื่อง
  */
-export function StaffApp({ initial }: { initial: Employee[] | null }) {
+export function StaffApp({
+  initial,
+  branches = [],
+  initialBranch = null,
+}: {
+  initial: Employee[] | null;
+  /** สาขาของกิจการ (ให้เลือกว่าพนักงานประจำสาขาไหน) */
+  branches?: Branch[];
+  /** เปิดหน้ามาพร้อมกรองสาขา (จากหน้าสาขา) */
+  initialBranch?: string | null;
+}) {
   const local = initial === null;
   const [list, setList] = useState<Employee[] | null>(initial);
+  const [branchFilter, setBranchFilter] = useState<string | null>(initialBranch);
+  const [notice, setNotice] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<Tab>("resume");
@@ -63,10 +78,11 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
   }, [local]);
 
   /** แสดงผลทันที แล้วบันทึกลงฐานข้อมูล ถ้าไม่สำเร็จ ย้อนกลับและแจ้งเหตุผล */
-  const persist = async (next: Employee[], save: () => Promise<{ error?: string } | null>) => {
+  const persist = async (next: Employee[], save: () => Promise<{ error?: string; message?: string } | null>) => {
     const prev = list;
     setList(next);
     setSaveErr(null);
+    setNotice(null);
     if (local) {
       setFull(!saveStaff(next));
       return;
@@ -75,15 +91,16 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
     if (res?.error) {
       setList(prev);
       setSaveErr(res.error);
-    }
+    } else if (res?.message) setNotice(res.message);
   };
   const commitOne = (e: Employee, next: Employee[]) => persist(next, () => saveRemote(e));
   const update = (e: Employee) => list && commitOne(e, list.map((x) => (x.id === e.id ? e : x)));
-  const errBox = saveErr && (
-    <Alert tone="bad" className="mb-4">
-      {saveErr}
+  const errBox = (saveErr || notice) && (
+    <Alert tone={saveErr ? "bad" : "warn"} className="mb-4">
+      {saveErr ?? notice}
     </Alert>
   );
+  const branchName = (id: string | null | undefined) => (id ? (branches.find((b) => b.id === id)?.name ?? null) : null);
 
   if (!list) return <div className="h-40" />;
 
@@ -95,7 +112,8 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
         <BackButton onClick={() => setAdding(false)}>พนักงานทั้งหมด</BackButton>
         <PageHeader title="เพิ่มพนักงาน" />
         <ResumeForm
-          initial={emptyEmployee()}
+          initial={{ ...emptyEmployee(), branchId: branchFilter && branchFilter !== "none" ? branchFilter : branches.length === 1 ? branches[0].id : null }}
+          branches={branches}
           submitLabel="บันทึกพนักงาน"
           onCancel={() => setAdding(false)}
           onSave={(e) => {
@@ -139,6 +157,7 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
           <ResumeForm
             key={open.id}
             initial={open}
+            branches={branches}
             submitLabel="บันทึกการแก้ไข"
             onSave={update}
             onDelete={() => {
@@ -151,7 +170,7 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
             }}
           />
         )}
-        {tab === "salary" && <SalaryTab e={open} onChange={update} />}
+        {tab === "salary" && <SalaryTab e={open} onChange={update} branchName={branches.length ? branchName(open.branchId) : undefined} />}
         {tab === "ot" && <OtTab e={open} onChange={update} />}
         {tab === "advance" && <AdvanceTab e={open} onChange={update} />}
         {tab === "attendance" && <AttendanceTab e={open} onChange={update} />}
@@ -161,10 +180,16 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
   }
 
   const m = thisMonth();
+  const shown =
+    branchFilter === null
+      ? list
+      : branchFilter === "none"
+        ? list.filter((e) => !branchName(e.branchId))
+        : list.filter((e) => e.branchId === branchFilter);
   return (
     <>
       <PageHeader
-        title="พนักงาน"
+        title="ทีมงาน"
         subtitle="ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาด ลา สาย และการประเมิน"
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -172,6 +197,7 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
           </button>
         }
       />
+      <TeamSwitch active="staff" />
       {local && (
         <Alert tone="warn" className="mb-4">
           โหมดทดลอง: ข้อมูลตัวอย่าง เก็บไว้ในเครื่องนี้เท่านั้น
@@ -219,8 +245,31 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
         </Alert>
       )}
       {full && <StorageFull />}
+      {/* กรองตามสาขา (ไม่ระบุ = ยังไม่ได้เลือกสาขาให้พนักงาน) */}
+      {branches.length > 1 && list.length > 0 && (
+        <nav className="no-scrollbar -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
+          {[
+            { id: null as string | null, name: "ทุกสาขา", n: list.length },
+            ...branches.map((b) => ({ id: b.id as string | null, name: b.name, n: list.filter((e) => e.branchId === b.id).length })),
+            ...(list.some((e) => !branchName(e.branchId)) ? [{ id: "none" as string | null, name: "ยังไม่ระบุสาขา", n: list.filter((e) => !branchName(e.branchId)).length }] : []),
+          ].map((b) => (
+            <button
+              key={b.id ?? "all"}
+              type="button"
+              onClick={() => setBranchFilter(b.id)}
+              className={clsx(
+                "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition",
+                branchFilter === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+              )}
+            >
+              {b.name}
+              <span className={clsx("tabular text-xs", branchFilter === b.id ? "text-white/70" : "text-muted")}>{b.n}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {list.map((e) => {
+        {shown.map((e) => {
           const p = payroll(e, m);
           const c = attendanceCount(e, m);
           return (
@@ -241,6 +290,7 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
                   </span>
                   <span className="block truncate text-sm text-muted">{e.position || "ยังไม่ระบุตำแหน่ง"}</span>
                   <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    {branches.length > 1 && (branchName(e.branchId) ? <Pill>{branchName(e.branchId)}</Pill> : <Pill tone="warn">ยังไม่ระบุสาขา</Pill>)}
                     <Pill>เงินเดือน {baht(e.salary)}</Pill>
                     {p.otHours > 0 && <Pill>OT {p.otHours} ชม.</Pill>}
                     {c.absent + c.late > 0 && <Pill tone="warn">ขาด/สาย {c.absent + c.late}</Pill>}
@@ -255,6 +305,7 @@ export function StaffApp({ initial }: { initial: Employee[] | null }) {
       {list.length === 0 && (
         <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงาน กด &quot;เพิ่มพนักงาน&quot; เพื่อเริ่ม</Card>
       )}
+      {list.length > 0 && shown.length === 0 && <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงานในสาขานี้</Card>}
       {list.length > 0 && <p className="mt-3 text-xs text-muted">ตัวเลข OT และขาด/สายบนการ์ด เป็นของเดือน {thMonth(m)}</p>}
     </>
   );
@@ -323,12 +374,14 @@ function ProfileHead({ e }: { e: Employee }) {
 
 function ResumeForm({
   initial,
+  branches,
   submitLabel,
   onSave,
   onCancel,
   onDelete,
 }: {
   initial: Employee;
+  branches: Branch[];
   submitLabel: string;
   onSave: (e: Employee) => void;
   onCancel?: () => void;
@@ -449,6 +502,18 @@ function ResumeForm({
       <Card>
         <CardHeader title="การจ้างงาน" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+          {branches.length > 0 && (
+            <Field label="ประจำสาขา" hint="เงินเดือนที่กดจ่ายแล้ว จะนับเป็นรายจ่ายของสาขานี้" className="sm:col-span-2">
+              <select className="input" value={f.branchId ?? ""} onChange={(e) => set({ branchId: e.target.value || null })}>
+                <option value="">ยังไม่ระบุ</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="วันเริ่มงาน">
             <input type="date" className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </Field>

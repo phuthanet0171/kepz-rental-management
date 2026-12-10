@@ -28,7 +28,11 @@ export default async function QuotationsPage() {
   const units = allUnits.filter((u) => !monthly || monthly.has(u.unit_type_code));
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="ใบเสนอราคา" subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที" />
+      <PageHeader
+        back={{ href: "/tenants", label: "ผู้เช่า" }}
+        title="ใบเสนอราคา"
+        subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
+      />
       <QuotationForm branches={branches.map((b) => ({ id: b.id, name: b.name }))} units={units} userId={me?.id ?? ""} />
     </div>
   );

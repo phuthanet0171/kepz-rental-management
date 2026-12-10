@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { BadgeCheck, ChevronRight, FileSignature, Maximize2, Minus, Palette, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ExpLegend, ExpTag } from "@/components/exp-tag";
 import { baht, thDate } from "@/lib/format";
 import type { FloorPlan, Placement, PlanObject, PlanUnit } from "@/lib/types";
 import { usePinchZoom, ZoomBar } from "./zoom-controls";
@@ -64,6 +65,7 @@ export function FloorPlanLegend({ className }: { className?: string }) {
           </span>
         </Fragment>
       ))}
+      <ExpLegend />
     </div>
   );
 }
@@ -247,6 +249,7 @@ export function FloorPlanViewer({
             <span className="inline-flex items-center gap-1.5">
               <OverdueBadge size={14} /> ค้างชำระเกินกำหนด
             </span>
+            <ExpLegend />
           </p>
         )}
       </div>
@@ -265,6 +268,15 @@ export function FloorPlanViewer({
               if (!u) return null;
               const state = tileState(u);
               const small = Math.min(p.w, p.h) * cell < 44;
+              const codeFont = Math.max(9, Math.min(16, cell * 0.55));
+              const nameFont = Math.max(8, Math.min(12, cell * 0.4));
+              const showName = !small && !!u.tenant_name;
+              // Exp วันสิ้นสุดสัญญา: ขึ้นเมื่อช่องสูงพอ (ช่องเล็กดูได้ในแผงข้อมูลห้อง)
+              const showExp =
+                !small &&
+                u.status === "occupied" &&
+                !!u.contract_end_date &&
+                p.h * cell - 2 >= codeFont * 1.2 + nameFont * 1.5 * (showName ? 2 : 1) + 6;
               return (
                 <Link
                   key={p.unit_id}
@@ -291,19 +303,16 @@ export function FloorPlanViewer({
                 >
                   <span
                     className="max-w-full px-0.5 font-bold"
-                    style={labelStyle(
-                      Math.max(9, Math.min(16, cell * 0.55)),
-                      p.h * cell - 2,
-                      !small && u.tenant_name ? Math.max(8, Math.min(12, cell * 0.4)) * 1.4 : 0,
-                    )}
+                    style={labelStyle(codeFont, p.h * cell - 2, (showName ? nameFont * 1.4 : 0) + (showExp ? nameFont * 1.5 : 0))}
                   >
                     {u.code}
                   </span>
-                  {!small && u.tenant_name && (
-                    <span className="w-full truncate px-1" style={{ fontSize: Math.max(8, Math.min(12, cell * 0.4)) }}>
+                  {showName && (
+                    <span className="w-full truncate px-1" style={{ fontSize: nameFont }}>
                       {u.tenant_name}
                     </span>
                   )}
+                  {showExp && <ExpTag end={u.contract_end_date!} expiring={u.is_expiring} className="mt-px" style={{ fontSize: nameFont * 0.9 }} />}
                   {state !== "overdue" && u.has_unpaid && u.status === "occupied" && (
                     <PendingBadge
                       size={Math.max(14, Math.min(22, cell * 0.8))}

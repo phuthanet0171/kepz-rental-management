@@ -11,6 +11,7 @@ import { thMonthLong, todayTH } from "@/lib/format";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
+import { UnitFilter } from "./unit-filter";
 import { CategoryBreakdown, DueList, ExpenseList, MoneySummary, PlanList, type Names } from "./parts";
 
 export const metadata: Metadata = { title: "รายจ่าย" };
@@ -24,12 +25,20 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const month = isMonth(sp.month) ? sp.month : thisMonth;
 
   const [form, nav] = await Promise.all([getExpenseFormData(), getNavContext()]);
-  const branchId = typeof sp.branch === "string" && form.branches.some((b) => b.id === sp.branch) ? sp.branch : null;
-  const [summary, plans, paid] = await Promise.all([getMonthSummary(month, branchId), getExpensePlans(branchId), getPaidForPeriod(month)]);
+  // ?unit= ดูเฉพาะห้อง/ของชิ้นเดียว (สาขาตามห้องนั้น) · ?branch= ทั้งสาขา
+  const unit = typeof sp.unit === "string" ? form.units.find((u) => u.id === sp.unit) : undefined;
+  const unitId = unit?.id ?? null;
+  const branchId = unit ? unit.branch_id : typeof sp.branch === "string" && form.branches.some((b) => b.id === sp.branch) ? sp.branch : null;
+  const [summary, allPlans, paid] = await Promise.all([
+    getMonthSummary(month, branchId, unitId),
+    getExpensePlans(branchId),
+    getPaidForPeriod(month),
+  ]);
+  const plans = { ...allPlans, rows: unitId ? allPlans.rows.filter((p) => p.unit_id === unitId) : allPlans.rows };
 
   const w = words(nav.mode);
-  // อยู่ใต้เมนู "รายรับรายจ่าย" (แท็บที่ 3) · เช่าระยะสั้นมีเมนู "รายจ่าย" ของตัวเอง
-  const title = nav.mode === "short" ? "รายจ่าย" : "รายรับรายจ่าย";
+  // อยู่ใต้เมนู "การเงิน" (แท็บที่ 3) · เช่าระยะสั้นมีเมนู "รายจ่าย" ของตัวเอง
+  const title = nav.mode === "short" ? "รายจ่าย" : "การเงิน";
   const switcher = nav.mode !== "short" && <MoneySwitch active="expenses" owner />;
   if (summary.missing || plans.missing) {
     return (
@@ -60,22 +69,27 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const showBranch = !branchId && form.branches.length > 1;
   const branchName = branchId ? names.branch.get(branchId) : null;
 
-  const href = (p: { month?: string; branch?: string | null }) => {
+  // เปลี่ยนเดือน = ห้องเดิม · เปลี่ยนสาขา = ล้างห้อง
+  const href = (p: { month?: string; branch?: string | null; unit?: string | null }) => {
     const q = new URLSearchParams();
     const m = p.month ?? month;
+    const u = p.unit === undefined ? (p.branch === undefined ? unitId : null) : p.unit;
     const b = p.branch === undefined ? branchId : p.branch;
     if (m !== thisMonth) q.set("month", m);
-    if (b) q.set("branch", b);
+    if (u) q.set("unit", u);
+    else if (b) q.set("branch", b);
     const s = q.toString();
     return s ? `/expenses?${s}` : "/expenses";
   };
+  // ห้อง/ของในสาขาที่เลือก (รวมที่ปิดใช้แล้วถ้ากำลังดูอยู่)
+  const branchUnits = branchId ? form.units.filter((u) => u.branch_id === branchId && (u.status !== "inactive" || u.id === unitId)) : [];
 
   return (
     <>
       <PageHeader
         title={title}
         subtitle={`เงินที่จ่ายออก แยกตามสาขาและ${w.unitsShort}`}
-        actions={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} />}
+        actions={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} />}
       />
       {switcher}
 
@@ -113,12 +127,21 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             ))}
           </nav>
         )}
+        {branchUnits.length > 0 && (
+          <UnitFilter
+            value={unitId ?? ""}
+            label={`เลือก${w.unitsShort}`}
+            allLabel={`ทุก${w.unitsShort}ใน${branchName ?? "สาขานี้"}`}
+            options={branchUnits.map((u) => ({ id: u.id, label: `${u.code} · ${u.unit_type_name}` }))}
+            links={Object.fromEntries([["", href({ unit: null })], ...branchUnits.map((u) => [u.id, href({ unit: u.id })])])}
+          />
+        )}
       </div>
 
       <Card className="mb-4 p-3 sm:p-4">
         <MoneySummary income={summary.income} expense={summary.expense} />
         <p className="mt-2 px-1 text-xs text-muted">
-          รายรับ = เงินค่าเช่าที่รับแล้วของ{branchName ? branchName : "ทุกสาขา"} (ไม่รวมเงินประกันที่ต้องคืน)
+          รายรับ = เงินค่าเช่าที่รับแล้วของ{unit ? `${w.unitsShort} ${unit.code}` : branchName ? branchName : "ทุกสาขา"} (ไม่รวมเงินประกันที่ต้องคืน)
         </p>
       </Card>
 
@@ -129,7 +152,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         rows={summary.expenses}
         names={names}
         showBranch={showBranch}
-        title={`รายจ่าย${thMonthLong(month)}`}
+        title={`รายจ่าย${thMonthLong(month)}${unit ? ` · ${unit.code}` : ""}`}
         empty="เดือนนี้ยังไม่มีรายจ่าย"
       />
       <PlanList ctx={ctx} plans={plans.rows} names={names} month={month} branchId={branchId ?? undefined} showBranch={showBranch} />
