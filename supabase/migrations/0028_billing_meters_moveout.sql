@@ -12,7 +12,7 @@
 --    (ว่าง = ใช้ "ชำระภายในวันที่ … ของเดือน" แบบเดิม)
 -- 4) late_fee_charges: จำว่าคิดค่าปรับจ่ายช้าของบิลไหนไปถึงวันไหนแล้ว จะได้ไม่คิดซ้ำ
 --    ใบที่ใส่ค่าปรับถูกยกเลิก = ค่าปรับช่วงนั้นกลับมาค้างคิดใหม่ได้
--- 5) meter_readings: เลขมิเตอร์น้ำ/ไฟของแต่ละห้องรายเดือน + อัตราค่าน้ำค่าไฟในตั้งค่า/สาขา
+-- 5) meter_readings: เลขมิเตอร์น้ำ/ไฟของแต่ละห้อง (ตามวันที่จด) + อัตราค่าน้ำค่าไฟในตั้งค่า/สาขา
 -- 6) move_outs + move_out(): ย้ายออกในขั้นตอนเดียว (บิลสุดท้าย หักเงินประกัน คืนส่วนที่เหลือ ปิดสัญญา)
 -- ทุกตารางเห็นได้เฉพาะกิจการของตัวเอง
 -- =====================================================================
@@ -208,7 +208,7 @@ grant all on public.late_fee_charges to service_role;
 
 -- ---------------------------------------------------------------------
 -- 5) เลขมิเตอร์น้ำ/ไฟ
--- month      = วันที่ 1 ของเดือนที่จด
+-- read_on    = วันที่จด (จดประจำรอบ จดตอนย้ายเข้า/ย้ายออก วันละ 1 ค่าต่อห้องต่อชนิด)
 -- invoice_id = บิลที่คิดหน่วยถึงเลขนี้แล้ว (ว่าง หรือบิลถูกยกเลิก = ยังไม่ได้คิดเงิน)
 -- ---------------------------------------------------------------------
 create table if not exists public.meter_readings (
@@ -216,15 +216,15 @@ create table if not exists public.meter_readings (
   org_id      uuid not null default public.current_org_id() references public.orgs (id) on delete cascade,
   unit_id     uuid not null references public.units (id) on delete cascade,
   kind        text not null check (kind in ('water', 'electric')),
-  month       date not null check (extract(day from month) = 1),
+  read_on     date not null,
   value       numeric(12,2) not null check (value >= 0),
   invoice_id  uuid references public.invoices (id) on delete set null,
   created_by  uuid default auth.uid(),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
-create unique index if not exists meter_readings_unit_kind_month_key on public.meter_readings (unit_id, kind, month);
-create index if not exists meter_readings_org_month_idx on public.meter_readings (org_id, month);
+create unique index if not exists meter_readings_unit_kind_day_key on public.meter_readings (unit_id, kind, read_on);
+create index if not exists meter_readings_org_day_idx on public.meter_readings (org_id, read_on);
 
 drop trigger if exists meter_readings_updated_at on public.meter_readings;
 create trigger meter_readings_updated_at before update on public.meter_readings
@@ -235,6 +235,14 @@ returns trigger
 language plpgsql
 as $$
 begin
+  -- เลขที่คิดเงินไปแล้ว (บิลยังไม่ถูกยกเลิก) ลบไม่ได้
+  if tg_op = 'DELETE' then
+    if old.invoice_id is not null
+       and exists (select 1 from public.invoices where id = old.invoice_id and status <> 'void') then
+      raise exception 'เลขมิเตอร์นี้ออกบิลไปแล้ว ลบไม่ได้ (ยกเลิกใบวางบิลก่อน)';
+    end if;
+    return old;
+  end if;
   if tg_op = 'UPDATE' and new.org_id <> old.org_id then
     raise exception 'ย้ายเลขมิเตอร์ไปกิจการอื่นไม่ได้';
   end if;
@@ -246,7 +254,7 @@ begin
     raise exception 'ไม่พบใบวางบิลนี้ในกิจการของคุณ';
   end if;
   -- เลขที่คิดเงินไปแล้ว (บิลยังไม่ถูกยกเลิก) แก้ไม่ได้
-  if tg_op = 'UPDATE' and new.value <> old.value and old.invoice_id is not null
+  if tg_op = 'UPDATE' and (new.value <> old.value or new.read_on <> old.read_on) and old.invoice_id is not null
      and exists (select 1 from public.invoices where id = old.invoice_id and status <> 'void') then
     raise exception 'เลขมิเตอร์นี้ออกบิลไปแล้ว แก้ไม่ได้ (ยกเลิกใบวางบิลก่อน)';
   end if;
@@ -254,7 +262,7 @@ begin
 end;
 $$;
 drop trigger if exists meter_readings_guard on public.meter_readings;
-create trigger meter_readings_guard before insert or update on public.meter_readings
+create trigger meter_readings_guard before insert or update or delete on public.meter_readings
   for each row execute function public.meter_readings_guard();
 
 drop trigger if exists meter_readings_audit on public.meter_readings;
@@ -313,7 +321,9 @@ grant all on public.move_outs to service_role;
 -- p_items      = ค่าใช้จ่ายตอนย้ายออก (ค่าน้ำไฟงวดสุดท้าย ค่าปรับ ค่าทำความสะอาด ค่าเสียหาย) → ออกเป็นบิลสุดท้าย
 -- p_use_deposit = เอาเงินประกันหักบิลที่ค้างทั้งหมด (ใบเก่าก่อน)
 -- p_refund_method = คืนส่วนที่เหลือทันทีด้วยช่องทางนี้ (ว่าง = ยังไม่คืน คืนทีหลังในหน้าสัญญาได้)
+-- p_status     = ended (ย้ายออกตามปกติ/ครบสัญญา) หรือ cancelled (ยกเลิกสัญญาก่อนกำหนด)
 -- คืน id ของบิลสุดท้าย (ไม่มีค่าใช้จ่ายตอนย้ายออก = null)
+drop function if exists public.move_out(uuid, date, jsonb, boolean, text, text, text, jsonb);
 create or replace function public.move_out(
   p_contract_id uuid,
   p_moved_out_on date,
@@ -322,7 +332,8 @@ create or replace function public.move_out(
   p_refund_method text,
   p_refund_reference text,
   p_note text,
-  p_summary jsonb
+  p_summary jsonb,
+  p_status text default 'ended'
 )
 returns uuid
 language plpgsql
@@ -353,6 +364,9 @@ begin
   end if;
   if p_refund_method is not null and p_refund_method not in ('cash', 'transfer') then
     raise exception 'ช่องทางคืนเงินประกันไม่ถูกต้อง';
+  end if;
+  if coalesce(p_status, 'ended') not in ('ended', 'cancelled') then
+    raise exception 'สถานะไม่ถูกต้อง';
   end if;
 
   if p_items is not null and jsonb_typeof(p_items) = 'array' and jsonb_array_length(p_items) > 0 then
@@ -394,7 +408,7 @@ begin
   select coalesce(sum(total - paid_amount), 0) into v_owed
   from public.invoices where contract_id = c.id and status in ('unpaid', 'partial');
 
-  perform public.end_contract(c.id, 'ended', p_moved_out_on, p_note);
+  perform public.end_contract(c.id, coalesce(p_status, 'ended'), p_moved_out_on, p_note);
 
   insert into public.move_outs (contract_id, moved_out_on, final_invoice_id, deposit_before, settled, refund, still_owed, summary)
   values (c.id, p_moved_out_on, v_final, v_before, v_settled, v_refund, v_owed, coalesce(p_summary, '{}'::jsonb))
@@ -407,7 +421,56 @@ begin
 end;
 $$;
 
-revoke execute on function public.move_out(uuid, date, jsonb, boolean, text, text, text, jsonb) from anon, public;
-grant execute on function public.move_out(uuid, date, jsonb, boolean, text, text, text, jsonb) to authenticated;
+revoke execute on function public.move_out(uuid, date, jsonb, boolean, text, text, text, jsonb, text) from anon, public;
+grant execute on function public.move_out(uuid, date, jsonb, boolean, text, text, text, jsonb, text) to authenticated;
+
+-- บิลค่าเช่าที่จ่ายช้าและยังมีค่าปรับที่ยังไม่ได้คิด (ถึงวันนี้) · เฉพาะสัญญาที่ยังเช่าอยู่
+-- (ย้ายออกแล้ว ค่าปรับคิดถึงวันย้ายออกในบิลสุดท้าย ไม่เดินต่อ)
+-- late_from = นับค่าปรับตั้งแต่วันนี้ (วันครบกำหนด หรือวันสุดท้ายที่คิดไปแล้ว)
+-- late_until = ถึงวันนี้ (วันที่จ่ายครบ หรือวันนี้ถ้ายังค้าง)
+create or replace view public.v_late_fee_pending
+with (security_invoker = true)
+as
+select *
+from (
+  select
+    i.id as invoice_id,
+    i.invoice_no,
+    i.contract_id,
+    i.due_date,
+    i.status,
+    greatest(
+      i.due_date,
+      coalesce((
+        select max(l.until_date)
+        from public.late_fee_charges l
+        join public.invoices ci on ci.id = l.charged_invoice_id
+        where l.invoice_id = i.id and ci.status <> 'void'
+      ), i.due_date)
+    ) as late_from,
+    case
+      when i.status = 'paid' then (select max(p.paid_on) from public.payments p where p.invoice_id = i.id and not p.is_void)
+      else public.today_th()
+    end as late_until
+  from public.invoices i
+  join public.contracts c on c.id = i.contract_id and c.status = 'active'
+  where i.status in ('unpaid', 'partial', 'paid')
+    and exists (select 1 from public.invoice_items it where it.invoice_id = i.id and it.item_type = 'rent')
+) x
+where x.late_until > x.late_from;
+
+-- เลขมิเตอร์ + คิดเงินไปแล้วหรือยัง (บิลที่ถูกยกเลิก = ยังไม่ได้คิด)
+create or replace view public.v_meter_readings
+with (security_invoker = true)
+as
+select
+  r.id, r.org_id, r.unit_id, r.kind, r.read_on, r.value, r.invoice_id, r.created_at, r.updated_at,
+  (r.invoice_id is not null and exists (
+    select 1 from public.invoices i where i.id = r.invoice_id and i.status <> 'void'
+  )) as billed
+from public.meter_readings r;
+
+grant select on public.v_late_fee_pending to authenticated;
+grant select on public.v_meter_readings to authenticated;
 
 notify pgrst, 'reload schema';

@@ -209,13 +209,31 @@ export function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
+/** ชุดและอุปกรณ์: ตั้งชื่อตัวอย่างตามชื่อร้าน (ร้านเช่าชุดได้ "ชุดให้เช่า" ไม่ใช่ "อุปกรณ์ให้เช่า") */
+function tailorPreset(
+  t: BusinessType,
+  g: Omit<RentalGroup, "id" | "category">,
+  bizName: string,
+): Omit<RentalGroup, "id" | "category"> {
+  if (t !== "equipment") return g;
+  if (/ชุด|เดรส|ราตรี|แต่งงาน|เจ้าสาว|คอสเพลย์|cosplay|dress/i.test(bizName))
+    return { ...g, name: "ชุดให้เช่า", prefix: "D", price: 500 };
+  if (/กล้อง|เลนส์|camera|lens/i.test(bizName))
+    return { ...g, name: "กล้องให้เช่า", prefix: "CAM", count: 5, price: 500 };
+  if (/เต็นท์|เต้นท์|โต๊ะ|เก้าอี้|จัดงาน|tent/i.test(bizName))
+    return { ...g, name: "เต็นท์ โต๊ะ เก้าอี้", prefix: "T", price: 300 };
+  return g;
+}
+
 export function presetGroups(
   types: BusinessType[],
   used: Set<string> = new Set(),
+  bizName = "",
 ): RentalGroup[] {
   const out: RentalGroup[] = [];
   for (const t of types.length ? types : (["other"] as BusinessType[])) {
-    for (const g of PRESET[t]) {
+    for (const preset of PRESET[t]) {
+      const g = tailorPreset(t, preset, bizName);
       // อักษรหน้ารหัสห้ามซ้ำกับแบบที่มีอยู่แล้ว
       let prefix = g.prefix;
       for (let n = 2; used.has(prefix); n++) prefix = `${g.prefix}${n}`;
@@ -233,7 +251,11 @@ export function addMissingGroups(d: Draft): RentalGroup[] {
   if (!missing.length) return d.groups;
   return [
     ...d.groups,
-    ...presetGroups(missing, new Set(d.groups.map((g) => g.prefix))),
+    ...presetGroups(
+      missing,
+      new Set(d.groups.map((g) => g.prefix)),
+      d.business.name,
+    ),
   ];
 }
 
@@ -329,8 +351,35 @@ export function clearDraft(owner?: string) {
   try {
     localStorage.removeItem(keyOf(owner));
     localStorage.removeItem(KEY);
+    localStorage.removeItem(logoKeyOf(owner));
   } catch {
     /* ไม่เป็นไร */
+  }
+}
+
+/** โลโก้เก็บแยกจากร่าง (รูปใหญ่) รีโหลดหน้าแล้วไม่หาย · เก็บไม่ได้ (เต็ม/โหมดส่วนตัว) = ใช้ได้เฉพาะหน้านี้ */
+const LOGO_KEY = "kepz:onboarding-logo";
+const logoKeyOf = (owner?: string) => (owner ? `${LOGO_KEY}:${owner}` : LOGO_KEY);
+
+export function loadLogo(owner?: string): LogoDraft | null {
+  try {
+    const raw = localStorage.getItem(logoKeyOf(owner));
+    if (!raw) return null;
+    const l = JSON.parse(raw) as Partial<LogoDraft>;
+    if (typeof l?.image !== "string" || !l.image.startsWith("data:image/")) return null;
+    return { ...EMPTY_LOGO, ...l };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLogo(l: LogoDraft, owner?: string): boolean {
+  try {
+    if (!l.image) localStorage.removeItem(logoKeyOf(owner));
+    else localStorage.setItem(logoKeyOf(owner), JSON.stringify(l));
+    return true;
+  } catch {
+    return false;
   }
 }
 

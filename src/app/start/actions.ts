@@ -8,8 +8,16 @@ import {
   templateKey,
   type TemplatePeriod,
 } from "@/lib/contract-template";
+import { createStarterFloorPlans } from "@/lib/auto-floor-plan";
+import { contractDueDay } from "@/lib/due-date";
 import type { Draft, LogoDraft } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
+import {
+  formatPhone,
+  formatPromptpay,
+  promptpayError,
+  thaiIdError,
+} from "@/lib/thai-validate";
 import type { ActionState } from "@/lib/types";
 
 const PERIOD_NOTE = {
@@ -80,6 +88,13 @@ export async function finishOnboarding(
       !/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(image))
   )
     return { error: "รูปโลโก้ใช้ไม่ได้ ลองเลือกรูปใหม่ (PNG หรือ JPG)" };
+  // พร้อมเพย์/เลขผู้เสียภาษีผิดรูปแบบ: ให้กลับไปแก้ (ไม่บันทึกเลขผิดลงบิล)
+  const ppErr = promptpayError(draft.billing.promptpay);
+  if (ppErr) return { error: `${ppErr} (แก้ได้ที่ขั้น "รับเงินช่องทางไหน")` };
+  if (draft.billing.taxId.trim()) {
+    const taxErr = thaiIdError(draft.billing.taxId, "เลขประจำตัวผู้เสียภาษี");
+    if (taxErr) return { error: `${taxErr} (แก้ได้ที่ขั้น "รับเงินช่องทางไหน")` };
+  }
   const categoryOfGroup = (g: Draft["groups"][number]): Category =>
     isCategory(g.category) ? g.category : "other";
 
@@ -100,9 +115,12 @@ export async function finishOnboarding(
 
   // ชื่อกิจการ + ข้อมูลบนเอกสาร
   const b = draft.billing;
+  const billDay =
+    typeof b.billDay === "number" ? clampInt(b.billDay, 1, 28, 1) : null;
+  const dueDays = clampInt(b.dueDays, 0, 60, 5);
   const bankLines = [
     b.bank && b.bankAccount ? `${b.bank} ${b.bankAccount}` : b.bankAccount,
-    b.promptpay && `พร้อมเพย์ ${b.promptpay}`,
+    b.promptpay.trim() && `พร้อมเพย์ ${formatPromptpay(b.promptpay)}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -117,9 +135,9 @@ export async function finishOnboarding(
   };
   const settingsPatch: Record<string, unknown> = {
     business_name: bizName,
-    business_phone: draft.business.phone.trim() || null,
+    business_phone: formatPhone(draft.business.phone) || null,
     business_address: draft.branch.address.trim() || null,
-    tax_id: b.taxId.trim() || null,
+    tax_id: b.taxId.replace(/\D/g, "") || null,
     lessor_name: c.lessor.trim().slice(0, 120) || bizName,
     bank_account: bankLines || null,
     late_fee_per_day: clampInt(c.lateFee, 0, 100000, 50),
@@ -128,17 +146,23 @@ export async function finishOnboarding(
     due_soon_days: clampInt(c.dueSoonDays, 1, 60, 5),
     expiring_soon_days: clampInt(c.expiringSoonDays, 1, 180, 30),
     deposit_months: clampInt(b.depositMonths, 0, 12, 1),
-    ...(typeof b.billDay === "number"
-      ? { rent_due_day: Math.min(31, Math.max(1, b.billDay)) }
-      : {}),
+    // รอบบิล: "ทุกวันที่ X" = ตัดรอบวันเดียวกันทุกห้อง · ให้จ่ายภายใน N วันนับจากวันตัดรอบ
+    bill_cycle_day: billDay,
+    payment_due_days: dueDays,
+    // เลขวันที่ที่พิมพ์ในสัญญา (และใช้แทนเมื่อยังไม่ได้รัน 0028)
+    rent_due_day: contractDueDay({ kind: "days", days: dueDays }, billDay ?? 1, 5),
   };
   let { error: setErr } = await supabase
     .from("settings")
     .update(settingsPatch)
     .eq("org_id", orgId);
-  // ยังไม่ได้รัน 0025: บันทึกส่วนอื่นไปก่อน
-  if (missing(setErr, /deposit_months/)) {
-    delete settingsPatch.deposit_months;
+  // ยังไม่ได้รันไฟล์อัปเดต (0025 / 0028): บันทึกส่วนอื่นไปก่อน
+  for (let i = 0; i < 2 && setErr; i++) {
+    if (missing(setErr, /deposit_months/)) delete settingsPatch.deposit_months;
+    else if (missing(setErr, /bill_cycle_day|payment_due_days/)) {
+      delete settingsPatch.bill_cycle_day;
+      delete settingsPatch.payment_due_days;
+    } else break;
     ({ error: setErr } = await supabase
       .from("settings")
       .update(settingsPatch)
@@ -193,7 +217,7 @@ export async function finishOnboarding(
     return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 
   // สาขาแรก พร้อมช่องเช่าตามจำนวนที่กรอก
-  const { error: brErr } = await supabase.rpc("create_branch", {
+  const { data: branchId, error: brErr } = await supabase.rpc("create_branch", {
     p_name: branchName,
     p_address: draft.branch.address.trim(),
     p_phone: draft.business.phone.trim(),
@@ -201,6 +225,23 @@ export async function finishOnboarding(
     p_counts: Object.fromEntries(draft.groups.map((g) => [g.prefix, g.count])),
   });
   if (brErr) return { error: thaiError(brErr, "สร้างสาขาไม่สำเร็จ") };
+
+  // ผังเริ่มต้น: ห้อง/ช่องเรียงเป็นแถวตามประเภท เปิดหน้าผังแล้วเห็นทันที (ไม่สำเร็จก็ข้าม)
+  if (typeof branchId === "string") {
+    try {
+      await createStarterFloorPlans(
+        supabase,
+        branchId,
+        draft.groups.map((g) => ({
+          code: g.prefix,
+          category: categoryOfGroup(g),
+          monthly: g.period === "month",
+        })),
+      );
+    } catch (e) {
+      console.error("onboarding floor plan", e);
+    }
+  }
 
   // สัญญาของกิจการนี้: 1 ฉบับต่อหมวดและชนิดการเช่า เก็บเป็นของบัญชีนี้เอง แก้ได้ในหน้าตั้งค่า > สัญญาเช่า
   const templates = new Map<

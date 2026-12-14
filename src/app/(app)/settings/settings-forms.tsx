@@ -100,7 +100,10 @@ export function ContractTermsFields({
   values,
   placeholders,
   required,
+  hide,
 }: {
+  /** ช่องที่ไม่แสดง (ย้ายไปตั้งในหน้าการออกบิล) */
+  hide?: ("rent_due_day" | "late_fee_per_day")[];
   values: {
     lessor_name: string | null;
     bank_account: string | null;
@@ -131,32 +134,36 @@ export function ContractTermsFields({
           className="input"
         />
       </Field>
-      <Field label="ชำระค่าเช่าภายในวันที่" hint="ของเดือนที่ถึงกำหนด">
-        <input
-          name="rent_due_day"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={31}
-          required={required}
-          defaultValue={values.rent_due_day ?? ""}
-          placeholder={ph("rent_due_day")}
-          className="input tabular"
-        />
-      </Field>
-      <Field label="ค่าปรับชำระล่าช้า (บาท/วัน)">
-        <input
-          name="late_fee_per_day"
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step="0.01"
-          required={required}
-          defaultValue={values.late_fee_per_day ?? ""}
-          placeholder={ph("late_fee_per_day")}
-          className="input tabular"
-        />
-      </Field>
+      {!hide?.includes("rent_due_day") && (
+        <Field label="ชำระค่าเช่าภายในวันที่" hint="ของเดือนที่ถึงกำหนด">
+          <input
+            name="rent_due_day"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={31}
+            required={required}
+            defaultValue={values.rent_due_day ?? ""}
+            placeholder={ph("rent_due_day")}
+            className="input tabular"
+          />
+        </Field>
+      )}
+      {!hide?.includes("late_fee_per_day") && (
+        <Field label="ค่าปรับชำระล่าช้า (บาท/วัน)">
+          <input
+            name="late_fee_per_day"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            required={required}
+            defaultValue={values.late_fee_per_day ?? ""}
+            placeholder={ph("late_fee_per_day")}
+            className="input tabular"
+          />
+        </Field>
+      )}
       <Field label="ไม่ชำระภายในวันที่ … มีสิทธิ์ให้ผู้อื่นเช่า">
         <input
           name="reclaim_day"
@@ -212,14 +219,28 @@ export function PaymentAccountForm({ s }: { s: Settings }) {
 }
 
 export function ContractSettingsForm({ s }: { s: Settings }) {
+  // รัน 0028 แล้ว: วันชำระและค่าปรับย้ายไปตั้งในหน้า "การออกบิล" (ใช้ทั้งออกบิลและพิมพ์ในสัญญา)
+  const billingPage = s.bill_cycle_day !== undefined;
   return (
     <Section
       icon={FileSignature}
       title="สัญญาเช่า"
-      description="ค่ากลางที่เติมลงในสัญญาทุกสาขา สาขาไหนต่างจากนี้ ตั้งเฉพาะสาขาได้ที่หน้าสาขา → แก้ไข"
+      description={
+        <>
+          ค่ากลางที่เติมลงในสัญญาทุกสาขา สาขาไหนต่างจากนี้ ตั้งเฉพาะสาขาได้ที่หน้าสาขา → แก้ไข
+          {billingPage && (
+            <>
+              {" · "}วันชำระและค่าปรับจ่ายช้า ตั้งที่{" "}
+              <Link href="/settings?section=billing" className="font-semibold underline underline-offset-2">
+                การออกบิล
+              </Link>
+            </>
+          )}
+        </>
+      }
     >
       <ActionForm action={saveContractSettings} resetOnSuccess={false}>
-        <ContractTermsFields values={s} required />
+        <ContractTermsFields values={s} required hide={billingPage ? ["rent_due_day", "late_fee_per_day"] : undefined} />
         {s.deposit_months !== undefined && (
           <Field label="เก็บเงินประกัน" hint="ระบบคิดเงินประกันให้ตอนทำสัญญาใหม่ (ค่าเช่า × จำนวนเดือน) แก้รายสัญญาได้">
             <select name="deposit_months" defaultValue={String(s.deposit_months)} className="input sm:max-w-xs">

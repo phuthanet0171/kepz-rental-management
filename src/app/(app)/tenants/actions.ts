@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
+import { formatPhone, thaiIdError } from "@/lib/thai-validate";
 import type { ActionState } from "@/lib/types";
 
 function readTenant(fd: FormData) {
@@ -40,17 +41,25 @@ function validate(t: ReturnType<typeof readTenant>): string | null {
   if (!t.phone) return "กรุณากรอกเบอร์โทร";
   if (!/^[0-9+\-\s()]{6,20}$/.test(t.phone)) return "รูปแบบเบอร์โทรไม่ถูกต้อง";
   if (t.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.email)) return "รูปแบบอีเมลไม่ถูกต้อง";
-  if (t.id_number && !/^\d{13}$/.test(t.id_number.replace(/[\s-]/g, ""))) {
-    return "เลขบัตรประชาชน / เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก";
+  if (t.id_number) {
+    const idErr = thaiIdError(t.id_number);
+    if (idErr) return idErr;
   }
   return null;
+}
+
+/** เก็บเลข 13 หลักแบบไม่มีขีด และเบอร์โทรแบบอ่านง่าย (081-234-5678) */
+function tidy(t: ReturnType<typeof readTenant>) {
+  if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
+  t.phone = formatPhone(t.phone);
+  if (t.emergency_contact_phone) t.emergency_contact_phone = formatPhone(t.emergency_contact_phone);
 }
 
 export async function createTenant(_: ActionState, fd: FormData): Promise<ActionState> {
   const t = readTenant(fd);
   const err = validate(t);
   if (err) return { error: err };
-  if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
+  tidy(t);
 
   const supabase = await createClient();
   let { data, error } = await supabase.from("tenants").insert(t).select("id").single();
@@ -70,7 +79,7 @@ export async function updateTenant(_: ActionState, fd: FormData): Promise<Action
   const t = readTenant(fd);
   const err = validate(t);
   if (err) return { error: err };
-  if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
+  tidy(t);
 
   const supabase = await createClient();
   let { error } = await supabase.from("tenants").update(t).eq("id", id);

@@ -1,17 +1,39 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
-import { rentDueDate } from "@/lib/due-date";
+import { dueDateFor, type DueRule, type RentLine } from "@/lib/due-date";
 import { computeTax, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
 import { createInvoice } from "../actions";
 
-type Row = { key: number; item_type: ItemType; description: string; quantity: string; unit_price: string };
+type LateRef = { invoice_id: string; until: string; days: number };
+type Row = {
+  key: number;
+  item_type: ItemType;
+  description: string;
+  quantity: string;
+  unit_price: string;
+  /** ค่าเช่าคิดรายวัน (รอบไม่เต็มเดือน) */
+  perDay?: boolean;
+  /** ค่าน้ำ/ค่าไฟ จากเลขมิเตอร์เหล่านี้ */
+  meter_ids?: string[];
+  /** ค่าปรับจ่ายช้าที่ระบบคิดให้ */
+  late_ref?: LateRef;
+  late_label?: string;
+};
+
+type Suggested = { item_type: ItemType; description: string; quantity: number; unit_price: number };
+export type InvoiceSuggestions = {
+  utilities: (Suggested & { meter_ids: string[] })[];
+  meterIdsNoCharge: string[];
+  late: (Suggested & { late_ref: LateRef; label: string })[];
+  problems: string[];
+};
 
 export function InvoiceForm({
   contractId,
@@ -23,7 +45,9 @@ export function InvoiceForm({
   today,
   defaultTax,
   hasTaxId,
-  rentDueDay,
+  dueRule,
+  rent,
+  suggestions,
 }: {
   contractId: string;
   unitCode: string;
@@ -34,31 +58,75 @@ export function InvoiceForm({
   today: string;
   defaultTax: TaxChoice;
   hasTaxId: boolean;
-  /** ชำระภายในวันที่ … ของเดือน (ของสาขาหรือค่ากลาง) */
-  rentDueDay?: number | null;
+  /** กติกาวันครบกำหนด (ของสาขาหรือค่ากลาง) */
+  dueRule?: DueRule;
+  /** ค่าเช่ารอบถัดไปที่ระบบคิดให้ (null = ให้ตรวจยอดเอง) */
+  rent?: RentLine | null;
+  suggestions?: InvoiceSuggestions;
 }) {
   const [hasPeriod, setHasPeriod] = useState(Boolean(nextPeriod));
   const [periodStart, setPeriodStart] = useState(nextPeriod?.start ?? "");
   const [periodEnd, setPeriodEnd] = useState(nextPeriod?.end ?? "");
   const [issue, setIssue] = useState(today);
-  const defaultDue = nextPeriod ? rentDueDate(nextPeriod.start, rentDueDay, today) : today;
+  const defaultDue = nextPeriod ? dueDateFor(dueRule, nextPeriod.start, today) : today;
   const [due, setDue] = useState(defaultDue);
-  const [seq, setSeq] = useState(2);
   const [tax, setTax] = useState<TaxChoice>(defaultTax);
   const rentDesc = (s: string, e: string) => `ค่าเช่า ${unitCode}${s && e ? ` (${thDate(s)} – ${thDate(e)})` : ""}`;
-  const [rows, setRows] = useState<Row[]>(
-    nextPeriod
-      ? [
-          {
-            key: 1,
-            item_type: "rent",
-            description: rentDesc(nextPeriod.start, nextPeriod.end),
-            quantity: String(nextPeriod.months),
-            unit_price: String(monthlyRent),
-          },
-        ]
-      : [{ key: 1, item_type: "other", description: "", quantity: "1", unit_price: "" }],
-  );
+  const [rows, setRows] = useState<Row[]>(() => {
+    const out: Row[] = [];
+    if (nextPeriod) {
+      out.push(
+        rent
+          ? {
+              key: 1,
+              item_type: "rent",
+              description: rent.description,
+              quantity: String(rent.quantity),
+              unit_price: String(rent.unit_price),
+              perDay: rent.perDay,
+            }
+          : {
+              key: 1,
+              item_type: "rent",
+              description: rentDesc(nextPeriod.start, nextPeriod.end),
+              quantity: String(nextPeriod.months),
+              unit_price: String(monthlyRent),
+            },
+      );
+    }
+    for (const u of suggestions?.utilities ?? [])
+      out.push({
+        key: out.length + 1,
+        item_type: u.item_type,
+        description: u.description,
+        quantity: String(u.quantity),
+        unit_price: String(u.unit_price),
+        meter_ids: u.meter_ids,
+      });
+    for (const l of suggestions?.late ?? [])
+      out.push({
+        key: out.length + 1,
+        item_type: l.item_type,
+        description: l.description,
+        quantity: String(l.quantity),
+        unit_price: String(l.unit_price),
+        late_ref: l.late_ref,
+        late_label: l.label,
+      });
+    if (!out.length) out.push({ key: 1, item_type: "other", description: "", quantity: "1", unit_price: "" });
+    return out;
+  });
+  const [seq, setSeq] = useState(rows.length + 1);
+  // ค่าปรับที่ระบบคิดให้แล้วถูกลบออก = ยกเว้นค่าปรับช่วงนั้น (ระบบจะไม่เสนออีก)
+  const [waived, setWaived] = useState<Row[]>([]);
+  const removeRow = (r: Row) => {
+    setRows((rs) => rs.filter((x) => x.key !== r.key));
+    if (r.late_ref) setWaived((w) => [...w, r]);
+  };
+  const restoreRow = (r: Row) => {
+    setWaived((w) => w.filter((x) => x.key !== r.key));
+    setRows((rs) => [...rs, r]);
+  };
 
   // เปลี่ยนรอบบิลแล้วให้คำอธิบายค่าเช่าเปลี่ยนตาม (เฉพาะรายการที่ยังเป็นข้อความอัตโนมัติ)
   const syncRentDesc = (s: string, e: string) =>
@@ -86,25 +154,50 @@ export function InvoiceForm({
   const total = t.total;
   const hasRent = rows.some((r) => r.item_type === "rent");
 
+  const meterNoCharge = suggestions?.meterIdsNoCharge ?? [];
   const itemsJson = JSON.stringify(
-    rows.map((r) => ({
+    rows.map((r, i) => ({
       item_type: r.item_type,
       description: r.description,
       quantity: Number(r.quantity),
       unit_price: Number(r.unit_price),
+      // เลขมิเตอร์ที่ใช้ 0 หน่วย ผูกไปกับรายการแรกของบิล (บันทึกว่าคิดแล้ว)
+      ...(r.meter_ids || (i === 0 && meterNoCharge.length)
+        ? { meter_ids: [...(r.meter_ids ?? []), ...(i === 0 ? meterNoCharge : [])] }
+        : {}),
+      ...(r.late_ref ? { late_ref: r.late_ref } : {}),
     })),
   );
+  const waivedJson = JSON.stringify(waived.map((r) => r.late_ref));
 
   return (
     <ActionForm action={createInvoice} className="space-y-5">
       <input type="hidden" name="contract_id" value={contractId} />
       <input type="hidden" name="items" value={itemsJson} />
+      <input type="hidden" name="late_waived" value={waivedJson} />
 
-      {nextPeriod?.partial && (
+      {nextPeriod?.partial && rent?.perDay && (
+        <Alert tone="info">
+          รอบนี้ไม่เต็มเดือน ({thDate(nextPeriod.start)} – {thDate(nextPeriod.end)}) ระบบคิดค่าเช่าตามจำนวนวันให้แล้ว แก้ได้ถ้าตกลงกันเป็นอย่างอื่น
+        </Alert>
+      )}
+      {nextPeriod?.partial && !rent?.perDay && (
         <Alert tone="warn">
           รอบนี้ไม่เต็มรอบ (สัญญาสิ้นสุด {thDate(contractEnd)}) ระบบคิดเศษเดือนเป็น 1 เดือน กรุณาตรวจและแก้ยอดค่าเช่าให้ถูกต้อง
         </Alert>
       )}
+      {(suggestions?.utilities.length || suggestions?.late.length) ? (
+        <Alert tone="info">
+          ระบบใส่{suggestions.utilities.length ? "ค่าน้ำค่าไฟจากเลขมิเตอร์" : ""}
+          {suggestions.utilities.length && suggestions.late.length ? "และ" : ""}
+          {suggestions.late.length ? "ค่าปรับจ่ายช้า" : ""}ให้แล้ว ตรวจแล้วแก้หรือลบได้
+        </Alert>
+      ) : null}
+      {suggestions?.problems.map((p) => (
+        <Alert key={p} tone="warn">
+          {p} — ยังไม่ใส่ในบิลนี้ แก้เลขที่หน้าจดมิเตอร์ก่อน
+        </Alert>
+      ))}
       {!nextPeriod && (
         <Alert tone="info">ออกใบวางบิลค่าเช่าครบทุกรอบตามสัญญาแล้ว ใบนี้ใช้สำหรับค่าใช้จ่ายอื่น เช่น ค่าปรับหรือค่าเสียหาย</Alert>
       )}
@@ -190,7 +283,7 @@ export function InvoiceForm({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                  onClick={() => removeRow(r)}
                   disabled={rows.length === 1}
                   className="btn btn-ghost size-10 min-h-0 p-0 text-muted"
                   aria-label="ลบรายการ"
@@ -206,8 +299,10 @@ export function InvoiceForm({
                 className="input"
                 aria-label="รายละเอียด"
               />
+              {r.late_ref && <p className="text-xs text-muted">ระบบคิดให้: {r.late_label} · ลบรายการนี้ = ยกเว้นค่าปรับช่วงนี้</p>}
+              {r.meter_ids && <p className="text-xs text-muted">จากเลขมิเตอร์ที่จดไว้ · ลบรายการนี้ = เก็บไว้คิดในบิลถัดไป</p>}
               <div className="grid grid-cols-2 gap-3">
-                <Field label={r.item_type === "rent" ? "จำนวน (เดือน)" : "จำนวน"}>
+                <Field label={r.item_type === "rent" ? (r.perDay ? "จำนวน (วัน)" : "จำนวน (เดือน)") : "จำนวน"}>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -235,6 +330,18 @@ export function InvoiceForm({
             </div>
           ))}
         </div>
+        {waived.length > 0 && (
+          <div className="space-y-2 border-t border-line bg-canvas/60 px-4 py-3 text-sm sm:px-5">
+            {waived.map((r) => (
+              <div key={r.key} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 text-muted">ยกเว้นค่าปรับ {r.late_label}</span>
+                <button type="button" onClick={() => restoreRow(r)} className="btn btn-ghost btn-sm">
+                  <RotateCcw className="size-3.5" /> ใส่คืน
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3 sm:px-5">
           {!hasRent && hasPeriod && (
             <button type="button" onClick={() => addRow("rent")} className="btn btn-outline btn-sm">

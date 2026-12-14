@@ -37,11 +37,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
 
   const active = rows.filter((r) => !r.is_void);
   const total = active.reduce((a, r) => a + Number(r.amount), 0);
-  const byMethod = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((k) => ({
-    key: k,
-    label: PAYMENT_METHOD_LABEL[k],
-    sum: active.filter((r) => r.method === k).reduce((a, r) => a + Number(r.amount), 0),
-  }));
+  // โอน เงินสด บัตร แสดงเสมอ · หักจากเงินประกัน (ตอนย้ายออก) แสดงเฉพาะเดือนที่มี
+  const byMethod = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[])
+    .map((k) => ({
+      key: k,
+      label: PAYMENT_METHOD_LABEL[k],
+      sum: active.filter((r) => r.method === k).reduce((a, r) => a + Number(r.amount), 0),
+    }))
+    .filter((b) => b.key !== "deposit" || b.sum > 0);
 
   return (
     <>
@@ -59,7 +62,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       />
       <MoneySwitch active="receipts" owner />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="col-span-2 bg-ink p-4 text-white sm:col-span-1">
           <div className="text-sm text-white/60">รับชำระรวม</div>
           <div className="tabular mt-1 text-2xl font-bold">{money(total)}</div>

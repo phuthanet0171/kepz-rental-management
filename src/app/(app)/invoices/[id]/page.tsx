@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { InvoiceStatusBadge } from "@/components/status";
 import { Alert, Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { money, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
+import { lateFeesFor } from "@/lib/bill-extras";
 import { getSettings } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { InvoiceItem, InvoiceView, Payment } from "@/lib/types";
@@ -33,6 +34,11 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
     ? await supabase.from("tenants").select("address").eq("id", inv.tenant_id).maybeSingle()
     : { data: null };
   const tenantAddress = (tenantRow as { address: string | null } | null)?.address ?? null;
+  // ค่าปรับจ่ายช้าที่สะสมของบิลนี้ (ระบบใส่ในบิลถัดไปของสัญญานี้ให้)
+  const late =
+    inv.status !== "void" && inv.contract_id
+      ? ((await lateFeesFor(supabase, [inv.contract_id], todayTH())).get(inv.contract_id) ?? []).find((f) => f.invoice_id === inv.id)
+      : undefined;
 
   const slipPaths = payments.map((p) => p.slip_path).filter((p): p is string => Boolean(p));
   const slipUrls = new Map<string, string>();
@@ -70,6 +76,14 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       {inv.status === "void" && (
         <Alert tone="bad" className="mb-4">
           ใบวางบิลนี้ถูกยกเลิกเมื่อ {thDateTime(inv.voided_at)} · เหตุผล: {inv.void_reason}
+        </Alert>
+      )}
+
+      {late && (
+        <Alert tone="warn" className="mb-4">
+          {late.open ? "ค้างชำระเกินกำหนด" : "ชำระช้ากว่ากำหนด"} {late.days} วัน · ค่าปรับ {money(late.rate)} บาท/วัน รวม{" "}
+          <b className="tabular">{money(late.amount)} บาท</b>
+          {late.open ? " (ยังเพิ่มขึ้นทุกวันจนกว่าจะชำระ)" : ""} · ระบบใส่ในบิลถัดไปของสัญญานี้ให้ ลบออกได้ตอนออกบิล
         </Alert>
       )}
 

@@ -25,6 +25,7 @@ import {
   uid,
   unitCodes,
 } from "@/lib/onboarding";
+import { formatPhone, formatPromptpay, promptpayError } from "@/lib/thai-validate";
 import { toneOf } from "./tones";
 
 export type Errors = Record<string, string>;
@@ -265,6 +266,11 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
                 business: { ...d.business, phone: e.target.value },
               }))
             }
+            onBlur={(e) => {
+              const v = formatPhone(e.target.value);
+              if (v !== e.target.value)
+                update((d) => ({ ...d, business: { ...d.business, phone: v } }));
+            }}
             inputMode="tel"
             autoComplete="tel"
             autoFocus
@@ -616,7 +622,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
                 set({ billDay: typeof b.billDay === "number" ? b.billDay : 1 })
               }
               title="วันเดียวกันทุกคน"
-              desc="ออกบิลพร้อมกันทุกห้อง ทำงานรวบเดียวจบ"
+              desc="ตัดรอบพร้อมกันทุกห้อง ออกบิลรวบเดียวจบ · เดือนแรกคิดค่าเช่าตามจำนวนวันที่อยู่จริง"
             >
               <span className="mt-2 flex items-center gap-2 text-sm">
                 ทุกวันที่
@@ -648,7 +654,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
 
         <Chips
           label="ให้ผู้เช่าจ่ายภายใน"
-          hint="นับจากวันที่ออกบิล เลยกำหนดแล้ว Kepz จะเตือนให้"
+          hint="นับจากวันตัดรอบบิล เลยกำหนดแล้ว Kepz เตือนให้"
           value={b.dueDays}
           options={[3, 5, 7, 15]}
           unit="วัน"
@@ -725,7 +731,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
 }
 
 /* ===== การเก็บเงิน: ช่องทางรับเงิน (ไม่บังคับ) ===== */
-export function PaymentStep({ draft, update, headRef }: StepProps) {
+export function PaymentStep({ draft, update, errors, headRef }: StepProps) {
   const b = draft.billing;
   const set = (patch: Partial<Draft["billing"]>) =>
     update((d) => ({ ...d, billing: { ...d.billing, ...patch } }));
@@ -738,11 +744,16 @@ export function PaymentStep({ draft, update, headRef }: StepProps) {
       />
       <Card className="space-y-8">
         <div className="space-y-4">
-          <Field label="พร้อมเพย์">
+          <Field label="พร้อมเพย์" error={errors["billing.promptpay"]}>
             <input
               value={b.promptpay}
               onChange={(e) => set({ promptpay: e.target.value })}
+              onBlur={(e) =>
+                !promptpayError(e.target.value) &&
+                set({ promptpay: formatPromptpay(e.target.value) })
+              }
               inputMode="numeric"
+              aria-invalid={Boolean(errors["billing.promptpay"]) || undefined}
               className="input h-12 sm:max-w-xs"
               placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
             />
@@ -775,8 +786,10 @@ export function PaymentStep({ draft, update, headRef }: StepProps) {
               </>
             }
             hint="ใส่เฉพาะกิจการที่จด VAT และต้องออกใบกำกับภาษี"
+            error={errors["billing.taxId"]}
           >
             <input
+              aria-invalid={Boolean(errors["billing.taxId"]) || undefined}
               value={b.taxId}
               onChange={(e) =>
                 set({ taxId: e.target.value.replace(/\D/g, "").slice(0, 13) })

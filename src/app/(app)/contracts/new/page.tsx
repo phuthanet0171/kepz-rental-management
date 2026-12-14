@@ -2,7 +2,7 @@ import { Building2, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings, getTypeCategories } from "@/lib/data";
 import { todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ContractForm, type TenantOption, type UnitOption } from "./contract-form";
@@ -13,7 +13,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const sp = await searchParams;
   const supabase = await createClient();
 
-  const [branches, units, tenants, monthly] = await Promise.all([
+  const [branches, units, tenants, monthly, settings, types] = await Promise.all([
     getBranches({ activeOnly: true }),
     fetchAll<UnitOption & { type_sort: number; unit_type_code: string }>((from, to) =>
       supabase
@@ -28,14 +28,18 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
       supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
     ),
     getMonthlyTypeCodes(),
+    getSettings(),
+    getTypeCategories(),
   ]);
+  const categoryOfType = new Map(types.map((t) => [t.code, t.category]));
 
   const activeBranchIds = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const availableUnits = units
     // สัญญารายเดือนเท่านั้น: ของรายวัน/ชั่วโมงใช้การจอง
     .filter((u) => activeBranchIds.has(u.branch_id) && (!monthly || monthly.has(u.unit_type_code)))
-    .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code));
+    .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code))
+    .map((u) => ({ ...u, category: categoryOfType.get(u.unit_type_code) }));
 
   const back = typeof sp.unit === "string" ? { href: `/units/${sp.unit}`, label: "ห้อง" } : { href: "/contracts", label: "สัญญาเช่า" };
 
@@ -70,7 +74,9 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         defaultUnitId={typeof sp.unit === "string" ? sp.unit : null}
         defaultTenantId={typeof sp.tenant === "string" ? sp.tenant : null}
         today={todayTH()}
-        depositMonths={(await getSettings()).deposit_months ?? 1}
+        depositMonths={settings.deposit_months ?? 1}
+        // ยังไม่ได้รัน 0028 = undefined (ไม่แสดงช่องวันตัดรอบ)
+        cycleDay={settings.bill_cycle_day}
       />
     </div>
   );

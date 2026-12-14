@@ -25,8 +25,11 @@ import {
   draftMode,
   emptyDraft,
   loadDraft,
+  loadLogo,
   saveDraft,
+  saveLogo,
 } from "@/lib/onboarding";
+import { promptpayError, thaiIdError } from "@/lib/thai-validate";
 import { actionErrorText } from "@/lib/client-errors";
 import { finishOnboarding } from "./actions";
 import { AlertsStep, LogoStep, ReviewStep, TermsStep } from "./contract-step";
@@ -113,6 +116,14 @@ function validate(page: Page | undefined, d: Draft): Errors {
     if (!d.business.name.trim()) e["business.name"] = "ใส่ชื่อกิจการ ชื่อนี้จะขึ้นบนบิลและใบเสร็จ";
     if (!d.business.types.length) e["business.types"] = "เลือกอย่างน้อย 1 อย่าง เราจะเตรียมตัวอย่างให้ตรงกับกิจการ";
   }
+  if (page?.key === "payment") {
+    const pp = promptpayError(d.billing.promptpay);
+    if (pp) e["billing.promptpay"] = pp;
+    if (d.billing.taxId.trim()) {
+      const t = thaiIdError(d.billing.taxId, "เลขประจำตัวผู้เสียภาษี");
+      if (t) e["billing.taxId"] = t;
+    }
+  }
   if (page?.category) {
     const list = d.groups.filter((g) => g.category === page.category);
     if (!list.length) e.groups = "เพิ่มอย่างน้อย 1 แบบ (ถ้าไม่ได้ให้เช่าหมวดนี้ ย้อนกลับไปเอาออกที่หน้าแรก)";
@@ -128,7 +139,7 @@ function validate(page: Page | undefined, d: Draft): Errors {
   return e;
 }
 
-export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: string }) {
+export function Wizard({ ownerId, ownerName, orgName }: { ownerId?: string; ownerName?: string; orgName?: string }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [ready, setReady] = useState(false);
   // ครั้งแรกที่เข้ามา (ยังไม่มีร่าง): แสดงหน้าต้อนรับก่อน
@@ -137,7 +148,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   const [saved, setSaved] = useState(false);
   const [finishing, startFinish] = useTransition();
   const [finishError, setFinishError] = useState<string | null>(null);
-  // โลโก้เก็บแค่ในหน้านี้ (รูปใหญ่เกินจะเก็บในร่าง) ส่งไปพร้อมตอนกดเสร็จ
+  // โลโก้เก็บแยกจากร่าง (รูปใหญ่) ส่งไปพร้อมตอนกดเสร็จ
   const [logo, setLogo] = useState<LogoDraft>(EMPTY_LOGO);
   const headRef = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
@@ -148,13 +159,28 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   // โหลดร่างที่ค้างไว้ (กลับมาทำต่อจากขั้นเดิมได้)
   useEffect(() => {
     const d = loadDraft(ownerId);
+    // ชื่อกิจการที่ตั้งไว้แล้ว (เช่น ผู้ดูแลระบบเปิดบัญชีให้) เติมให้เลย ไม่ต้องพิมพ์ซ้ำ
+    const withName = (x: Draft): Draft =>
+      orgName && !x.business.name.trim() ? { ...x, business: { ...x.business, name: orgName } } : x;
     // ร่างเก่าอาจค้างที่หน้า "เสร็จ" (จากรุ่นทดลอง): กลับมาที่ขั้นสุดท้ายเสมอ
     // หน้าเสร็จแสดงได้เฉพาะหลังบันทึกเข้าระบบสำเร็จในครั้งนี้เท่านั้น
     // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านร่างจาก localStorage ได้หลัง mount เท่านั้น
-    if (d) setDraft({ ...d, step: Math.min(d.step, buildPages(d).length - 1) });
-    else setIntro(true);
+    if (d) setDraft(withName({ ...d, step: Math.min(d.step, buildPages(d).length - 1) }));
+    else {
+      setDraft((x) => withName(x));
+      setIntro(true);
+    }
+    const l = loadLogo(ownerId);
+    if (l) setLogo(l);
     setReady(true);
-  }, [ownerId]);
+  }, [ownerId, orgName]);
+
+  // เก็บโลโก้ไว้ในเครื่อง (รีโหลดหน้าแล้วไม่หาย)
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => saveLogo(logo, ownerId), 400);
+    return () => clearTimeout(t);
+  }, [logo, ready, ownerId]);
 
   // บันทึกร่างอัตโนมัติทุกครั้งที่แก้
   useEffect(() => {

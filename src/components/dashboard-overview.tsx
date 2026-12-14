@@ -44,7 +44,8 @@ function short(n: number) {
 export function TrendChart({ months, revenue, occupancy }: { months: string[]; revenue: number[]; occupancy: number[] }) {
   const [mode, setMode] = useState<"revenue" | "occupancy">("revenue");
   const values = mode === "revenue" ? revenue : occupancy;
-  const max = mode === "revenue" ? niceMax(Math.max(1, ...values)) : 100;
+  // ยังไม่มีรายได้ / ยอดน้อย: แกนเริ่มที่ 1,000 บาท (ไม่งั้นตัวเลขแกนปัดเป็น 1 1 1 0 0)
+  const max = mode === "revenue" ? niceMax(Math.max(1000, ...values)) : 100;
   const ticks = [1, 0.75, 0.5, 0.25, 0].map((t) => t * max);
   const label = (v: number) => (mode === "revenue" ? baht(v) : `${Math.round(v)}%`);
   const last = months.length - 1;
@@ -53,7 +54,10 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 sm:gap-3">
         <h2 className="min-w-0 text-sm font-semibold sm:text-[15px]">
-          {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"} <span className="font-normal text-muted max-sm:hidden">(ย้อนหลัง 6 เดือน)</span>
+          {mode === "revenue" ? "รายได้" : "อัตราการเช่า"}{" "}
+          <span className="font-normal text-muted max-sm:hidden">
+            (ย้อนหลัง 6 เดือน{mode === "revenue" ? " ไม่รวมเงินประกัน" : ""})
+          </span>
         </h2>
         <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-[13px] font-medium" role="tablist">
           {(

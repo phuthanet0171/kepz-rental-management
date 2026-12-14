@@ -5,11 +5,25 @@ import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { bool, isDate, isMoney, num, reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
-import { thDate, todayTH } from "@/lib/format";
-import type { ActionState } from "@/lib/types";
+import { todayTH } from "@/lib/format";
+import { rentLine } from "@/lib/due-date";
+import type { ActionState, BillingCycle } from "@/lib/types";
 
 const CYCLES = ["monthly", "semiannual", "annual"];
-const METHODS = ["transfer", "credit_card"];
+const METHODS = ["transfer", "cash", "credit_card"];
+
+/** วันตัดรอบที่เลือก (1–28) · ว่าง = ตามวันเริ่มสัญญา */
+function readCycleDay(fd: FormData, cycle: string): number | null | "bad" {
+  const raw = String(fd.get("cycle_day") ?? "").trim();
+  if (!raw || cycle !== "monthly") return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 28 ? n : "bad";
+}
+
+/** ยังไม่ได้รัน 0028 (ไม่มีคอลัมน์ cycle_day) หรือฐานข้อมูลยังไม่รับเงินสด */
+function needs0028(e: { code?: string; message?: string } | null) {
+  return !!e && (["PGRST204", "42703"].includes(e.code ?? "") ? /cycle_day/.test(e.message ?? "") : e.code === "23514" && /method/.test(e.message ?? ""));
+}
 
 export async function createContract(_: ActionState, fd: FormData): Promise<ActionState> {
   const unitId = reqStr(fd, "unit_id");
@@ -36,6 +50,8 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
     if (!isDate(depositDate)) return { error: "กรุณาระบุวันที่รับเงินประกัน" };
     if (!depositMethod || !METHODS.includes(depositMethod)) return { error: "กรุณาเลือกช่องทางรับเงินประกัน" };
   }
+  const cycleDay = readCycleDay(fd, cycle);
+  if (cycleDay === "bad") return { error: "วันตัดรอบบิลต้องเป็นวันที่ 1–28" };
 
   const supabase = await createClient();
   const { data: id, error } = await supabase.rpc("create_contract", {
@@ -51,7 +67,10 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
     p_deposit_method: depositReceived && deposit > 0 ? depositMethod : null,
     p_deposit_reference: str(fd, "deposit_reference"),
   });
-  if (error) return { error: thaiError(error, "สร้างสัญญาไม่สำเร็จ") };
+  if (error) {
+    if (needs0028(error)) return { error: "การรับเงินสดต้องรันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน (ตอนนี้เลือกโอนเงินหรือบัตรได้)" };
+    return { error: thaiError(error, "สร้างสัญญาไม่สำเร็จ") };
+  }
 
   // สัญญาสร้างแล้ว ขั้นต่อไปถ้าไม่สำเร็จจะไม่ยกเลิกสัญญา แต่แจ้งให้ทำต่อเองในหน้าสัญญา
   const purpose = str(fd, "purpose");
@@ -60,6 +79,8 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
       .from("contracts")
       .update({ purpose: purpose.slice(0, 200) })
       .eq("id", id);
+  // ตัดรอบวันเดียวกันทุกห้อง (ต้องตั้งก่อนออกบิลแรก เพราะรอบแรกนับถึงวันตัดรอบ)
+  if (cycleDay) await supabase.from("contracts").update({ cycle_day: cycleDay }).eq("id", id);
 
   // ออกใบวางบิลแรกให้เสมอ: ค่าเช่างวดแรก + เงินประกัน (ถ้ามี)
   const invoice = await createFirstInvoice(supabase, id as string, unitId, deposit);
@@ -77,13 +98,26 @@ async function createFirstInvoice(
 ): Promise<string> {
   const [{ data: periods, error: pErr }, { data: c }, { data: u }] = await Promise.all([
     supabase.rpc("next_billing_period", { p_contract_id: contractId }),
-    supabase.from("contracts").select("monthly_rent").eq("id", contractId).single(),
+    // select * : cycle_day มีเฉพาะเมื่อรัน 0028 แล้ว
+    supabase.from("contracts").select("*").eq("id", contractId).single(),
     supabase.from("units").select("code").eq("id", unitId).single(),
   ]);
   const p = (periods as { period_start: string; period_end: string; months: number; is_partial: boolean }[] | null)?.[0];
   if (pErr || !c) return "fail";
-  // งวดแรกไม่เต็มรอบ (เช่น สัญญาสั้นกว่ารอบชำระ) ให้ออกบิลค่าเช่าเอง แต่ยังออกบิลเงินประกันให้
-  const rentOk = !!p && !p.is_partial;
+  const contract = c as { monthly_rent: number; billing_cycle: BillingCycle; start_date: string; cycle_day?: number | null };
+  // งวดแรกรายเดือนที่ไม่เต็มเดือน (ตัดรอบวันเดียวกันทุกห้อง) = คิดตามจำนวนวัน
+  // รายครึ่งปี/รายปีที่ไม่เต็มรอบ (สัญญาสั้นกว่ารอบชำระ) ให้ออกบิลค่าเช่าเอง แต่ยังออกบิลเงินประกันให้
+  const line = p
+    ? rentLine({
+        ...p,
+        unit_code: u?.code ?? "งวดแรก",
+        billing_cycle: contract.billing_cycle,
+        monthly_rent: Number(contract.monthly_rent),
+        cycle_day: contract.cycle_day ?? null,
+        start_date: contract.start_date,
+      })
+    : null;
+  const rentOk = !!p && !!line;
 
   const depositItem = {
     item_type: "deposit",
@@ -92,19 +126,12 @@ async function createFirstInvoice(
     unit_price: deposit,
   };
   const items = [
-    ...(rentOk
-      ? [
-          {
-            item_type: "rent",
-            description: `ค่าเช่า ${u?.code ?? "งวดแรก"} (${thDate(p.period_start)} – ${thDate(p.period_end)})`,
-            quantity: p.months,
-            unit_price: Number(c.monthly_rent),
-          },
-        ]
+    ...(rentOk && line
+      ? [{ item_type: "rent", description: line.description, quantity: line.quantity, unit_price: line.unit_price }]
       : []),
     ...(deposit > 0 ? [depositItem] : []),
   ];
-  if (!items.length) return p?.is_partial ? "partial" : "fail";
+  if (!items.length) return p && !line ? "partial" : "fail";
 
   const today = todayTH();
   const { error } = await supabase.rpc("create_invoice", {
@@ -176,13 +203,25 @@ export async function updateContractInfo(_: ActionState, fd: FormData): Promise<
         }
         return { error: thaiError(coreErr, "แก้ไขสัญญาไม่สำเร็จ") };
       }
+      // วันตัดรอบใหม่ต้องมีผลกับบิลแรกที่ออกใหม่ด้วย
+      if (fd.has("cycle_day")) {
+        const cd = readCycleDay(fd, cycle);
+        if (cd !== "bad") await supabase.from("contracts").update({ cycle_day: cd }).eq("id", id);
+      }
       reissued = await createFirstInvoice(supabase, id, unitId, deposit!);
     }
   }
 
-  const info = { purpose: purpose ? purpose.slice(0, 200) : null, note: str(fd, "note") };
+  const info: Record<string, unknown> = { purpose: purpose ? purpose.slice(0, 200) : null, note: str(fd, "note") };
   const billDate = str(fd, "bill_date");
   if (billDate && !isDate(billDate)) return { error: "วันวางบิลไม่ถูกต้อง" };
+  // วันตัดรอบ (มีช่องนี้เฉพาะเมื่อรัน 0028 แล้ว): เปลี่ยนแล้วรอบถัดไปเริ่มต่อจากรอบล่าสุดถึงวันตัดรอบใหม่ (คิดตามวัน)
+  if (fd.has("cycle_day")) {
+    const { data: cur } = await supabase.from("contracts").select("billing_cycle").eq("id", id).single();
+    const cd = readCycleDay(fd, String(cur?.billing_cycle ?? "monthly"));
+    if (cd === "bad") return { error: "วันตัดรอบบิลต้องเป็นวันที่ 1–28" };
+    info.cycle_day = cd;
+  }
   let { error } = await supabase
     .from("contracts")
     .update(billDate ? { ...info, bill_date: billDate } : info)
@@ -269,7 +308,10 @@ export async function recordDeposit(_: ActionState, fd: FormData): Promise<Actio
     p_reference: str(fd, "reference"),
     p_note: str(fd, "note"),
   });
-  if (error) return { error: thaiError(error, "บันทึกเงินประกันไม่สำเร็จ") };
+  if (error) {
+    if (needs0028(error)) return { error: "การรับ/คืนเงินประกันเป็นเงินสดต้องรันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน" };
+    return { error: thaiError(error, "บันทึกเงินประกันไม่สำเร็จ") };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };

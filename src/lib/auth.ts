@@ -1,5 +1,5 @@
 import "server-only";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { loadError } from "./app-errors";
 import { createClient } from "./supabase/server";
@@ -45,10 +45,11 @@ export async function isOwner() {
   return (await getCurrentUser())?.role === "owner";
 }
 
-/** ใช้ในหน้าที่เปิดได้เฉพาะ Owner: คนอื่นจะเห็นหน้า "ไม่พบ" */
+/** ใช้ในหน้าที่เปิดได้เฉพาะ Owner: พนักงานไปหน้า "เฉพาะเจ้าของกิจการ" · ไม่ได้เข้าสู่ระบบ = หน้า "ไม่พบ" */
 export async function requireOwner() {
   const user = await getCurrentUser();
-  if (user?.role !== "owner") notFound();
+  if (!user) notFound();
+  if (user.role !== "owner") redirect("/owner-only");
   return user;
 }
 

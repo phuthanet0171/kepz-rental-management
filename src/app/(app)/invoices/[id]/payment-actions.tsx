@@ -146,7 +146,7 @@ export function RecordPaymentButton({
                 max={outstanding}
                 step="0.01"
                 required
-                defaultValue={outstanding}
+                defaultValue={outstanding.toFixed(2)}
                 className="input tabular text-lg font-semibold"
               />
             </Field>
@@ -155,10 +155,11 @@ export function RecordPaymentButton({
             </Field>
           </div>
           <Field label="ช่องทาง" required>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  ["transfer", "โอนเงิน / พร้อมเพย์"],
+                  ["transfer", "โอน / พร้อมเพย์"],
+                  ["cash", "เงินสด"],
                   ["credit_card", "บัตรเครดิต"],
                 ] as const
               ).map(([v, label], i) => (
@@ -171,7 +172,7 @@ export function RecordPaymentButton({
               ))}
             </div>
           </Field>
-          <Field label="เลขอ้างอิง / 4 หลักท้ายบัตร">
+          <Field label="เลขอ้างอิง / 4 หลักท้ายบัตร" hint="เงินสด เว้นว่างได้">
             <input name="reference" className="input" />
           </Field>
           <SlipUpload invoiceId={invoiceId} />

@@ -1,10 +1,22 @@
 import clsx from "clsx";
-import { ArrowRight, Bell, Building2, FilePen, FileText, History, Settings as SettingsIcon, Tag, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  Building2,
+  FilePen,
+  FileText,
+  History,
+  ReceiptText,
+  Settings as SettingsIcon,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { getSettings, getWatermark } from "@/lib/data";
 import type { DocWatermark, Settings } from "@/lib/types";
+import { BillingForm } from "./billing-form";
 import { AlertsForm, BusinessForm, ContractSettingsForm, DocumentsForm, PaymentAccountForm } from "./settings-forms";
 import { RentalTypesButton, type RentalTypeRow } from "../bookings/rental-types";
 import type { RentalMode } from "@/lib/nav";
@@ -31,7 +43,8 @@ const SECTIONS: {
     icon: Building2,
     status: (s) => [
       { text: s.business_name || "ยังไม่ได้ตั้งชื่อกิจการ", missing: !s.business_name },
-      s.tax_id ? { text: `เลขผู้เสียภาษี ${s.tax_id}` } : { text: "ยังไม่มีเลขผู้เสียภาษี", missing: true },
+      // เลขผู้เสียภาษีไม่บังคับ (ใส่เมื่อจดภาษีมูลค่าเพิ่ม) ไม่นับเป็น "ยังขาด"
+      s.tax_id ? { text: `เลขผู้เสียภาษี ${s.tax_id}` } : { text: "ไม่มีเลขผู้เสียภาษี (ไม่บังคับ)" },
     ],
   },
   {
@@ -48,6 +61,34 @@ const SECTIONS: {
     ],
   },
   {
+    key: "billing",
+    label: "การออกบิล",
+    desc: "วันตัดรอบ กำหนดชำระ ค่าปรับจ่ายช้า และค่าน้ำค่าไฟ ใช้ตอนออกบิลทุกห้อง",
+    icon: ReceiptText,
+    status: (s) => {
+      if (s.bill_cycle_day === undefined) return [{ text: "ต้องรันไฟล์ 0028 ใน Supabase ก่อน", missing: true }];
+      const rate = (r: number | null | undefined) => (r === null || r === undefined ? null : Number(r));
+      const w = rate(s.water_rate);
+      const e = rate(s.electric_rate);
+      return [
+        { text: s.bill_cycle_day ? `ตัดรอบบิลทุกวันที่ ${s.bill_cycle_day}` : "ตัดรอบตามวันเริ่มสัญญาของแต่ละคน" },
+        {
+          text:
+            s.payment_due_days !== null && s.payment_due_days !== undefined
+              ? `ชำระภายใน ${s.payment_due_days} วันหลังตัดรอบ`
+              : `ชำระภายในวันที่ ${s.rent_due_day} ของเดือน`,
+        },
+        { text: Number(s.late_fee_per_day) > 0 ? `ค่าปรับจ่ายช้า ${Number(s.late_fee_per_day)} บาท/วัน` : "ไม่คิดค่าปรับจ่ายช้า" },
+        {
+          text:
+            w === null && e === null
+              ? "ยังไม่ได้ตั้งค่าน้ำค่าไฟ"
+              : [w !== null && `ค่าน้ำ ${w} บาท/หน่วย`, e !== null && `ค่าไฟ ${e} บาท/หน่วย`].filter(Boolean).join(" · "),
+        },
+      ];
+    },
+  },
+  {
     key: "alerts",
     label: "การแจ้งเตือน",
     desc: "แจ้งออกใบวางบิลล่วงหน้า และสัญญาใกล้หมด",
@@ -59,7 +100,7 @@ const SECTIONS: {
 /** หัวข้อตามประเภทกิจการ: ร้านเช่ารายวัน/ชั่วโมงไม่มีสัญญารายเดือนและการแจ้งเตือนบิล */
 function sectionsFor(mode: RentalMode) {
   if (mode !== "short") return SECTIONS;
-  return SECTIONS.filter((x) => x.key !== "alerts").map((x) =>
+  return SECTIONS.filter((x) => x.key !== "alerts" && x.key !== "billing").map((x) =>
     x.key === "business"
       ? { ...x, desc: "ชื่อ ที่อยู่ เลขผู้เสียภาษี แสดงบนหัวใบจองและใบเสร็จ" }
       : x.key === "documents"
@@ -88,7 +129,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     return (
       <div className="mx-auto max-w-5xl">
         <SettingsHero icon={SettingsIcon} title="ตั้งค่า" />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {sections.map(({ key, label, desc, icon: Icon, status }) => {
             const items = status(s, wm);
             const missing = items.filter((i) => i.missing).length;
@@ -188,6 +229,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             <WatermarkForm wm={wm} />
           </>
         )}
+        {section.key === "billing" &&
+          (s.bill_cycle_day === undefined ? (
+            <div className="card border-t-4 border-t-warn p-5 text-sm">
+              ยังตั้งค่าการออกบิลไม่ได้ กรุณารันไฟล์ <span className="font-semibold">0028_billing_meters_moveout.sql</span> ใน Supabase &gt;
+              SQL Editor ก่อน
+            </div>
+          ) : (
+            <div className="card overflow-hidden border-t-4 border-t-brand p-4 sm:p-5">
+              <BillingForm s={s} />
+            </div>
+          ))}
         {section.key === "alerts" && <AlertsForm s={s} bare />}
       </div>
     </div>

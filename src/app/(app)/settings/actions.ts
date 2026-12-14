@@ -3,11 +3,12 @@
 import { ownerOnlyError } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { thaiError } from "@/lib/errors";
-import { num, reqStr, str } from "@/lib/form";
+import { isMoney, num, reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
-import { readContractTerms } from "@/lib/contract-terms-form";
+import { readContractTerms, readUtilityRates } from "@/lib/contract-terms-form";
 import { isCategory } from "@/lib/categories";
+import { formatPhone, thaiIdError } from "@/lib/thai-validate";
 
 async function saveSettings(patch: Record<string, unknown>): Promise<ActionState> {
   const supabase = await createClient();
@@ -23,11 +24,15 @@ export async function saveBusiness(_: ActionState, fd: FormData): Promise<Action
   const name = reqStr(fd, "business_name");
   if (!name) return { error: "กรุณากรอกชื่อกิจการ" };
   const taxId = str(fd, "tax_id")?.replace(/[\s-]/g, "") ?? null;
-  if (taxId && !/^\d{13}$/.test(taxId)) return { error: "เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก" };
+  if (taxId) {
+    const idErr = thaiIdError(taxId, "เลขประจำตัวผู้เสียภาษี");
+    if (idErr) return { error: idErr };
+  }
+  const phone = str(fd, "business_phone");
   return saveSettings({
     business_name: name,
     business_address: str(fd, "business_address"),
-    business_phone: str(fd, "business_phone"),
+    business_phone: phone ? formatPhone(phone) : null,
     business_email: str(fd, "business_email"),
     tax_id: taxId,
   });
@@ -70,6 +75,58 @@ export async function saveContractSettings(_: ActionState, fd: FormData): Promis
     patch.deposit_months = m;
   }
   return saveSettings(patch);
+}
+
+/**
+ * การออกบิล (ต้องรัน 0028): วันตัดรอบ กำหนดชำระ ค่าปรับจ่ายช้า อัตราค่าน้ำค่าไฟ
+ * apply_existing = เปลี่ยนวันตัดรอบของสัญญารายเดือนที่เช่าอยู่ด้วย (บิลถัดไปคิดตามจำนวนวันจนถึงวันตัดรอบใหม่)
+ */
+export async function saveBilling(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const cycleRaw = String(fd.get("bill_cycle_day") ?? "").trim();
+  const cycle = cycleRaw === "" ? null : Number(cycleRaw);
+  if (cycle !== null && (!Number.isInteger(cycle) || cycle < 1 || cycle > 28)) return { error: "วันตัดรอบบิลต้องเป็นวันที่ 1–28" };
+  const patch: Record<string, unknown> = { bill_cycle_day: cycle };
+  if (fd.get("due_mode") === "days") {
+    const d = num(fd, "payment_due_days");
+    if (d === null || !Number.isInteger(d) || d < 0 || d > 60) return { error: "จำนวนวันที่ให้ชำระต้องอยู่ระหว่าง 0–60 วัน" };
+    patch.payment_due_days = d;
+  } else {
+    const day = num(fd, "rent_due_day");
+    if (day === null || !Number.isInteger(day) || day < 1 || day > 31) return { error: "วันครบกำหนดชำระต้องเป็นวันที่ 1–31" };
+    patch.rent_due_day = day;
+    patch.payment_due_days = null;
+  }
+  const fee = num(fd, "late_fee_per_day");
+  if (fee === null || !isMoney(fee)) return { error: "ค่าปรับชำระล่าช้าไม่ถูกต้อง (ถ้าไม่คิดค่าปรับ ใส่ 0)" };
+  patch.late_fee_per_day = fee;
+  const rates = readUtilityRates(fd);
+  if ("error" in rates) return { error: rates.error };
+  Object.assign(patch, rates.patch);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("settings").update(patch).eq("id", 1);
+  if (error) {
+    if (["PGRST204", "42703"].includes(error.code ?? "")) {
+      return { error: "ยังใช้ส่วนนี้ไม่ได้ กรุณารันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน" };
+    }
+    return { error: thaiError(error, "บันทึกการตั้งค่าไม่สำเร็จ") };
+  }
+  let applied = 0;
+  if (fd.get("apply_existing") === "on") {
+    // RLS: แก้ได้เฉพาะสัญญาของกิจการตัวเอง
+    const { data, error: e2 } = await supabase
+      .from("contracts")
+      .update({ cycle_day: cycle })
+      .eq("status", "active")
+      .eq("billing_cycle", "monthly")
+      .select("id");
+    if (e2) return { error: thaiError(e2, "บันทึกแล้ว แต่เปลี่ยนวันตัดรอบของสัญญาที่เช่าอยู่ไม่สำเร็จ") };
+    applied = data?.length ?? 0;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: applied ? `บันทึกแล้ว · เปลี่ยนวันตัดรอบสัญญาที่เช่าอยู่ ${applied} สัญญา` : "บันทึกแล้ว" };
 }
 
 /** บัญชีรับเงิน (ร้านเช่ารายวัน/ชั่วโมงที่ไม่มีสัญญารายเดือน) */

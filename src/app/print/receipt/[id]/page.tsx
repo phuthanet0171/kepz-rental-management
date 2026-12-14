@@ -18,9 +18,11 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
   if (!payData) notFound();
   const p = payData as Payment;
 
-  const [{ data: invData }, { data: itemData }, settings] = await Promise.all([
+  const [{ data: invData }, { data: itemData }, { data: payRows }, settings] = await Promise.all([
     supabase.from("v_invoices").select("*").eq("id", p.invoice_id).single(),
     supabase.from("invoice_items").select("*").eq("invoice_id", p.invoice_id).order("sort_order"),
+    // ใบเสร็จอื่นของบิลเดียวกัน: ใช้คิดยอดที่รับไปแล้วก่อนหน้า และยอดคงค้างหลังรับครั้งนี้
+    supabase.from("payments").select("id, amount, paid_on, created_at, is_void").eq("invoice_id", p.invoice_id),
     getSettings(),
   ]);
   const inv = invData as InvoiceView;
@@ -37,7 +39,17 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
   const rate = Number(inv.vat_rate);
   const isTaxInvoice = rate > 0;
   const amount = Number(p.amount);
-  const isFull = amount === Number(inv.total);
+  const total = Number(inv.total);
+  // รับก่อนหน้าใบนี้ (ไม่นับใบที่ยกเลิก) → คงค้างหลังรับครั้งนี้
+  type PayRow = { id: string; amount: number; paid_on: string; created_at: string; is_void: boolean };
+  const others = ((payRows ?? []) as PayRow[]).filter((x) => x.id !== p.id && !x.is_void);
+  const before = others
+    .filter((x) => x.paid_on < p.paid_on || (x.paid_on === p.paid_on && x.created_at < p.created_at))
+    .reduce((a, x) => a + Number(x.amount), 0);
+  const remaining = Math.max(0, Math.round((total - before - amount) * 100) / 100);
+  // ใบเดียวจ่ายครบทั้งบิล = แสดงแบบเต็ม · ใบอื่น = แสดงยอดรับครั้งนี้เทียบกับยอดบิล
+  const isFull = before === 0 && amount >= total;
+  const settled = remaining <= 0;
   const hasWht = Number(inv.wht_rate) > 0;
   // แบ่งภาษีตามสัดส่วนยอดที่รับครั้งนี้ (ยอดรับ = ยอดหลังหัก ณ ที่จ่าย)
   const share = Number(inv.total) > 0 ? amount / Number(inv.total) : 0;
@@ -51,6 +63,7 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
 
   const rows: { label: string; value: number | string }[] = [];
   if (!isFull) rows.push({ label: "ยอดตามใบวางบิล", value: inv.total });
+  if (before > 0) rows.push({ label: "รับชำระก่อนหน้า", value: -before });
   if (isTaxInvoice) {
     rows.push({ label: isFull ? "มูลค่าบริการ" : "มูลค่าบริการ (รับครั้งนี้)", value: r2(grossPart - vatPart) });
     rows.push({ label: `ภาษีมูลค่าเพิ่ม ${rate}%`, value: vatPart });
@@ -91,9 +104,14 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
             {p.reference && <div className="text-muted">เลขอ้างอิง {p.reference}</div>}
             {p.note && <div className="text-muted">หมายเหตุ: {p.note}</div>}
           </PaymentInfoBox>
-          {!p.is_void && <PaidStamp partial={!isFull} className="mt-4 ml-3" />}
+          {!p.is_void && <PaidStamp partial={!settled} className="mt-4 ml-3" />}
         </div>
-        <TotalsBox rows={rows} totalLabel={isFull ? "รับชำระ" : "รับชำระครั้งนี้"} total={amount} />
+        <TotalsBox
+          rows={rows}
+          totalLabel={isFull ? "รับชำระ" : "รับชำระครั้งนี้"}
+          total={amount}
+          after={isFull ? undefined : [{ label: settled ? "คงค้าง (ชำระครบแล้ว)" : "คงค้าง", value: remaining, strong: !settled }]}
+        />
       </div>
 
       <SignatureBoxes

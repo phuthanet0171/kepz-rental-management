@@ -1,10 +1,12 @@
-import { FilePlus2, Phone, Printer, ReceiptText } from "lucide-react";
+import { FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
+import { getCurrentUser } from "@/lib/auth";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { BILLING_CYCLE_LABEL, daysBetween, money, thDate, thDateTime, todayTH } from "@/lib/format";
+import { categoryOf } from "@/lib/categories";
 import { fetchAll, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractRenewal, ContractView, InvoiceView } from "@/lib/types";
@@ -34,22 +36,33 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
       .order("created_at", { ascending: false }),
     supabase.from("contract_renewals").select("*").eq("contract_id", id).order("created_at", { ascending: false }),
     supabase.from("v_billing_due").select("*").eq("contract_id", id).maybeSingle(),
-    supabase.from("contracts").select("purpose, unit:units(unit_type:unit_types(kind))").eq("id", id).maybeSingle(),
+    supabase.from("contracts").select("purpose, unit:units(unit_type:unit_types(*))").eq("id", id).maybeSingle(),
   ]);
   if (!cData) notFound();
   const c = cData as ContractView;
+  const isOwner = (await getCurrentUser())?.role === "owner";
   const invoices = (invData ?? []) as InvoiceView[];
   const renewals = (renData ?? []) as ContractRenewal[];
   const nextBill = dueData as BillingDue | null;
   const today = todayTH();
-  // วันวางบิล (ต้องรัน 0017 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ ใช้วันเริ่มสัญญาแทน)
-  const { data: billRow } = await supabase.from("contracts").select("bill_date").eq("id", id).maybeSingle();
-  const billDate = (billRow as { bill_date: string | null } | null)?.bill_date ?? null;
+  // วันวางบิล (0017) และวันตัดรอบ (0028) · select * : ยังไม่รันไฟล์ = ไม่มีคอลัมน์นั้น
+  const { data: billRow } = await supabase.from("contracts").select("*").eq("id", id).maybeSingle();
+  const row = (billRow ?? {}) as { bill_date?: string | null; cycle_day?: number | null };
+  const billDate = row.bill_date ?? null;
+  const has0028 = "cycle_day" in row;
+  const cycleDay = has0028 ? (row.cycle_day ?? null) : undefined;
+  // สรุปการย้ายออก (0028): มีแล้ว = พิมพ์ใบสรุปย้ายออกได้
+  const { data: moveOutRow } =
+    has0028 && c.status !== "active"
+      ? await supabase.from("move_outs").select("refund, still_owed, settled, deposit_before").eq("contract_id", id).maybeSingle()
+      : { data: null };
+  const moveOut = moveOutRow as { refund: number; still_owed: number; settled: number; deposit_before: number } | null;
   const daysLeft = daysBetween(today, c.end_date);
   const active = c.status === "active";
   const purpose = (extra?.purpose as string | null) ?? null;
-  const unitRel = extra?.unit as unknown as { unit_type: { kind: string } | null } | null;
+  const unitRel = extra?.unit as unknown as { unit_type: { kind: string; category?: string | null; name?: string; rate_period?: string } | null } | null;
   const isParking = unitRel?.unit_type?.kind === "parking";
+  const category = unitRel?.unit_type ? categoryOf(unitRel.unit_type) : null;
   // ปุ่มบิลที่ออกแล้ว → หน้าใบวางบิล (พิมพ์/รับชำระ/พิมพ์ใบเสร็จ): บิลค้างที่เก่าที่สุด ถ้าไม่มีค้างใช้บิลล่าสุด
   const openBills = invoices.filter((i) => i.status === "unpaid" || i.status === "partial");
   const billTarget = openBills[openBills.length - 1] ?? invoices.find((i) => i.status !== "void") ?? null;
@@ -93,6 +106,11 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
             <Link href={`/print/contract/${c.id}`} target="_blank" className="btn btn-outline">
               <Printer className="size-4" /> พิมพ์สัญญา
             </Link>
+            {moveOut && (
+              <Link href={`/print/move-out/${c.id}`} target="_blank" className="btn btn-outline">
+                <Printer className="size-4" /> ใบสรุปย้ายออก
+              </Link>
+            )}
             {/* บิลที่ออกแล้ว: ค้างจ่าย = รับชำระ/พิมพ์ · ไม่มีค้าง = ดูบิลล่าสุด (คนละปุ่มกับออกบิลใหม่) */}
             {billTarget && (
               <Link href={`/invoices/${billTarget.id}`} className={openBills.length ? "btn btn-primary" : "btn btn-outline"}>
@@ -120,10 +138,22 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         </Alert>
       )}
 
+      {sp.movedout === "1" && moveOut && (
+        <Alert tone="ok" className="mb-4">
+          บันทึกการย้ายออกแล้ว ห้องกลับเป็นว่าง
+          {Number(moveOut.settled) > 0 && ` · หักเงินประกัน ${money(moveOut.settled)} บาท`}
+          {Number(moveOut.refund) > 0 && ` · คืนผู้เช่า ${money(moveOut.refund)} บาท`}
+          {Number(moveOut.still_owed) > 0 && ` · ผู้เช่ายังค้าง ${money(moveOut.still_owed)} บาท`}{" "}
+          <Link href={`/print/move-out/${c.id}`} target="_blank" className="font-semibold underline underline-offset-2">
+            พิมพ์ใบสรุปย้ายออกให้ผู้เช่าเซ็น
+          </Link>
+        </Alert>
+      )}
+
       {active && daysLeft < 0 && (
         <Alert tone="bad" className="mb-4">
           สัญญาหมดอายุแล้ว {-daysLeft} วัน (สิ้นสุด {thDate(c.end_date)}) แต่ยังนับว่ามีผู้เช่าอยู่ ถ้าผู้เช่าย้ายออกแล้ว กด
-          “สิ้นสุดสัญญา” · ถ้ายังเช่าต่อ กด “ต่อสัญญา”
+          {has0028 ? "“ย้ายออก / สิ้นสุดสัญญา”" : "“สิ้นสุดสัญญา”"} · ถ้ายังเช่าต่อ กด “ต่อสัญญา”
         </Alert>
       )}
 
@@ -167,7 +197,18 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                         {money(depositAmount)} บาท
                         {depositAmount > 0 && (
                           <span className={`block text-xs ${depositReceived > 0 ? "text-ok" : "text-muted"}`}>
-                            {depositReceived > 0 ? `รับแล้ว · ถือไว้ ${money(depositReceived)} บาท` : "ยังไม่ได้รับ · รับพร้อมใบวางบิลแรก"}
+                            {depositReceived > 0
+                              ? `รับแล้ว · ถือไว้ ${money(depositReceived)} บาท`
+                              : active
+                                ? "ยังไม่ได้รับ · รับพร้อมใบวางบิลแรก"
+                                : moveOut
+                                  ? [
+                                      Number(moveOut.settled) > 0 && `หักชำระบิล ${money(moveOut.settled)}`,
+                                      Number(moveOut.refund) > 0 && `คืนผู้เช่า ${money(moveOut.refund)}`,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ") || "ไม่มีเงินประกันคงเหลือ"
+                                  : "ไม่มีเงินประกันคงเหลือ"}
                           </span>
                         )}
                       </>
@@ -218,9 +259,19 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     tenants={editTenants}
                     openBills={openBills.map((i) => i.invoice_no)}
                     billDate={billDate}
+                    cycleDay={cycleDay}
+                    category={category}
                   />
                   <RenewContractButton contract={c} />
-                  <EndContractButton contract={c} today={today} />
+                  {/* ย้ายออกทำได้เฉพาะเจ้าของกิจการ */}
+                  {isOwner &&
+                    (has0028 ? (
+                      <Link href={`/contracts/${c.id}/move-out`} className="btn btn-danger">
+                        <LogOut className="size-4" /> ย้ายออก / สิ้นสุดสัญญา
+                      </Link>
+                    ) : (
+                      <EndContractButton contract={c} today={today} />
+                    ))}
                 </div>
               )}
             </div>
@@ -237,7 +288,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     : undefined
               }
               action={
-                nextBill ? undefined : (
+                nextBill || c.status === "cancelled" ? undefined : (
                   <Link
                     href={`/invoices/new?contract=${c.id}`}
                     className="btn btn-outline btn-sm"

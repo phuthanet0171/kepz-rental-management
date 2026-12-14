@@ -168,7 +168,9 @@ export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   transfer: "โอนเงิน / พร้อมเพย์",
+  cash: "เงินสด",
   credit_card: "บัตรเครดิต",
+  deposit: "หักจากเงินประกัน",
 };
 
 export const DEPOSIT_TXN_LABEL: Record<DepositTxnType, string> = {

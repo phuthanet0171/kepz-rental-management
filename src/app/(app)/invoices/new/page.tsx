@@ -4,7 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { getSettings } from "@/lib/data";
-import { rentDueDayFor } from "@/lib/due-day";
+import { extrasFor, lateFeeItem } from "@/lib/bill-extras";
+import { rentLine } from "@/lib/due-date";
+import { dueRulesFor } from "@/lib/due-day";
 import { money, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractView } from "@/lib/types";
@@ -61,9 +63,29 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
   ]);
   if (!cData) notFound();
   const c = cData as ContractView;
-  const dueDay = (await rentDueDayFor(supabase, [c.id])).get(c.id) ?? null;
+  const today = todayTH();
+  const [rules, extras] = await Promise.all([
+    dueRulesFor(supabase, [c.id]),
+    extrasFor(supabase, [{ contract_id: c.id, unit_id: c.unit_id, branch_id: c.branch_id, start_date: c.start_date }], today),
+  ]);
   const next = due as BillingDue | null;
   const hasRentCycle = Boolean(next && c.status === "active");
+  // ค่าเช่ารอบถัดไป (รอบรายเดือนที่ไม่เต็มเดือน = คิดตามจำนวนวัน)
+  const rent = next && c.status === "active" ? rentLine(next) : null;
+  const ex = extras.get(c.id);
+  const suggestions = {
+    utilities: (ex?.utilities ?? [])
+      .filter((u) => u.item && !u.problem)
+      .map((u) => ({ ...u.item!, meter_ids: u.reading_ids })),
+    // ใช้ 0 หน่วยและไม่มีขั้นต่ำ: ไม่มีรายการ แต่บันทึกว่าเลขมิเตอร์นี้คิดแล้วไปพร้อมบิลนี้
+    meterIdsNoCharge: (ex?.utilities ?? []).filter((u) => !u.item && !u.problem).flatMap((u) => u.reading_ids),
+    late: (ex?.late ?? []).map((f) => ({
+      ...lateFeeItem(f),
+      late_ref: { invoice_id: f.invoice_id, until: f.until, days: f.days },
+      label: `${f.invoice_no} เลยกำหนด ${f.days} วัน`,
+    })),
+    problems: (ex?.utilities ?? []).filter((u) => u.problem).map((u) => u.problem!),
+  };
   const openInvoices = (openData ?? []) as {
     id: string;
     invoice_no: string;
@@ -103,7 +125,9 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
           )}
           <InvoiceForm
             key={`${c.id}|${next?.period_start ?? ""}`}
-            rentDueDay={dueDay}
+            dueRule={rules.get(c.id) ?? null}
+            rent={rent}
+            suggestions={suggestions}
             contractId={c.id}
             unitCode={c.unit_code}
             monthlyRent={Number(c.monthly_rent)}
@@ -119,7 +143,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
             }
             contractStart={c.start_date}
             contractEnd={c.end_date}
-            today={todayTH()}
+            today={today}
             defaultTax={{
               vat: Number(lastInv?.vat_rate ?? 0) > 0,
               inclusive: lastInv?.vat_inclusive ?? settings.vat_inclusive ?? true,

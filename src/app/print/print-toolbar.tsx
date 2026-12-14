@@ -53,6 +53,9 @@ function SaveImageButton({ title }: { title: string }) {
     if (!el) return;
     setBusy(true);
     setError(false);
+    // มือถือย่อกระดาษให้พอดีจอ (--fit): ถ่ายรูปที่ขนาดจริงแล้วค่อยย่อกลับ
+    const fit = el.style.getPropertyValue("--fit");
+    el.style.setProperty("--fit", "1");
     try {
       const { toPng } = await import("html-to-image");
       await document.fonts.ready;
@@ -72,6 +75,7 @@ function SaveImageButton({ title }: { title: string }) {
     } catch {
       setError(true);
     } finally {
+      if (fit) el.style.setProperty("--fit", fit);
       setBusy(false);
     }
   };

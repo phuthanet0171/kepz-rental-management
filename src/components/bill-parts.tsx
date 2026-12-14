@@ -116,10 +116,13 @@ export function TotalsBox({
   rows,
   totalLabel,
   total,
+  after,
 }: {
   rows: { label: string; value: number | string }[];
   totalLabel: string;
   total: number | string;
+  /** แถวใต้กล่องยอด เช่น "คงค้าง" ของใบเสร็จที่ชำระบางส่วน */
+  after?: { label: string; value: number | string; strong?: boolean }[];
 }) {
   return (
     <div className="w-[20rem] shrink-0 text-[14.5px]">
@@ -140,6 +143,12 @@ export function TotalsBox({
           style={{ borderColor: "color-mix(in srgb, currentColor 25%, transparent)" }}
         >({bahtText(Number(total))})</div>
       </div>
+      {after?.map((r) => (
+        <div key={r.label} className={clsx("flex justify-between gap-4 px-4 py-1", r.strong && "mt-1 font-bold")}>
+          <span className={r.strong ? undefined : "text-muted"}>{r.label}</span>
+          <span className="tabular">{money(r.value)}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -204,16 +213,18 @@ export function PaymentInfoBox({ children }: { children: ReactNode }) {
 }
 
 /** ตราประทับเอียงสีเขียว บอกว่าจ่ายแล้ว (ใช้บนใบเสร็จที่เดียว) */
+/** ตรารับเงิน: ครบแล้ว = PAID (เขียว) · ยังไม่ครบ = PARTIAL (ส้ม) ไม่ประทับว่าจ่ายแล้ว */
 export function PaidStamp({ partial, className }: { partial?: boolean; className?: string }) {
   return (
     <div
       className={clsx(
-        "inline-flex -rotate-[8deg] flex-col items-center rounded-lg border-[3px] border-double border-ok px-5 py-1.5 text-ok opacity-90",
+        "inline-flex -rotate-[8deg] flex-col items-center rounded-lg border-[3px] border-double px-5 py-1.5 opacity-90",
+        partial ? "border-warn text-warn" : "border-ok text-ok",
         className,
       )}
     >
       <span className="text-[21px] leading-tight font-bold">{partial ? "ชำระบางส่วน" : "ชำระครบแล้ว"}</span>
-      <span className="text-[12px] font-bold tracking-[0.35em]">PAID</span>
+      <span className="text-[12px] font-bold tracking-[0.35em]">{partial ? "PARTIAL" : "PAID"}</span>
     </div>
   );
 }

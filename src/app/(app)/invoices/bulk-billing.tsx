@@ -5,17 +5,28 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
+import { rentLine } from "@/lib/due-date";
 import { BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import type { BillingDue } from "@/lib/types";
 import { createInvoicesBulk } from "./actions";
 
-export function BulkBilling({ rows, today }: { rows: BillingDue[]; today: string }) {
-  const selectable = rows.filter((r) => !r.is_partial);
+export function BulkBilling({
+  rows,
+  today,
+  extras = {},
+}: {
+  rows: BillingDue[];
+  today: string;
+  /** ค่าน้ำไฟ + ค่าปรับ ที่จะรวมในบิลของสัญญานั้น */
+  extras?: Record<string, { amount: number; text: string }>;
+}) {
+  // ค่าเช่าของรอบ: รอบรายเดือนที่ไม่เต็มเดือนคิดตามวัน · รายครึ่งปี/รายปีที่ไม่เต็มรอบ = null (ออกทีละใบ)
+  const lines = new Map(rows.map((r) => [r.contract_id, rentLine(r)]));
+  const amountOf = (r: BillingDue) => (lines.get(r.contract_id)?.amount ?? 0) + (extras[r.contract_id]?.amount ?? 0);
+  const selectable = rows.filter((r) => lines.get(r.contract_id));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const allChecked = selectable.length > 0 && selectable.every((r) => selected.has(r.contract_id));
-  const total = rows
-    .filter((r) => selected.has(r.contract_id))
-    .reduce((a, r) => a + Number(r.monthly_rent) * r.months, 0);
+  const total = rows.filter((r) => selected.has(r.contract_id)).reduce((a, r) => a + amountOf(r), 0);
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -43,7 +54,9 @@ export function BulkBilling({ rows, today }: { rows: BillingDue[]; today: string
 
       <ul className="divide-y divide-line">
         {rows.map((r) => {
-          const amount = Number(r.monthly_rent) * r.months;
+          const line = lines.get(r.contract_id);
+          const amount = amountOf(r);
+          const extra = extras[r.contract_id];
           const overdue = r.period_start < today;
           return (
             <li key={r.contract_id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
@@ -54,7 +67,7 @@ export function BulkBilling({ rows, today }: { rows: BillingDue[]; today: string
                   name="contract_id"
                   value={r.contract_id}
                   checked={selected.has(r.contract_id)}
-                  disabled={r.is_partial}
+                  disabled={!line}
                   onChange={() => toggle(r.contract_id)}
                   className="size-5 accent-ink"
                   aria-label={`เลือก ${r.unit_code}`}
@@ -69,7 +82,9 @@ export function BulkBilling({ rows, today }: { rows: BillingDue[]; today: string
                 <div className="mt-0.5 text-xs text-muted">
                   รอบ {thDate(r.period_start)} – {thDate(r.period_end)} · {BILLING_CYCLE_LABEL[r.billing_cycle]} · {r.branch_name}
                 </div>
-                {r.is_partial && (
+                {line?.perDay && <div className="mt-0.5 text-xs text-muted">รอบไม่เต็มเดือน คิดค่าเช่า {line.quantity} วัน</div>}
+                {extra && <div className="mt-0.5 text-xs font-medium text-ink-2">+ {extra.text}</div>}
+                {!line && (
                   <div className="mt-1 flex items-center gap-1 text-xs text-warn">
                     <AlertTriangle className="size-3.5" /> รอบไม่เต็ม (ใกล้สิ้นสุดสัญญา) กรุณาตรวจยอดและออกบิลทีละรายการ
                   </div>

@@ -379,6 +379,9 @@ function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
   const b = draft.billing;
   const billing = mark === "billing";
   const day = typeof b.billDay === "number" ? b.billDay : 15;
+  // วันครบกำหนด = วันตัดรอบ + จ่ายภายในกี่วัน (ข้ามเดือนได้)
+  const due = new Date(Date.UTC(2027, 0, day + b.dueDays));
+  const dueText = `${due.getUTCDate()} ${due.getUTCMonth() === 0 ? "ม.ค." : "ก.พ."} 70`;
   return (
     <div className={PAPER}>
       <Letterhead draft={draft} label="ใบวางบิล" />
@@ -390,7 +393,7 @@ function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
           </Mark>
         </Row>
         <Row label="จ่ายภายใน" strong>
-          <Mark on={billing}>{Math.min(day + b.dueDays, 31)} ม.ค. 70</Mark>
+          <Mark on={billing}>{dueText}</Mark>
         </Row>
       </div>
       <div className="mt-4 border-t border-dashed border-line pt-3">

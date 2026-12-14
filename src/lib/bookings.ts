@@ -134,9 +134,16 @@ export function isoToLocal(iso: string | Date) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-/** ต้นชั่วโมงถัดไป (เวลาไทย) ใช้เป็นเวลารับของตั้งต้นในหน้าจอง */
+/**
+ * เวลารับของตั้งต้นในหน้าจอง (เวลาไทย): ต้นชั่วโมงถัดไป
+ * นอกเวลาร้านเปิดทั่วไป (ก่อน 08:00 / หลัง 20:00) = 09:00 ของวันนี้หรือพรุ่งนี้ ไม่ใช่ตี 5
+ */
 export function nextHourLocal() {
-  return isoToLocal(new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000));
+  const v = isoToLocal(new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000));
+  const hour = Number(v.slice(11, 13));
+  if (hour >= 8 && hour <= 20) return v;
+  const nine = `${v.slice(0, 10)}T09:00`;
+  return hour < 8 ? nine : isoToLocal(new Date(Date.parse(localToIso(nine)) + 86_400_000));
 }
 
 /** ISO ของเวลาย้อนหลังไป n ชั่วโมง */

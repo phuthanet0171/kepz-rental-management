@@ -41,6 +41,7 @@ import {
   unknownFields,
 } from "@/lib/contract-template";
 import { addDays, addMonths, thDateLong, todayTH } from "@/lib/format";
+import { contractDueDay } from "@/lib/due-date";
 import {
   type Draft,
   draftMode,
@@ -216,7 +217,7 @@ export function TermsStep({
               label="จ่ายค่าเช่าช้า ปรับวันละ"
               hint={
                 <Hint
-                  use="ใส่ในสัญญา และระบบคิดในบิลให้เองเมื่อเลยกำหนด"
+                  use="ใส่ในสัญญา · เลยกำหนดแล้วยังไม่จ่าย ระบบใส่ค่าปรับในบิลเดือนถัดไปให้ (ลบออกได้ก่อนออกบิล)"
                   quote={q.late}
                 />
               }
@@ -575,10 +576,14 @@ function sampleFields(
           terms: {
             lessor_name: lessor,
             bank_account: bank,
-            rent_due_day:
+            // วันตัดรอบ + จ่ายภายในกี่วัน (ตัดรอบตามวันเริ่มสัญญา: ตัวอย่างเริ่มวันที่ 1)
+            rent_due_day: contractDueDay(
+              { kind: "days", days: draft.billing.dueDays },
               typeof draft.billing.billDay === "number"
                 ? draft.billing.billDay
-                : 5,
+                : 1,
+              5,
+            ),
             late_fee_per_day: draft.contract.lateFee,
             reclaim_day: draft.contract.reclaimDay,
             overstay_fee_per_day: draft.contract.overstayFee,

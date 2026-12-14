@@ -195,6 +195,7 @@ function DepositForm({
           <Field label="ช่องทาง" required>
             <select name="method" className="input" defaultValue="transfer">
               <option value="transfer">โอนเงิน / พร้อมเพย์</option>
+              <option value="cash">เงินสด</option>
               <option value="credit_card">บัตรเครดิต</option>
             </select>
           </Field>
@@ -223,10 +224,16 @@ export function EditContractInfoButton({
   tenants = [],
   openBills = [],
   billDate = null,
+  cycleDay,
+  category = null,
 }: {
   contract: ContractView;
   purpose: string | null;
   isParking: boolean;
+  /** วันตัดรอบ (null = ตามวันเริ่มสัญญา · undefined = ยังไม่ได้รัน 0028) */
+  cycleDay?: number | null;
+  /** หมวดของห้อง: หอพักไม่มีช่อง "เพื่อใช้เก็บ" */
+  category?: string | null;
   /** วันวางบิลที่ตั้งไว้ (null = ใช้วันเริ่มสัญญา) */
   billDate?: string | null;
   /** ยังไม่มีการรับชำระ แก้ผู้เช่า ห้อง ยอดเงิน วันที่ได้ */
@@ -257,6 +264,8 @@ export function EditContractInfoButton({
           tenants={tenants}
           openBills={openBills}
           billDate={billDate}
+          cycleDay={cycleDay}
+          category={category}
           onDone={close}
         />
       )}
@@ -273,9 +282,13 @@ function EditContractForm({
   tenants,
   openBills,
   billDate,
+  cycleDay,
+  category,
   onDone,
 }: {
   billDate: string | null;
+  cycleDay?: number | null;
+  category?: string | null;
   contract: ContractView;
   purpose: string | null;
   isParking: boolean;
@@ -293,6 +306,21 @@ function EditContractForm({
   const [end, setEnd] = useState(c.end_date);
   const [cycle, setCycle] = useState<string>(c.billing_cycle);
   const [bill, setBill] = useState(billDate ?? c.start_date);
+  const [cutDay, setCutDay] = useState(cycleDay ? String(cycleDay) : "");
+  // วันตัดรอบ: เฉพาะรายเดือน · เปลี่ยนแล้วรอบถัดไปเริ่มต่อจากรอบล่าสุด ถึงก่อนวันตัดรอบใหม่ (คิดค่าเช่าตามวัน)
+  const cycleField =
+    cycleDay !== undefined && cycle === "monthly" ? (
+      <Field label="ตัดรอบบิล" hint="เปลี่ยนแล้ว รอบถัดไปคิดค่าเช่าตามจำนวนวันจนถึงวันตัดรอบใหม่">
+        <select name="cycle_day" value={cutDay} onChange={(e) => setCutDay(e.target.value)} className="input">
+          <option value="">ตามวันเริ่มสัญญา</option>
+          {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              ทุกวันที่ {n}
+            </option>
+          ))}
+        </select>
+      </Field>
+    ) : null;
   // วันวางบิล: ถึงวันนี้ของทุกรอบ ห้องบนผังขึ้นป้าย ฿ จนกว่าบิลรอบนั้นจะชำระ
   const billField = (
     <Field label="วันวางบิล" required hint="ถึงวันนี้ของทุกรอบ ห้องขึ้นป้าย ฿ เตือนออกบิล">
@@ -410,6 +438,7 @@ function EditContractForm({
             </Field>
             {billField}
           </div>
+          {cycleField}
           {changed && (
             <Alert tone="warn">
               {openBills.length
@@ -424,9 +453,14 @@ function EditContractForm({
         </Alert>
       )}
       {!canEditCore && billField}
-      <Field label={isParking ? "ทะเบียนรถ" : "เพื่อใช้เก็บ"}>
-        <input name="purpose" maxLength={200} defaultValue={purpose ?? ""} className="input" />
-      </Field>
+      {!canEditCore && cycleField}
+      {category === "dorm" ? (
+        <input type="hidden" name="purpose" value={purpose ?? ""} />
+      ) : (
+        <Field label={isParking ? "ทะเบียนรถ" : category === "market" ? "ขายสินค้าประเภท" : category === "storage" || !category ? "เพื่อใช้เก็บ" : "ใช้เพื่อ"}>
+          <input name="purpose" maxLength={200} defaultValue={purpose ?? ""} className="input" />
+        </Field>
+      )}
       <Field label="หมายเหตุ / เงื่อนไขเพิ่มเติม">
         <textarea name="note" rows={3} defaultValue={c.note ?? ""} className="input min-h-0" />
       </Field>

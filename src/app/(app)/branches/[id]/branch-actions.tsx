@@ -1,10 +1,11 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Droplets, Pencil, Zap } from "lucide-react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import type { Branch, UnitType } from "@/lib/types";
 import { updateBranch } from "../actions";
+import { RateFields } from "../../settings/billing-form";
 import { ContractTermsFields } from "../../settings/settings-forms";
 import { BranchPriceFields } from "../branch-price-fields";
 
@@ -61,6 +62,19 @@ export function EditBranchButton({ branch, unitTypes }: { branch: Branch; unitTy
               }}
             />
           </details>
+          {branch.water_rate !== undefined && (
+            <details
+              className="group rounded-xl border border-line p-3"
+              open={[branch.water_rate, branch.water_min, branch.electric_rate, branch.electric_min].some((v) => v !== null && v !== undefined)}
+            >
+              <summary className="cursor-pointer text-sm font-medium">ค่าน้ำ ค่าไฟเฉพาะสาขานี้</summary>
+              <p className="mt-1 mb-3 text-xs text-muted">เว้นว่างช่องไหน = ใช้ค่ากลางจาก ตั้งค่า → การออกบิล</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <RateFields icon={<Droplets className="size-4" />} label="ค่าน้ำ" kind="water" s={branch} placeholder="ค่ากลาง" />
+                <RateFields icon={<Zap className="size-4" />} label="ค่าไฟ" kind="electric" s={branch} placeholder="ค่ากลาง" />
+              </div>
+            </details>
+          )}
           <label className="flex items-center gap-3 rounded-xl border border-line p-3">
             <input type="checkbox" name="is_active" defaultChecked={branch.is_active} className="size-5 accent-ink" />
             <span>

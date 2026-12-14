@@ -64,8 +64,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             พนักงานขอบัญชีได้จาก<span className="whitespace-nowrap">เจ้าของกิจการ</span>
           </Help>
           <Help icon={<KeyRound className="size-4" />} title="ลืมรหัสผ่าน?">
-            พนักงานให้<span className="whitespace-nowrap">เจ้าของกิจการ</span>ตั้งรหัสใหม่ในหน้า{" "}
-            <span className="whitespace-nowrap">&ldquo;ผู้ใช้งาน&rdquo;</span> ส่วนเจ้าของกิจการติดต่อ
+            พนักงานให้<span className="whitespace-nowrap">เจ้าของกิจการ</span>ตั้งรหัสใหม่ที่เมนู{" "}
+            <span className="whitespace-nowrap">&ldquo;ทีมงาน → บัญชีเข้าระบบ&rdquo;</span> ส่วนเจ้าของกิจการติดต่อ
             <span className="whitespace-nowrap">ผู้ดูแลระบบ</span>
           </Help>
         </div>

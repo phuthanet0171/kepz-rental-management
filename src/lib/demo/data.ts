@@ -82,6 +82,13 @@ function build(t: string): DemoDb {
     contract_template_storage: null,
     contract_template_parking: null,
     deposit_months: 1,
+    // 0028: ตัดรอบตามวันเริ่มสัญญา · จ่ายภายในวันที่ 5 · ห้องเก็บของไม่คิดค่าน้ำไฟ
+    bill_cycle_day: null,
+    payment_due_days: null,
+    water_rate: null,
+    water_min: null,
+    electric_rate: null,
+    electric_min: null,
   };
 
   const unit_types: Row[] = [
@@ -228,6 +235,7 @@ function build(t: string): DemoDb {
       note: null,
       purpose: type.kind === "parking" ? `กข ${1000 + cn} กรุงเทพมหานคร` : "เฟอร์นิเจอร์และของใช้ในบ้าน",
       bill_date: null,
+      cycle_day: null,
       created_at: ts(start),
     };
     contracts.push(c);
@@ -331,6 +339,7 @@ function build(t: string): DemoDb {
       note: null,
       purpose: null,
       bill_date: null,
+      cycle_day: null,
       created_at: ts(start),
     });
   }
@@ -532,6 +541,9 @@ function addViews(db: DemoDb, t: string, settings: Row) {
           ...p,
           is_due: p.period_start <= addDays(t, Number(settings.due_soon_days)),
           next_bill_date: null,
+          cycle_day: null,
+          start_date: c.start_date,
+          unit_id: c.unit_id,
         },
       ];
     });

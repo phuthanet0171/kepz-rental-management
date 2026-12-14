@@ -1,4 +1,4 @@
-import { CalendarCheck, ReceiptText, Search } from "lucide-react";
+import { CalendarCheck, Gauge, ReceiptText, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
@@ -7,6 +7,7 @@ import { BranchChip } from "@/components/branch-chip";
 import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
+import { extrasFor, extrasTotal } from "@/lib/bill-extras";
 import { fetchAll, getBranchName } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -72,6 +73,26 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   }
   const outstandingTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
 
+  // ค่าน้ำไฟจากมิเตอร์ + ค่าปรับจ่ายช้า ที่จะรวมในบิลของแต่ละสัญญา (ต้องรัน 0028 · ยังไม่รัน = ไม่มี unit_id)
+  const extraLines: Record<string, { amount: number; text: string }> = {};
+  if (tab === "due" && due.length && due.every((d) => d.unit_id)) {
+    const ex = await extrasFor(
+      supabase,
+      due.map((d) => ({ contract_id: d.contract_id, unit_id: d.unit_id!, branch_id: d.branch_id, start_date: d.start_date })),
+      todayTH(),
+    );
+    for (const [id, e] of ex) {
+      const amount = extrasTotal(e);
+      if (!amount) continue;
+      const util = e.utilities.reduce((a, u) => a + (u.item ? u.amount : 0), 0);
+      const late = e.late.reduce((a, f) => a + f.amount, 0);
+      extraLines[id] = {
+        amount,
+        text: [util && `ค่าน้ำไฟ ${money(util)}`, late && `ค่าปรับจ่ายช้า ${money(late)}`].filter(Boolean).join(" · "),
+      };
+    }
+  }
+
   return (
     <>
       <PageHeader title="การเงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
@@ -88,6 +109,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       />
 
       {tab === "due" ? (
+        <>
         <Card className="overflow-hidden">
           {due.length === 0 ? (
             <EmptyState
@@ -96,9 +118,22 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               description="สัญญาจะแสดงที่นี่ล่วงหน้าก่อนวันเริ่มรอบบิลตามจำนวนวันที่ตั้งไว้ในหน้าตั้งค่า"
             />
           ) : (
-            <BulkBilling rows={due} today={todayTH()} />
+            <BulkBilling rows={due} today={todayTH()} extras={extraLines} />
           )}
         </Card>
+        <Link
+          href="/invoices/meters"
+          className="card mt-3 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
+            <Gauge className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">จดมิเตอร์น้ำ / ไฟ</span>
+            <span className="block text-xs text-muted">จดเลขทุกห้องในหน้าเดียว แล้วออกบิลค่าเช่า + ค่าน้ำไฟทั้งตึกพร้อมกัน</span>
+          </span>
+        </Link>
+        </>
       ) : (
         <>
           <form className="mb-4 flex flex-col gap-2 sm:flex-row" action="/invoices">

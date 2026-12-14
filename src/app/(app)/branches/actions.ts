@@ -3,7 +3,7 @@
 import { ownerOnlyError } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { readContractTerms } from "@/lib/contract-terms-form";
+import { readContractTerms, readUtilityRates } from "@/lib/contract-terms-form";
 import { thaiError } from "@/lib/errors";
 import { isMoney, num, reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -84,6 +84,9 @@ export async function updateBranch(_: ActionState, fd: FormData): Promise<Action
 
   const terms = readContractTerms(fd, true);
   if ("error" in terms) return { error: terms.error };
+  // ค่าน้ำค่าไฟเฉพาะสาขา (มีช่องเมื่อรัน 0028 แล้ว)
+  const rates = readUtilityRates(fd);
+  if ("error" in rates) return { error: rates.error };
 
   const supabase = await createClient();
   const { data: types } = await supabase.from("unit_types").select("code, name");
@@ -98,6 +101,7 @@ export async function updateBranch(_: ActionState, fd: FormData): Promise<Action
       note: str(fd, "note"),
       is_active: fd.get("is_active") === "on",
       ...terms.patch,
+      ...rates.patch,
     })
     .eq("id", id);
   if (error) return { error: thaiError(error, "บันทึกข้อมูลสาขาไม่สำเร็จ") };

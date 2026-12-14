@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
+import type { Category } from "@/lib/categories";
+import { rentLine } from "@/lib/due-date";
 import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, money, thDate } from "@/lib/format";
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
@@ -18,6 +20,7 @@ export type UnitOption = {
   unit_type_name: string;
   kind: "storage" | "parking";
   effective_price: number;
+  category?: Category;
 };
 export type TenantOption = { id: string; full_name: string; phone: string };
 
@@ -31,6 +34,7 @@ export function ContractForm({
   defaultTenantId,
   today,
   depositMonths = 0,
+  cycleDay,
 }: {
   units: UnitOption[];
   tenants: TenantOption[];
@@ -40,6 +44,8 @@ export function ContractForm({
   today: string;
   /** เงินประกันตั้งต้น = ค่าเช่า × จำนวนเดือนนี้ (จากตั้งค่า) */
   depositMonths?: number;
+  /** ตัดรอบบิลทุกวันที่ (ตั้งค่า) · null = ตามวันเริ่มสัญญา · undefined = ยังไม่ได้รัน 0028 */
+  cycleDay?: number | null;
 }) {
   const defaultUnit = units.find((u) => u.id === defaultUnitId);
   const [branchId, setBranchId] = useState(defaultUnit?.branch_id ?? branches[0]?.id ?? "");
@@ -50,6 +56,7 @@ export function ContractForm({
   const [duration, setDuration] = useState<number | "custom">(12);
   const [customEnd, setCustomEnd] = useState(addDays(addMonths(today, 12), -1));
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
+  const [cutDay, setCutDay] = useState(cycleDay ? String(cycleDay) : "");
   const [rent, setRent] = useState(defaultUnit ? String(defaultUnit.effective_price) : "");
   const depositFor = (price: number) => (depositMonths > 0 && price > 0 ? String(price * depositMonths) : "");
   const [deposit, setDeposit] = useState(defaultUnit ? depositFor(defaultUnit.effective_price) : "");
@@ -67,8 +74,41 @@ export function ContractForm({
   }, [tenants, tenantFilter, tenantId]);
 
   const rentNum = Number(rent) || 0;
-  const firstPeriodEnd = start ? addDays(addMonths(start, BILLING_CYCLE_MONTHS[cycle]), -1) : "";
+  // ตัดรอบวันเดียวกันทุกห้อง: รอบแรก = วันเริ่มสัญญา ถึงก่อนวันตัดรอบถัดไป (คิดค่าเช่าตามจำนวนวัน)
+  const aligned = cycle === "monthly" && cutDay ? Number(cutDay) : null;
+  const nextCut = (() => {
+    if (!aligned || !start) return "";
+    const sameMonth = `${start.slice(0, 8)}${String(aligned).padStart(2, "0")}`;
+    return sameMonth > start ? sameMonth : addMonths(sameMonth, 1);
+  })();
+  const firstPeriodEnd = !start ? "" : aligned ? addDays(nextCut, -1) : addDays(addMonths(start, BILLING_CYCLE_MONTHS[cycle]), -1);
   const firstBillEnd = end && firstPeriodEnd > end ? end : firstPeriodEnd;
+  const firstLine =
+    start && firstBillEnd && rentNum > 0
+      ? rentLine({
+          unit_code: unit?.code ?? "",
+          period_start: start,
+          period_end: firstBillEnd,
+          months: BILLING_CYCLE_MONTHS[cycle],
+          is_partial: Boolean(aligned) && (start.slice(8, 10) !== String(aligned).padStart(2, "0") || firstBillEnd !== firstPeriodEnd),
+          billing_cycle: cycle,
+          monthly_rent: rentNum,
+          cycle_day: aligned,
+          start_date: start,
+        })
+      : null;
+  const firstRent = firstLine?.amount ?? rentNum * BILLING_CYCLE_MONTHS[cycle];
+  // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้)
+  const purposeField =
+    unit?.category === "dorm"
+      ? null
+      : unit?.kind === "parking" || unit?.category === "parking"
+        ? { label: "ทะเบียนรถ", placeholder: "เช่น กข 1234 กรุงเทพมหานคร" }
+        : unit?.category === "market"
+          ? { label: "ขายสินค้าประเภท", placeholder: "เช่น อาหาร เสื้อผ้า ของใช้" }
+          : !unit || unit.category === "storage" || !unit.category
+            ? { label: "เพื่อใช้เก็บ", placeholder: "เช่น เฟอร์นิเจอร์ เอกสาร สินค้า" }
+            : { label: "ใช้เพื่อ", placeholder: "เช่น ใช้งานส่วนตัว" };
   const returnTo = `/contracts/new${unitId ? `?unit=${unitId}` : ""}`;
 
   return (
@@ -119,18 +159,11 @@ export function ContractForm({
               ))}
             </select>
           </Field>
-          <Field
-            label={unit?.kind === "parking" ? "ทะเบียนรถ" : "เพื่อใช้เก็บ"}
-            className="sm:col-span-2"
-            hint="พิมพ์ลงในสัญญา เว้นว่างได้ (จะเว้นจุดไว้ให้เขียนด้วยมือ)"
-          >
-            <input
-              name="purpose"
-              maxLength={200}
-              placeholder={unit?.kind === "parking" ? "เช่น กข 1234 กรุงเทพมหานคร" : "เช่น เฟอร์นิเจอร์ เอกสาร สินค้า"}
-              className="input"
-            />
-          </Field>
+          {purposeField && (
+            <Field label={purposeField.label} className="sm:col-span-2" hint="พิมพ์ลงในสัญญา เว้นว่างได้ (จะเว้นจุดไว้ให้เขียนด้วยมือ)">
+              <input name="purpose" maxLength={200} placeholder={purposeField.placeholder} className="input" />
+            </Field>
+          )}
         </div>
       </Card>
 
@@ -253,6 +286,25 @@ export function ContractForm({
               ))}
             </div>
           </div>
+          {cycleDay !== undefined && cycle === "monthly" && (
+            <Field
+              label="ตัดรอบบิล"
+              hint={
+                aligned
+                  ? `ออกบิลทุกวันที่ ${aligned} พร้อมห้องอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
+                  : "ออกบิลทุกเดือนตรงกับวันเริ่มสัญญา"
+              }
+            >
+              <select name="cycle_day" value={cutDay} onChange={(e) => setCutDay(e.target.value)} className="input sm:max-w-xs">
+                <option value="">ตามวันเริ่มสัญญา (วันที่ {Number(start.slice(8, 10)) || "-"})</option>
+                {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    ทุกวันที่ {n} ของเดือน
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
       </Card>
 
@@ -341,8 +393,9 @@ export function ContractForm({
             <div className="flex justify-between gap-3">
               <span className="text-white/80">
                 ค่าเช่า {thDate(start)} – {thDate(firstBillEnd)}
+                {firstLine?.perDay && ` (${firstLine.quantity} วัน)`}
               </span>
-              <span className="tabular">{money(rentNum * BILLING_CYCLE_MONTHS[cycle])}</span>
+              <span className="tabular">{money(firstRent)}</span>
             </div>
             {Number(deposit) > 0 && (
               <div className="flex justify-between gap-3">
@@ -353,7 +406,7 @@ export function ContractForm({
             <div className="mt-1.5 flex justify-between gap-3 border-t border-white/20 pt-1.5 font-semibold">
               <span>รวมที่ต้องชำระ</span>
               <span className="tabular text-brand">
-                {money(rentNum * BILLING_CYCLE_MONTHS[cycle] + (Number(deposit) || 0))} บาท
+                {money(firstRent + (Number(deposit) || 0))} บาท
               </span>
             </div>
           </div>
@@ -365,7 +418,7 @@ export function ContractForm({
           rentNum > 0 && (
             <>
               <span className="text-muted">ชำระแรกเข้ารวม</span>
-              <b className="tabular">{money(rentNum * BILLING_CYCLE_MONTHS[cycle] + (Number(deposit) || 0))} บาท</b>
+              <b className="tabular">{money(firstRent + (Number(deposit) || 0))} บาท</b>
             </>
           )
         }

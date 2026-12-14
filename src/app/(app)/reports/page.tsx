@@ -93,7 +93,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       invoiced: inv.reduce((a, i) => a + Number(i.total), 0),
       vat: inv.reduce((a, i) => a + Number(i.vat_amount), 0),
       transfer: ps.filter((p) => p.method === "transfer").reduce((a, p) => a + Number(p.amount), 0),
+      cash: ps.filter((p) => p.method === "cash").reduce((a, p) => a + Number(p.amount), 0),
       card: ps.filter((p) => p.method === "credit_card").reduce((a, p) => a + Number(p.amount), 0),
+      // ตอนย้ายออก: หักค่าเช่าที่ค้างจากเงินประกัน (ไม่ใช่เงินที่รับเข้ามาใหม่)
+      fromDeposit: ps.filter((p) => p.method === "deposit").reduce((a, p) => a + Number(p.amount), 0),
       received,
       deposit,
       rent: received - deposit,
@@ -102,7 +105,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   // ตารางไม่แสดงเดือนก่อนเริ่มมีรายการ (ช่วงที่ยังไม่ได้ใช้ระบบ) ให้ดูไม่รก
   const firstActive = monthly.findIndex((m) => m.received > 0 || m.invoiced > 0);
   const tableMonths = firstActive < 0 ? [] : monthly.slice(firstActive);
-  type Key = "invoiced" | "vat" | "transfer" | "card" | "received" | "deposit" | "rent";
+  type Key = "invoiced" | "vat" | "transfer" | "cash" | "card" | "fromDeposit" | "received" | "deposit" | "rent";
   const sum = (k: Key) => monthly.reduce((a, m) => a + m[k], 0);
   const invoicedDeposit = validInvoices.reduce((a, i) => a + (invDeposit.get(i.id) ?? 0), 0);
 
@@ -165,6 +168,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const years = Array.from({ length: 4 }, (_, i) => currentYear - i);
   const maxRent = Math.max(1, ...monthly.map((m) => m.received));
   const be = year + 543;
+  // รายรับ = ค่าเช่าและรายการอื่นในบิล (+ เช่ารายวัน/ชม.) ไม่รวมเงินประกันที่ต้องคืน · ตรงกับส่วนกำไรด้านล่าง
+  const bookingIncome = Math.max(0, yearIncome - sum("rent"));
+  const showDepositCol = sum("fromDeposit") > 0;
 
   return (
     <div className="print-report">
@@ -204,26 +210,29 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         ))}
       </div>
 
-      {/* รายรับทั้งปี แยก ค่าเช่า / เงินประกัน */}
+      {/* รายรับทั้งปี (ไม่รวมเงินประกัน) · เงินประกันแสดงแยก เพราะต้องคืนผู้เช่า */}
       <section className="mb-3 overflow-hidden rounded-card bg-ink text-white" aria-label="รายรับทั้งปี">
         <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-end lg:gap-10">
           <div>
             <div className="text-sm text-white/60">รายรับปี {be}</div>
-            <div className="tabular mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{baht(sum("received"))}</div>
+            <div className="tabular mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{baht(yearIncome)}</div>
+            <div className="mt-1 text-xs text-white/50">ไม่รวมเงินประกัน</div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
               <div className="rounded-xl bg-brand px-3.5 py-2.5 text-ink">
-                <div className="text-xs font-medium text-ink/70">ค่าเช่า</div>
+                <div className="text-xs font-medium text-ink/70">{bookingIncome > 0 ? "ค่าเช่าตามบิล" : "ค่าเช่าและค่าอื่นในบิล"}</div>
                 <div className="tabular text-xl font-bold">{baht(sum("rent"))}</div>
+                {bookingIncome > 0 && <div className="tabular mt-0.5 text-xs text-ink/70">+ เช่ารายวัน/ชม. {baht(bookingIncome)}</div>}
               </div>
               <div className="rounded-xl bg-white/10 px-3.5 py-2.5">
-                <div className="text-xs font-medium text-white/60">เงินประกัน</div>
+                <div className="text-xs font-medium text-white/60">เงินประกันที่รับไว้</div>
                 <div className="tabular text-xl font-bold">{baht(sum("deposit"))}</div>
+                <div className="mt-0.5 text-xs text-white/50">ต้องคืน ไม่นับเป็นรายรับ</div>
               </div>
             </div>
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between gap-2 text-xs text-white/40">
-              <span>รายรับรายเดือน</span>
+              <span>เงินที่รับแต่ละเดือน</span>
               <span className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2 rounded-sm bg-brand" /> ค่าเช่า
@@ -337,10 +346,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         )}
       </Section>
 
-      {/* รายเดือน */}
+      {/* รับชำระรายเดือน: ค่าเช่า (รายรับ) + เงินประกัน = รับชำระรวม · แยกตามวิธีรับเงิน */}
       <Section
         icon={<LayoutGrid className="size-4" />}
-        title="รายรับรายเดือน"
+        title="รับชำระรายเดือน"
         action={<ExportLinks kind="payments" year={year} />}
       >
         <div className="table-wrap">
@@ -348,19 +357,21 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             <thead>
               <tr>
                 <th>เดือน</th>
-                <th className="text-right">ค่าเช่า</th>
+                <th className="text-right">ค่าเช่า (รายรับ)</th>
                 <th className="text-right">เงินประกัน</th>
                 <th className="text-right">รับชำระรวม</th>
                 <th className="text-right max-md:hidden print-show">โอน/พร้อมเพย์</th>
+                <th className="text-right max-md:hidden print-show">เงินสด</th>
                 <th className="text-right max-md:hidden print-show">บัตรเครดิต</th>
+                {showDepositCol && <th className="text-right max-md:hidden print-show">หักจากเงินประกัน</th>}
                 <th className="text-right max-md:hidden print-show">ออกบิล</th>
               </tr>
             </thead>
             <tbody>
               {tableMonths.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted">
-                    ยังไม่มีรายรับในปี {be}
+                  <td colSpan={showDepositCol ? 9 : 8} className="py-8 text-center text-muted">
+                    ยังไม่มีการรับชำระในปี {be}
                   </td>
                 </tr>
               )}
@@ -371,7 +382,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                   <td className="tabular text-right">{money(m.deposit)}</td>
                   <td className="tabular text-right">{money(m.received)}</td>
                   <td className="tabular text-right text-muted max-md:hidden print-show">{money(m.transfer)}</td>
+                  <td className="tabular text-right text-muted max-md:hidden print-show">{money(m.cash)}</td>
                   <td className="tabular text-right text-muted max-md:hidden print-show">{money(m.card)}</td>
+                  {showDepositCol && <td className="tabular text-right text-muted max-md:hidden print-show">{money(m.fromDeposit)}</td>}
                   <td className="tabular text-right text-muted max-md:hidden print-show">{money(m.invoiced)}</td>
                 </tr>
               ))}
@@ -381,12 +394,19 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 <td className="tabular text-right">{money(sum("deposit"))}</td>
                 <td className="tabular text-right">{money(sum("received"))}</td>
                 <td className="tabular text-right max-md:hidden print-show">{money(sum("transfer"))}</td>
+                <td className="tabular text-right max-md:hidden print-show">{money(sum("cash"))}</td>
                 <td className="tabular text-right max-md:hidden print-show">{money(sum("card"))}</td>
+                {showDepositCol && <td className="tabular text-right max-md:hidden print-show">{money(sum("fromDeposit"))}</td>}
                 <td className="tabular text-right max-md:hidden print-show">{money(sum("invoiced"))}</td>
               </tr>
             </tbody>
           </table>
         </div>
+        {nav.mode === "both" && bookingIncome > 0 && (
+          <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
+            ตารางนี้นับเฉพาะเงินที่รับตามบิลรายเดือน · เช่ารายวัน/ชม. ดูในส่วนกำไรด้านบน
+          </p>
+        )}
       </Section>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">

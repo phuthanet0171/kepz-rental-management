@@ -4,7 +4,8 @@ export type BillingCycle = "monthly" | "semiannual" | "annual";
 export type ContractStatus = "active" | "ended" | "cancelled";
 export type InvoiceStatus = "unpaid" | "partial" | "paid" | "void";
 export type ItemType = "rent" | "late_fee" | "other" | "discount" | "deposit";
-export type PaymentMethod = "transfer" | "credit_card";
+/** cash = เงินสด · deposit = หักจากเงินประกันตอนย้ายออก (ต้องรัน 0028) */
+export type PaymentMethod = "transfer" | "credit_card" | "cash" | "deposit";
 export type DepositTxnType = "receive" | "refund" | "deduct";
 export type TenantType = "individual" | "company";
 
@@ -35,6 +36,15 @@ export interface Settings {
   contract_template_parking: string | null;
   /** เก็บเงินประกันกี่เดือน (0025 · ไม่มีค่า = ยังไม่ได้รัน ใช้ 1) */
   deposit_months?: number;
+  /** 0028 (undefined = ยังไม่ได้รัน): ตัดรอบบิลรายเดือนทุกวันที่ … ของทุกห้อง (null = ตามวันเริ่มสัญญา) */
+  bill_cycle_day?: number | null;
+  /** 0028: จ่ายภายในกี่วันนับจากวันเริ่มรอบบิล (null = ใช้ rent_due_day "ภายในวันที่ … ของเดือน") */
+  payment_due_days?: number | null;
+  /** 0028: ค่าน้ำ/ค่าไฟ บาทต่อหน่วย และขั้นต่ำต่อเดือน (null = ไม่คิด) */
+  water_rate?: number | null;
+  water_min?: number | null;
+  electric_rate?: number | null;
+  electric_min?: number | null;
 }
 
 export interface DocWatermark {
@@ -77,6 +87,11 @@ export interface Branch {
   late_fee_per_day: number | null;
   reclaim_day: number | null;
   overstay_fee_per_day: number | null;
+  /** 0028: ค่าน้ำ/ค่าไฟเฉพาะสาขา (null = ใช้ค่ากลาง) */
+  water_rate?: number | null;
+  water_min?: number | null;
+  electric_rate?: number | null;
+  electric_min?: number | null;
 }
 
 export interface UnitView {
@@ -248,6 +263,10 @@ export interface BillingDue {
   months: number;
   is_partial: boolean;
   is_due: boolean;
+  /** 0028 (undefined = ยังไม่ได้รัน) */
+  cycle_day?: number | null;
+  start_date?: string;
+  unit_id?: string;
 }
 
 /** ผลลัพธ์ของ Server Action ที่ใช้กับ useActionState */

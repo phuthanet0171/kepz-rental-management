@@ -101,11 +101,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     rent.set(m, rent.get(m)! + Number(p.amount) - d);
     dep.set(m, dep.get(m)! + d);
   }
-  const total = (m: string) => (rent.get(m) ?? 0) + (dep.get(m) ?? 0);
+  // รายได้ = เงินที่รับตามบิล ไม่รวมเงินประกัน (ต้องคืนผู้เช่า) · ตรงกับหน้ารายงานและรายจ่าย
+  const income = (m: string) => rent.get(m) ?? 0;
+  const incomeOf = (p: Pay) => Number(p.amount) - (depShare.get(p.id) ?? 0);
   // เดือนปัจจุบันยังไม่จบ: เทียบกับช่วงเดียวกันของเดือนก่อน (วันที่ 1 ถึงวันนี้) ไม่งั้นจะดูลดลงทุกครั้ง
   const cutoff = isCurrent ? `${prevMonth}-${today.slice(8, 10)}` : null;
   const inPrev = (paidOn: string) => paidOn.startsWith(prevMonth) && (!cutoff || paidOn <= cutoff);
-  const prevTotal = payments.filter((p) => inPrev(p.paid_on)).reduce((a, p) => a + Number(p.amount), 0);
+  const prevTotal = payments.filter((p) => inPrev(p.paid_on)).reduce((a, p) => a + incomeOf(p), 0);
   const change = (now: number, before: number) => (before > 0 ? ((now - before) / before) * 100 : null);
 
   // ---- รายได้แต่ละสาขา (ดูจากใบวางบิลของการรับเงิน) เดือนนี้กับเดือนก่อน ----
@@ -121,8 +123,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     const b = invBranch.get(p.invoice_id);
     if (!b) continue;
     const x = branchMoney.get(b) ?? { now: 0, before: 0 };
-    if (p.paid_on.startsWith(month)) x.now += Number(p.amount);
-    else x.before += Number(p.amount);
+    if (p.paid_on.startsWith(month)) x.now += incomeOf(p);
+    else x.before += incomeOf(p);
     branchMoney.set(b, x);
   }
 
@@ -161,7 +163,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   }
 
   const scope = active.length > 1 ? "ทุกสาขา" : (active[0]?.name ?? "");
-  const totalNow = total(month);
+  const totalNow = income(month);
   const totalChange = change(totalNow, prevTotal);
   // การ์ดสาขาที่รายได้สูงสุดเดือนนี้ได้กรอบเหลือง
   const topBranch = [...branchMoney.entries()].sort((a, b) => b[1].now - a[1].now)[0];
@@ -186,16 +188,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             aria-label="รายได้"
           >
             <div className="flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:px-4 sm:py-3.5">
-              <div className="text-[11px] leading-tight font-semibold text-ink/75 sm:text-sm">รายได้รวม{active.length > 1 ? "ทุกสาขา" : ""}</div>
+              <div className="text-[11px] leading-tight font-semibold text-ink/75 sm:text-sm">รายได้{active.length > 1 ? "ทุกสาขา" : ""}</div>
               <div className="tabular mt-0.5 text-[1.3rem] leading-tight font-bold tracking-tight sm:text-3xl lg:text-[2rem]">{baht(totalNow)}</div>
               <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
             </div>
-            <MoneyCard icon={<Coins className="size-4" />} label="ค่าเช่ารวม" value={rent.get(month) ?? 0} />
-            <MoneyCard icon={<ShieldCheck className="size-4" />} label="เงินประกันรับ" value={dep.get(month) ?? 0} />
+            <MoneyCard icon={<Coins className="size-4" />} label="เงินเข้ารวม" value={(rent.get(month) ?? 0) + (dep.get(month) ?? 0)} />
+            <MoneyCard icon={<ShieldCheck className="size-4" />} label="เงินประกัน (ต้องคืน)" value={dep.get(month) ?? 0} />
           </section>
 
           <Card className="mb-3 p-4">
-            <TrendChart months={months} revenue={months.map(total)} occupancy={occupancy} />
+            <TrendChart months={months} revenue={months.map(income)} occupancy={occupancy} />
           </Card>
         </>
       )}

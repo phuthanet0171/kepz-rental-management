@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { isDate, isMoney, num, reqStr, str } from "@/lib/form";
-import { thDate, todayTH } from "@/lib/format";
-import { rentDueDate } from "@/lib/due-date";
-import { rentDueDayFor } from "@/lib/due-day";
+import { todayTH } from "@/lib/format";
+import { dueDateFor, rentLine } from "@/lib/due-date";
+import { dueRulesFor } from "@/lib/due-day";
+import { extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/lib/bill-extras";
 import { createClient } from "@/lib/supabase/server";
 import type { TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingDue, ItemType } from "@/lib/types";
@@ -30,17 +31,27 @@ export async function createInvoice(_: ActionState, fd: FormData): Promise<Actio
   if (due < issue) return { error: "วันครบกำหนดต้องไม่ก่อนวันที่ออกบิล" };
 
   let items: ItemInput[];
+  // รายการที่ระบบเสนอให้: ค่าน้ำไฟจากเลขมิเตอร์ (meter_ids) และค่าปรับจ่ายช้า (late_ref)
+  const meterIds: string[] = [];
+  const lateKept: LateRef[] = [];
+  let lateWaived: LateRef[] = [];
   try {
     const raw = JSON.parse(String(fd.get("items") ?? "[]")) as unknown[];
     items = raw.map((r) => {
       const o = r as Record<string, unknown>;
-      return {
+      const it: ItemInput = {
         item_type: o.item_type as ItemType,
         description: String(o.description ?? "").trim(),
         quantity: Number(o.quantity),
         unit_price: Number(o.unit_price),
       };
+      if (Array.isArray(o.meter_ids)) meterIds.push(...o.meter_ids.map(String));
+      const ref = asLateRef(o.late_ref);
+      if (ref) lateKept.push({ ...ref, amount: Math.round(it.quantity * it.unit_price * 100) / 100 });
+      return it;
     });
+    const waived = JSON.parse(String(fd.get("late_waived") ?? "[]")) as unknown[];
+    lateWaived = waived.map(asLateRef).filter((x): x is LateRef => Boolean(x)).map((x) => ({ ...x, amount: 0 }));
   } catch {
     return { error: "รายการในบิลไม่ถูกต้อง" };
   }
@@ -75,8 +86,44 @@ export async function createInvoice(_: ActionState, fd: FormData): Promise<Actio
   });
   if (error) return { error: thaiError(error, "ออกใบวางบิลไม่สำเร็จ") };
 
+  await linkSuggestions(supabase, String(id), contractId, meterIds, [...lateKept, ...lateWaived]);
+
   revalidatePath("/", "layout");
   redirect(`/invoices/${id}`);
+}
+
+type LateRef = { invoice_id: string; until: string; days: number; amount: number };
+
+function asLateRef(v: unknown): Omit<LateRef, "amount"> | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const days = Number(o.days);
+  if (typeof o.invoice_id !== "string" || !isDate(String(o.until ?? "")) || !(days >= 0)) return null;
+  return { invoice_id: o.invoice_id, until: String(o.until), days };
+}
+
+/** บันทึกว่าเลขมิเตอร์/ค่าปรับที่เสนอ ถูกคิดในบิลนี้แล้ว (เฉพาะของสัญญานี้จริง) */
+async function linkSuggestions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  invoiceId: string,
+  contractId: string,
+  meterIds: string[],
+  late: LateRef[],
+) {
+  if (meterIds.length) {
+    const { data: c } = await supabase.from("contracts").select("unit_id").eq("id", contractId).single();
+    const { data: own } = await supabase.from("meter_readings").select("id").in("id", meterIds).eq("unit_id", c?.unit_id ?? "");
+    await markReadingsBilled(supabase, (own ?? []).map((r) => r.id as string), invoiceId);
+  }
+  if (late.length) {
+    const { data: own } = await supabase
+      .from("invoices")
+      .select("id")
+      .in("id", late.map((l) => l.invoice_id))
+      .eq("contract_id", contractId);
+    const ok = new Set((own ?? []).map((r) => r.id as string));
+    await recordLateFees(supabase, invoiceId, late.filter((l) => ok.has(l.invoice_id)));
+  }
 }
 
 function readTax(fd: FormData): TaxChoice {
@@ -108,53 +155,109 @@ export async function setInvoiceTax(_: ActionState, fd: FormData): Promise<Actio
   return { ok: true, message: "บันทึกภาษีแล้ว พิมพ์ใบวางบิลได้เลย" };
 }
 
-/** ออกใบวางบิลค่าเช่ารอบถัดไปให้หลายสัญญาพร้อมกัน (ยอด = ค่าเช่าต่อเดือน × จำนวนเดือนในรอบ) */
+/**
+ * ออกใบวางบิลให้หลายสัญญาพร้อมกัน
+ * แต่ละใบ = ค่าเช่ารอบถัดไป (ถ้าถึงรอบ) + ค่าน้ำค่าไฟจากเลขมิเตอร์ที่ยังไม่ได้เก็บ + ค่าปรับจ่ายช้าที่ยังไม่ได้คิด
+ * รอบรายเดือนที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวัน
+ */
 export async function createInvoicesBulk(_: ActionState, fd: FormData): Promise<ActionState> {
-  const ids = fd.getAll("contract_id").map(String).filter(Boolean);
+  const ids = [...new Set(fd.getAll("contract_id").map(String).filter(Boolean))];
   if (ids.length === 0) return { error: "กรุณาเลือกสัญญาอย่างน้อย 1 รายการ" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("v_billing_due").select("*").in("contract_id", ids);
-  if (error) return { error: thaiError(error) };
+  const [{ data: dueData, error }, { data: cData, error: cErr }] = await Promise.all([
+    supabase.from("v_billing_due").select("*").in("contract_id", ids),
+    supabase.from("v_contracts").select("id, unit_id, unit_code, branch_id, status, start_date").in("id", ids),
+  ]);
+  if (error || cErr) return { error: thaiError((error ?? cErr)!) };
 
   const today = todayTH();
-  const failed: string[] = [];
-  let created = 0;
-  const dueDays = await rentDueDayFor(supabase, ((data ?? []) as BillingDue[]).map((b) => b.contract_id));
+  const dueRows = new Map(((dueData ?? []) as BillingDue[]).map((b) => [b.contract_id, b]));
+  const contracts = ((cData ?? []) as { id: string; unit_id: string; unit_code: string; branch_id: string; status: string; start_date: string }[]).filter(
+    (c) => c.status === "active",
+  );
+  const [rules, extras] = await Promise.all([
+    dueRulesFor(supabase, contracts.map((c) => c.id)),
+    extrasFor(
+      supabase,
+      contracts.map((c) => ({ contract_id: c.id, unit_id: c.unit_id, branch_id: c.branch_id, start_date: c.start_date })),
+      today,
+    ),
+  ]);
 
-  for (const b of (data ?? []) as BillingDue[]) {
-    if (b.is_partial) {
-      failed.push(`${b.unit_code}: รอบไม่เต็ม ต้องออกบิลทีละรายการเพื่อตรวจยอด`);
+  const failed: string[] = [];
+  const warned: string[] = [];
+  let created = 0;
+  let skipped = 0;
+  let withUtil = 0;
+  let withLate = 0;
+
+  for (const c of contracts) {
+    const items: ItemInput[] = [];
+    const b = dueRows.get(c.id);
+    const rent = b?.is_due ? rentLine(b) : null;
+    if (b?.is_due && !rent) {
+      failed.push(`${c.unit_code}: รอบไม่เต็ม ต้องออกบิลทีละรายการเพื่อตรวจยอด`);
       continue;
     }
-    const { error: e } = await supabase.rpc("create_invoice", {
-      p_contract_id: b.contract_id,
-      p_period_start: b.period_start,
-      p_period_end: b.period_end,
+    if (rent) items.push({ item_type: "rent", description: rent.description, quantity: rent.quantity, unit_price: rent.unit_price });
+
+    const ex = extras.get(c.id);
+    const utils = (ex?.utilities ?? []).filter((u) => {
+      if (u.problem) warned.push(`${c.unit_code}: ${u.problem}`);
+      return !u.problem;
+    });
+    for (const u of utils) if (u.item) items.push(u.item);
+    const late = ex?.late ?? [];
+    for (const f of late) items.push(lateFeeItem(f));
+
+    if (!items.length) {
+      skipped++;
+      continue;
+    }
+    const periodStart = rent ? b!.period_start : today;
+    const { data: invId, error: e } = await supabase.rpc("create_invoice", {
+      p_contract_id: c.id,
+      p_period_start: rent ? b!.period_start : null,
+      p_period_end: rent ? b!.period_end : null,
       p_issue_date: today,
-      p_due_date: rentDueDate(b.period_start, dueDays.get(b.contract_id), today),
-      p_items: [
-        {
-          item_type: "rent",
-          description: `ค่าเช่า ${b.unit_code} (${thDate(b.period_start)} – ${thDate(b.period_end)})`,
-          quantity: b.months,
-          unit_price: b.monthly_rent,
-        },
-      ],
+      p_due_date: dueDateFor(rules.get(c.id), periodStart, today),
+      p_items: items,
       p_note: null,
     });
-    if (e) failed.push(`${b.unit_code}: ${thaiError(e)}`);
-    else created++;
+    if (e) {
+      failed.push(`${c.unit_code}: ${thaiError(e)}`);
+      continue;
+    }
+    created++;
+    const readingIds = utils.flatMap((u) => u.reading_ids);
+    if (readingIds.length) {
+      await markReadingsBilled(supabase, readingIds, String(invId));
+      if (utils.some((u) => u.item)) withUtil++;
+    }
+    if (late.length) {
+      await recordLateFees(supabase, String(invId), late.map((f) => ({ invoice_id: f.invoice_id, until: f.until, days: f.days, amount: f.amount })));
+      withLate++;
+    }
   }
 
   revalidatePath("/", "layout");
+  const extra = [withUtil && `รวมค่าน้ำค่าไฟ ${withUtil} ห้อง`, withLate && `รวมค่าปรับจ่ายช้า ${withLate} ใบ`].filter(Boolean).join(" · ");
+  const head = `ออกใบวางบิลสำเร็จ ${created} รายการ${extra ? ` (${extra})` : ""}`;
+  const tail = [
+    skipped && `ไม่มียอดต้องเรียกเก็บ ${skipped} ห้อง`,
+    warned.length && `ตรวจเลขมิเตอร์: ${warned.join(" / ")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   if (failed.length) {
     return {
       ok: created > 0,
-      error: `ออกบิลสำเร็จ ${created} รายการ ไม่สำเร็จ ${failed.length} รายการ — ${failed.join(" / ")}`,
+      error: `${head} ไม่สำเร็จ ${failed.length} รายการ — ${failed.join(" / ")}${tail ? ` · ${tail}` : ""}`,
     };
   }
-  return { ok: true, message: `ออกใบวางบิลสำเร็จ ${created} รายการ` };
+  if (created === 0) return { error: tail || "ไม่มีรายการที่ต้องออกบิล" };
+  return { ok: true, message: tail ? `${head} · ${tail}` : head };
 }
 
 export async function voidInvoice(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -179,7 +282,7 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
   if (!isMoney(amount, { allowZero: false })) return { error: "ยอดชำระต้องมากกว่า 0" };
   if (!isDate(paidOn)) return { error: "กรุณาระบุวันที่ชำระ" };
   if (paidOn > todayTH()) return { error: "วันที่ชำระต้องไม่เป็นวันในอนาคต" };
-  if (!["transfer", "credit_card"].includes(method)) return { error: "กรุณาเลือกช่องทางชำระ" };
+  if (!["transfer", "cash", "credit_card"].includes(method)) return { error: "กรุณาเลือกช่องทางชำระ" };
 
   const slipPath = str(fd, "slip_path");
   if (slipPath && !slipPath.startsWith(`${invoiceId}/`)) return { error: "ไฟล์สลิปไม่ถูกต้อง" };
@@ -194,7 +297,13 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
     p_slip_path: slipPath,
     p_note: str(fd, "note"),
   });
-  if (error) return { error: thaiError(error, "บันทึกการชำระไม่สำเร็จ") };
+  if (error) {
+    // ยังไม่ได้รัน 0028: ฐานข้อมูลยังรับได้แค่โอน/บัตร
+    if (method === "cash" && error.code === "23514" && /method/.test(error.message ?? "")) {
+      return { error: "การรับเงินสดต้องรันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน (ตอนนี้เลือกโอนเงินหรือบัตรได้)" };
+    }
+    return { error: thaiError(error, "บันทึกการชำระไม่สำเร็จ") };
+  }
 
   revalidatePath("/", "layout");
   // ส่งเลขใบเสร็จกลับไปให้หน้าจอเปิดใบเสร็จพิมพ์ต่อ
