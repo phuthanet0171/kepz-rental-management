@@ -14,13 +14,15 @@ function codeRange(prefix: string, n: number) {
   return n === 1 ? pad(1) : `${pad(1)} ถึง ${pad(n)}`;
 }
 
-export function NewBranchForm({ unitTypes }: { unitTypes: UnitType[] }) {
+export function NewBranchForm({ unitTypes, unitWord = "ห้อง" }: { unitTypes: UnitType[]; unitWord?: string }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const total = Object.values(counts).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
   const [prices, setPrices] = useState<Record<string, number>>(() =>
     Object.fromEntries(unitTypes.map((t) => [t.code, Number(t.default_monthly_price)])),
   );
-  const monthly = unitTypes.reduce((a, t) => a + (counts[t.code] || 0) * (prices[t.code] ?? 0), 0);
+  // รายได้เต็มศักยภาพต่อเดือน นับเฉพาะประเภทที่คิดราคารายเดือน
+  const monthTypes = unitTypes.filter((t) => (t.rate_period ?? "month") === "month");
+  const monthly = monthTypes.reduce((a, t) => a + (counts[t.code] || 0) * (prices[t.code] ?? 0), 0);
 
   return (
     <ActionForm action={createBranch} className="space-y-5">
@@ -44,8 +46,8 @@ export function NewBranchForm({ unitTypes }: { unitTypes: UnitType[] }) {
 
       <Card>
         <CardHeader
-          title="ราคา ขนาด และจำนวนห้อง"
-          description="ราคาและขนาดใช้เฉพาะสาขานี้ แก้ภายหลังได้ที่หน้าสาขา → แก้ไข · ระบบสร้างรหัสห้องให้อัตโนมัติ ปรับชื่อห้องได้ในหน้าจัดผัง"
+          title={`ราคา ขนาด และจำนวน${unitWord}`}
+          description="ราคาและขนาดใช้เฉพาะสาขานี้ แก้ภายหลังได้ที่หน้าสาขา → แก้ไข · ระบบสร้างรหัสให้อัตโนมัติ เปลี่ยนชื่อภายหลังได้"
         />
         <BranchPriceFields
           unitTypes={unitTypes}
@@ -55,17 +57,19 @@ export function NewBranchForm({ unitTypes }: { unitTypes: UnitType[] }) {
         />
         <div className="flex items-center justify-between rounded-b-card border-t border-line bg-canvas/60 px-4 py-3 text-sm sm:px-5">
           <span className="text-muted">
-            รวม <b className="tabular text-ink">{total}</b> ห้อง
+            รวม <b className="tabular text-ink">{total}</b> {unitWord}
           </span>
-          <span className="text-muted">
-            รายได้เต็มศักยภาพ <b className="tabular text-ink">{baht(monthly)}</b>/เดือน
-          </span>
+          {monthTypes.length > 0 && (
+            <span className="text-muted">
+              รายได้เต็มศักยภาพ <b className="tabular text-ink">{baht(monthly)}</b>/เดือน
+            </span>
+          )}
         </div>
       </Card>
 
       <div className="flex justify-end">
         <SubmitButton pendingText="กำลังสร้างสาขา…" className="btn btn-primary w-full sm:w-auto">
-          สร้างสาขา {total > 0 && `(${total} ห้อง)`}
+          สร้างสาขา {total > 0 && `(${total} ${unitWord})`}
         </SubmitButton>
       </div>
     </ActionForm>

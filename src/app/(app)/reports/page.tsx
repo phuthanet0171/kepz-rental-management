@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
 import { MoneySwitch } from "@/components/money-switch";
 import { Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
-import { fetchAll, getBranches } from "@/lib/data";
+import { fetchAll, getBranches, getParkingTypeCodes } from "@/lib/data";
 import { getExpenses, getIncomeRows, sumBy } from "@/lib/expenses-server";
 import { baht, money, thDate, thMonth, todayTH } from "@/lib/format";
 import { getNavContext } from "@/lib/nav-context";
@@ -151,9 +151,19 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const outstandingTotal = aging.reduce((a, b) => a + b.amount, 0);
   const overdueTotal = aging.slice(1).reduce((a, b) => a + b.amount, 0);
 
-  const typeMap = new Map<string, { name: string; sort: number; total: number; occ: number; rent: number; potential: number }>();
+  // ที่จอดรถนับเป็น "ช่อง" ไม่ใช่ "ห้อง"
+  const parkingTypes = await getParkingTypeCodes();
+  const typeMap = new Map<string, { name: string; sort: number; total: number; occ: number; rent: number; potential: number; noun: string }>();
   for (const u of units) {
-    const t = typeMap.get(u.unit_type_code) ?? { name: u.unit_type_name, sort: u.type_sort, total: 0, occ: 0, rent: 0, potential: 0 };
+    const t = typeMap.get(u.unit_type_code) ?? {
+      name: u.unit_type_name,
+      sort: u.type_sort,
+      total: 0,
+      occ: 0,
+      rent: 0,
+      potential: 0,
+      noun: parkingTypes.has(u.unit_type_code) ? "ช่อง" : nav.mode === "month" ? "ห้อง" : "รายการ",
+    };
     t.total++;
     t.potential += Number(u.effective_price);
     if (u.status === "occupied") {
@@ -231,7 +241,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             </div>
           </div>
           <div>
-            <div className="mb-2 flex items-center justify-between gap-2 text-xs text-white/40">
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs text-white/60">
               <span>เงินที่รับแต่ละเดือน</span>
               <span className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
@@ -266,7 +276,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                         <div className="absolute inset-x-0 bottom-0 h-0.5 rounded bg-white/15 sm:inset-x-0.5" />
                       )}
                     </div>
-                    <span className="text-[10px] text-white/50">{thMonth(m.month).split(" ")[0]}</span>
+                    <span className="text-xs text-white/60">{thMonth(m.month).split(" ")[0]}</span>
                   </div>
                 );
               })}
@@ -506,8 +516,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       >
         <div className="border-b border-line px-4 py-3 text-sm sm:px-5">
           ค่าเช่าตามสัญญาตอนนี้ <b className="tabular">{baht(rentNow)}</b> / เดือน จากเต็มศักยภาพ{" "}
-          <span className="tabular text-muted">{baht(potentialNow)}</span>
-          <span className="tabular ml-1 font-semibold">({potentialNow ? Math.round((rentNow / potentialNow) * 100) : 0}%)</span>
+          <span className="tabular text-muted">{baht(potentialNow)}</span>{" "}
+          <span className="tabular font-semibold">({potentialNow ? Math.round((rentNow / potentialNow) * 100) : 0}%)</span>
         </div>
         <ul className="divide-y divide-line">
           {types.map((t) => {
@@ -519,7 +529,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                   <div className="mb-1.5 flex items-baseline justify-between gap-2">
                     <span className="truncate text-sm font-semibold">{t.name}</span>
                     <span className="tabular shrink-0 text-xs text-muted">
-                      {t.occ}/{t.total} ห้อง
+                      {t.occ}/{t.total} {t.noun}
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-line">

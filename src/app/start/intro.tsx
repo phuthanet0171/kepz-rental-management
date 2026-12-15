@@ -111,7 +111,7 @@ function Greeting({ hello, big }: { hello: string; big?: boolean }) {
         )}
       </h1>
       <p className={clsx("mt-3 leading-relaxed", big ? "max-w-lg text-lg text-muted" : "text-[15px] text-ink/75")}>
-        ตอบไม่กี่ข้อ Kepz จะเตรียมผังรายการเช่า รอบบิล และสัญญาให้พร้อมใช้
+        ตอบไม่กี่ข้อ Kepz จะเตรียมรายการเช่า รอบบิล และสัญญาให้พร้อมใช้
       </p>
       <p className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
         <span className={clsx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5", big ? "bg-canvas ring-1 ring-line" : "bg-white/70")}>

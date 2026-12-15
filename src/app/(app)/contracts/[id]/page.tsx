@@ -5,8 +5,8 @@ import { notFound } from "next/navigation";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { getCurrentUser } from "@/lib/auth";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
-import { BILLING_CYCLE_LABEL, daysBetween, money, thDate, thDateTime, todayTH } from "@/lib/format";
-import { categoryOf } from "@/lib/categories";
+import { BILLING_CYCLE_LABEL, daysBetween, EXTRA_BILL_LABEL, money, thDate, thDateTime, todayTH } from "@/lib/format";
+import { categoryOf, purposeFieldOf } from "@/lib/categories";
 import { fetchAll, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractRenewal, ContractView, InvoiceView } from "@/lib/types";
@@ -18,6 +18,7 @@ import {
   type EditTenantOption,
   type EditUnitOption,
 } from "./contract-actions";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
 
@@ -63,6 +64,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const unitRel = extra?.unit as unknown as { unit_type: { kind: string; category?: string | null; name?: string; rate_period?: string } | null } | null;
   const isParking = unitRel?.unit_type?.kind === "parking";
   const category = unitRel?.unit_type ? categoryOf(unitRel.unit_type) : null;
+  const purposeLabel = purposeFieldOf(category ?? "storage", isParking)?.label ?? null;
   // ปุ่มบิลที่ออกแล้ว → หน้าใบวางบิล (พิมพ์/รับชำระ/พิมพ์ใบเสร็จ): บิลค้างที่เก่าที่สุด ถ้าไม่มีค้างใช้บิลล่าสุด
   const openBills = invoices.filter((i) => i.status === "unpaid" || i.status === "partial");
   const billTarget = openBills[openBills.length - 1] ?? invoices.find((i) => i.status !== "void") ?? null;
@@ -176,7 +178,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     label: "เบอร์โทร",
                     value: (
                       <a href={`tel:${c.tenant_phone}`} className="inline-flex items-center gap-1 underline">
-                        <Phone className="size-3.5" /> {c.tenant_phone}
+                        <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
                       </a>
                     ),
                   },
@@ -188,7 +190,8 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                       </Link>
                     ),
                   },
-                  { label: isParking ? "ทะเบียนรถ" : "เพื่อใช้เก็บ", value: purpose ?? "-" },
+                  // หอพักไม่มีช่องนี้ · หมวดอื่นใช้ชื่อช่องตามหมวด (ทะเบียนรถ / เพื่อใช้เก็บ / ขายสินค้าประเภท)
+                  ...(purposeLabel ? [{ label: purposeLabel, value: purpose ?? "-" }] : []),
                   { label: "ค่าเช่าต่อเดือน", value: `${money(c.monthly_rent)} บาท` },
                   {
                     label: "เงินประกัน",
@@ -292,9 +295,9 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                   <Link
                     href={`/invoices/new?contract=${c.id}`}
                     className="btn btn-outline btn-sm"
-                    title="บิลแยกสำหรับค่าปรับ ค่าเสียหาย หรือค่าใช้จ่ายอื่นที่ไม่ใช่ค่าเช่า"
+                    title="บิลแยกสำหรับค่าน้ำ-ไฟ ค่าปรับ ค่าเสียหาย หรือค่าใช้จ่ายอื่นที่ไม่ใช่ค่าเช่า"
                   >
-                    <FilePlus2 className="size-3.5" /> บิลค่าใช้จ่ายอื่น
+                    <FilePlus2 className="size-3.5" /> บิล{EXTRA_BILL_LABEL}
                   </Link>
                 )
               }
@@ -314,7 +317,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                           {i.invoice_no}
                         </div>
                         <div className="text-xs text-muted">
-                          {i.period_start ? `รอบ ${thDate(i.period_start)} – ${thDate(i.period_end)}` : "ค่าใช้จ่ายอื่น"} · ครบกำหนด{" "}
+                          {i.period_start ? `รอบ ${thDate(i.period_start)} – ${thDate(i.period_end)}` : EXTRA_BILL_LABEL} · ครบกำหนด{" "}
                           {thDate(i.due_date)}
                         </div>
                       </div>

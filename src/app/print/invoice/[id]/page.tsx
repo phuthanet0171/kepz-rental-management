@@ -4,7 +4,8 @@ import { BillDuePanel, ItemsTable, PartyBoxes, PayToBox, type FootRow } from "@/
 import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
 import { getSettings } from "@/lib/data";
-import { thDateLong } from "@/lib/format";
+import { promptpayIdFrom, promptpayQrSvg } from "@/lib/promptpay";
+import { money, thDateLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { Paper } from "../../doc";
@@ -53,9 +54,22 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
   if (paid) foot.push({ label: "ชำระแล้ว", value: -Number(inv.paid_amount) });
   const due = paid ? Number(inv.outstanding) : Number(inv.total);
   const showDue = !isVoid && due > 0;
+  // มีเลขพร้อมเพย์ในบัญชีรับเงิน → ใส่ QR พร้อมยอดที่ต้องชำระ
+  const ppId = showDue ? promptpayIdFrom(payTo) : null;
+  const qr = ppId ? { svg: await promptpayQrSvg(ppId, due), amount: due } : null;
 
   return (
-    <Paper title={`ใบวางบิล ${inv.invoice_no}`} tone="bill">
+    <Paper
+      title={`ใบวางบิล ${inv.invoice_no}`}
+      tone="bill"
+      share={{
+        text: isVoid
+          ? `ใบวางบิล ${inv.invoice_no} (ยกเลิกแล้ว)`
+          : showDue
+            ? `ใบวางบิล ${inv.invoice_no} ${business.name}\nยอดที่ต้องชำระ ${money(due)} บาท\nครบกำหนด ${thDateLong(inv.due_date)}${qr ? "\nสแกน QR ในบิลเพื่อจ่ายพร้อมเพย์ได้เลย" : ""}`
+            : `ใบวางบิล ${inv.invoice_no} ${business.name}\nชำระครบแล้ว ขอบคุณที่ชำระ`,
+      }}
+    >
       {isVoid && <VoidBanner reason={inv.void_reason} />}
       <BrandHeader
         business={business}
@@ -83,7 +97,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
 
       {(payTo || inv.note) && (
         <div className="mt-6 space-y-4 break-inside-avoid">
-          {payTo && showDue && <PayToBox text={payTo} />}
+          {payTo && showDue && <PayToBox text={payTo} qr={qr} />}
           {inv.note && (
             <div className="text-[14.5px]">
               <SectionLabel>หมายเหตุ</SectionLabel>

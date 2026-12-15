@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Printer } from "lucide-react";
+import { Lock, Send } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
@@ -39,8 +39,8 @@ export function InvoiceTaxPanel({
   return (
     <Card>
       <CardHeader
-        title={payButton ? "พิมพ์ใบวางบิลและรับชำระ" : "ภาษีและพิมพ์ใบวางบิล"}
-        description={lockedReason ? undefined : "เลือกภาษีให้ตรงกับผู้เช่า แล้วกดพิมพ์"}
+        title={payButton ? "ส่งบิลและรับชำระ" : "ภาษีและใบวางบิล"}
+        description={lockedReason ? undefined : "เลือกภาษีให้ตรงกับผู้เช่า แล้วเปิดบิลเพื่อส่งหรือพิมพ์"}
       />
       <ActionForm
         action={setInvoiceTax}
@@ -71,13 +71,13 @@ export function InvoiceTaxPanel({
             </button>
           </div>
         ) : null}
-        {dirty && <p className="text-center text-xs text-muted">บันทึกก่อน แล้วจึงพิมพ์ใบวางบิลได้</p>}
+        {dirty && <p className="text-center text-xs text-muted">บันทึกก่อน แล้วจึงส่งหรือพิมพ์ใบวางบิลได้</p>}
       </ActionForm>
       {/* ปุ่มที่เปิดฟอร์มของตัวเอง ต้องอยู่นอกฟอร์มภาษี (ฟอร์มซ้อนกันจะส่งข้อมูลไม่ได้) */}
       {!dirty && (
         <div className="space-y-2 px-4 pb-4 sm:px-5 sm:pb-5">
           <Link href={`/print/invoice/${invoiceId}`} target="_blank" className="btn btn-primary w-full">
-            <Printer className="size-4" /> พิมพ์ใบวางบิล
+            <Send className="size-4" /> ส่งบิลให้ผู้เช่า / พิมพ์
           </Link>
           {payButton}
           {voidButton && <div className="mt-3 border-t border-line pt-3">{voidButton}</div>}

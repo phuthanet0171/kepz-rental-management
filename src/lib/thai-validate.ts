@@ -43,8 +43,8 @@ export function formatPromptpay(v: string): string {
  * จัดรูปแบบเบอร์โทรไทย: มือถือ 10 หลัก → 081-234-5678 · บ้าน 9 หลัก → 02-123-4567
  * รูปแบบอื่น (หลายเบอร์ เบอร์ต่างประเทศ เบอร์ต่อ) คงไว้ตามที่พิมพ์
  */
-export function formatPhone(v: string): string {
-  const t = v.trim();
+export function formatPhone(v: string | null | undefined): string {
+  const t = (v ?? "").trim();
   const d = digitsOf(t);
   if (!/^[0-9\s\-()]+$/.test(t)) return t;
   if (d.length === 10 && d.startsWith("0")) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;

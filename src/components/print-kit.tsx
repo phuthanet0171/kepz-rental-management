@@ -4,6 +4,7 @@
  */
 import clsx from "clsx";
 import type { CSSProperties, ReactNode } from "react";
+import { formatPhone } from "@/lib/thai-validate";
 
 /**
  * สีประจำเอกสาร ใช้แค่ เหลือง-ดำ-เทา แต่จัดน้ำหนักต่างกันให้แยกออกทันที
@@ -57,9 +58,9 @@ export function BrandHeader({
     <header>
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <Brand className="block text-[40px] leading-none" />
-          <div className="mt-2.5 text-[13px] leading-snug text-muted">
-            <div className="text-[15px] font-semibold text-ink">{business.name}</div>
+          {/* ชื่อกิจการเป็นหัวเอกสาร (ผู้เช่ารู้ทันทีว่าเอกสารจากใคร) · Kepz อยู่เล็กๆ ที่ท้ายกระดาษ */}
+          <div className="text-[26px] leading-tight font-bold tracking-tight text-ink">{business.name}</div>
+          <div className="mt-1.5 text-[13px] leading-snug text-muted">
             {business.address && <div className="whitespace-pre-line">{business.address}</div>}
             {(business.phone || business.email) && (
               <div>{[business.phone && `โทร ${business.phone}`, business.email].filter(Boolean).join(" · ")}</div>
@@ -185,8 +186,9 @@ export function DocFooter({ business, right }: { business: DocBusiness; right: R
   return (
     <div className="mt-8 flex items-center justify-between border-t border-ink/10 pt-2 text-[11.5px] text-muted">
       <span>
-        <Brand /> · {business.name}
+        {business.name}
         {business.phone && ` · โทร ${business.phone}`}
+        <span> · ออกเอกสารด้วย Kepz</span>
       </span>
       <span>{right}</span>
     </div>
@@ -209,5 +211,5 @@ export function businessOf(s: {
   business_email: string | null;
   tax_id: string | null;
 }): DocBusiness {
-  return { name: s.business_name, address: s.business_address, phone: s.business_phone, email: s.business_email, tax_id: s.tax_id };
+  return { name: s.business_name, address: s.business_address, phone: s.business_phone ? formatPhone(s.business_phone) : null, email: s.business_email, tax_id: s.tax_id };
 }

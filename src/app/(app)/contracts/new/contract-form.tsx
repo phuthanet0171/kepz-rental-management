@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
-import type { Category } from "@/lib/categories";
+import { purposeFieldOf, type Category } from "@/lib/categories";
 import { rentLine } from "@/lib/due-date";
 import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, money, thDate } from "@/lib/format";
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
+import { DateInput } from "@/components/ui/date-input";
+import { formatPhone } from "@/lib/thai-validate";
 
 export type UnitOption = {
   id: string;
@@ -98,17 +100,8 @@ export function ContractForm({
         })
       : null;
   const firstRent = firstLine?.amount ?? rentNum * BILLING_CYCLE_MONTHS[cycle];
-  // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้)
-  const purposeField =
-    unit?.category === "dorm"
-      ? null
-      : unit?.kind === "parking" || unit?.category === "parking"
-        ? { label: "ทะเบียนรถ", placeholder: "เช่น กข 1234 กรุงเทพมหานคร" }
-        : unit?.category === "market"
-          ? { label: "ขายสินค้าประเภท", placeholder: "เช่น อาหาร เสื้อผ้า ของใช้" }
-          : !unit || unit.category === "storage" || !unit.category
-            ? { label: "เพื่อใช้เก็บ", placeholder: "เช่น เฟอร์นิเจอร์ เอกสาร สินค้า" }
-            : { label: "ใช้เพื่อ", placeholder: "เช่น ใช้งานส่วนตัว" };
+  // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้ · ยังไม่เลือกห้อง = ยังไม่แสดง)
+  const purposeField = unit ? purposeFieldOf(unit.category, unit.kind === "parking") : null;
   const returnTo = `/contracts/new${unitId ? `?unit=${unitId}` : ""}`;
 
   return (
@@ -180,6 +173,7 @@ export function ContractForm({
           {tenants.length > 8 && (
             <input
               type="search"
+                aria-label="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
               placeholder="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
               className="input"
               value={tenantFilter}
@@ -193,7 +187,7 @@ export function ContractForm({
               </option>
               {filteredTenants.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.full_name} · {t.phone}
+                  {t.full_name} · {formatPhone(t.phone)}
                 </option>
               ))}
             </select>
@@ -206,9 +200,9 @@ export function ContractForm({
         <div className="space-y-4 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="วันเริ่มสัญญา" required hint={start ? thDate(start) : undefined}>
-              <input
+              <DateInput
                 name="start_date"
-                type="date"
+               
                 required
                 className="input"
                 value={start}
@@ -217,9 +211,9 @@ export function ContractForm({
             </Field>
             <Field label="วันสิ้นสุดสัญญา" required>
               {duration === "custom" ? (
-                <input
+                <DateInput
                   name="end_date"
-                  type="date"
+                 
                   required
                   min={start}
                   className="input"

@@ -1,10 +1,11 @@
 /** ส่วนที่ใช้ร่วมกันของใบวางบิลและใบเสร็จ (เรียบ โล่ง ใช้เส้นคั่นแทนกล่อง) */
 import type { ReactNode } from "react";
 import { bahtText } from "@/lib/baht-text";
-import { money, thDateLong } from "@/lib/format";
+import { money, num, thDateLong } from "@/lib/format";
 import clsx from "clsx";
 import type { InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { SectionLabel } from "./print-kit";
+import { formatPhone } from "@/lib/thai-validate";
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -23,7 +24,7 @@ export function PartyBoxes({ partyTitle, tenant, inv }: { partyTitle: string; te
         <SectionLabel>{partyTitle}</SectionLabel>
         <div className="text-[17px] font-bold">{tenant.full_name}</div>
         {tenant.address && <div className="whitespace-pre-line">{tenant.address}</div>}
-        <div>โทร {tenant.phone}</div>
+        <div>โทร {formatPhone(tenant.phone)}</div>
         {tenant.id_number && (
           <div className="text-muted">
             {tenant.tenant_type === "company" ? "เลขประจำตัวผู้เสียภาษี" : "เลขประจำตัวประชาชน"} {tenant.id_number}
@@ -83,11 +84,11 @@ export function ItemsTable({
               {!detailed && Number(it.quantity) !== 1 && (
                 <span className="text-muted">
                   {" "}
-                  ({Number(it.quantity)} × {money(Math.abs(it.unit_price))})
+                  ({num(it.quantity)} × {money(Math.abs(it.unit_price))})
                 </span>
               )}
             </td>
-            {detailed && <td className="tabular px-3 py-3 text-right">{Number(it.quantity)}</td>}
+            {detailed && <td className="tabular px-3 py-3 text-right">{num(it.quantity)}</td>}
             {detailed && <td className="tabular px-3 py-3 text-right">{money(Math.abs(it.unit_price))}</td>}
             <td className="tabular px-4 py-3 text-right font-medium">{money(it.amount)}</td>
           </tr>
@@ -195,14 +196,30 @@ export function BillDuePanel({
 }
 
 /** ใบวางบิล: กล่องช่องทางชำระเงิน พื้นเทาอ่อน ขีดเหลืองด้านซ้าย เลขบัญชีตัวใหญ่หนา */
-export function PayToBox({ text }: { text: string }) {
+export function PayToBox({ text, qr }: { text: string; qr?: { svg: string; amount: number } | null }) {
   return (
     <div className="flex overflow-hidden rounded-lg bg-[#f1f0ec] break-inside-avoid">
       <div className="w-1.5 shrink-0 bg-[#ffd21f]" />
-      <div className="px-5 py-3.5">
+      <div className="min-w-0 flex-1 px-5 py-3.5">
         <div className="text-[13px] font-semibold text-muted">ช่องทางการชำระเงิน · โอนแล้วกรุณาส่งสลิปแจ้ง</div>
         <div className="mt-1 text-[18px] leading-relaxed font-bold whitespace-pre-line">{text}</div>
       </div>
+      {qr && (
+        // QR พร้อมเพย์ใส่ยอดไว้แล้ว: สแกนด้วยแอปธนาคาร ยอดขึ้นเอง
+        <div className="flex shrink-0 flex-col items-center justify-center gap-1.5 bg-white px-4 py-3">
+          <div
+            role="img"
+            aria-label={`QR พร้อมเพย์ ยอด ${money(qr.amount)} บาท`}
+            className="size-[34mm] [&_svg]:size-full"
+            dangerouslySetInnerHTML={{ __html: qr.svg }}
+          />
+          <div className="text-center text-[12px] leading-tight text-muted">
+            สแกนจ่ายพร้อมเพย์
+            <br />
+            <b className="text-[13px] text-ink">{money(qr.amount)} บาท</b>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

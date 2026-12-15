@@ -48,7 +48,7 @@ body {
 /* ช่องกรอกข้อมูล: ใช้ font-size 16px บนมือถือเพื่อไม่ให้ iOS ซูมอัตโนมัติ */
 .input {
   @apply block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink
-    placeholder:text-muted/70 outline-none transition
+    placeholder:text-muted outline-none transition
     focus:border-ink focus:ring-2 focus:ring-brand/60
     disabled:bg-canvas disabled:text-muted sm:text-sm;
 }
@@ -1072,4 +1072,20 @@ dialog::backdrop {
   content: "พิมพ์ข้อความ…";
   color: #9a9a9a;
   pointer-events: none;
+}
+
+/*
+ * มือถือ: ลิงก์ตัวเล็กในข้อความ (ชื่อผู้เช่า เบอร์โทร เลขห้อง เลขบิล) สูงแค่ ~18px กดพลาดง่าย
+ * ขยายพื้นที่กดด้วยกรอบล่องหนรอบลิงก์ หน้าตาและระยะบรรทัดเหมือนเดิม
+ */
+@media (pointer: coarse) {
+  /* เฉพาะลิงก์ในบรรทัด (ไม่ใช่แถวรายการที่ใหญ่อยู่แล้ว ไม่งั้นกรอบจะทับแถวข้างเคียง) */
+  main :where(a.underline, a[href^="tel:"], a.hover\:underline):not(.flex, .block, .grid) {
+    position: relative;
+  }
+  main :where(a.underline, a[href^="tel:"], a.hover\:underline):not(.flex, .block, .grid)::after {
+    content: "";
+    position: absolute;
+    inset: -10px -6px;
+  }
 }

@@ -8,6 +8,7 @@ import { fetchAll } from "@/lib/data";
 import { initialOf, money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, Tenant } from "@/lib/types";
+import { formatPhone } from "@/lib/thai-validate";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: words((await getNavContext()).mode).people };
@@ -70,6 +71,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
           placeholder="ค้นหาชื่อ เบอร์โทร หรือ LINE ID"
           className="input pl-10"
           type="search"
+                aria-label="ค้นหาชื่อ เบอร์โทร หรือ LINE ID"
           enterKeyHint="search"
         />
       </form>
@@ -97,7 +99,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                         {t.tenant_type === "company" && <Badge>นิติบุคคล</Badge>}
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted">
-                        <Phone className="size-3" /> {t.phone}
+                        <Phone className="size-3" /> {formatPhone(t.phone)}
                         {a && <span className="truncate">· {a.units.join(", ")}</span>}
                       </div>
                     </div>

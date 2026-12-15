@@ -200,7 +200,7 @@ export function PlanList({
           {plans.map((p) => (
             <li key={p.id} className={clsx("flex items-center gap-3 px-4 py-3 sm:px-5", !p.is_active && "opacity-55")}>
               <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-canvas leading-none">
-                <span className="text-[10px] text-muted">วันที่</span>
+                <span className="text-xs text-muted">วันที่</span>
                 <span className="tabular mt-0.5 text-sm font-bold">{p.day_of_month}</span>
               </span>
               <div className="min-w-0 flex-1">

@@ -9,6 +9,7 @@ import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { recordPayment, voidInvoice, voidPayment } from "../actions";
+import { DateInput } from "@/components/ui/date-input";
 
 /** ย่อรูปสลิปให้กว้างไม่เกิน 1600px เพื่ออัปโหลดเร็วบนมือถือ (ถ้าย่อไม่ได้จะส่งไฟล์เดิม) */
 async function shrinkImage(file: File): Promise<Blob> {
@@ -151,7 +152,7 @@ export function RecordPaymentButton({
               />
             </Field>
             <Field label="วันที่ชำระ" required>
-              <input name="paid_on" type="date" required max={today} defaultValue={today} className="input" />
+              <DateInput name="paid_on" required max={today} defaultValue={today} className="input" />
             </Field>
           </div>
           <Field label="ช่องทาง" required>

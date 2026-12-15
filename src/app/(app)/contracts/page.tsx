@@ -89,6 +89,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           placeholder="ค้นหาเลขสัญญา รหัสห้อง หรือชื่อผู้เช่า"
           className="input pl-10"
           type="search"
+                aria-label="ค้นหาเลขสัญญา รหัสห้อง หรือชื่อผู้เช่า"
           enterKeyHint="search"
         />
       </form>
@@ -113,7 +114,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                         {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
                       </span>
                       <span className="tabular">
-                        {baht(c.monthly_rent)}/ด.
+                        {baht(c.monthly_rent)}/เดือน
                         {Number(c.outstanding) > 0 && <span className="ml-1 text-bad">ค้าง {money(c.outstanding)}</span>}
                       </span>
                     </div>

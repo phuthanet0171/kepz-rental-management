@@ -5,13 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceStatusBadge } from "@/components/status";
 import { Alert, Badge, Card, CardHeader, PageHeader } from "@/components/ui";
-import { money, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
+import { EXTRA_BILL_LABEL, money, num, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
 import { lateFeesFor } from "@/lib/bill-extras";
 import { getSettings } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { InvoiceItem, InvoiceView, Payment } from "@/lib/types";
 import { RecordPaymentButton, VoidInvoiceButton, VoidPaymentButton } from "./payment-actions";
 import { InvoiceTaxPanel } from "./tax-panel";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "ใบวางบิล" };
 
@@ -104,7 +105,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                 {thDate(inv.period_start)} – {thDate(inv.period_end)}
               </span>
             ) : (
-              <span className="text-[15px]">ค่าใช้จ่ายอื่น</span>
+              <span className="text-[15px]">{EXTRA_BILL_LABEL}</span>
             )}
             <span className="block text-xs font-normal text-muted">ออกเมื่อ {thDate(inv.issue_date)}</span>
           </InfoTile>
@@ -113,7 +114,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               {inv.tenant_name}
             </Link>
             <a href={`tel:${inv.tenant_phone}`} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 underline-offset-2 hover:underline">
-              <Phone className="size-3.5" /> {inv.tenant_phone}
+              <Phone className="size-3.5" /> {formatPhone(inv.tenant_phone)}
             </a>
             {tenantAddress && (
               <span className="mt-1 block text-xs leading-snug font-normal whitespace-pre-line text-muted">
@@ -144,7 +145,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   <div className="min-w-0">
                     <div className="font-medium">{it.description}</div>
                     <div className="tabular text-xs text-muted">
-                      {Number(it.quantity)} × {money(Math.abs(it.unit_price))}
+                      {num(it.quantity)} × {money(Math.abs(it.unit_price))}
                     </div>
                   </div>
                   <span className={`tabular shrink-0 font-medium ${it.amount < 0 ? "text-bad" : ""}`}>{money(it.amount)}</span>
@@ -259,7 +260,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   invoiceId={inv.id}
                   outstanding={Number(inv.outstanding)}
                   today={todayTH()}
-                  label="ชำระเรียบร้อย พิมพ์ใบเสร็จ"
+                  label="รับชำระเงิน"
                   triggerClassName="btn btn-brand w-full"
                   hidden={!canPay}
                 />

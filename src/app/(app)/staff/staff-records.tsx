@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Check, Plus, Printer, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Alert, Card, CardHeader, Field } from "@/components/ui";
-import { baht, money, thDate, thMonth } from "@/lib/format";
+import { baht, money, thDate, thMonth, todayTH } from "@/lib/format";
 import {
   ATTENDANCE_LABEL,
   attendanceCount,
@@ -18,10 +18,12 @@ import {
   type AttendanceType,
   type Employee,
 } from "@/lib/staff";
+import { DateInput, MonthInput } from "@/components/ui/date-input";
 
 type TabProps = { e: Employee; onChange: (e: Employee) => void };
 
-const today = () => new Date().toISOString().slice(0, 10);
+// วันนี้ตามเวลาไทย (เวลา UTC จะได้วันก่อนหน้าช่วงเที่ยงคืนถึง 7 โมงเช้า)
+const today = () => todayTH();
 const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 
 /** เดือนที่มีรายการ (OT/เบิก) + เดือนนี้ เรียงใหม่ไปเก่า */
@@ -113,7 +115,7 @@ export function OtTab({ e, onChange }: TabProps) {
     <div className="space-y-4">
       <AddCard title="บันทึก OT" onAdd={add} err={err}>
         <Field label="วันที่">
-          <input type="date" className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
+          <DateInput className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
         </Field>
         <Field label="จำนวนชั่วโมง">
           <input className="input tabular" inputMode="decimal" value={f.hours} onChange={(x) => setF({ ...f, hours: x.target.value })} />
@@ -156,13 +158,13 @@ export function AdvanceTab({ e, onChange }: TabProps) {
     <div className="space-y-4">
       <AddCard title="บันทึกการเบิกเงิน" onAdd={add} err={err}>
         <Field label="วันที่เบิก">
-          <input type="date" className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
+          <DateInput className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
         </Field>
         <Field label="จำนวนเงิน (บาท)">
           <input className="input tabular" inputMode="decimal" value={f.amount} onChange={(x) => setF({ ...f, amount: x.target.value })} />
         </Field>
         <Field label="หักจากเงินเดือนเดือน">
-          <input type="month" className="input" value={f.deductMonth} onChange={(x) => setF({ ...f, deductMonth: x.target.value })} />
+          <MonthInput className="input" value={f.deductMonth} onChange={(x) => setF({ ...f, deductMonth: x.target.value })} />
         </Field>
         <Field label="เหตุผล">
           <input className="input" value={f.reason} onChange={(x) => setF({ ...f, reason: x.target.value })} />
@@ -209,7 +211,7 @@ export function AttendanceTab({ e, onChange }: TabProps) {
       </div>
       <AddCard title="บันทึกขาด ลา หรือมาสาย" onAdd={add}>
         <Field label="วันที่">
-          <input type="date" className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
+          <DateInput className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
         </Field>
         <Field label="ประเภท">
           <select className="input" value={f.type} onChange={(x) => setF({ ...f, type: x.target.value as AttendanceType })}>
@@ -344,7 +346,7 @@ export function EvaluationTab({ e, onChange }: TabProps) {
                       <Trash2 className="size-4" />
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                     {EVAL_CRITERIA.map((c) => (
                       <span key={c.key} className="rounded-full bg-canvas px-2 py-0.5">
                         {c.label} <b>{v.scores[c.key]}</b>

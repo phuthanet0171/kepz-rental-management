@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   LayoutGrid,
+  Maximize2,
   Minus,
   Pencil,
   Plus,
@@ -185,18 +186,25 @@ export function FloorPlanEditor({
   const scrollRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  // มือถือ/แท็บเล็ต: เปิดมาให้ซูมพอดีส่วนที่มีห้อง (ไม่ต้องเลื่อนหาห้องเล็กๆ ในผังใหญ่)
+  // เปิดมาให้ซูมพอดีส่วนที่มีห้อง ทั้งกว้างและสูง (ไม่มีห้องโดนตัดขอบ ไม่ต้องเลื่อนหาห้อง)
+  // คอม: ย่อเฉพาะเมื่อผังใหญ่กว่าจอ (ไม่ขยายเกิน 100%) · มือถือ: ขยายได้ถึง 160% ให้กดง่าย
   const fitToContent = () => {
     const el = scrollRef.current;
     const list = Object.values(docRef.current.items);
     if (!el || !list.length) return;
     const maxX = Math.max(...list.map((b) => b.x + b.w)) + 1;
-    setZoom(Math.round(Math.min(1.6, Math.max(0.8, el.clientWidth / (maxX * BASE_CELL))) * 10) / 10);
+    const maxY = Math.max(...list.map((b) => b.y + b.h)) + 1;
+    const byW = el.clientWidth / (maxX * BASE_CELL);
+    const byH = el.clientHeight > 160 ? el.clientHeight / (maxY * BASE_CELL) : Infinity;
+    const top = window.innerWidth >= 1024 ? 1 : 1.6;
+    setZoom(Math.floor(Math.min(top, Math.max(0.4, Math.min(byW, byH))) * 10) / 10);
   };
   useLayoutEffect(() => {
-    if (zoomFitted.current || window.innerWidth >= 1024) return;
+    if (zoomFitted.current) return;
     zoomFitted.current = true;
-    fitToContent();
+    // รอให้ความสูงของพื้นที่ผังบนมือถือคำนวณเสร็จก่อน
+    const id = requestAnimationFrame(fitToContent);
+    return () => cancelAnimationFrame(id);
   }, []);
 
   // มือถือ: ผังสูงพอดีพื้นที่ที่เหลือระหว่างหัวหน้ากับแถบซูม + แถบปุ่มล่าง (ไม่ต้องเลื่อนทั้งหน้า)
@@ -1096,6 +1104,9 @@ export function FloorPlanEditor({
           >
             <Plus className="size-4" />
           </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={fitToContent} title="ซูมให้เห็นทุกห้องพอดีจอ">
+            <Maximize2 className="size-4" /> พอดีจอ
+          </button>
 
           <div className="ml-auto flex items-center gap-2">
             {dirty && (
@@ -1261,7 +1272,7 @@ export function FloorPlanEditor({
               className="ml-1 flex h-12 flex-[1.4] flex-col items-center justify-center rounded-xl bg-brand px-2 text-ink transition active:scale-95 disabled:bg-white/10 disabled:text-white/50"
             >
               {saving ? <span className="size-5 animate-spin rounded-full border-2 border-ink/25 border-t-ink" /> : <Save className="size-5" />}
-              <span className="text-[11px] leading-tight font-bold whitespace-nowrap">
+              <span className="text-xs leading-tight font-bold whitespace-nowrap">
                 {saving ? "กำลังบันทึก…" : dirty ? (newCount ? `บันทึก (+${newCount})` : "บันทึก") : "บันทึกแล้ว"}
               </span>
             </button>
@@ -1307,7 +1318,7 @@ function BarButton({
       onClick={onClick}
       disabled={disabled}
       className={clsx(
-        "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium transition active:scale-95 disabled:opacity-35",
+        "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium transition active:scale-95 disabled:opacity-35",
         highlight ? "bg-white/10 text-brand" : danger ? "text-red-300" : "text-white/85",
       )}
     >

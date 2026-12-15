@@ -28,11 +28,22 @@ function Watermark({ wm }: { wm: DocWatermark }) {
 }
 
 /** กระดาษ A4 สำหรับเอกสาร แสดงผลบนจอและพิมพ์ได้ */
-export async function Paper({ title, tone = "contract", children }: { title: string; tone?: DocTone; children: ReactNode }) {
+export async function Paper({
+  title,
+  tone = "contract",
+  share,
+  children,
+}: {
+  title: string;
+  tone?: DocTone;
+  /** ข้อความที่แนบไปกับรูปเอกสารตอนกด "ส่งให้ผู้เช่า" (ไม่ใส่ = ใช้ชื่อเอกสาร) */
+  share?: { text: string };
+  children: ReactNode;
+}) {
   const wm = await getWatermark();
   return (
     <div className="min-h-dvh bg-canvas print:bg-white">
-      <PrintToolbar title={title} />
+      <PrintToolbar title={title} shareText={share?.text ?? title} />
       <div className="overflow-x-auto px-2 py-4 print:p-0">
         <article
           id="doc-paper"

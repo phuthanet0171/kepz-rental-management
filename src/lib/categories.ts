@@ -26,6 +26,12 @@ export const CATEGORIES: CategoryInfo[] = [
   { key: "other", label: "อื่นๆ", unit: "ชิ้น", thing: "ทรัพย์สิน" },
 ];
 
+/** หมวดที่มีผังสถานที่ (ห้อง ช่องจอด แผง) · ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่ต้องจัดผัง เพิ่มเป็นรายการ */
+export const PLAN_CATEGORIES = new Set<Category>(["dorm", "storage", "parking", "market", "other"]);
+export function hasFloorPlan(c: Category | null | undefined): boolean {
+  return !c || PLAN_CATEGORIES.has(c);
+}
+
 const BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]));
 export const ORDER = new Map(CATEGORIES.map((c, i) => [c.key, i]));
 
@@ -56,4 +62,25 @@ export function categoryOf(t: { category?: string | null; kind?: string | null; 
 /** หมวดที่มีอยู่จริง เรียงตามลำดับมาตรฐาน */
 export function sortCategories(list: Iterable<Category>): Category[] {
   return [...new Set(list)].sort((a, b) => (ORDER.get(a) ?? 99) - (ORDER.get(b) ?? 99));
+}
+
+/**
+ * ช่องข้อความที่พิมพ์ลงสัญญาตามหมวดของห้อง (ทะเบียนรถ / ของที่เก็บ / สินค้าที่ขาย)
+ * หอพักไม่มีช่องนี้ → null
+ */
+export function purposeFieldOf(category: string | null | undefined, isParking = false): { label: string; placeholder: string } | null {
+  if (category === "dorm") return null;
+  if (isParking || category === "parking") return { label: "ทะเบียนรถ", placeholder: "เช่น กข 1234 กรุงเทพมหานคร" };
+  if (category === "market") return { label: "ขายสินค้าประเภท", placeholder: "เช่น อาหาร เสื้อผ้า ของใช้" };
+  if (category === "storage") return { label: "เพื่อใช้เก็บ", placeholder: "เช่น เฟอร์นิเจอร์ เอกสาร สินค้า" };
+  return { label: "ใช้เพื่อ", placeholder: "เช่น ใช้งานส่วนตัว" };
+}
+
+/** รหัสของชิ้นถัดไปต่อจากของเดิมในสาขา เช่น ตัวย่อ E มี E-01..E-10 → E-11, E-12 */
+export function nextItemCodes(prefix: string, existing: Iterable<string>, count: number): string[] {
+  const p = prefix.trim().toUpperCase() || "X";
+  const re = new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-?(\\d+)$`);
+  let n = 0;
+  for (const c of existing) n = Math.max(n, Number(c.toUpperCase().match(re)?.[1] ?? 0));
+  return Array.from({ length: count }, () => `${p}-${String(++n).padStart(2, "0")}`);
 }

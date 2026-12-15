@@ -6,7 +6,10 @@ import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { addDays, addMonths, money, thDate } from "@/lib/format";
 import type { ContractView, DepositTxnType } from "@/lib/types";
+import { purposeFieldOf } from "@/lib/categories";
 import { endContract, recordDeposit, renewContract, updateContractInfo } from "../actions";
+import { DateInput } from "@/components/ui/date-input";
+import { formatPhone } from "@/lib/thai-validate";
 
 export function RenewContractButton({ contract }: { contract: ContractView }) {
   return (
@@ -44,9 +47,9 @@ function RenewForm({ contract, onDone }: { contract: ContractView; onDone: () =>
         ))}
       </div>
       <Field label="วันสิ้นสุดใหม่" required>
-        <input
+        <DateInput
           name="new_end_date"
-          type="date"
+         
           required
           min={base}
           value={end}
@@ -101,9 +104,9 @@ export function EndContractButton({ contract, today }: { contract: ContractView;
             </select>
           </Field>
           <Field label="วันที่ย้ายออก" required>
-            <input
+            <DateInput
               name="ended_on"
-              type="date"
+             
               required
               min={contract.start_date}
               defaultValue={today < contract.end_date ? today : contract.end_date}
@@ -187,7 +190,7 @@ function DepositForm({
           />
         </Field>
         <Field label="วันที่" required>
-          <input name="txn_date" type="date" required defaultValue={today} className="input" />
+          <DateInput name="txn_date" required defaultValue={today} className="input" />
         </Field>
       </div>
       {type !== "deduct" && (
@@ -324,7 +327,7 @@ function EditContractForm({
   // วันวางบิล: ถึงวันนี้ของทุกรอบ ห้องบนผังขึ้นป้าย ฿ จนกว่าบิลรอบนั้นจะชำระ
   const billField = (
     <Field label="วันวางบิล" required hint="ถึงวันนี้ของทุกรอบ ห้องขึ้นป้าย ฿ เตือนออกบิล">
-      <input name="bill_date" type="date" required value={bill} onChange={(e) => setBill(e.target.value)} className="input" />
+      <DateInput name="bill_date" required value={bill} onChange={(e) => setBill(e.target.value)} className="input" />
     </Field>
   );
   const changed =
@@ -348,7 +351,7 @@ function EditContractForm({
             <select name="tenant_id" required value={tenantId} onChange={(e) => setTenantId(e.target.value)} className="input">
               {tenants.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.full_name} · {t.phone}
+                  {t.full_name} · {formatPhone(t.phone)}
                 </option>
               ))}
             </select>
@@ -407,9 +410,9 @@ function EditContractForm({
               />
             </Field>
             <Field label="วันเริ่มสัญญา" required>
-              <input
+              <DateInput
                 name="start_date"
-                type="date"
+               
                 required
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
@@ -417,9 +420,9 @@ function EditContractForm({
               />
             </Field>
             <Field label="วันสิ้นสุดสัญญา" required>
-              <input
+              <DateInput
                 name="end_date"
-                type="date"
+               
                 required
                 min={start}
                 value={end}
@@ -457,7 +460,7 @@ function EditContractForm({
       {category === "dorm" ? (
         <input type="hidden" name="purpose" value={purpose ?? ""} />
       ) : (
-        <Field label={isParking ? "ทะเบียนรถ" : category === "market" ? "ขายสินค้าประเภท" : category === "storage" || !category ? "เพื่อใช้เก็บ" : "ใช้เพื่อ"}>
+        <Field label={purposeFieldOf(category ?? "storage", isParking)?.label ?? "ใช้เพื่อ"}>
           <input name="purpose" maxLength={200} defaultValue={purpose ?? ""} className="input" />
         </Field>
       )}

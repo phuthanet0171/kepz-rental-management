@@ -1,12 +1,10 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
-import { type Category, categoryInfo, sortCategories } from "./categories";
+import { type Category, categoryInfo, PLAN_CATEGORIES, sortCategories } from "./categories";
 import type { PlanColor } from "./types";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** หมวดที่มีผังสถานที่ (ของเช่ารายวัน เช่น ชุด กล้อง รถ ไม่ต้องมีผัง) */
-const PLAN_CATEGORIES = new Set<Category>(["dorm", "storage", "parking", "market", "other"]);
 const TYPE_COLORS: PlanColor[] = ["yellow", "blue", "green", "orange", "purple", "teal", "pink", "red"];
 const PLAN_COLS = 48;
 const MIN_ROWS = 32;

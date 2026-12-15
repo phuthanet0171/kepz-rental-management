@@ -11,12 +11,33 @@ import { FloorPlanViewer } from "@/components/floor-plan/viewer";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/unit-grid";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { type Category, categoryInfo, isCategory, sortCategories } from "@/lib/categories";
-import { fetchAll, getBranches, getTypeCategories, type TypeCategory } from "@/lib/data";
+import { type Category, categoryInfo, hasFloorPlan, isCategory, nextItemCodes, sortCategories } from "@/lib/categories";
+import { fetchAll, getBranches, getTypeCategories, getUnitTypes, type TypeCategory } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
+import { type AddItemType, AddItemsButton } from "./add-items";
+
+/** ประเภทของในหมวดที่ไม่มีผัง (ชุด อุปกรณ์ รถ) พร้อมรหัสถัดไปของสาขานี้ สำหรับฟอร์มเพิ่มรายการ */
+async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddItemType[]> {
+  if (!codes.size) return [];
+  const supabase = await createClient();
+  const [types, { data: existing }] = await Promise.all([
+    getUnitTypes(branchId),
+    supabase.from("units").select("code").eq("branch_id", branchId),
+  ]);
+  const taken = ((existing ?? []) as { code: string }[]).map((u) => u.code);
+  return types
+    .filter((t) => codes.has(t.code))
+    .map((t) => ({
+      code: t.code,
+      name: t.name,
+      price: Number(t.default_monthly_price),
+      rate_period: t.rate_period ?? "month",
+      next: nextItemCodes(t.code_prefix || t.code, taken, 1)[0],
+    }));
+}
 
 type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
 
@@ -87,6 +108,10 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
 
   if (everyUnit.length === 0) {
     const owner = await isOwner();
+    // กิจการที่มีแต่ของให้เช่า (ไม่มีหมวดที่ต้องจัดผัง): เพิ่มด้วยฟอร์มได้เลย ไม่ต้องเข้าไปจัดผัง
+    const firstBranch = branches.find((b) => b.id === scope) ?? branches[0];
+    const itemOnly = types.length > 0 && types.every((t) => !hasFloorPlan(t.category));
+    const addTypes = owner && itemOnly ? await itemTypesFor(firstBranch.id, new Set(types.map((t) => t.code))) : [];
     return (
       <>
         <PageHeader title={w.units} />
@@ -96,11 +121,20 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             title="ยังไม่มีรายการเช่า"
             description="เพิ่มห้อง ช่องจอด รถ หรือสิ่งของที่ให้เช่า แล้วจะแยกเป็นหมวดให้เลือกที่นี่"
             action={
-              owner && (
-                <Link href={`/branches/${scope ?? branches[0].id}/floor-plan`} className="btn btn-primary">
+              owner &&
+              (addTypes.length ? (
+                <AddItemsButton
+                  branchId={firstBranch.id}
+                  branchName={branches.length > 1 ? firstBranch.name : undefined}
+                  types={addTypes}
+                  unitWord="รายการเช่า"
+                  triggerClassName="btn btn-primary"
+                />
+              ) : (
+                <Link href={`/branches/${firstBranch.id}/floor-plan`} className="btn btn-primary">
                   <Plus className="size-4" /> เพิ่มรายการเช่า
                 </Link>
-              )
+              ))
             }
           />
         </Card>
@@ -198,8 +232,17 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
 
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
   // รายการเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
-  const view =
-    sp.view === "plan" || sp.view === "list" ? sp.view : sp.status || sp.q || !plans.length || shortCat ? "list" : "plan";
+  // ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: แสดงเป็นรายการเสมอ และเพิ่มของด้วยฟอร์มแทนการจัดผัง
+  const noPlan = !hasFloorPlan(cat);
+  const view = noPlan
+    ? "list"
+    : sp.view === "plan" || sp.view === "list"
+      ? sp.view
+      : sp.status || sp.q || !plans.length || shortCat
+        ? "list"
+        : "plan";
+  const addTypes = owner && noPlan ? await itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : [];
+  const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
   const overdue = new Set([...overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id), ...lateItems]);
   // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
   const pending = new Set([...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))]);
@@ -239,11 +282,18 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         back={cats.length > 1 ? { href: "/units", label: w.units } : undefined}
         title={info ? info.label : w.units}
         actions={
-          owner && (
+          owner &&
+          (noPlan ? (
+            addTypes.length > 0 && (
+              <span className="max-lg:hidden">
+                <AddItemsButton branchId={branchId} branchName={branchName} types={addTypes} unitWord={unitWord} />
+              </span>
+            )
+          ) : (
             <Link href={editHref} className="btn btn-brand max-lg:hidden">
               <Pencil className="size-4" /> เพิ่ม{unitWord} / จัดผัง
             </Link>
-          )
+          ))
         }
       />
 
@@ -269,6 +319,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         ) : (
           <span className="flex-1" />
         )}
+        {!noPlan && (
         <div className="inline-flex shrink-0 rounded-xl bg-line/50 p-1">
           {(
             [
@@ -290,7 +341,19 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             </Link>
           ))}
         </div>
-        {owner && (
+        )}
+        {owner && noPlan && addTypes.length > 0 && (
+          <span className="lg:hidden">
+            <AddItemsButton
+              branchId={branchId}
+              branchName={branchName}
+              types={addTypes}
+              unitWord={unitWord}
+              iconOnly={branchList.length > 1}
+            />
+          </span>
+        )}
+        {owner && !noPlan && (
           <Link
             href={editHref}
             className="btn btn-brand size-10 min-h-0 shrink-0 p-0 lg:hidden"
@@ -318,6 +381,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               placeholder={`ค้นหารหัส${unitWord} หรือชื่อ${people}`}
               className="input pl-10"
               type="search"
+                aria-label="ค้นหา"
               enterKeyHint="search"
             />
           </form>

@@ -74,7 +74,7 @@ function build(t: string): DemoDb {
     due_soon_days: 5,
     expiring_soon_days: 30,
     lessor_name: "Kepz ตัวอย่าง",
-    bank_account: "ธนาคารตัวอย่าง 000-0-00000-0\nชื่อบัญชี Kepz ตัวอย่าง",
+    bank_account: "ธนาคารตัวอย่าง 000-0-00000-0\nชื่อบัญชี Kepz ตัวอย่าง\nพร้อมเพย์ 000-000-0000",
     rent_due_day: 5,
     late_fee_per_day: 50,
     reclaim_day: 15,

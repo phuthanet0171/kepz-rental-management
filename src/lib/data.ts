@@ -75,6 +75,18 @@ export async function getMonthlyTypeCodes(): Promise<Set<string> | null> {
   return new Set((data as { code: string; rate_period: string | null }[]).filter((t) => t.rate_period !== "day" && t.rate_period !== "hour").map((t) => t.code));
 }
 
+/** รหัสประเภทที่เป็นที่จอดรถ (นับเป็น "ช่องจอด" ไม่ใช่ "ห้อง") */
+export async function getParkingTypeCodes(): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("unit_types").select("*");
+  if (error || !data) return new Set();
+  return new Set(
+    (data as { code: string; kind?: string | null; category?: string | null }[])
+      .filter((t) => t.kind === "parking" || t.category === "parking")
+      .map((t) => t.code),
+  );
+}
+
 export type TypeCategory = {
   code: string;
   name: string;

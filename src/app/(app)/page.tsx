@@ -22,7 +22,7 @@ import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
 import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
 import { GettingStarted } from "./getting-started";
-import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes } from "@/lib/data";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const prevMonth = months[4];
   const isCurrent = month === thisMonth;
 
-  const [branches, allUnits, leases, overdueInv, expiring, payments, monthlyTypes] = await Promise.all([
+  const [branches, allUnits, leases, overdueInv, expiring, payments, monthlyTypes, parkingTypes, depositHeld] = await Promise.all([
     getBranches() as Promise<BranchPhoto[]>,
     fetchAll<Pick<UnitView, "branch_id" | "status" | "unit_type_code">>((a, b) =>
       supabase.from("v_units").select("branch_id, status, unit_type_code").neq("status", "inactive").order("id").range(a, b),
@@ -84,9 +84,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         )
       : Promise.resolve([] as Pay[]),
     getMonthlyTypeCodes(),
+    getParkingTypeCodes(),
+    // เงินประกันที่ยังถืออยู่ตอนนี้ (รับแล้ว ยังไม่คืน/หัก) รวมทุกสัญญา
+    owner
+      ? fetchAll<{ deposit_balance: number }>((a, b) =>
+          supabase.from("v_contracts").select("deposit_balance").neq("status", "cancelled").order("id").range(a, b),
+        ).then((rows) => rows.reduce((t, r) => t + Math.max(0, Number(r.deposit_balance) || 0), 0))
+      : Promise.resolve(0),
   ]);
   // อัตราการเช่า/สถานะห้อง นับเฉพาะของที่เช่ารายเดือน (ชุด กล้อง ฯลฯ ที่เช่ารายวัน ดูในการจอง)
   const units = allUnits.filter((u) => !monthlyTypes || monthlyTypes.has(u.unit_type_code));
+  // ห้องกับที่จอดรถนับแยกกัน: "16 ห้อง · 8 ช่องจอด"
+  const countText = (list: { unit_type_code: string }[]) => {
+    const park = list.filter((u) => parkingTypes.has(u.unit_type_code)).length;
+    const rooms = list.length - park;
+    return [rooms > 0 || park === 0 ? `${rooms} ห้อง` : null, park > 0 ? `${park} ช่องจอด` : null].filter(Boolean).join(" · ");
+  };
 
   if (branches.length === 0) return <Welcome owner={owner} />;
 
@@ -188,12 +201,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             aria-label="รายได้"
           >
             <div className="flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:px-4 sm:py-3.5">
-              <div className="text-[11px] leading-tight font-semibold text-ink/75 sm:text-sm">รายได้{active.length > 1 ? "ทุกสาขา" : ""}</div>
+              <div className="text-xs leading-tight font-semibold text-ink/80 sm:text-sm">รายได้{active.length > 1 ? "ทุกสาขา" : ""}</div>
               <div className="tabular mt-0.5 text-[1.3rem] leading-tight font-bold tracking-tight sm:text-3xl lg:text-[2rem]">{baht(totalNow)}</div>
               <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
             </div>
             <MoneyCard icon={<Coins className="size-4" />} label="เงินเข้ารวม" value={(rent.get(month) ?? 0) + (dep.get(month) ?? 0)} />
-            <MoneyCard icon={<ShieldCheck className="size-4" />} label="เงินประกัน (ต้องคืน)" value={dep.get(month) ?? 0} />
+            <MoneyCard
+              icon={<ShieldCheck className="size-4" />}
+              label="เงินประกันที่ถืออยู่"
+              value={depositHeld}
+              sub={`รับเดือนนี้ ${baht(dep.get(month) ?? 0)}`}
+              title="เงินประกันของผู้เช่าที่รับไว้แล้ว ยังไม่ได้คืนหรือหัก (ต้องคืนเมื่อย้ายออก)"
+            />
           </section>
 
           <Card className="mb-3 p-4">
@@ -215,7 +234,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               <MixRow dot="bg-[#e5e7eb]" label="ปิดปรับปรุง" n={mix.maintenance} />
               <li className="flex justify-between border-t border-line pt-2 font-semibold sm:pt-2.5">
                 <span>ทั้งหมด</span>
-                <span className="tabular">{totalUnits} ห้อง</span>
+                <span className="tabular text-right">{countText(units)}</span>
               </li>
             </ul>
           </div>
@@ -246,6 +265,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
       </div>
 
+      {/* สาขาเดียว: ตัวเลขซ้ำกับการ์ดด้านบน ไม่ต้องแสดงการ์ดสาขา */}
+      {active.length > 1 && (
+      <>
       <h2 className="mb-3 flex items-center gap-2 text-base font-bold tracking-tight">
         <MapPin className="size-4" /> {owner ? "รายได้รายสาขา" : "สาขา"} <span className="font-normal text-muted">({shortMonth(month)})</span>
       </h2>
@@ -286,8 +308,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                     </div>
                   )}
                   <dl className="mt-2 space-y-1 text-[13px]">
-                    <Stat label="ห้องทั้งหมด" value={`${bu.length} ห้อง`} />
-                    <Stat label="มีผู้เช่า" value={`${taken} ห้อง (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`} />
+                    <Stat label="ทั้งหมด" value={countText(bu)} />
+                    <Stat label="มีผู้เช่า" value={`${countText(bu.filter((u) => u.status === "occupied"))} (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`} />
                     <Stat label="ค้างชำระ" value={`${overdueByBranch.get(b.id)?.size ?? 0} ราย`} bad={(overdueByBranch.get(b.id)?.size ?? 0) > 0} />
                   </dl>
                 </div>
@@ -296,6 +318,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           );
         })}
       </ul>
+      </>
+      )}
       {owner && !isCurrent && (
         <p className="mt-3 text-xs text-muted">กำลังดูเดือน {thMonth(month)} · สถานะห้อง ค้างชำระ และสัญญาใกล้หมด เป็นข้อมูล ณ ตอนนี้</p>
       )}
@@ -304,7 +328,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 }
 
 function Change({ value, small, sameDays, className }: { value: number | null; small?: boolean; sameDays?: boolean; className?: string }) {
-  if (value === null) return <span className={clsx("text-xs text-ink/50", className)}>ไม่มีข้อมูลเดือนก่อน</span>;
+  if (value === null) return <span className={clsx("text-xs text-ink/75", className)}>ไม่มีข้อมูลเดือนก่อน</span>;
   const up = value >= 0;
   return (
     <span
@@ -323,15 +347,16 @@ function Change({ value, small, sameDays, className }: { value: number | null; s
   );
 }
 
-function MoneyCard({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
+function MoneyCard({ icon, label, value, sub, title }: { icon: ReactNode; label: string; value: number; sub?: string; title?: string }) {
   return (
     // การ์ดดำคู่กับการ์ดเหลือง (สีแบรนด์)
-    <div className="flex flex-col justify-center rounded-card bg-ink px-3 py-3 text-white sm:px-4 sm:py-3.5">
-      <div className="flex flex-col items-start gap-1.5 text-[11px] leading-tight text-white/65 sm:flex-row sm:items-center sm:gap-2 sm:text-sm">
+    <div className="flex flex-col justify-center rounded-card bg-ink px-3 py-3 text-white sm:px-4 sm:py-3.5" title={title}>
+      <div className="flex flex-col items-start gap-1.5 text-xs leading-tight text-white/75 sm:flex-row sm:items-center sm:gap-2 sm:text-sm">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-ink">{icon}</span>
         {label}
       </div>
       <div className="tabular mt-1 text-[15px] font-bold tracking-tight sm:mt-1.5 sm:text-2xl">{baht(value)}</div>
+      {sub && <div className="tabular mt-0.5 text-xs leading-tight text-white/70">{sub}</div>}
     </div>
   );
 }

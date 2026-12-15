@@ -95,7 +95,7 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-0.5">
                             {r.amount && <span className={clsx("tabular text-xs font-semibold", r.tone === "bad" && "text-bad")}>{r.amount}</span>}
-                            <span className={clsx("rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap", PILL[r.tone])}>{r.pill}</span>
+                            <span className={clsx("rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", PILL[r.tone])}>{r.pill}</span>
                           </span>
                           <ChevronRight className="size-4 shrink-0 text-muted" />
                         </Link>

@@ -25,7 +25,7 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
       {groups.map((g) =>
         g.items.length ? (
           <div key={g.key}>
-            <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-white/40">{g.label}</div>
+            <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-white/60">{g.label}</div>
             <div className="space-y-0.5">
               {g.items.map(({ href, label, icon }) => {
                 const Icon = NAV_ICON[icon];
@@ -71,7 +71,7 @@ export function BottomNavView({ pathname, items }: { pathname: string; items: Na
               key={href}
               href={href}
               className={clsx(
-                "flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10.5px] font-medium whitespace-nowrap transition active:opacity-70",
+                "flex flex-col items-center gap-1 pt-2 pb-1.5 text-xs font-medium whitespace-nowrap transition active:opacity-70",
                 on ? "text-brand" : "text-white/60",
               )}
             >

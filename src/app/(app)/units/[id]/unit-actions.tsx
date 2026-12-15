@@ -20,7 +20,7 @@ export function EditUnitButton({
   const occupied = unit.status === "occupied";
   return (
     <Sheet
-      title={`แก้ไขข้อมูลห้อง ${unit.code}`}
+      title={`แก้ไขข้อมูล ${unit.code}`}
       triggerClassName={triggerClassName}
       trigger={
         <>
@@ -84,7 +84,7 @@ export function EditUnitButton({
             />
             <span>
               <span className="block text-sm font-medium">เปิดใช้งาน</span>
-              <span className="block text-xs text-muted">ปิดเมื่อเลิกใช้ห้องนี้ถาวร ประวัติเดิมยังอยู่</span>
+              <span className="block text-xs text-muted">ปิดเมื่อเลิกใช้ถาวร ประวัติเดิมยังอยู่</span>
             </span>
           </label>
           {occupied && <input type="hidden" name="is_active" value="on" />}
@@ -95,14 +95,16 @@ export function EditUnitButton({
   );
 }
 
-export function DeleteUnitButton({ unit }: { unit: UnitView }) {
+export function DeleteUnitButton({ unit, item = false }: { unit: UnitView; item?: boolean }) {
+  // item = ของให้เช่ารายวัน/ชั่วโมง (ไม่ใช่ห้อง)
+  const noun = item ? "รายการ" : "ห้อง";
   return (
     <Sheet
-      title={`ลบห้อง ${unit.code}`}
+      title={`ลบ${noun} ${unit.code}`}
       triggerClassName="btn btn-danger btn-sm"
       trigger={
         <>
-          <Trash2 className="size-3.5" /> ลบห้องนี้
+          <Trash2 className="size-3.5" /> ลบ{noun}นี้
         </>
       }
     >
@@ -110,10 +112,10 @@ export function DeleteUnitButton({ unit }: { unit: UnitView }) {
         <ActionForm action={deleteUnit}>
           <input type="hidden" name="id" value={unit.id} />
           <p className="text-sm text-ink-2">
-            ลบได้เฉพาะห้องที่ไม่เคยมีสัญญาเช่า การลบ<b>กู้คืนไม่ได้</b>
+            ลบได้เฉพาะ{noun}ที่ไม่เคยมี{item ? "การจอง" : "สัญญาเช่า"} การลบ<b>กู้คืนไม่ได้</b>
           </p>
           <SubmitButton className="btn w-full bg-bad text-white hover:bg-bad/90" pendingText="กำลังลบ…">
-            ยืนยันลบห้อง {unit.code}
+            ยืนยันลบ{noun} {unit.code}
           </SubmitButton>
         </ActionForm>
       )}

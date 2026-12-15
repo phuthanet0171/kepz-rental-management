@@ -11,6 +11,7 @@ import { money, thDate } from "@/lib/format";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, utilityItem } from "@/lib/meter-calc";
 import { computeTax, type TaxChoice } from "@/lib/tax";
 import { moveOut } from "./actions";
+import { DateInput } from "@/components/ui/date-input";
 
 export type MoveOutMeter = {
   kind: MeterKind;
@@ -131,8 +132,8 @@ export function MoveOutForm({
           <Field label="วันที่ย้ายออก" required hint={`สัญญา ${thDate(contract.start_date)} – ${thDate(contract.end_date)}`}>
             <span className="relative flex items-center">
               <CalendarDays className="pointer-events-none absolute left-3 size-4 text-ink-2" />
-              <input
-                type="date"
+              <DateInput
+               
                 value={date}
                 min={contract.start_date}
                 max={maxDate}

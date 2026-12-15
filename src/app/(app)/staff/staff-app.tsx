@@ -23,6 +23,7 @@ import {
 } from "@/lib/staff";
 import { deleteStaffMember, importStaff, saveStaffMember } from "./actions";
 import { AdvanceTab, AttendanceTab, EvaluationTab, OtTab, SalaryTab } from "./staff-records";
+import { DateInput } from "@/components/ui/date-input";
 
 const saveRemote = safeAction(saveStaffMember, "บันทึกข้อมูลพนักงานไม่สำเร็จ");
 const deleteRemote = safeAction(deleteStaffMember, "ลบพนักงานไม่สำเร็จ");
@@ -289,7 +290,7 @@ export function StaffApp({
                     {e.nickname && <span className="font-normal text-muted"> ({e.nickname})</span>}
                   </span>
                   <span className="block truncate text-sm text-muted">{e.position || "ยังไม่ระบุตำแหน่ง"}</span>
-                  <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <span className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold">
                     {branches.length > 1 && (branchName(e.branchId) ? <Pill>{branchName(e.branchId)}</Pill> : <Pill tone="warn">ยังไม่ระบุสาขา</Pill>)}
                     <Pill>เงินเดือน {baht(e.salary)}</Pill>
                     {p.otHours > 0 && <Pill>OT {p.otHours} ชม.</Pill>}
@@ -515,7 +516,7 @@ function ResumeForm({
             </Field>
           )}
           <Field label="วันเริ่มงาน">
-            <input type="date" className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <DateInput className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </Field>
           <Field label="เงินเดือนตามสัญญา (บาท)" required>
             <input

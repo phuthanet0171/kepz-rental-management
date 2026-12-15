@@ -126,12 +126,17 @@ export function ContractTermsFields({
           className="input"
         />
       </Field>
-      <Field label="บัญชีธนาคารสำหรับรับชำระ" hint="พิมพ์ในสัญญาเช่าและใบวางบิล" className="sm:col-span-2">
-        <input
+      <Field
+        label="บัญชีธนาคารสำหรับรับชำระ"
+        hint="พิมพ์ในสัญญาเช่าและใบวางบิล · ใส่ “พร้อมเพย์ 08x-xxx-xxxx” ไว้ด้วย บิลจะมี QR ให้ผู้เช่าสแกนจ่ายพร้อมยอด"
+        className="sm:col-span-2"
+      >
+        <textarea
           name="bank_account"
+          rows={2}
           defaultValue={values.bank_account ?? ""}
-          placeholder={ph("bank_account") ?? "เช่น กสิกรไทย เลขที่ 123-4-56789-0 ชื่อบัญชี ..."}
-          className="input"
+          placeholder={ph("bank_account") ?? "เช่น กสิกรไทย 123-4-56789-0 ชื่อบัญชี ...\nพร้อมเพย์ 081-234-5678"}
+          className="input min-h-20 py-2.5"
         />
       </Field>
       {!hide?.includes("rent_due_day") && (
@@ -199,12 +204,13 @@ export function PaymentAccountForm({ s }: { s: Settings }) {
   return (
     <Section icon={Building2} title="บัญชีรับเงิน" description="พิมพ์บนใบจองและใบเสร็จ ให้ผู้เช่าโอนได้ถูกบัญชี">
       <ActionForm action={savePaymentAccount} resetOnSuccess={false}>
-        <Field label="บัญชีธนาคาร / พร้อมเพย์">
-          <input
+        <Field label="บัญชีธนาคาร / พร้อมเพย์" hint="ใส่ “พร้อมเพย์ 08x-xxx-xxxx” ไว้ด้วย บิลจะมี QR ให้ผู้เช่าสแกนจ่ายพร้อมยอด">
+          <textarea
             name="bank_account"
+            rows={2}
             defaultValue={s.bank_account ?? ""}
-            placeholder="เช่น กสิกรไทย 123-4-56789-0 ชื่อบัญชี ... / พร้อมเพย์ 08x-xxx-xxxx"
-            className="input"
+            placeholder={"เช่น กสิกรไทย 123-4-56789-0 ชื่อบัญชี ...\nพร้อมเพย์ 081-234-5678"}
+            className="input min-h-20 py-2.5"
           />
         </Field>
         <SaveBar>

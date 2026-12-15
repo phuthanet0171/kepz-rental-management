@@ -11,6 +11,7 @@ import { money, thDate } from "@/lib/format";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, usesMeter, utilityItem } from "@/lib/meter-calc";
 import { createInvoicesBulk } from "../actions";
 import { type MeterEntry, saveMeterReadings } from "./actions";
+import { DateInput } from "@/components/ui/date-input";
 
 type Point = { value: number; date: string };
 export type MeterRow = {
@@ -128,8 +129,8 @@ export function MeterSheet({
             <span className="mb-1 block text-xs font-medium text-muted">วันที่จด</span>
             <span className="relative inline-flex items-center">
               <CalendarDays className="pointer-events-none absolute left-3 size-4 text-ink-2" />
-              <input
-                type="date"
+              <DateInput
+               
                 value={date}
                 max={today}
                 onChange={(e) => e.target.value && go({ date: e.target.value })}
@@ -283,54 +284,45 @@ export function MeterSheet({
         ))}
       </ul>
 
-      {/* แถบล่าง: บันทึก / ออกบิล (มือถือติดเหนือแถบเมนู · คอมติดล่างจอ) */}
-      <div className="sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-30 -mx-4 mt-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:rounded-t-2xl lg:border-x lg:bg-surface/95 lg:shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)]">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1 text-sm" aria-live="polite">
+      {/* แถบล่าง บรรทัดเดียว: สถานะ + ปุ่มที่ต้องกดตอนนี้ (บันทึก หรือ ออกบิล) · มือถือติดเหนือแถบเมนู · คอมติดล่างจอ */}
+      <div className="sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-30 -mx-4 mt-4 border-t border-line bg-canvas/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 sm:py-3 lg:bottom-0 lg:mx-0 lg:rounded-t-2xl lg:border-x lg:bg-surface/95 lg:shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.3)]">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 text-[13px] leading-snug sm:text-sm" aria-live="polite">
             {result ? (
               <span className={result.ok ? "font-medium text-ok" : "font-medium text-bad"}>{result.text}</span>
             ) : changed.length ? (
               <span className="font-medium">แก้ไข {changed.length} ช่อง ยังไม่บันทึก</span>
+            ) : owner && billable.length ? (
+              <span>
+                <span className="font-medium">ค่าน้ำไฟรอเก็บ {billable.length} ห้อง</span>
+                <span className="text-muted max-sm:hidden"> · ออกบิลรวมค่าเช่าที่ถึงรอบและค่าปรับจ่ายช้า (ถ้ามี) ในใบเดียว</span>
+              </span>
             ) : (
               <span className="text-muted">
-                จดแล้ว {filled} จาก {rows.length * kinds.length} ช่อง
+                จดแล้ว {filled}/{rows.length * kinds.length} ช่อง
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={save}
-            disabled={!changed.length || saving}
-            className={clsx("btn sm:min-w-44", changed.length || !(owner && billable.length) ? "btn-primary" : "btn-outline")}
-          >
-            <Save className="size-4" /> {saving ? "กำลังบันทึก…" : "บันทึกเลขมิเตอร์"}
-          </button>
+          {changed.length > 0 || !(owner && billable.length) ? (
+            <button
+              type="button"
+              onClick={save}
+              disabled={!changed.length || saving}
+              className="btn btn-primary shrink-0 max-sm:min-h-10 max-sm:px-3.5 sm:min-w-44"
+            >
+              <Save className="size-4" /> {saving ? "กำลังบันทึก…" : <><span className="sm:hidden">บันทึก</span><span className="max-sm:hidden">บันทึกเลขมิเตอร์</span></>}
+            </button>
+          ) : (
+            <ActionForm action={createInvoicesBulk} className="shrink-0 !space-y-0">
+              {billable.map((r) => (
+                <input key={r.contract_id} type="hidden" name="contract_id" value={r.contract_id} />
+              ))}
+              <SubmitButton className="btn btn-primary max-sm:min-h-10 max-sm:px-3.5 sm:min-w-44" pendingText="กำลังออกบิล…">
+                <FileText className="size-4" /> ออกบิล {billable.length} ห้อง
+              </SubmitButton>
+            </ActionForm>
+          )}
         </div>
-        {owner && (
-          <ActionForm action={createInvoicesBulk} className="mt-2 !space-y-2 empty:hidden">
-            {billable.length > 0 && (
-              <>
-                {billable.map((r) => (
-                  <input key={r.contract_id} type="hidden" name="contract_id" value={r.contract_id} />
-                ))}
-                <div className="flex flex-col gap-2 border-t border-line pt-2 sm:flex-row sm:items-center">
-                  <p className="min-w-0 flex-1 text-xs text-muted">
-                    {changed.length > 0
-                      ? "บันทึกเลขก่อน แล้วค่อยออกบิล"
-                      : `มีค่าน้ำไฟรอเก็บ ${billable.length} ห้อง · ออกบิลรวมค่าเช่าที่ถึงรอบและค่าปรับจ่ายช้า (ถ้ามี) ในใบเดียว`}
-                  </p>
-                  <SubmitButton
-                    className={clsx("btn sm:min-w-44", changed.length ? "btn-outline" : "btn-primary")}
-                    pendingText="กำลังออกบิล…"
-                    disabled={changed.length > 0}
-                  >
-                    <FileText className="size-4" /> ออกบิล {billable.length} ห้อง
-                  </SubmitButton>
-                </div>
-              </>
-            )}
-          </ActionForm>
-        )}
       </div>
     </div>
   );

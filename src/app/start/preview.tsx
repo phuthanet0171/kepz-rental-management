@@ -14,7 +14,7 @@ import {
 import type { ReactNode } from "react";
 import { Phrases } from "@/app/welcome/phrases";
 import { CATEGORY_ICON } from "@/components/category-icon";
-import { type Category, categoryInfo } from "@/lib/categories";
+import { type Category, categoryInfo, hasFloorPlan } from "@/lib/categories";
 import {
   BUSINESS_TYPES,
   type Draft,
@@ -51,13 +51,19 @@ function viewOf(draft: Draft, key: string): View {
           : "เบอร์โทรและที่อยู่ขึ้นใต้ชื่อกิจการ ผู้เช่าเห็นแล้ว ติดต่อกลับได้ทันที",
       body: <DocHead draft={draft} pageKey={key} />,
     };
-  if (key.startsWith("units:"))
+  if (key.startsWith("units:")) {
+    const category = key.slice(6) as Category;
+    // ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ในแอปเป็นรายการ เพิ่มของด้วยฟอร์ม
+    const plan = hasFloorPlan(category);
     return {
-      title: "ผังรายการเช่าในแอป",
+      title: plan ? "ผังรายการเช่าในแอป" : "รายการของให้เช่าในแอป",
       icon: LayoutGrid,
-      note: "ทุกรายการเริ่มเป็น “ว่าง” พอทำสัญญาหรือรับจองแล้ว ผังจะเปลี่ยนสี ให้เห็นทันทีว่าอันไหนมีคนเช่า",
-      body: <UnitsMap draft={draft} category={key.slice(6) as Category} />,
+      note: plan
+        ? "ทุกรายการเริ่มเป็น “ว่าง” พอทำสัญญาหรือรับจองแล้ว ผังจะเปลี่ยนสี ให้เห็นทันทีว่าอันไหนมีคนเช่า"
+        : "ทุกชิ้นเริ่มเป็น “ว่าง” พอรับจองแล้วจะเปลี่ยนสี เพิ่มของภายหลังได้ด้วยปุ่ม “เพิ่ม” ไม่ต้องจัดผัง",
+      body: <UnitsMap draft={draft} category={category} />,
     };
+  }
   if (key === "short-fees")
     return {
       title: "ใบจองที่ผู้เช่าจะได้รับ",

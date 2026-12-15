@@ -8,11 +8,12 @@ import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { Badge, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getBranches } from "@/lib/data";
-import { baht, money, thDate } from "@/lib/format";
+import { baht, contractCountText, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
 import { PurgeButton, type PurgePreview } from "@/components/purge-button";
 import { EditTenantButton } from "./tenant-actions";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "ข้อมูลผู้เช่า" };
 
@@ -75,7 +76,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
             <CardHeader title="ข้อมูลติดต่อ" />
             <div className="space-y-2 p-4 sm:p-5">
               <a href={`tel:${t.phone}`} className="btn btn-outline w-full justify-start">
-                <Phone className="size-4" /> {t.phone}
+                <Phone className="size-4" /> {formatPhone(t.phone)}
               </a>
               {t.line_id && (
                 <div className="flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm">
@@ -91,7 +92,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
                 <DefinitionList
                   items={[
                     { label: company ? "เลขผู้เสียภาษี" : "เลขบัตรประชาชน", value: t.id_number ?? "-" },
-                    { label: company ? "ผู้ติดต่อ" : "ผู้ติดต่อฉุกเฉิน", value: t.emergency_contact_name ? `${t.emergency_contact_name}${t.emergency_contact_phone ? ` (${t.emergency_contact_phone})` : ""}` : "-" },
+                    { label: company ? "ผู้ติดต่อ" : "ผู้ติดต่อฉุกเฉิน", value: t.emergency_contact_name ? `${t.emergency_contact_name}${t.emergency_contact_phone ? ` (${formatPhone(t.emergency_contact_phone)})` : ""}` : "-" },
                     { label: "ที่อยู่", value: t.address ?? "-", full: true },
                     ...(t.note ? [{ label: "หมายเหตุ", value: t.note, full: true }] : []),
                   ]}
@@ -108,7 +109,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
 
         <div className="space-y-4 lg:col-span-2">
           <Card>
-            <CardHeader title="สัญญาเช่า" description={`${contracts.length} สัญญา`} />
+            <CardHeader title="สัญญาเช่า" description={contractCountText(contracts)} />
             {contracts.length === 0 ? (
               <p className="px-5 py-6 text-sm text-muted">ยังไม่มีสัญญาเช่า</p>
             ) : (

@@ -270,7 +270,7 @@ async function Calendar({
                   <th className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-1.5 text-left font-semibold whitespace-nowrap">
                     <Link href={`/bookings/new?unit=${p.id}`} className="-mx-1 block rounded-md px-1 py-1 hover:bg-canvas hover:underline">
                       {p.code}
-                      <span className="block text-[10.5px] font-normal text-muted">{typeNames.get(p.unit_type_code)}</span>
+                      <span className="block text-xs font-normal text-muted">{typeNames.get(p.unit_type_code)}</span>
                     </Link>
                   </th>
                   {days.map((d) => {

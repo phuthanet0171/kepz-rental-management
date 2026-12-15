@@ -1,4 +1,4 @@
-import { FileSignature, Printer } from "lucide-react";
+import { ChevronRight, FileSignature, Printer, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,7 +7,7 @@ import { getSettings } from "@/lib/data";
 import { extrasFor, lateFeeItem } from "@/lib/bill-extras";
 import { rentLine } from "@/lib/due-date";
 import { dueRulesFor } from "@/lib/due-day";
-import { money, todayTH } from "@/lib/format";
+import { EXTRA_BILL_LABEL, money, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractView } from "@/lib/types";
 import { InvoiceForm } from "./invoice-form";
@@ -19,22 +19,80 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
   const contractId = typeof sp.contract === "string" ? sp.contract : null;
 
   if (!contractId) {
+    // ยังไม่ได้เลือกสัญญา: ให้เลือกสัญญาที่ใช้งานอยู่จากหน้านี้ได้เลย (ไม่ต้องย้อนไปหน้าสัญญา)
+    const q = typeof sp.q === "string" ? sp.q.trim() : "";
+    const supabase = await createClient();
+    let query = supabase
+      .from("v_contracts")
+      .select("id, contract_no, unit_code, tenant_name, branch_name, monthly_rent")
+      .eq("status", "active")
+      .order("unit_code")
+      .limit(100);
+    if (q) {
+      const like = `%${q.replace(/[%,()]/g, " ")}%`;
+      query = query.or(`unit_code.ilike.${like},tenant_name.ilike.${like},contract_no.ilike.${like}`);
+    }
+    const { data } = await query;
+    const list = (data ?? []) as Pick<ContractView, "id" | "contract_no" | "unit_code" | "tenant_name" | "branch_name" | "monthly_rent">[];
     return (
-      <>
-        <PageHeader title="ออกใบวางบิล" back={{ href: "/invoices", label: "ใบวางบิล" }} />
-        <Card>
-          <EmptyState
-            icon={<FileSignature className="size-6" />}
-            title="เลือกสัญญาที่ต้องการออกบิล"
-            description="ออกใบวางบิลได้จากรายการ “ถึงรอบออกบิล” หรือจากหน้าสัญญาเช่า"
-            action={
-              <Link href="/invoices?tab=due" className="btn btn-primary">
-                ดูสัญญาที่ถึงรอบ
-              </Link>
-            }
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title="ออกใบวางบิล" subtitle="เลือกสัญญาที่ต้องการออกบิล" back={{ href: "/invoices", label: "การเงิน" }} />
+        <form action="/invoices/new" className="relative mb-3">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+          <input
+            name="q"
+            type="search"
+            defaultValue={q}
+            enterKeyHint="search"
+            aria-label="ค้นหาสัญญา"
+            placeholder="ค้นหารหัสห้อง ชื่อผู้เช่า หรือเลขสัญญา"
+            className="input pl-10"
           />
+        </form>
+        <Card className="overflow-hidden">
+          {list.length === 0 ? (
+            <EmptyState
+              icon={<FileSignature className="size-6" />}
+              title={q ? "ไม่พบสัญญาที่ค้นหา" : "ยังไม่มีสัญญาที่ใช้งานอยู่"}
+              description={q ? "ลองค้นหาด้วยรหัสห้องหรือชื่อผู้เช่า" : "ทำสัญญาเช่าก่อน แล้วจึงออกใบวางบิลได้"}
+              action={
+                q ? undefined : (
+                  <Link href="/contracts/new" className="btn btn-primary">
+                    ทำสัญญาเช่า
+                  </Link>
+                )
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-line">
+              {list.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/invoices/new?contract=${c.id}`}
+                    className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">
+                        {c.unit_code} <span className="font-normal text-ink-2">· {c.tenant_name}</span>
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        {c.contract_no} · {c.branch_name} · ค่าเช่า {money(c.monthly_rent)} บาท/เดือน
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-      </>
+        <p className="mt-3 text-xs text-muted">
+          ออกบิลหลายห้องพร้อมกันได้ที่{" "}
+          <Link href="/invoices?tab=due" className="font-medium text-ink underline underline-offset-2">
+            การเงิน → ถึงรอบออกบิล
+          </Link>
+        </p>
+      </div>
     );
   }
 
@@ -96,7 +154,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={hasRentCycle ? "ออกใบวางบิล" : "ออกบิลค่าใช้จ่ายอื่น"}
+        title={hasRentCycle ? "ออกใบวางบิล" : `ออกบิล${EXTRA_BILL_LABEL}`}
         back={{ href: `/contracts/${c.id}`, label: c.contract_no }}
         subtitle={
           <>

@@ -4,7 +4,7 @@ import { ItemsTable, PaidStamp, PartyBoxes, PaymentInfoBox, TotalsBox } from "@/
 import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
 import { getSettings } from "@/lib/data";
-import { PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
+import { money, PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceItem, InvoiceView, Payment, Tenant } from "@/lib/types";
 import { Paper } from "../../doc";
@@ -77,7 +77,15 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
   }
 
   return (
-    <Paper title={`ใบเสร็จ ${p.receipt_no}`} tone="receipt">
+    <Paper
+      title={`ใบเสร็จ ${p.receipt_no}`}
+      tone="receipt"
+      share={{
+        text: p.is_void
+          ? `ใบเสร็จ ${p.receipt_no} (ยกเลิกแล้ว)`
+          : `ใบเสร็จรับเงิน ${p.receipt_no} ${business.name}\nได้รับเงิน ${money(amount)} บาท แล้ว${settled ? "" : `\nคงค้างอีก ${money(remaining)} บาท`}\nขอบคุณที่ชำระ`,
+      }}
+    >
       {p.is_void && <VoidBanner reason={p.void_reason} />}
       <BrandHeader
         business={business}

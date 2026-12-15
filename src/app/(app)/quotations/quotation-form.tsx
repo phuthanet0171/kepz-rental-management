@@ -3,16 +3,11 @@
 import { FileText } from "lucide-react";
 import { useState } from "react";
 import { Alert, Card, Field } from "@/components/ui";
-import { addMonths, money, todayTH } from "@/lib/format";
+import { addDays, addMonths, money, todayTH } from "@/lib/format";
 import { QUOTE_KEY, quoteKey, quoteNo, type Quotation } from "@/lib/quotation";
+import { DateInput } from "@/components/ui/date-input";
 
 type UnitOption = { id: string; code: string; branch_id: string; unit_type_name: string; effective_price: number };
-
-const addDays = (date: string, n: number) => {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 
 /** ฟอร์มใบเสนอราคา: เลือกสาขาและห้องว่าง ราคาเติมให้จากราคาห้อง แก้ได้ */
 export function QuotationForm({ branches, units, userId }: { branches: { id: string; name: string }[]; units: UnitOption[]; userId: string }) {
@@ -124,13 +119,13 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
             <input className="input tabular" inputMode="numeric" value={f.months} onChange={(e) => set({ months: e.target.value.replace(/\D/g, "") })} />
           </Field>
           <Field label="เริ่มเช่าวันที่">
-            <input className="input" type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <DateInput className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </Field>
           <Field label="ยืนราคาถึงวันที่">
-            <input className="input" type="date" min={today} value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
+            <DateInput className="input" min={today} value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
           </Field>
           <Field label="สิ้นสุดสัญญาประมาณ">
-            <input className="input bg-canvas" type="date" readOnly value={f.startDate ? addMonths(f.startDate, Math.max(1, Number(f.months) || 1)) : ""} />
+            <DateInput className="input bg-canvas" readOnly value={f.startDate ? addMonths(f.startDate, Math.max(1, Number(f.months) || 1)) : ""} />
           </Field>
           <Field label="หมายเหตุ / เงื่อนไข" className="sm:col-span-2">
             <textarea className="input min-h-0" rows={2} placeholder="เช่น ราคานี้รวมค่าส่วนกลางแล้ว" value={f.note} onChange={(e) => set({ note: e.target.value })} />

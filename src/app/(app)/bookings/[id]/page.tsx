@@ -9,6 +9,7 @@ import { baht, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingStatusBadge } from "../booking-parts";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "การจอง" };
 
@@ -87,7 +88,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                   label: "เบอร์โทร",
                   value: (
                     <a href={`tel:${b.tenant_phone}`} className="inline-flex items-center gap-1 underline underline-offset-2">
-                      <Phone className="size-3.5" /> {b.tenant_phone}
+                      <Phone className="size-3.5" /> {formatPhone(b.tenant_phone)}
                     </a>
                   ),
                 },

@@ -28,7 +28,7 @@ export default async function MenuPage() {
         <Group title="บัญชี" items={[{ href: "/account", label: "บัญชีของฉัน", icon: "account" }]} />
         {nav.more.length > 0 && (
           <details className="group">
-            <summary className="cursor-pointer list-none px-1 text-sm text-muted select-none hover:text-ink">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 px-1 text-sm text-muted select-none hover:text-ink">
               เมนูอื่น ({nav.more.length}) <span className="group-open:hidden">▾</span>
               <span className="hidden group-open:inline">▴</span>
             </summary>

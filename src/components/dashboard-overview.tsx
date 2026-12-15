@@ -81,7 +81,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
         {/* แกนตัวเลข */}
-        <div className="flex h-36 flex-col justify-between pb-6 text-right text-[11px] text-muted sm:h-40">
+        <div className="flex h-36 flex-col justify-between pb-6 text-right text-xs text-muted sm:h-40">
           {ticks.map((t) => (
             <span key={t} className="tabular -translate-y-1/2 leading-none first:translate-y-0 last:translate-y-0">
               {mode === "revenue" ? short(t) : `${t}%`}
@@ -104,7 +104,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                 <div key={m} className="flex min-w-0 flex-col items-center" title={`${thMonth(m)}: ${label(v)}`}>
                   <div className="relative w-full flex-1">
                     <span
-                      className={clsx("tabular absolute inset-x-0 text-center text-[10px] font-semibold whitespace-nowrap sm:text-xs", cur ? "text-ink" : "text-ink-2")}
+                      className={clsx("tabular absolute inset-x-0 text-center text-xs font-semibold whitespace-nowrap", cur ? "text-ink" : "text-ink-2")}
                       style={{ bottom: `calc(${pct}% + 4px)` }}
                     >
                       {v > 0 ? (
@@ -116,8 +116,10 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                         ) : (
                           `${Math.round(v)}%`
                         )
+                      ) : mode === "revenue" ? (
+                        "฿0"
                       ) : (
-                        "–"
+                        "0%"
                       )}
                     </span>
                     <div
@@ -125,7 +127,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                       style={{ height: pct ? `${pct}%` : "2px" }}
                     />
                   </div>
-                  <span className={clsx("mt-1.5 h-4.5 text-[11px] whitespace-nowrap", cur ? "font-bold text-ink" : "text-muted")}>{shortMonth(m)}</span>
+                  <span className={clsx("mt-1.5 h-4.5 text-xs whitespace-nowrap", cur ? "font-bold text-ink" : "text-ink-2")}>{shortMonth(m)}</span>
                 </div>
               );
             })}
@@ -182,7 +184,7 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
           <div className="tabular text-xl leading-none font-bold sm:text-2xl">{rate}%</div>
-          <div className="mt-0.5 text-[10px] text-muted sm:text-[11px]">อัตราการเช่า</div>
+          <div className="mt-0.5 text-xs text-muted">อัตราการเช่า</div>
         </div>
       </div>
     </div>

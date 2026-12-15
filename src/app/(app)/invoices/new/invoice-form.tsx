@@ -10,6 +10,7 @@ import { dueDateFor, type DueRule, type RentLine } from "@/lib/due-date";
 import { computeTax, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
 import { createInvoice } from "../actions";
+import { DateInput } from "@/components/ui/date-input";
 
 type LateRef = { invoice_id: string; until: string; days: number };
 type Row = {
@@ -218,9 +219,9 @@ export function InvoiceForm({
           {hasPeriod && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="รอบบิลตั้งแต่" required>
-                <input
+                <DateInput
                   name="period_start"
-                  type="date"
+                 
                   required
                   min={contractStart}
                   max={contractEnd}
@@ -233,9 +234,9 @@ export function InvoiceForm({
                 />
               </Field>
               <Field label="ถึง" required>
-                <input
+                <DateInput
                   name="period_end"
-                  type="date"
+                 
                   required
                   min={periodStart || contractStart}
                   max={contractEnd}
@@ -251,10 +252,10 @@ export function InvoiceForm({
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="วันที่ออกบิล" required>
-              <input name="issue_date" type="date" required value={issue} onChange={(e) => setIssue(e.target.value)} className="input" />
+              <DateInput name="issue_date" required value={issue} onChange={(e) => setIssue(e.target.value)} className="input" />
             </Field>
             <Field label="ครบกำหนดชำระ" required>
-              <input name="due_date" type="date" required min={issue} value={due} onChange={(e) => setDue(e.target.value)} className="input" />
+              <DateInput name="due_date" required min={issue} value={due} onChange={(e) => setDue(e.target.value)} className="input" />
             </Field>
           </div>
         </div>

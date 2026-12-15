@@ -12,6 +12,13 @@ const moneyFmt = new Intl.NumberFormat("th-TH", { minimumFractionDigits: 2, maxi
 const moneyShortFmt = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 });
 
 /** 1,234.50 */
+const numFmt = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 });
+
+/** จำนวน/หน่วย: 1,000 · 12.5 (ไม่บังคับทศนิยม 2 ตำแหน่งแบบเงิน) */
+export function num(n: number | string | null | undefined) {
+  return numFmt.format(Number(n ?? 0));
+}
+
 export function money(n: number | string | null | undefined) {
   return moneyFmt.format(Number(n ?? 0));
 }
@@ -150,6 +157,20 @@ export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
   ended: "สิ้นสุดแล้ว",
   cancelled: "ยกเลิก",
 };
+
+/** สรุปจำนวนสัญญาแยกสถานะ: "ใช้งาน 1 · สิ้นสุด 1" (ไม่แสดงสถานะที่เป็น 0) */
+export function contractCountText(list: { status: ContractStatus }[]): string {
+  const n = (s: ContractStatus) => list.filter((c) => c.status === s).length;
+  const parts = [
+    n("active") && `ใช้งาน ${n("active")}`,
+    n("ended") && `สิ้นสุด ${n("ended")}`,
+    n("cancelled") && `ยกเลิก ${n("cancelled")}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "ยังไม่มีสัญญา";
+}
+
+/** บิลที่ไม่ใช่รอบค่าเช่า (ค่าน้ำ-ไฟจากหน้าจดมิเตอร์ ค่าปรับ ค่าเสียหาย ฯลฯ) */
+export const EXTRA_BILL_LABEL = "ค่าน้ำ-ไฟ และอื่นๆ";
 
 export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   unpaid: "รอชำระ",

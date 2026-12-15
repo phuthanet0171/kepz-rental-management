@@ -9,7 +9,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
-import { fetchAll, getUnitTypes } from "@/lib/data";
+import { fetchAll, getTypeCategories, getUnitTypes } from "@/lib/data";
+import { hasFloorPlan } from "@/lib/categories";
 import { duePlans } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
 import { baht, thMonthLong, todayTH } from "@/lib/format";
@@ -21,6 +22,7 @@ import { DueList, ExpenseList, MoneySummary, type Names } from "../../expenses/p
 import { EditBranchButton } from "./branch-actions";
 import { BranchPhoto } from "./branch-photo";
 import { BranchStaffCard } from "./branch-staff";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "จัดการสาขา" };
 
@@ -91,6 +93,8 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
   };
   const due = expensesReady ? duePlans(plans.rows, paid, month) : [];
 
+  // ร้านที่มีแต่ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ไม่แสดงทางลัดผังสาขา (เพิ่มของที่หน้ารายการเช่าแทน)
+  const hasPlan = (await getTypeCategories()).some((t) => hasFloorPlan(t.category));
   const tiles: { href: string; icon: LucideIcon; label: string; detail: ReactNode; tone?: "bad" | "warn" }[] = [
     {
       href: `/units?branch=${b.id}`,
@@ -98,12 +102,16 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
       label: w.units,
       detail: `${active.length} ${w.unitsShort === "ห้อง" ? "ห้อง" : "ชิ้น"} · ว่าง ${count("available")}`,
     },
-    {
-      href: `/branches/${b.id}/floor-plan`,
-      icon: MapIcon,
-      label: "ผังสาขา",
-      detail: w.units === "รายการเช่า" ? "เพิ่ม / จัดผังของ" : "จัดผัง / เพิ่มห้อง",
-    },
+    ...(hasPlan
+      ? [
+          {
+            href: `/branches/${b.id}/floor-plan`,
+            icon: MapIcon,
+            label: "ผังสาขา",
+            detail: "จัดผัง / เพิ่มห้อง",
+          },
+        ]
+      : []),
     ...(monthly
       ? [
           {
@@ -149,7 +157,7 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
             )}
             {b.phone && (
               <span className="inline-flex items-center gap-1">
-                <Phone className="size-3.5" /> {b.phone}
+                <Phone className="size-3.5" /> {formatPhone(b.phone)}
               </span>
             )}
           </span>

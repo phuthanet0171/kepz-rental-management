@@ -9,6 +9,7 @@ import { monthRange } from "@/lib/expenses";
 import { getExpenses, getIncomeByBranch } from "@/lib/expenses-server";
 import { baht, thMonthLong, todayTH } from "@/lib/format";
 import type { UnitView } from "@/lib/types";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "สาขา" };
 
@@ -84,7 +85,7 @@ export default async function BranchesPage() {
                     )}
                     {b.phone && (
                       <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
-                        <Phone className="size-3.5 shrink-0" /> {b.phone}
+                        <Phone className="size-3.5 shrink-0" /> {formatPhone(b.phone)}
                       </p>
                     )}
                   </div>

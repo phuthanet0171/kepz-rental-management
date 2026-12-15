@@ -15,6 +15,7 @@ import {
 } from "@/lib/expenses";
 import { money, thDate, thMonthLong } from "@/lib/format";
 import { deleteExpense, deletePlan, saveExpense, savePlan } from "./actions";
+import { DateInput, MonthInput } from "@/components/ui/date-input";
 
 type Branch = { id: string; name: string };
 
@@ -179,7 +180,7 @@ function ExpenseFields({
       <div className="grid grid-cols-2 gap-3">
         <AmountField defaultValue={expense ? Number(expense.amount) : amount} />
         <Field label="วันที่จ่าย" required>
-          <input name="paid_on" type="date" required defaultValue={expense?.paid_on ?? ctx.today} className="input" />
+          <DateInput name="paid_on" required defaultValue={expense?.paid_on ?? ctx.today} className="input" />
         </Field>
       </div>
       <PlaceFields ctx={ctx} branchId={expense?.branch_id ?? branchId} unitId={expense?.unit_id ?? unitId} />
@@ -311,10 +312,10 @@ function PlanFields({ ctx, plan, branchId, month }: { ctx: ExpenseFormCtx; plan?
       <PlaceFields ctx={ctx} branchId={plan?.branch_id ?? branchId} unitId={plan?.unit_id} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="เริ่มจ่ายเดือน" required>
-          <input name="start_month" type="month" required defaultValue={plan?.start_month.slice(0, 7) ?? month} className="input" />
+          <MonthInput name="start_month" required defaultValue={plan?.start_month.slice(0, 7) ?? month} className="input" />
         </Field>
         <Field label="ถึงเดือน" hint="ว่าง = จ่ายไปเรื่อยๆ">
-          <input name="end_month" type="month" defaultValue={plan?.end_month?.slice(0, 7) ?? ""} className="input" />
+          <MonthInput name="end_month" defaultValue={plan?.end_month?.slice(0, 7) ?? ""} className="input" />
         </Field>
       </div>
       <NoteField defaultValue={plan?.note} placeholder="เช่น จ่ายให้เจ้าของที่ โอนเข้าบัญชี…" />

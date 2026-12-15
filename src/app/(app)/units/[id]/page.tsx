@@ -7,7 +7,7 @@ import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from 
 import { isOwner } from "@/lib/auth";
 import { categoryInfo } from "@/lib/categories";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
-import { baht, BILLING_CYCLE_LABEL, daysBetween, money, thDate, todayTH } from "@/lib/format";
+import { baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
 import { periodSuffix, RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
 import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
 import { UnitMoneyCard } from "./unit-money";
+import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "รายละเอียด" };
 
@@ -67,6 +68,21 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
           .limit(20)
       ).data ?? []) as BookingView[])
     : [];
+  // ประวัติการจองที่จบแล้ว (คืนของแล้ว / ยกเลิก) ของชิ้นนี้ แทนประวัติสัญญา
+  const pastBookings: BookingView[] = shortTerm
+    ? (((
+        await supabase
+          .from("v_bookings")
+          .select("*")
+          .eq("unit_id", id)
+          .in("status", ["returned", "cancelled"])
+          .order("start_at", { ascending: false })
+          .limit(30)
+      ).data ?? []) as BookingView[])
+    : [];
+  const { count: bookingCount } = shortTerm
+    ? await supabase.from("bookings").select("id", { count: "exact", head: true }).eq("unit_id", id)
+    : { count: 0 };
 
   const today = todayTH();
   const daysLeft = current ? daysBetween(today, current.end_date) : 0;
@@ -136,7 +152,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                       href={`tel:${current.tenant_phone}`}
                       className="mt-0.5 flex items-center gap-1.5 text-sm text-muted hover:text-ink"
                     >
-                      <Phone className="size-3.5" /> {current.tenant_phone}
+                      <Phone className="size-3.5" /> {formatPhone(current.tenant_phone)}
                     </a>
                   </div>
                   <div className="text-right">
@@ -206,8 +222,34 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
             </Card>
           )}
 
+          {shortTerm && (
+            <Card className="max-lg:order-3">
+              <CardHeader title="ประวัติการจอง" description={`${bookingCount ?? 0} ครั้ง`} />
+              {pastBookings.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-muted">ยังไม่มีการจองที่จบแล้ว</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {pastBookings.map((k) => (
+                    <li key={k.id}>
+                      <Link href={`/bookings/${k.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{k.tenant_name}</span>
+                          <span className="block text-xs text-muted">
+                            {k.booking_no} · {thRange(k.start_at, k.end_at)}
+                          </span>
+                        </span>
+                        <span className="text-xs whitespace-nowrap text-muted">{k.status === "cancelled" ? "ยกเลิก" : "คืนแล้ว"}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+          {/* ร้านเช่ารายวัน: แสดงประวัติสัญญาเฉพาะเมื่อเคยทำสัญญารายเดือนกับชิ้นนี้ */}
+          {(!shortTerm || contracts.length > 0) && (
           <Card className="max-lg:order-3">
-            <CardHeader title="ประวัติการเช่า" description={`${contracts.length} สัญญา`} />
+            <CardHeader title="ประวัติการเช่า" description={contractCountText(contracts)} />
             {contracts.length === 0 ? (
               <p className="px-5 py-6 text-sm text-muted">ยังไม่เคยมีสัญญาเช่า</p>
             ) : (
@@ -228,6 +270,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               </ul>
             )}
           </Card>
+          )}
           {/* รายรับ-รายจ่ายของห้องนี้ (ข้อมูลเงินเห็นเฉพาะเจ้าของ) */}
           {owner && (
             <UnitMoneyCard
@@ -277,9 +320,9 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               </Link>
             </Alert>
           )}
-          {owner && contracts.length === 0 && (
+          {owner && contracts.length === 0 && (bookingCount ?? 0) === 0 && (
             <div className="flex justify-end max-lg:order-4">
-              <DeleteUnitButton unit={unit} />
+              <DeleteUnitButton unit={unit} item={shortTerm} />
             </div>
           )}
         </div>

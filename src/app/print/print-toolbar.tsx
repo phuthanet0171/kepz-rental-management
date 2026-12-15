@@ -1,9 +1,44 @@
 "use client";
 
-import { FileDown, ImageDown, Printer, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, FileDown, ImageDown, Printer, Send, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-export function PrintToolbar({ title }: { title: string }) {
+/** ชื่อไฟล์ที่ปลอดภัยทุกระบบ */
+const fileName = (title: string) => `${title.replace(/[\/:*?"<>|]/g, "-")}.png`;
+
+/** ถ่ายรูปกระดาษเอกสารเป็น PNG (data URL) ที่ขนาดจริง */
+async function captureDoc(): Promise<string | null> {
+  const el = document.getElementById("doc-paper");
+  if (!el) return null;
+  // มือถือย่อกระดาษให้พอดีจอ (--fit): ถ่ายรูปที่ขนาดจริงแล้วค่อยย่อกลับ
+  const fit = el.style.getPropertyValue("--fit");
+  el.style.setProperty("--fit", "1");
+  try {
+    const { toPng } = await import("html-to-image");
+    await document.fonts.ready;
+    // กระดาษจัดกึ่งกลางจอด้วย margin: ถ้าไม่ล้าง margin รูปจะเลื่อนไปทางขวาและขอบขวาถูกตัด
+    return await toPng(el, {
+      pixelRatio: 2,
+      backgroundColor: "#ffffff",
+      cacheBust: true,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+      style: { margin: "0", boxShadow: "none" },
+    });
+  } finally {
+    if (fit) el.style.setProperty("--fit", fit);
+  }
+}
+
+function download(url: string, title: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName(title);
+  a.click();
+}
+
+/** shareText = มีปุ่ม "ส่งให้ผู้เช่า" (เอกสารที่ส่งถึงผู้เช่า) · ไม่ใส่ = ไม่มีปุ่ม (เช่น รายงาน) */
+export function PrintToolbar({ title, shareText }: { title: string; shareText?: string }) {
   // ?print=1 = เปิดหน้าต่างพิมพ์/บันทึก PDF ให้อัตโนมัติ (เช่น หลังบันทึกรับชำระ)
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -20,62 +55,50 @@ export function PrintToolbar({ title }: { title: string }) {
 
   return (
     <div className="no-print sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[210mm] items-center justify-between gap-3 px-4 py-2.5">
-        <span className="truncate text-sm font-medium">{title}</span>
-        <div className="flex gap-2">
+      <div className="mx-auto flex max-w-[210mm] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+        <span className="min-w-0 truncate text-sm font-medium max-sm:hidden">{title}</span>
+        <div className="flex w-full justify-end gap-1.5 sm:w-auto sm:gap-2">
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline btn-sm mr-auto sm:mr-0"
+            aria-label="ปิด"
             onClick={() => (window.history.length > 1 ? window.history.back() : window.close())}
           >
-            <X className="size-3.5" /> ปิด
+            <X className="size-3.5" /> <span className="max-sm:sr-only">ปิด</span>
           </button>
           <SaveImageButton title={title} />
           {/* บันทึก PDF ใช้หน้าต่างพิมพ์ของเครื่อง: เลือกปลายทาง "บันทึกเป็น PDF" */}
           <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()} title="เลือกปลายทาง บันทึกเป็น PDF">
             <FileDown className="size-3.5" /> PDF
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-            <Printer className="size-3.5" /> พิมพ์
+          <button
+            type="button"
+            className={shareText ? "btn btn-outline btn-sm" : "btn btn-primary btn-sm"}
+            onClick={() => window.print()}
+            aria-label="พิมพ์"
+          >
+            <Printer className="size-3.5" /> <span className="max-sm:sr-only">พิมพ์</span>
           </button>
+          {shareText && <ShareButton title={title} text={shareText} />}
         </div>
       </div>
     </div>
   );
 }
 
-/** บันทึกเอกสารเป็นรูป PNG (ส่งต่อทางแชทได้ทันที) */
+/** บันทึกเอกสารเป็นรูป PNG */
 function SaveImageButton({ title }: { title: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const save = async () => {
-    const el = document.getElementById("doc-paper");
-    if (!el) return;
     setBusy(true);
     setError(false);
-    // มือถือย่อกระดาษให้พอดีจอ (--fit): ถ่ายรูปที่ขนาดจริงแล้วค่อยย่อกลับ
-    const fit = el.style.getPropertyValue("--fit");
-    el.style.setProperty("--fit", "1");
     try {
-      const { toPng } = await import("html-to-image");
-      await document.fonts.ready;
-      // กระดาษจัดกึ่งกลางจอด้วย margin: ถ้าไม่ล้าง margin รูปจะเลื่อนไปทางขวาและขอบขวาถูกตัด
-      const url = await toPng(el, {
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
-        cacheBust: true,
-        width: el.offsetWidth,
-        height: el.offsetHeight,
-        style: { margin: "0", boxShadow: "none" },
-      });
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${title.replace(/[\/:*?"<>|]/g, "-")}.png`;
-      a.click();
+      const url = await captureDoc();
+      if (url) download(url, title);
     } catch {
       setError(true);
     } finally {
-      if (fit) el.style.setProperty("--fit", fit);
       setBusy(false);
     }
   };
@@ -83,5 +106,85 @@ function SaveImageButton({ title }: { title: string }) {
     <button type="button" className="btn btn-outline btn-sm" onClick={save} disabled={busy} title={error ? "บันทึกรูปไม่สำเร็จ ลองอีกครั้ง" : undefined}>
       <ImageDown className="size-3.5" /> {busy ? "กำลังบันทึก…" : error ? "ลองอีกครั้ง" : "รูปภาพ"}
     </button>
+  );
+}
+
+type ShareState = "idle" | "busy" | "again" | "done" | "copied" | "error";
+
+/**
+ * ส่งให้ผู้เช่า: มือถือเปิดเมนูแชร์ของเครื่อง (เลือก LINE / Messenger ได้เลย) พร้อมรูปเอกสารและข้อความ
+ * เครื่องที่แชร์ไฟล์ไม่ได้ (เช่น คอมส่วนใหญ่): บันทึกรูป + คัดลอกข้อความ แล้วไปวางในแชทเอง
+ */
+function ShareButton({ title, text }: { title: string; text: string }) {
+  const [state, setState] = useState<ShareState>("idle");
+  // ไฟล์ที่เตรียมไว้แล้ว: บางเครื่อง (iPhone) ต้องกดแชร์ทันทีหลังแตะ ถ้าเตรียมรูปนานไปจะถูกปฏิเสธ → แตะอีกครั้งแชร์ได้ทันที
+  const ready = useRef<File | null>(null);
+
+  const shareFile = async (file: File) => {
+    await navigator.share({ files: [file], text, title });
+    ready.current = null;
+    setState("done");
+  };
+
+  const run = async () => {
+    if (state === "busy") return;
+    try {
+      if (ready.current) return await shareFile(ready.current);
+      setState("busy");
+      const url = await captureDoc();
+      if (!url) return setState("error");
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], fileName(title), { type: "image/png" });
+      if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        ready.current = file;
+        try {
+          await shareFile(file);
+        } catch (e) {
+          // ผู้ใช้กดยกเลิกเอง = ไม่ใช่ข้อผิดพลาด
+          if ((e as Error).name === "AbortError") return setState("idle");
+          if ((e as Error).name === "NotAllowedError") return setState("again");
+          throw e;
+        }
+        return;
+      }
+      download(url, title);
+      await navigator.clipboard?.writeText(text).catch(() => {});
+      setState("copied");
+    } catch {
+      setState("error");
+    }
+  };
+
+  useEffect(() => {
+    if (state !== "done" && state !== "copied") return;
+    const t = setTimeout(() => setState("idle"), state === "copied" ? 6000 : 2500);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  const label = {
+    idle: "ส่งให้ผู้เช่า",
+    busy: "กำลังเตรียม…",
+    again: "แตะอีกครั้งเพื่อส่ง",
+    done: "ส่งแล้ว",
+    copied: "บันทึกรูป + คัดลอกข้อความแล้ว",
+    error: "ส่งไม่สำเร็จ ลองอีกครั้ง",
+  }[state];
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        onClick={run}
+        disabled={state === "busy"}
+        title="ส่งรูปเอกสารพร้อมข้อความทาง LINE หรือแชทอื่น"
+      >
+        {state === "done" || state === "copied" ? <Check className="size-3.5" /> : <Send className="size-3.5" />}
+        <span className={state === "copied" ? "max-sm:sr-only" : undefined}>{label}</span>
+      </button>
+      <span role="status" className="sr-only">
+        {state === "copied" ? "บันทึกรูปเอกสารและคัดลอกข้อความแล้ว นำไปวางในแชทได้เลย" : ""}
+      </span>
+    </>
   );
 }

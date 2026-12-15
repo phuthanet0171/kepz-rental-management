@@ -20,6 +20,7 @@ import {
 } from "@/lib/bookings";
 import { baht } from "@/lib/format";
 import { createBooking } from "../actions";
+import { formatPhone } from "@/lib/thai-validate";
 
 export type RentalTypeOption = { code: string; name: string; rate_period: ShortPeriod; default_deposit: number; late_fee: number };
 export type ItemOption = { id: string; code: string; branch_id: string; unit_type_code: string; effective_price: number; status: string };
@@ -318,6 +319,7 @@ export function BookingForm({
               {tenants.length > 8 && (
                 <input
                   type="search"
+                aria-label="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
                   placeholder="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
                   className="input"
                   value={tenantFilter}
@@ -331,7 +333,7 @@ export function BookingForm({
                   </option>
                   {filteredTenants.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.full_name} · {t.phone}
+                      {t.full_name} · {formatPhone(t.phone)}
                     </option>
                   ))}
                 </select>

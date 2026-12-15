@@ -8,11 +8,12 @@ import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { extrasFor, extrasTotal } from "@/lib/bill-extras";
-import { fetchAll, getBranchName } from "@/lib/data";
+import { fetchAll, getBranchName, getTypeCategories } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
+import { MonthInput } from "@/components/ui/date-input";
 
 export const metadata: Metadata = { title: "การเงิน" };
 
@@ -93,6 +94,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     }
   }
 
+  // การ์ดจดมิเตอร์: เฉพาะกิจการที่มีห้องเช่ารายเดือน (ร้านเช่าของรายวัน/ที่จอดรถอย่างเดียวไม่มีมิเตอร์น้ำไฟ)
+  const hasMeterUnits = (await getTypeCategories()).some(
+    (t) => t.rate_period === "month" && !["parking", "equipment", "vehicle"].includes(t.category),
+  );
+
   return (
     <>
       <PageHeader title="การเงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
@@ -121,6 +127,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
             <BulkBilling rows={due} today={todayTH()} extras={extraLines} />
           )}
         </Card>
+        {hasMeterUnits && (
         <Link
           href="/invoices/meters"
           className="card mt-3 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
@@ -133,6 +140,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
             <span className="block text-xs text-muted">จดเลขทุกห้องในหน้าเดียว แล้วออกบิลค่าเช่า + ค่าน้ำไฟทั้งตึกพร้อมกัน</span>
           </span>
         </Link>
+        )}
         </>
       ) : (
         <>
@@ -147,12 +155,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 placeholder="ค้นหาเลขที่บิล รหัสห้อง หรือชื่อผู้เช่า"
                 className="input pl-10"
                 type="search"
+                aria-label="ค้นหาเลขที่บิล รหัสห้อง หรือชื่อผู้เช่า"
                 enterKeyHint="search"
               />
             </div>
             {tab === "all" && (
               <div className="flex gap-2">
-                <input type="month" name="month" defaultValue={month} className="input sm:w-44" aria-label="เดือนที่ออกบิล" />
+                <MonthInput name="month" defaultValue={month} className="sm:w-44" wrapperClassName="flex-1 sm:flex-none" aria-label="เดือนที่ออกบิล" />
                 <button className="btn btn-outline">แสดง</button>
               </div>
             )}
