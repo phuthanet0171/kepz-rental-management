@@ -1,17 +1,19 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarPlus, PackageCheck, PackageOpen } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Alert, Card, CardHeader, EmptyState, PageHeader, StatCard, Tabs } from "@/components/ui";
+import { RentalSwitch } from "@/components/money-switch";
+import { Alert, Card, CardHeader, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { isoToLocal, isShortPeriod, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addDays, todayTH } from "@/lib/format";
+import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./booking-parts";
 import { RentalTypesButton, type RentalTypeRow } from "./rental-types";
 
-export const metadata: Metadata = { title: "การจอง" };
+export const metadata: Metadata = { title: "เช่ารายวัน" };
 
 const VIEWS = ["today", "upcoming", "out", "done", "calendar"] as const;
 type View = (typeof VIEWS)[number];
@@ -72,13 +74,18 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const out = open.filter((b) => b.status === "out");
 
   const tab = (v: View) => (v === "today" ? "/bookings" : `/bookings?view=${v}`);
+  // มีทั้งรายเดือนและรายวัน: หน้านี้เป็นแท็บที่สองของเมนู "การเช่า"
+  const both = (await getNavContext()).mode === "both";
   const header = (
+    <>
     <PageHeader
-      title="การจอง"
-      subtitle="เช่ารายวัน"
+      title={both ? "การเช่า" : "เช่ารายวัน"}
+      subtitle="เช่ารายวัน: จองไว้ → ส่งของ → รับคืน"
       actions={
         <>
-          {owner && <RentalTypesButton types={types.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} />}
+          {owner && shortTypes.length > 0 && (
+            <RentalTypesButton variant="fees" types={types.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} />
+          )}
           {shortTypes.length > 0 && (
             <Link href="/bookings/new" className="btn btn-primary">
               <CalendarPlus className="size-4" /> จองใหม่
@@ -87,6 +94,8 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         </>
       }
     />
+    {both && <RentalSwitch active="day" />}
+    </>
   );
 
   if (!shortTypes.length) {
@@ -99,8 +108,15 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
             title="ยังไม่มีรายการเช่ารายวัน"
             description={
               owner
-                ? "กด “ราคาและค่าปรับ” แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นต่อวัน"
-                : "ให้เจ้าของกิจการตั้งรายการเช่ารายวันก่อน"
+                ? "ไปที่ ตั้งค่า › รายเดือนหรือรายวัน แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นรายวัน"
+                : "ให้เจ้าของกิจการตั้งของที่เช่ารายวันก่อน"
+            }
+            action={
+              owner ? (
+                <Link href="/settings#rental-period" className="btn btn-primary">
+                  ไปตั้งค่า
+                </Link>
+              ) : undefined
             }
           />
         </Card>
@@ -112,18 +128,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     <>
       {header}
 
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <StatCard label="ต้องส่งของ" value={toHandOut.length} icon={<PackageOpen className="size-4" />} href="/bookings" />
-        <StatCard label="ต้องรับคืน" value={toReturn.length} icon={<PackageCheck className="size-4" />} href="/bookings" />
-        <StatCard
-          label="คืนช้า"
-          value={overdue.length}
-          icon={<AlertTriangle className="size-4" />}
-          tone={overdue.length ? "bad" : "neutral"}
-          href="/bookings"
-        />
-      </div>
-
+      {/* ไม่มีการ์ดตัวเลขซ้ำ: แท็บ "วันนี้" บอกจำนวนงานแล้ว และในแท็บแยกหัวข้อ คืนช้า / ส่งของ / รับคืน ให้อยู่แล้ว */}
       <Tabs
         items={[
           { href: tab("today"), label: "วันนี้", active: view === "today", count: overdue.length + toHandOut.length + toReturn.length },
@@ -248,8 +253,17 @@ async function Calendar({
           ถัดไป
         </Link>
       </div>
+      {/* คำอธิบายสีอยู่บนตาราง: เห็นก่อนอ่านสี ไม่ต้องเลื่อนลงไปหา */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 text-xs text-muted sm:px-5">
+        <Legend cls="bg-ok-soft" label="ว่าง" />
+        <Legend cls="bg-info/70" label="จองไว้" />
+        <Legend cls="bg-ink" label="อยู่กับผู้เช่า" />
+        <Legend cls="bg-bad" label="คืนช้า" />
+        <Legend cls="bg-bad/35" label="ยังไม่คืน จองไม่ได้จนกว่าจะรับคืน" />
+        <span>แตะชื่อชิ้นเพื่อจอง · แตะช่องสีเพื่อดูการจอง</span>
+      </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีรายการเช่ารายวัน</p>
+        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีของที่ให้เช่ารายวัน</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-xs">
@@ -305,14 +319,6 @@ async function Calendar({
           </table>
         </div>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-xs text-muted sm:px-5">
-        <Legend cls="bg-ok-soft" label="ว่าง" />
-        <Legend cls="bg-info/70" label="จองไว้" />
-        <Legend cls="bg-ink" label="อยู่กับผู้เช่า" />
-        <Legend cls="bg-bad" label="คืนช้า" />
-        <Legend cls="bg-bad/35" label="ยังไม่คืน จองไม่ได้จนกว่าจะรับคืน" />
-        <span>แตะชื่อชิ้นเพื่อจอง · แตะช่องสีเพื่อดูการจอง</span>
-      </div>
     </Card>
   );
 }

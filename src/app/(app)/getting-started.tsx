@@ -5,7 +5,8 @@ import { unstable_rethrow } from "next/navigation";
 import type { RentalMode } from "@/lib/nav";
 import { createClient } from "@/lib/supabase/server";
 
-type Step = { key: string; title: string; href: string; done: boolean };
+/** desc = ทำไปเพื่ออะไร (โชว์ใต้ขั้นที่ยังไม่ได้ทำ) */
+type Step = { key: string; title: string; desc: string; href: string; done: boolean };
 
 /** มีข้อมูลในตารางหรือยัง (notNull = นับเฉพาะแถวที่คอลัมน์นั้นมีค่า) · อ่านไม่ได้ = ถือว่ายัง */
 async function has(table: string, notNull?: string) {
@@ -39,29 +40,51 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
   const s = settings.data as { bank_account: string | null; payment_instructions: string | null } | null;
   const payInfo = Boolean(s?.bank_account || s?.payment_instructions);
 
-  const pay: Step = { key: "pay", title: "ใส่บัญชีรับเงิน (ขึ้นบนเอกสาร)", href: "/settings?section=documents", done: payInfo };
+  const pay: Step = {
+    key: "pay",
+    title: "ใส่บัญชีรับเงิน",
+    desc: "เลขบัญชี/พร้อมเพย์ขึ้นบนบิลและใบเสร็จ ผู้เช่าโอนได้เลย",
+    href: "/settings?section=documents",
+    done: payInfo,
+  };
+  const customerStep: Step = {
+    key: "customer",
+    title: `เพิ่ม${people}คนแรก`,
+    desc: "ชื่อ เบอร์โทร เลขบัตร · ใช้ซ้ำได้ทุกสัญญาและการจอง",
+    href: "/tenants/new",
+    done: customer,
+  };
+  const bookingStep: Step = {
+    key: "booking",
+    title: "เช่ารายวันครั้งแรก (จอง)",
+    desc: "เลือกของ วันรับ-คืน แล้วรับเงินจอง",
+    href: "/bookings/new",
+    done: booking,
+  };
+  const contractStep: Step = {
+    key: "contract",
+    title: "ทำสัญญาเช่าครั้งแรก",
+    desc: "ห้อง/ของ ค่าเช่า เงินประกัน วันเริ่ม · พิมพ์ให้เซ็นได้",
+    href: "/contracts/new",
+    done: contract,
+  };
   const steps: Step[] =
     mode === "short"
       ? [
-          { key: "customer", title: `เพิ่ม${people}คนแรก`, href: "/tenants/new", done: customer },
-          { key: "booking", title: "รับจองครั้งแรก", href: "/bookings/new", done: booking },
-          { key: "out", title: "ส่งของให้ผู้เช่าครั้งแรก", href: "/bookings", done: handedOut },
+          customerStep,
+          bookingStep,
+          { key: "out", title: "ส่งของให้ผู้เช่าครั้งแรก", desc: "ถึงวันรับ กด “ส่งของ” ถ่ายรูปสภาพไว้", href: "/bookings", done: handedOut },
           pay,
         ]
       : mode === "month"
         ? [
-            { key: "customer", title: `เพิ่ม${people}คนแรก`, href: "/tenants/new", done: customer },
-            { key: "contract", title: "ทำสัญญาเช่าครั้งแรก", href: "/contracts/new", done: contract },
-            { key: "invoice", title: "ออกบิลแรก", href: "/invoices?tab=due", done: invoice },
-            { key: "payment", title: "บันทึกรับเงินครั้งแรก", href: "/invoices?tab=unpaid", done: payment },
+            customerStep,
+            contractStep,
+            { key: "invoice", title: "ออกบิลแรก", desc: "ระบบรวมค่าเช่าและค่าน้ำไฟให้ ส่งผู้เช่าได้เลย", href: "/invoices?tab=due", done: invoice },
+            { key: "payment", title: "บันทึกรับเงินครั้งแรก", desc: "ระบบออกใบเสร็จให้", href: "/invoices?tab=unpaid", done: payment },
             pay,
           ]
-        : [
-            { key: "customer", title: `เพิ่ม${people}คนแรก`, href: "/tenants/new", done: customer },
-            { key: "booking", title: "รับจองครั้งแรก", href: "/bookings/new", done: booking },
-            { key: "contract", title: "ทำสัญญาเช่าครั้งแรก", href: "/contracts/new", done: contract },
-            pay,
-          ];
+        : [customerStep, contractStep, bookingStep, pay];
 
   const doneCount = steps.filter((x) => x.done).length;
   if (doneCount === steps.length) return null;
@@ -71,8 +94,13 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
     <section className="card mb-4 overflow-hidden" aria-label="เริ่มต้นใช้งาน">
       <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
         <h2 className="font-semibold">เริ่มต้นใช้งาน</h2>
-        <span className="tabular text-sm text-muted">
-          {doneCount}/{steps.length}
+        <span className="flex items-center gap-3 text-sm">
+          <Link href="/guide" className="font-medium underline underline-offset-2">
+            ดูวิธีใช้งาน
+          </Link>
+          <span className="tabular text-muted">
+            {doneCount}/{steps.length}
+          </span>
         </span>
       </div>
       <div className="mx-4 mt-2 h-1.5 overflow-hidden rounded-full bg-line sm:mx-5">
@@ -93,7 +121,10 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
               >
                 {x.done && <Check className="size-3.5" strokeWidth={3} />}
               </span>
-              <span className={clsx("flex-1", x.done ? "line-through" : x.key === nextKey && "font-semibold")}>{x.title}</span>
+              <span className="min-w-0 flex-1">
+                <span className={clsx("block", x.done ? "line-through" : x.key === nextKey && "font-semibold")}>{x.title}</span>
+                {!x.done && <span className="block text-xs text-muted">{x.desc}</span>}
+              </span>
               {!x.done && <ChevronRight className="size-4 text-muted" />}
             </Link>
           </li>

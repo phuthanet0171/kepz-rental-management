@@ -1,3 +1,5 @@
+import { isoToLocal } from "@/lib/bookings";
+import { todayTH } from "@/lib/format";
 import { billDueUnitIds } from "@/lib/floor-plans";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -192,12 +194,12 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     isOwner(),
     !hasShort
       ? Promise.resolve([])
-      : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean }>((from, to) =>
+      : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean; status: string; start_at: string }>((from, to) =>
           supabase
             .from("v_bookings")
-            .select("unit_id, tenant_name, is_overdue")
+            .select("unit_id, tenant_name, is_overdue, status, start_at")
             .eq("branch_id", branchId)
-            .eq("status", "out")
+            .in("status", ["out", "reserved"])
             .order("id")
             .range(from, to),
         ).catch(() => []),
@@ -210,8 +212,15 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
   // รายการเช่ารายวัน: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
-  const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
-  const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
+  const outByUnit = new Map(outRows.filter((b) => b.status === "out").map((b) => [b.unit_id, b]));
+  const lateItems = new Set(outRows.filter((b) => b.status === "out" && b.is_overdue).map((b) => b.unit_id));
+  // จองไว้และถึงวันรับแล้ว (ยังไม่ได้ส่งของ): ไม่ใช่ "ว่าง" ตรงๆ · สีฟ้าเหมือนปฏิทินจอง
+  const todayStr = todayTH();
+  const reservedNow = new Map(
+    outRows
+      .filter((b) => b.status === "reserved" && isoToLocal(b.start_at).slice(0, 10) <= todayStr && !outByUnit.has(b.unit_id))
+      .map((b) => [b.unit_id, b.tenant_name]),
+  );
   const isShortType = (code: string) => {
     const t = typeOf.get(code);
     return t ? t.rate_period !== "month" : mode === "short";
@@ -424,7 +433,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                 <Card key={g.code}>
                   <CardHeader title={g.name} description={`${g.units.length} ${unitWord}`} />
                   <div className="p-3 sm:p-4">
-                    <UnitGrid units={g.units} overdue={overdue} pending={pending} />
+                    <UnitGrid units={g.units} overdue={overdue} pending={pending} daily={shortIds} reserved={reservedNow} />
                   </div>
                 </Card>
               ))}

@@ -24,7 +24,7 @@ import {
 } from "@/lib/bookings";
 import { baht } from "@/lib/format";
 import { createBooking } from "../actions";
-import { formatPhone } from "@/lib/thai-validate";
+import { TenantPicker } from "@/components/tenant-picker";
 
 export type RentalTypeOption = { code: string; name: string; rate_period: ShortPeriod; default_deposit: number; late_fee: number };
 export type ItemOption = { id: string; code: string; branch_id: string; unit_type_code: string; effective_price: number; status: string };
@@ -67,7 +67,6 @@ export function BookingForm({
   const [unitId, setUnitId] = useState(preset?.id ?? "");
   const [tenantId, setTenantId] = useState(defaultTenantId ?? "");
   const [newCustomer, setNewCustomer] = useState(!defaultTenantId && tenants.length === 0);
-  const [tenantFilter, setTenantFilter] = useState("");
 
   const [rentEdit, setRentEdit] = useState<string | null>(null);
   const [depositEdit, setDepositEdit] = useState<string | null>(null);
@@ -101,11 +100,6 @@ export function BookingForm({
   const total = round2(rentNum + depositNum);
   const received = payNow === "all" ? total : payNow === "deposit" ? depositNum : payNow === "custom" ? Number(payCustom) || 0 : 0;
 
-  const filteredTenants = useMemo(() => {
-    const q = tenantFilter.trim().toLowerCase();
-    if (!q) return tenants;
-    return tenants.filter((t) => t.full_name.toLowerCase().includes(q) || t.phone.includes(q) || t.id === tenantId);
-  }, [tenants, tenantFilter, tenantId]);
 
   const resetMoney = () => {
     setRentEdit(null);
@@ -318,27 +312,8 @@ export function BookingForm({
             </>
           ) : (
             <>
-              {tenants.length > 8 && (
-                <input
-                  type="search"
-                aria-label="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
-                  placeholder="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
-                  className="input"
-                  value={tenantFilter}
-                  onChange={(e) => setTenantFilter(e.target.value)}
-                />
-              )}
-              <Field label="เลือกผู้เช่า" required>
-                <select name="tenant_id" required className="input" value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-                  <option value="" disabled>
-                    เลือกผู้เช่า
-                  </option>
-                  {filteredTenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.full_name} · {formatPhone(t.phone)}
-                    </option>
-                  ))}
-                </select>
+              <Field label="ผู้เช่า" required>
+                <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
               </Field>
             </>
           )}

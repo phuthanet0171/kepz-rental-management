@@ -9,33 +9,55 @@ import { saveRentalType } from "./actions";
 
 export type RentalTypeRow = { code: string; name: string; rate_period: RatePeriod; default_deposit: number; late_fee: number };
 
-/** ตั้งค่ารายการเช่าแต่ละประเภท: คิดราคาต่อเดือน/ต่อวัน มัดจำต่อชิ้น และค่าปรับคืนช้า (เฉพาะ Owner) */
-export function RentalTypesButton({ types }: { types: RentalTypeRow[] }) {
+/**
+ * ตั้งค่าประเภทของเช่า (เฉพาะ Owner) แยกเป็น 2 เรื่อง ไม่ปนกัน:
+ * - period: แต่ละประเภทเช่ารายเดือนหรือรายวัน (อยู่ในหน้าตั้งค่า ใช้ไม่บ่อย)
+ * - fees: มัดจำและค่าปรับคืนช้าของประเภทที่เช่ารายวัน (ปุ่มในหน้าเช่ารายวัน)
+ * ราคาต่อชิ้นแก้ในหน้าสาขา
+ */
+export function RentalTypesButton({
+  types,
+  variant,
+  triggerClassName,
+}: {
+  types: RentalTypeRow[];
+  variant: "period" | "fees";
+  triggerClassName?: string;
+}) {
+  const list = variant === "fees" ? types.filter((t) => t.rate_period !== "month") : types;
   return (
     <Sheet
-      trigger="ราคาและค่าปรับ"
-      title="รายการเช่ารายวัน"
-      description="เลือกว่าของแต่ละประเภทคิดราคาแบบไหน ของที่คิดต่อวันจะใช้การจอง ส่วนรายเดือนใช้การทำสัญญาเหมือนเดิม ราคาต่อชิ้นแก้ได้ในหน้าสาขา"
+      trigger={variant === "fees" ? "มัดจำและค่าปรับ" : "เลือกแบบเช่า"}
+      triggerClassName={triggerClassName}
+      title={variant === "fees" ? "มัดจำและค่าปรับของเช่ารายวัน" : "แต่ละประเภทเช่าแบบไหน"}
+      description={
+        variant === "fees"
+          ? "ใช้เป็นค่าเริ่มต้นตอนจอง (แก้ได้ทุกครั้ง) · ราคาต่อวันของแต่ละชิ้นแก้ได้ในหน้าสาขา"
+          : "รายเดือน = ทำสัญญา แล้วออกบิลทุกเดือน · รายวัน = จอง ส่งของ รับคืน (เมนูเช่ารายวัน)"
+      }
     >
       {() => (
         <div className="space-y-4">
-          {types.map((t) => (
-            <TypeForm key={t.code} t={t} />
-          ))}
+          {list.length === 0 ? (
+            <p className="text-sm text-muted">ยังไม่มีประเภทที่เช่ารายวัน · ไปที่ ตั้งค่า › รายเดือนหรือรายวัน</p>
+          ) : (
+            list.map((t) => <TypeForm key={t.code} t={t} variant={variant} />)
+          )}
         </div>
       )}
     </Sheet>
   );
 }
 
-function TypeForm({ t }: { t: RentalTypeRow }) {
+function TypeForm({ t, variant }: { t: RentalTypeRow; variant: "period" | "fees" }) {
   const [period, setPeriod] = useState<RatePeriod>(t.rate_period);
-  const short = period !== "month";
+  const short = variant === "fees";
   return (
     <ActionForm action={saveRentalType} resetOnSuccess={false} className="space-y-3 rounded-2xl border border-line p-4">
       <input type="hidden" name="code" value={t.code} />
       <input type="hidden" name="rate_period" value={period} />
       <div className="font-semibold">{t.name}</div>
+      {variant === "period" && (
       <div className="grid grid-cols-2 rounded-xl bg-canvas p-1" role="radiogroup" aria-label={`คิดราคา ${t.name}`}>
         {(Object.keys(RATE_PERIOD_LABEL) as RatePeriod[]).map((p) => (
           <button
@@ -49,10 +71,11 @@ function TypeForm({ t }: { t: RentalTypeRow }) {
               period === p ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
             )}
           >
-            {RATE_PERIOD_LABEL[p]}
+            {p === "month" ? "รายเดือน" : "รายวัน"}
           </button>
         ))}
       </div>
+      )}
       {period !== t.rate_period && (
         <p className="text-xs text-muted">
           เปลี่ยนวิธีคิดราคาได้เมื่อประเภทนี้ไม่มีสัญญาที่ใช้งานอยู่ และไม่มีการจองที่ยังไม่ปิด

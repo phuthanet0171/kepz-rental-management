@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { purposeFieldOf, type Category } from "@/lib/categories";
@@ -12,7 +12,7 @@ import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, mo
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
-import { formatPhone } from "@/lib/thai-validate";
+import { TenantPicker } from "@/components/tenant-picker";
 
 export type UnitOption = {
   id: string;
@@ -53,7 +53,6 @@ export function ContractForm({
   const [branchId, setBranchId] = useState(defaultUnit?.branch_id ?? branches[0]?.id ?? "");
   const [unitId, setUnitId] = useState(defaultUnit?.id ?? "");
   const [tenantId, setTenantId] = useState(defaultTenantId ?? "");
-  const [tenantFilter, setTenantFilter] = useState("");
   const [start, setStart] = useState(today);
   const [duration, setDuration] = useState<number | "custom">(12);
   const [customEnd, setCustomEnd] = useState(addDays(addMonths(today, 12), -1));
@@ -69,11 +68,6 @@ export function ContractForm({
   const unit = units.find((u) => u.id === unitId);
   const end = duration === "custom" ? customEnd : start ? addDays(addMonths(start, duration), -1) : "";
 
-  const filteredTenants = useMemo(() => {
-    const q = tenantFilter.trim().toLowerCase();
-    if (!q) return tenants;
-    return tenants.filter((t) => t.full_name.toLowerCase().includes(q) || t.phone.includes(q) || t.id === tenantId);
-  }, [tenants, tenantFilter, tenantId]);
 
   const rentNum = Number(rent) || 0;
   // ตัดรอบวันเดียวกันทุกห้อง: รอบแรก = วันเริ่มสัญญา ถึงก่อนวันตัดรอบถัดไป (คิดค่าเช่าตามจำนวนวัน)
@@ -170,27 +164,8 @@ export function ContractForm({
           }
         />
         <div className="space-y-3 p-4 sm:p-5">
-          {tenants.length > 8 && (
-            <input
-              type="search"
-                aria-label="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
-              placeholder="พิมพ์ชื่อหรือเบอร์โทรเพื่อค้นหา"
-              className="input"
-              value={tenantFilter}
-              onChange={(e) => setTenantFilter(e.target.value)}
-            />
-          )}
-          <Field label="เลือกผู้เช่า" required>
-            <select name="tenant_id" required className="input" value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-              <option value="" disabled>
-                {tenants.length === 0 ? "ยังไม่มีผู้เช่า กด “ผู้เช่าใหม่”" : "เลือกผู้เช่า"}
-              </option>
-              {filteredTenants.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.full_name} · {formatPhone(t.phone)}
-                </option>
-              ))}
-            </select>
+          <Field label="ผู้เช่า" required>
+            <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
           </Field>
         </div>
       </Card>
@@ -199,7 +174,7 @@ export function ContractForm({
         <CardHeader title="3. ระยะสัญญาและรอบชำระ" />
         <div className="space-y-4 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="วันเริ่มสัญญา" required hint={start ? thDate(start) : undefined}>
+            <Field label="วันเริ่มสัญญา" required>
               <DateInput
                 name="start_date"
                
@@ -280,7 +255,17 @@ export function ContractForm({
               ))}
             </div>
           </div>
+          {/* วันตัดรอบใช้ค่าจากหน้าตั้งค่าอยู่แล้ว: ซ่อนไว้ กดเปิดเมื่ออยากเปลี่ยนเฉพาะสัญญานี้ */}
           {cycleDay !== undefined && cycle === "monthly" && (
+            <details className="group rounded-xl border border-line px-3.5 py-2.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm select-none">
+                <span>
+                  <span className="text-muted">ตัดรอบบิล: </span>
+                  <b>{aligned ? `ทุกวันที่ ${aligned}` : `ตามวันเริ่มสัญญา (วันที่ ${Number(start.slice(8, 10)) || "-"})`}</b>
+                </span>
+                <span className="text-xs font-medium underline underline-offset-2 group-open:hidden">เปลี่ยน</span>
+              </summary>
+              <div className="pt-3">
             <Field
               label="ตัดรอบบิล"
               hint={
@@ -298,6 +283,8 @@ export function ContractForm({
                 ))}
               </select>
             </Field>
+              </div>
+            </details>
           )}
         </div>
       </Card>

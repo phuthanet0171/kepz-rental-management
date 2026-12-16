@@ -20,7 +20,8 @@ import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
-import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
+import { BookingDashboard } from "./booking-overview";
+import { TodayWork } from "./today-work";
 import { GettingStarted } from "./getting-started";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes } from "@/lib/data";
 import { getExpenses, getIncomeRows, sumBy, type IncomeRow } from "@/lib/expenses-server";
@@ -185,7 +186,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <MonthPicker value={month} options={monthOptions} />
       </header>
       {owner && <GettingStarted mode={mode} />}
-      {mode === "both" && <BookingTodayStrip />}
+      {/* งานวันนี้ก้อนเดียวบนสุด (รายเดือน + รายวัน) · ดูเดือนย้อนหลัง = ไม่แสดง */}
+      {isCurrent && <TodayWork mode={mode} />}
 
       {owner && (
         <>
@@ -253,7 +255,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             <SummaryRow icon={<ReceiptText className="size-4" />} label="สัญญาที่มีผล" shortLabel="สัญญา" value={`${leasesNow.length} สัญญา`} />
             <SummaryRow
               icon={<AlertTriangle className="size-4" />}
-              label={`ค้างชำระ${isCurrent ? "" : " (ตอนนี้)"}`}
+              label={`เกินกำหนดชำระ${isCurrent ? "" : " (ตอนนี้)"}`}
               value={`${overdueTenants} ราย`}
               tone={overdueTenants ? "bad" : undefined}
               href="/invoices?tab=unpaid"
@@ -314,7 +316,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <dl className="mt-2 space-y-1 text-[13px]">
                     <Stat label="ทั้งหมด" value={countText(bu)} />
                     <Stat label="มีผู้เช่า" value={`${countText(bu.filter((u) => u.status === "occupied"))} (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`} />
-                    <Stat label="ค้างชำระ" value={`${overdueByBranch.get(b.id)?.size ?? 0} ราย`} bad={(overdueByBranch.get(b.id)?.size ?? 0) > 0} />
+                    <Stat label="เกินกำหนดชำระ" value={`${overdueByBranch.get(b.id)?.size ?? 0} ราย`} bad={(overdueByBranch.get(b.id)?.size ?? 0) > 0} />
                   </dl>
                 </div>
               </Link>
@@ -325,7 +327,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       </>
       )}
       {owner && !isCurrent && (
-        <p className="mt-3 text-xs text-muted">กำลังดูเดือน {thMonth(month)} · สถานะห้อง ค้างชำระ และสัญญาใกล้หมด เป็นข้อมูล ณ ตอนนี้</p>
+        <p className="mt-3 text-xs text-muted">กำลังดูเดือน {thMonth(month)} · สถานะห้อง เกินกำหนดชำระ และสัญญาใกล้หมด เป็นข้อมูล ณ ตอนนี้</p>
       )}
     </>
   );

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings, getTypeCategories } from "@/lib/data";
 import { todayTH } from "@/lib/format";
+import { rentalsLabel } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import { ContractForm, type TenantOption, type UnitOption } from "./contract-form";
 
@@ -41,7 +43,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
     .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code))
     .map((u) => ({ ...u, category: categoryOfType.get(u.unit_type_code) }));
 
-  const back = typeof sp.unit === "string" ? { href: `/units/${sp.unit}`, label: "ห้อง" } : { href: "/contracts", label: "สัญญาเช่า" };
+  const back = typeof sp.unit === "string" ? { href: `/units/${sp.unit}`, label: "ห้อง" } : { href: "/contracts", label: rentalsLabel((await getNavContext()).mode) };
 
   if (branches.length === 0) {
     return (

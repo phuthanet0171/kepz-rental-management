@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { isOwner } from "./auth";
 import { isoToLocal, type BookingView } from "./bookings";
 import { fetchAll, getBranches } from "./data";
@@ -90,7 +91,8 @@ async function expenseTasks(today: string): Promise<TaskItem[]> {
     });
 }
 
-export async function getOpenTasks(limit = 6): Promise<TaskGroup[]> {
+/** cache: กระดิ่งในโครงหน้ากับ "งานวันนี้" บนภาพรวมใช้ชุดเดียวกันในคำขอเดียว (ตัวเลขตรงกัน ไม่โหลดซ้ำ) */
+export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
   const supabase = await createClient();
   const today = todayTH();
   const owner = await isOwner();
@@ -131,7 +133,7 @@ export async function getOpenTasks(limit = 6): Promise<TaskGroup[]> {
     },
     {
       key: "bookings",
-      title: "การจอง: คืนช้า / ส่งของ / รับคืน",
+      title: "เช่ารายวัน: คืนช้า / ส่งของ / รับคืน",
       href: "/bookings",
       tone: bookings.some((b) => b.tone === "bad") ? "bad" : "warn",
       count: bookings.length,
@@ -183,4 +185,4 @@ export async function getOpenTasks(limit = 6): Promise<TaskGroup[]> {
       }),
     },
   ];
-}
+});

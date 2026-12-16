@@ -6,26 +6,32 @@ import { signOut } from "@/app/actions";
 import { NAV_ICON } from "@/components/shell/nav-icons";
 import { Card, PageHeader } from "@/components/ui";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
-import { buildNav, type NavItem } from "@/lib/nav";
+import { buildNav, NAV_GROUP_LABEL, type NavItem } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 
 export const metadata: Metadata = { title: "เมนู" };
 
-/** เมนูบนมือถือ: เฉพาะที่ไม่อยู่ในแถบล่าง แบ่ง "งาน" กับ "ตั้งค่ากิจการ" · ชื่อสั้นๆ ไม่มีคำอธิบาย */
+/** เมนูบนมือถือ: เฉพาะที่ไม่อยู่ในแถบล่าง แบ่ง "งานประจำ" กับ "หลังบ้าน" · ชื่อสั้นๆ ไม่มีคำอธิบาย */
 export default async function MenuPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/menu");
   const nav = buildNav(await getNavContext());
-  const inBottom = new Set(nav.bottom.map((i) => i.href));
+  const inBottom = new Set(nav.bottom.flatMap((i) => [i.href, ...(i.also ?? [])]));
   const work = nav.work.filter((i) => !inBottom.has(i.href));
 
   return (
     <>
       <PageHeader title="เมนู" subtitle={`${user.display_name || user.email} · ${ROLE_LABEL[user.role]}`} />
       <div className="space-y-4">
-        {work.length > 0 && <Group title="งาน" items={work} />}
-        {nav.manage.length > 0 && <Group title="ตั้งค่ากิจการ" items={nav.manage} />}
-        <Group title="บัญชี" items={[{ href: "/account", label: "บัญชีของฉัน", icon: "account" }]} />
+        {work.length > 0 && <Group title={NAV_GROUP_LABEL.work} items={work} />}
+        {nav.manage.length > 0 && <Group title={NAV_GROUP_LABEL.manage} items={nav.manage} />}
+        <Group
+          title="บัญชีและช่วยเหลือ"
+          items={[
+            { href: "/account", label: "บัญชีของฉัน", icon: "account" },
+            { href: "/guide", label: "วิธีใช้งาน", icon: "guide" },
+          ]}
+        />
         {nav.more.length > 0 && (
           <details className="group">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 px-1 text-sm text-muted select-none hover:text-ink">

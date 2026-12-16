@@ -15,7 +15,7 @@ const OPEN = ["reserved", "out"];
 const monthStartIso = (m: string) => `${m}-01T00:00:00+07:00`;
 
 /** การจองที่ยังไม่ปิด + งานวันนี้ (ส่งของ / รับคืน / คืนช้า) */
-async function loadToday() {
+export async function loadToday() {
   const supabase = await createClient();
   const open = await fetchAll<BookingView>((a, b) =>
     supabase.from("v_bookings").select("*").in("status", OPEN).order("start_at").range(a, b),
@@ -60,23 +60,6 @@ function Task({ href, label, n, icon, bad }: { href: string; label: string; n: n
       </span>
       <span className={clsx("tabular mt-1.5 block text-2xl font-bold", bad && "text-bad")}>{n}</span>
     </Link>
-  );
-}
-
-/** กิจการที่มีทั้งรายเดือนและรายวัน: แถบงานวันนี้ของการจอง บนภาพรวมรายเดือน */
-export async function BookingTodayStrip() {
-  const t = await loadToday();
-  if (!t.open.length) return null;
-  return (
-    <div className="mb-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-muted">การจองวันนี้</h2>
-        <Link href="/bookings" className="text-sm font-medium underline underline-offset-2">
-          ดูการจอง
-        </Link>
-      </div>
-      <TodayTasks t={t} />
-    </div>
   );
 }
 

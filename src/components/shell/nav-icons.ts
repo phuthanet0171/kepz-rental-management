@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   CalendarPlus,
+  CircleHelp,
   CircleUser,
   FileSignature,
   FileText,
@@ -38,5 +39,6 @@ export const NAV_ICON: Record<IconKey, LucideIcon> = {
   settings: Settings,
   history: History,
   account: CircleUser,
+  guide: CircleHelp,
   menu: Menu,
 };

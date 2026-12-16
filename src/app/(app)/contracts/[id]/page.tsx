@@ -1,4 +1,4 @@
-import { FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
+import { CalendarClock, FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +6,9 @@ import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { getCurrentUser } from "@/lib/auth";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { BILLING_CYCLE_LABEL, daysBetween, EXTRA_BILL_LABEL, money, thDate, thDateTime, todayTH } from "@/lib/format";
-import { categoryOf, purposeFieldOf } from "@/lib/categories";
+import { categoryInfo, categoryOf, purposeFieldOf } from "@/lib/categories";
+import { rentalsLabel } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import { fetchAll, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractRenewal, ContractView, InvoiceView } from "@/lib/types";
@@ -92,11 +94,16 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   // ย้ายไปได้เฉพาะของที่คิดรายเดือน (ของรายวันใช้การจอง)
   const editUnits = allEditUnits.filter((u) => u.id === c.unit_id || !monthlyTypes || monthlyTypes.has(u.unit_type_code));
   const depositAmount = Number(c.deposit_amount);
+  const backLabel = rentalsLabel((await getNavContext()).mode);
+  // ชื่อช่องตามหมวด: ห้องเก็บของ / ที่จอดรถ / แผงขายของ (ไม่ใช่ "ห้อง" ทุกหมวด)
+  const unitLabel = category ? categoryInfo(category).thing : isParking ? "ที่จอดรถ" : "ห้อง";
+  // ใกล้หมดสัญญา (ยังไม่เลยวันสิ้นสุด): ถามให้ตัดสินใจ ต่อ หรือ ย้ายออก
+  const askRenew = active && c.is_expiring && daysLeft >= 0;
 
   return (
     <>
       <PageHeader
-        back={{ href: "/contracts", label: "สัญญาเช่า" }}
+        back={{ href: "/contracts", label: backLabel }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {c.contract_no} <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
@@ -152,6 +159,26 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         </Alert>
       )}
 
+      {askRenew && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-warn/30 bg-warn-soft px-4 py-3">
+          <CalendarClock className="size-5 shrink-0 self-start text-warn max-sm:mt-0.5" />
+          <div className="min-w-0 flex-1 sm:min-w-[16rem]">
+            <div className="font-semibold text-warn">{daysLeft === 0 ? "สัญญาหมดวันนี้" : `สัญญาจะหมดในอีก ${daysLeft} วัน`}</div>
+            <div className="text-sm text-muted">
+              สิ้นสุด {thDate(c.end_date)} · ผู้เช่าจะอยู่ต่อ กด “ต่อสัญญา” · ถ้าจะย้ายออก กด “ย้ายออก”
+            </div>
+          </div>
+          <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
+            <RenewContractButton contract={c} triggerClassName="btn btn-primary" />
+            {isOwner && has0028 && (
+              <Link href={`/contracts/${c.id}/move-out`} className="btn btn-outline">
+                <LogOut className="size-4" /> ย้ายออก
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
       {active && daysLeft < 0 && (
         <Alert tone="bad" className="mb-4">
           สัญญาหมดอายุแล้ว {-daysLeft} วัน (สิ้นสุด {thDate(c.end_date)}) แต่ยังนับว่ามีผู้เช่าอยู่ ถ้าผู้เช่าย้ายออกแล้ว กด
@@ -159,8 +186,8 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      {/* รายละเอียดเต็มความกว้าง · ใบวางบิลกับประวัติต่อสัญญาอยู่ข้างกันด้านล่าง (ไม่เหลือช่องว่างด้านขวา) */}
+      <div className="space-y-4">
           <Card>
             <CardHeader title="รายละเอียดสัญญา" />
             <div className="p-4 sm:p-5">
@@ -183,7 +210,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     ),
                   },
                   {
-                    label: "ห้อง",
+                    label: unitLabel,
                     value: (
                       <Link href={`/units/${c.unit_id}`} className="underline">
                         {c.unit_code}
@@ -265,7 +292,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     cycleDay={cycleDay}
                     category={category}
                   />
-                  <RenewContractButton contract={c} />
+                  {!askRenew && <RenewContractButton contract={c} />}
                   {/* ย้ายออกทำได้เฉพาะเจ้าของกิจการ */}
                   {isOwner &&
                     (has0028 ? (
@@ -280,7 +307,8 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
             </div>
           </Card>
 
-          <Card>
+        <div className={renewals.length ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-3" : undefined}>
+          <Card className={renewals.length ? "lg:col-span-2" : undefined}>
             <CardHeader
               title="ใบวางบิล"
               description={
@@ -331,9 +359,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
               </ul>
             )}
           </Card>
-        </div>
 
-        <div className="space-y-4">
           {renewals.length > 0 && (
             <Card>
               <CardHeader title="ประวัติการต่อสัญญา" />

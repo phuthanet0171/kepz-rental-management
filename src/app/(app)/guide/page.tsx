@@ -1,0 +1,213 @@
+import { ArrowRight, Bell, CalendarDays, FileSignature, Plus, type LucideIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Card, CardHeader, PageHeader } from "@/components/ui";
+import { NAV_ICON } from "@/components/shell/nav-icons";
+import { buildNav, NAV_GROUP_LABEL, words, type NavItem, type RentalMode } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
+
+export const metadata: Metadata = { title: "วิธีใช้งาน" };
+
+type Step = { title: string; desc: string; href?: string; cta?: string };
+
+/** ขั้นตอนของเช่ารายเดือน: ตั้งแต่ผู้เช่าเข้าจนย้ายออก */
+function monthSteps(mode: RentalMode): Step[] {
+  const where = mode === "both" ? "การเช่า › รายเดือน" : "สัญญาเช่า";
+  return [
+    { title: "เพิ่มผู้เช่า", desc: "ชื่อ เบอร์โทร เลขบัตรประชาชน (ใช้ซ้ำได้ทุกสัญญา)", href: "/tenants/new", cta: "เพิ่มผู้เช่า" },
+    {
+      title: "ทำสัญญาเช่า",
+      desc: `เลือกห้อง/ของ ค่าเช่า เงินประกัน และวันเริ่ม · พิมพ์สัญญาให้เซ็นได้เลย (เมนู ${where})`,
+      href: "/contracts/new",
+      cta: "ทำสัญญา",
+    },
+    {
+      title: "ทุกรอบบิล: จดมิเตอร์ แล้วออกใบวางบิล",
+      desc: "ระบบรวมค่าเช่า ค่าน้ำไฟ และค่าใช้จ่ายอื่นให้ · ส่งให้ผู้เช่าทาง LINE หรือพิมพ์ (เมนู การเงิน › ใบวางบิล)",
+      href: "/invoices?tab=due",
+      cta: "ดูบิลที่ถึงรอบ",
+    },
+    {
+      title: "รับเงิน",
+      desc: "บันทึกเงินที่ได้รับ ระบบออกใบเสร็จให้ · บิลที่เลยกำหนดขึ้นในกระดิ่งพร้อมปุ่มโทร/ส่งเตือน",
+      href: "/invoices?tab=unpaid",
+      cta: "ดูบิลค้างชำระ",
+    },
+    {
+      title: "ใกล้หมดสัญญา: ต่อสัญญา หรือ ย้ายออก",
+      desc: "ย้ายออกจะคิดค่าเช่าค้าง หักค่าเสียหาย แล้วคืนเงินประกันในขั้นเดียว",
+      href: "/contracts?tab=expiring",
+      cta: "ดูสัญญาใกล้หมด",
+    },
+  ];
+}
+
+/** ขั้นตอนของเช่ารายวัน: จอง → ส่งของ → รับคืน */
+function daySteps(owner: boolean): Step[] {
+  return [
+    ...(owner
+      ? [
+          {
+            title: "ตั้งของที่เช่ารายวัน",
+            desc: "เลือกว่าประเภทไหนเช่ารายวัน แล้วใส่มัดจำและค่าปรับคืนช้า (ตั้งค่า › รายเดือนหรือรายวัน) · ราคาต่อวันแก้ในหน้าสาขา",
+            href: "/settings#rental-period",
+            cta: "ไปตั้งค่า",
+          },
+        ]
+      : []),
+    {
+      title: "จอง",
+      desc: "เลือกของ วันเวลารับ-คืน และผู้เช่า · รับเงินจองหรือมัดจำได้เลย ของชิ้นนั้นจะไม่ว่างในช่วงนั้น",
+      href: "/bookings/new",
+      cta: "จองใหม่",
+    },
+    {
+      title: "ส่งของ",
+      desc: "ถึงวันรับ กด “ส่งของ” ถ่ายรูปสภาพ และรับเงินส่วนที่เหลือ",
+      href: "/bookings",
+      cta: "งานวันนี้",
+    },
+    {
+      title: "รับคืน",
+      desc: "เช็กสภาพเทียบกับตอนส่ง คิดค่าปรับคืนช้า/ค่าเสียหาย แล้วคืนมัดจำ · คืนช้าจะขึ้นสีแดงและเข้ากระดิ่ง",
+      href: "/bookings",
+      cta: "งานวันนี้",
+    },
+  ];
+}
+
+/** สิ่งที่แต่ละเมนูไว้ทำ (อธิบายเมนูจริงที่ผู้ใช้คนนี้เห็น) */
+const MENU_DESC: Record<string, (mode: RentalMode) => string> = {
+  "/": () => "งานวันนี้ ยอดเงินเดือนนี้ และห้อง/ของที่ว่าง ดูได้ในหน้าเดียว",
+  "/contracts": (mode) =>
+    mode === "both" ? "แท็บ “รายเดือน” = สัญญาเช่า · แท็บ “รายวัน” = จอง ส่งของ รับคืน" : "สัญญาที่ยังเช่าอยู่ ใกล้หมด และสิ้นสุดแล้ว",
+  "/bookings": () => "จอง ส่งของ รับคืน และปฏิทินว่างของแต่ละชิ้น",
+  "/invoices": () => "ใบวางบิล ใบเสร็จ และรายจ่าย · ใครค้างเท่าไร รับเงินตรงนี้",
+  "/tenants": () => "รายชื่อผู้เช่า ใครเช่าอะไรอยู่ ใครค้างชำระ",
+  "/units": () => "ห้อง/ของทั้งหมด ผังห้อง ราคา และสถานะว่าง/ไม่ว่าง",
+  "/branches": () => "แต่ละสาขา: ห้อง ราคา รายจ่าย และยอดของสาขานั้น",
+  "/expenses": () => "เงินที่จ่ายออก เช่น ค่าซ่อม ค่าน้ำไฟส่วนกลาง เงินเดือน",
+  "/reports": () => "รายรับ รายจ่าย ยอดค้าง ดูตามช่วงเวลาและสาขา พิมพ์ได้",
+  "/staff": () => "ข้อมูลพนักงาน และบัญชีที่ให้พนักงานเข้าระบบ",
+  "/settings": () => "ข้อมูลกิจการ เอกสาร รอบบิล ค่าปรับ การแจ้งเตือน และประวัติการแก้ไข",
+};
+
+export default async function GuidePage() {
+  const ctx = await getNavContext();
+  const { mode } = ctx;
+  const owner = ctx.role === "owner";
+  const nav = buildNav(ctx);
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title="วิธีใช้งาน"
+        subtitle={
+          mode === "both"
+            ? "กิจการของคุณมีทั้งเช่ารายเดือนและเช่ารายวัน · ทำตามขั้นจากบนลงล่าง"
+            : mode === "short"
+              ? "เช่ารายวัน: จอง → ส่งของ → รับคืน · ทำตามขั้นจากบนลงล่าง"
+              : "เช่ารายเดือน: ทำสัญญา → ออกบิลทุกรอบ → รับเงิน · ทำตามขั้นจากบนลงล่าง"
+        }
+      />
+
+      <div className="space-y-4">
+        {mode !== "short" && (
+          <Flow
+            icon={FileSignature}
+            title="เช่ารายเดือน"
+            desc={`${words(mode).units}ที่ให้เช่าเป็นเดือน มีสัญญา และบิลทุกรอบ`}
+            steps={monthSteps(mode)}
+          />
+        )}
+        {mode !== "month" && (
+          <Flow icon={CalendarDays} title="เช่ารายวัน" desc="ของ/ห้องที่ให้เช่าเป็นวัน จบในครั้งเดียว ไม่มีบิลรายเดือน (พิมพ์ใบสัญญาให้เซ็นได้จากหน้าการจอง)" steps={daySteps(owner)} />
+        )}
+
+        <Card>
+          <CardHeader title="เมนูแต่ละอันไว้ทำอะไร" description="งานประจำ = ใช้ทุกวัน · หลังบ้าน = ดูยอดและตั้งค่า (เจ้าของ)" />
+          <div className="grid gap-x-6 px-4 pb-4 sm:grid-cols-2 sm:px-5">
+            <MenuGroup title={NAV_GROUP_LABEL.work} items={nav.work} mode={mode} />
+            {nav.manage.length > 0 && <MenuGroup title={NAV_GROUP_LABEL.manage} items={nav.manage} mode={mode} />}
+          </div>
+        </Card>
+
+        <Card className="px-4 py-4 sm:px-5">
+          <h2 className="mb-2 font-semibold">ทางลัด</h2>
+          <ul className="space-y-2 text-sm">
+            <li className="flex gap-2">
+              <Plus className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <b>ทำรายการใหม่</b> — ปุ่มเหลืองบนสุดของเมนูซ้าย (มือถือ: ปุ่ม + มุมขวาล่าง) ทำสัญญา จอง ออกบิล รับเงิน ได้จากทุกหน้า
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Bell className="mt-0.5 size-4 shrink-0" />
+              <span>
+                <b>กระดิ่ง</b> — งานที่ต้องทำวันนี้: ค้างชำระ คืนช้า ถึงวันวางบิล สัญญาใกล้หมด กดโทรหรือรับเงินได้ในแถวเลย
+              </span>
+            </li>
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Flow({ icon: Icon, title, desc, steps }: { icon: LucideIcon; title: string; desc: string; steps: Step[] }) {
+  return (
+    <Card>
+      <div className="flex items-start gap-3 px-4 pt-4 sm:px-5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft">
+          <Icon className="size-5" />
+        </span>
+        <div>
+          <h2 className="text-lg font-bold">{title}</h2>
+          <p className="text-sm text-muted">{desc}</p>
+        </div>
+      </div>
+      <ol className="px-4 pt-3 pb-2 sm:px-5">
+        {steps.map((s, i) => (
+          <li key={s.title} className="relative flex gap-3 pb-4 last:pb-2">
+            {/* เส้นเชื่อมขั้น */}
+            {i < steps.length - 1 && <span aria-hidden className="absolute top-8 bottom-0 left-[0.9rem] w-px bg-line" />}
+            <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <div className="font-semibold">{s.title}</div>
+              <p className="text-sm text-muted">{s.desc}</p>
+              {s.href && (
+                <Link href={s.href} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-ink underline-offset-4 hover:underline">
+                  {s.cta} <ArrowRight className="size-3.5" />
+                </Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+function MenuGroup({ title, items, mode }: { title: string; items: NavItem[]; mode: RentalMode }) {
+  return (
+    <section className="mt-2">
+      <h3 className="mb-1 text-xs font-semibold text-muted">{title}</h3>
+      <ul className="divide-y divide-line">
+        {items.map(({ href, label, icon }) => {
+          const Icon = NAV_ICON[icon];
+          return (
+            <li key={href}>
+              <Link href={href} className="flex gap-3 py-2.5 hover:opacity-80">
+                <Icon className="mt-0.5 size-[18px] shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-xs text-muted">{MENU_DESC[href]?.(mode)}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { CircleHelp, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -7,7 +7,7 @@ import { Logo } from "@/components/shell/logo";
 import { BellButton } from "@/components/shell/bell";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
 import { NavPending } from "@/components/shell/nav-pending";
-import { QuickActions } from "@/components/shell/quick-actions";
+import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
 import { buildNav } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -66,9 +66,14 @@ async function MemberGate() {
   return null;
 }
 
-/** เมนูตามสิ่งที่กิจการปล่อยเช่า (โหลดไม่ได้ = เมนูแบบรายเดือนของพนักงาน ไม่ทำให้ทั้งหน้าล่ม) */
+/** ข้อมูลเมนู (โหลดไม่ได้ = เมนูแบบรายเดือนของพนักงาน ไม่ทำให้ทั้งหน้าล่ม) */
+async function ctxOrDefault() {
+  return (await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff" as const, mode: "month" as const, branchCount: 1, setupDone: true };
+}
+
+/** เมนูตามสิ่งที่กิจการปล่อยเช่า */
 async function navOrDefault() {
-  return buildNav((await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff", mode: "month", branchCount: 1, setupDone: true });
+  return buildNav(await ctxOrDefault());
 }
 
 async function MobileNav() {
@@ -81,14 +86,21 @@ async function MobileQuickActions() {
 }
 
 async function SidebarMenu() {
-  const [user, nav] = await Promise.all([safely("ข้อมูลผู้ใช้", getCurrentUser), navOrDefault()]);
+  const [user, ctx] = await Promise.all([safely("ข้อมูลผู้ใช้", getCurrentUser), ctxOrDefault()]);
   return (
     <>
+      <SidebarQuickActions mode={ctx.mode} />
       <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
-        <SidebarNav nav={nav} />
+        <SidebarNav nav={buildNav(ctx)} />
       </div>
+      <Link
+        href="/guide"
+        className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-white/60 transition hover:bg-white/10 hover:text-white"
+      >
+        <CircleHelp className="size-[18px]" /> วิธีใช้งาน
+      </Link>
       {user && (
-        <Link href="/account" className="mt-3 block rounded-xl px-3 py-2 transition hover:bg-white/10">
+        <Link href="/account" className="mt-1 block rounded-xl px-3 py-2 transition hover:bg-white/10">
           <div className="truncate text-sm font-medium text-white">{user.display_name || user.email}</div>
           <div className="text-xs text-white/50">{ROLE_LABEL[user.role]}</div>
         </Link>

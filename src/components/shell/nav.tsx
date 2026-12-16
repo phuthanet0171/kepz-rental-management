@@ -4,7 +4,7 @@ import clsx from "clsx";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { activeHref, type Nav, type NavItem } from "@/lib/nav";
+import { activeHref, NAV_GROUP_LABEL, type Nav, type NavItem } from "@/lib/nav";
 import { NAV_ICON } from "./nav-icons";
 
 
@@ -16,8 +16,8 @@ export function SidebarNav({ nav }: { nav: Nav }) {
 export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav | null }) {
   if (!nav) return null;
   const groups = [
-    { key: "work", label: "งาน", items: nav.work },
-    { key: "manage", label: "ตั้งค่ากิจการ", items: nav.manage },
+    { key: "work", label: NAV_GROUP_LABEL.work, items: nav.work },
+    { key: "manage", label: NAV_GROUP_LABEL.manage, items: nav.manage },
   ];
   const active = activeHref(pathname, [...nav.work, ...nav.manage]);
   return (

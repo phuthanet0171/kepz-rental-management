@@ -14,6 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
+import { toRatePeriod } from "@/lib/bookings";
 import { getSettings, getWatermark } from "@/lib/data";
 import type { DocWatermark, Settings } from "@/lib/types";
 import { BillingForm } from "./billing-form";
@@ -184,7 +185,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </span>
           <ArrowRight className="size-4 shrink-0 text-muted" />
         </Link>
-        {mode !== "month" && <RentalPricesCard />}
+        {/* ทุกกิจการเห็น: กิจการรายเดือนจะเริ่มให้เช่ารายวันก็เปิดจากตรงนี้ */}
+        <RentalPricesCard daily={mode !== "month"} />
         <Link
           href="/branches"
           className="card mt-4 flex items-center gap-3 px-4 py-3.5 transition hover:border-ink/25 hover:shadow-sm sm:px-5"
@@ -247,21 +249,32 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 }
 
 /** รายการเช่ารายวัน: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
-async function RentalPricesCard() {
+async function RentalPricesCard({ daily }: { daily: boolean }) {
   const supabase = await createClient();
   const { data } = await supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee").order("sort_order");
-  const types = ((data ?? []) as RentalTypeRow[]).map((t) => ({ ...t, default_deposit: Number(t.default_deposit), late_fee: Number(t.late_fee) }));
+  const types = ((data ?? []) as RentalTypeRow[]).map((t) => ({
+    ...t,
+    rate_period: toRatePeriod(t.rate_period),
+    default_deposit: Number(t.default_deposit),
+    late_fee: Number(t.late_fee),
+  }));
   if (!types.length) return null;
+  const dayCount = types.filter((t) => t.rate_period === "day").length;
   return (
-    <div className="card mt-4 flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
+    <div id="rental-period" className="card mt-4 flex scroll-mt-20 flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
         <Tag className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">ราคา มัดจำ และค่าปรับคืนช้า</span>
-        <span className="block text-xs text-muted">ของที่เช่ารายวัน</span>
+        <span className="block font-semibold">รายเดือนหรือรายวัน</span>
+        <span className="block text-xs text-muted">
+          {dayCount ? `เช่ารายวัน ${dayCount} ประเภท · ที่เหลือรายเดือน` : "ตอนนี้ทุกประเภทเช่ารายเดือน · เปิดให้เช่ารายวันได้ที่นี่"}
+        </span>
       </span>
-      <RentalTypesButton types={types} />
+      <div className="flex flex-wrap gap-2">
+        <RentalTypesButton variant="period" types={types} triggerClassName="btn btn-outline btn-sm" />
+        {daily && <RentalTypesButton variant="fees" types={types} triggerClassName="btn btn-outline btn-sm" />}
+      </div>
     </div>
   );
 }

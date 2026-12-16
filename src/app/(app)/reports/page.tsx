@@ -17,7 +17,6 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MoneySwitch } from "@/components/money-switch";
 import { Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { fetchAll, getBranches, getParkingTypeCodes } from "@/lib/data";
@@ -184,22 +183,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   return (
     <div className="print-report">
-      {/* รายเดือน: อยู่เป็นแท็บสุดท้ายของ "การเงิน" · เช่าระยะสั้นเปิดจากเมนูอื่น · พิมพ์ออกมาเป็นหัว "รายงาน" */}
-      {nav.mode === "short" ? (
-        <PageHeader title="รายงาน" />
-      ) : (
-        <>
-          <PageHeader
-            title={
-              <>
-                <span className="print:hidden">การเงิน</span>
-                <span className="hidden print:inline">รายงาน</span>
-              </>
-            }
-          />
-          <MoneySwitch active="reports" owner />
-        </>
-      )}
+      {/* เมนูของตัวเองในกลุ่ม "หลังบ้าน" */}
+      <PageHeader title="รายงาน" subtitle="รายรับ รายจ่าย ยอดค้าง และการเช่า ดูตามช่วงเวลาและสาขา" />
       <p className="mb-4 hidden text-sm text-muted print:block">
         ปี พ.ศ. {be} · พิมพ์เมื่อ {thDate(today)}
       </p>

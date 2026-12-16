@@ -3,7 +3,7 @@ import { Building2, ChevronRight, MapPin, Phone, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll, getBranches } from "@/lib/data";
+import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { monthRange } from "@/lib/expenses";
 import { getExpenses, getIncomeByBranch } from "@/lib/expenses-server";
@@ -18,26 +18,35 @@ export default async function BranchesPage() {
   const supabase = await createClient();
   const month = todayTH().slice(0, 7);
   const { from: mFrom, to: mTo } = monthRange(month);
-  const [branches, units, income, expenses] = await Promise.all([
+  const [branches, units, income, expenses, monthlyTypes] = await Promise.all([
     getBranches(),
-    fetchAll<Pick<UnitView, "branch_id" | "status" | "kind">>((from, to) =>
-      supabase.from("v_units").select("branch_id, status, kind").neq("status", "inactive").order("id").range(from, to),
+    fetchAll<Pick<UnitView, "branch_id" | "status" | "kind" | "unit_type_code">>((from, to) =>
+      supabase.from("v_units").select("branch_id, status, kind, unit_type_code").neq("status", "inactive").order("id").range(from, to),
     ),
     getIncomeByBranch(mFrom, mTo),
     getExpenses({ from: mFrom, to: mTo }),
+    getMonthlyTypeCodes(),
   ]);
+  // อัตราการเช่านับเฉพาะของรายเดือน (ตรงกับหน้าภาพรวม) · ของรายวันแสดงแยกบรรทัดเดียว
+  // กิจการที่มีแต่รายวัน (ไม่มีประเภทรายเดือน) = นับทุกชิ้น
+  const isDaily = (code: string) => Boolean(monthlyTypes?.size) && !monthlyTypes!.has(code);
   // รายจ่ายเดือนนี้ต่อสาขา (ยังไม่ได้รัน 0027 = ไม่แสดง)
   const spent = new Map<string, number>();
   for (const e of expenses.rows) spent.set(e.branch_id, (spent.get(e.branch_id) ?? 0) + Number(e.amount));
 
-  const stats = new Map<string, { total: number; occupied: number; available: number; parking: number }>();
+  const stats = new Map<string, { total: number; occupied: number; available: number; parking: number; daily: number; dailyFree: number }>();
   for (const u of units) {
-    const s = stats.get(u.branch_id) ?? { total: 0, occupied: 0, available: 0, parking: 0 };
+    const s = stats.get(u.branch_id) ?? { total: 0, occupied: 0, available: 0, parking: 0, daily: 0, dailyFree: 0 };
+    stats.set(u.branch_id, s);
+    if (isDaily(u.unit_type_code)) {
+      s.daily++;
+      if (u.status === "available") s.dailyFree++;
+      continue;
+    }
     s.total++;
     if (u.status === "occupied") s.occupied++;
     if (u.status === "available") s.available++;
     if (u.kind === "parking") s.parking++;
-    stats.set(u.branch_id, s);
   }
 
   return (
@@ -68,7 +77,7 @@ export default async function BranchesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {branches.map((b) => {
-            const s = stats.get(b.id) ?? { total: 0, occupied: 0, available: 0, parking: 0 };
+            const s = stats.get(b.id) ?? { total: 0, occupied: 0, available: 0, parking: 0, daily: 0, dailyFree: 0 };
             const rate = s.total ? Math.round((s.occupied / s.total) * 100) : 0;
             return (
               <Link key={b.id} href={`/branches/${b.id}`} className="card group block min-w-0 p-4 transition hover:border-ink/25 sm:p-5">
@@ -113,6 +122,11 @@ export default async function BranchesPage() {
                   <div className="h-2 overflow-hidden rounded-full bg-line">
                     <div className="h-full rounded-full bg-brand" style={{ width: `${rate}%` }} />
                   </div>
+                  {s.daily > 0 && (
+                    <p className="mt-1.5 text-xs text-muted">
+                      ของเช่ารายวัน {s.daily} ชิ้น · ว่าง {s.dailyFree}
+                    </p>
+                  )}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-3 text-xs">
                   <span className="text-muted">{thMonthLong(month)}</span>

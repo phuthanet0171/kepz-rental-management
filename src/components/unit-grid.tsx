@@ -27,25 +27,52 @@ const subLabel = {
   inactive: "ปิดใช้งาน",
 };
 
-export function UnitTile({ unit, overdue, pending }: { unit: UnitView; overdue?: boolean; pending?: boolean }) {
+/**
+ * ของเช่ารายวัน: สีเดียวกับปฏิทินว่างในหน้าเช่ารายวัน
+ * ว่าง = เขียว · จองไว้ (ถึงวันรับแล้ว) = ฟ้า · อยู่กับผู้เช่า = ดำ · คืนช้า = แดง
+ */
+const dailyClass = {
+  reserved: "border-info bg-info-soft text-ink hover:brightness-95",
+  out: "border-ink bg-ink text-white hover:brightness-110",
+};
+
+export function UnitTile({
+  unit,
+  overdue,
+  pending,
+  daily,
+  reservedBy,
+}: {
+  unit: UnitView;
+  overdue?: boolean;
+  pending?: boolean;
+  daily?: boolean;
+  /** ชื่อผู้จอง ถ้าของชิ้นนี้ถึงวันส่งแล้วแต่ยังไม่ได้ส่ง */
+  reservedBy?: string;
+}) {
   const base = unitTileState(unit);
   const state = overdue && unit.status === "occupied" ? "overdue" : base;
+  const dailyState = !daily || state === "overdue" ? null : unit.status === "occupied" ? "out" : reservedBy && unit.status === "available" ? "reserved" : null;
   return (
     <Link
       href={`/units/${unit.id}`}
       className={clsx(
         "relative flex min-h-[4.25rem] flex-col justify-between rounded-xl border-2 px-2.5 py-2 transition active:scale-[0.97]",
-        tileClass[state],
+        dailyState ? dailyClass[dailyState] : tileClass[state],
       )}
-      title={`${unit.tenant_name ?? subLabel[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : pending ? " · วันวางบิล" : ""}`}
+      title={`${unit.tenant_name ?? reservedBy ?? subLabel[state]}${state === "overdue" ? (daily ? " · คืนช้า" : " · ค้างชำระเกินกำหนด") : dailyState === "reserved" ? " · จองไว้ รอส่งของ" : pending ? " · วันวางบิล" : ""}`}
     >
       {state === "overdue" && <OverdueBadge size={20} className="absolute -top-2 -right-2" />}
       {state !== "overdue" && pending && unit.status === "occupied" && (
         <PendingBadge size={20} className="absolute -top-2 -right-2" />
       )}
       <span className="text-sm leading-snug font-bold">{unit.code}</span>
-      <span className={clsx("truncate text-[11px] leading-snug", state === "available" && "text-ok")}>
-        {state === "occupied" || state === "expiring" || state === "overdue" ? (unit.tenant_name ?? "") : subLabel[state]}
+      <span className={clsx("truncate text-[11px] leading-snug", state === "available" && !dailyState && "text-ok")}>
+        {dailyState === "reserved"
+          ? `จอง · ${reservedBy}`
+          : state === "occupied" || state === "expiring" || state === "overdue"
+            ? (unit.tenant_name ?? "")
+            : subLabel[state]}
       </span>
       {/* Exp = วันสิ้นสุดสัญญาที่ใช้งานอยู่ */}
       {unit.status === "occupied" && unit.contract_end_date && (
@@ -55,11 +82,32 @@ export function UnitTile({ unit, overdue, pending }: { unit: UnitView; overdue?:
   );
 }
 
-export function UnitGrid({ units, overdue, pending }: { units: UnitView[]; overdue?: Set<string>; pending?: Set<string> }) {
+export function UnitGrid({
+  units,
+  overdue,
+  pending,
+  daily,
+  reserved,
+}: {
+  units: UnitView[];
+  overdue?: Set<string>;
+  pending?: Set<string>;
+  /** id ของชิ้นที่เช่ารายวัน (ใช้สีแบบปฏิทินจอง) */
+  daily?: Set<string>;
+  /** id → ชื่อผู้จอง: จองไว้และถึงวันส่งแล้ว */
+  reserved?: Map<string, string>;
+}) {
   return (
     <div className="grid grid-cols-3 gap-2 min-[420px]:grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
       {units.map((u) => (
-        <UnitTile key={u.id} unit={u} overdue={overdue?.has(u.id)} pending={pending?.has(u.id)} />
+        <UnitTile
+          key={u.id}
+          unit={u}
+          overdue={overdue?.has(u.id)}
+          pending={pending?.has(u.id)}
+          daily={daily?.has(u.id)}
+          reservedBy={reserved?.get(u.id)}
+        />
       ))}
     </div>
   );
@@ -72,7 +120,8 @@ export function UnitLegend({ withOverdue = false, items: itemMode = false }: { w
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
         {[
           { cls: "border-ok bg-ok-soft", label: "ว่าง" },
-          { cls: "tile-taken border-ok bg-ok-soft", label: "อยู่กับผู้เช่า" },
+          { cls: "border-info bg-info-soft", label: "จองไว้ รอส่งของ" },
+          { cls: "border-ink bg-ink", label: "อยู่กับผู้เช่า" },
           { cls: "border-muted/40 bg-line", label: "ปิดปรับปรุง" },
         ].map((i) => (
           <span key={i.label} className="inline-flex items-center gap-1.5">

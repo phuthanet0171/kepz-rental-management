@@ -9,7 +9,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
-import { fetchAll, getTypeCategories, getUnitTypes } from "@/lib/data";
+import { fetchAll, getMonthlyTypeCodes, getTypeCategories, getUnitTypes } from "@/lib/data";
 import { hasFloorPlan } from "@/lib/categories";
 import { duePlans } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
@@ -67,15 +67,19 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
   const expensesReady = !summary.missing && !plans.missing;
 
   const active = units.filter((u) => u.status !== "inactive");
-  const count = (st: string) => active.filter((u) => u.status === st).length;
+  // ตัวเลขสรุปนับเฉพาะของรายเดือน (ตรงกับหน้าภาพรวมและหน้าสาขา) · กิจการที่มีแต่รายวัน = นับทุกชิ้น
+  const monthlyTypes = await getMonthlyTypeCodes();
+  const counted = monthlyTypes?.size ? active.filter((u) => monthlyTypes.has(u.unit_type_code)) : active;
+  const dailyCount = active.length - counted.length;
+  const count = (st: string) => counted.filter((u) => u.status === st).length;
   const occ = count("occupied");
   const stats = [
-    { label: `${w.unitsShort}ทั้งหมด`, value: active.length, cls: "" },
+    { label: dailyCount ? "รายเดือนทั้งหมด" : `${w.unitsShort}ทั้งหมด`, value: counted.length, cls: "" },
     { label: "มีผู้เช่า", value: occ, cls: "" },
     { label: "ว่าง", value: count("available"), cls: "text-ok" },
     { label: "ปิดปรับปรุง", value: count("maintenance"), cls: "text-muted" },
   ];
-  const rate = active.length ? Math.round((occ / active.length) * 100) : 0;
+  const rate = counted.length ? Math.round((occ / counted.length) * 100) : 0;
   const expiring = active.filter((u) => u.is_expiring).length;
   const unpaidTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
   const overdue = unpaid.filter((i) => i.is_overdue).length;
@@ -100,7 +104,7 @@ export default async function BranchPage({ params }: PageProps<"/branches/[id]">
       href: `/units?branch=${b.id}`,
       icon: Warehouse,
       label: w.units,
-      detail: `${active.length} ${w.unitsShort === "ห้อง" ? "ห้อง" : "ชิ้น"} · ว่าง ${count("available")}`,
+      detail: `${active.length} ${w.unitsShort === "ห้อง" ? "ห้อง" : "รายการ"} · ว่าง ${active.filter((u) => u.status === "available").length}`,
     },
     ...(hasPlan
       ? [

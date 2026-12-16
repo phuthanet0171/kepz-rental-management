@@ -339,7 +339,7 @@ export function ExtendButton({ b }: { b: BookingView }) {
   );
 }
 
-export function CancelButton({ b }: { b: BookingView }) {
+export function CancelButton({ b, triggerClassName = "btn btn-outline text-bad" }: { b: BookingView; triggerClassName?: string }) {
   const received = Number(b.received_amount);
   return (
     <Sheet
@@ -348,7 +348,7 @@ export function CancelButton({ b }: { b: BookingView }) {
           <XCircle className="size-4" /> ยกเลิกการจอง
         </>
       }
-      triggerClassName="btn btn-outline text-bad"
+      triggerClassName={triggerClassName}
       title="ยกเลิกการจอง"
       description="ชิ้นนี้จะกลับมาว่างให้คนอื่นจองช่วงเวลานี้ได้"
     >

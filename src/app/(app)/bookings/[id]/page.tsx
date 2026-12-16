@@ -1,10 +1,11 @@
-import { Phone, Printer } from "lucide-react";
+import clsx from "clsx";
+import { Check, Phone, Printer } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
-import { BOOKING_RATE_LABEL, durationText, isoToLocal, PERIOD_UNIT, thRange, type BookingView } from "@/lib/bookings";
+import { BOOKING_RATE_LABEL, durationText, isoToLocal, latePeriods, PERIOD_UNIT, round2, thRange, type BookingView } from "@/lib/bookings";
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,7 @@ import { BookingStatusBadge } from "../booking-parts";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
 import { formatPhone } from "@/lib/thai-validate";
 
-export const metadata: Metadata = { title: "การจอง" };
+export const metadata: Metadata = { title: "เช่ารายวัน" };
 
 export default async function BookingPage({ params, searchParams }: PageProps<"/bookings/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -38,14 +39,18 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const open = b.status === "reserved" || b.status === "out";
   const due = Number(b.due_amount);
+  // คืนช้า: บอกจำนวนวันและค่าปรับ ณ ตอนนี้ (คิดแบบเดียวกับกล่องรับคืน)
+  const lateUnits = b.is_overdue ? latePeriods(b.end_at, new Date().toISOString(), b.rate_period) : 0;
+  const lateFeeNow = round2(lateUnits * Number(b.late_fee_rate));
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        back={{ href: "/bookings", label: "การจอง" }}
+        back={{ href: "/bookings", label: "เช่ารายวัน" }}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {b.unit_code} <BookingStatusBadge b={b} />
+            {/* รหัสชิ้น + ชื่อผู้เช่า: คนส่วนใหญ่จำการจองจากชื่อลูกค้า */}
+            {b.unit_code} · {b.tenant_name} <BookingStatusBadge b={b} />
           </span>
         }
         subtitle={`${b.booking_no} · ${b.unit_type_name} · ${b.branch_name}`}
@@ -57,24 +62,42 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         </Alert>
       )}
       {b.is_overdue && (
-        <Alert tone="bad" className="mb-4">
-          เลยเวลาคืนแล้ว ({thDateTime(b.end_at)}) ค่าปรับจะคิดให้ตอนกดรับคืน
-        </Alert>
-      )}
-
-      {open && (
-        <div className="mb-4 flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap sm:*:flex-none">
-          {b.status === "reserved" && <HandOverButton b={b} />}
-          {b.status === "out" && <ReturnButton b={b} nowLocal={isoToLocal(new Date())} />}
-          {due > 0 && <ReceiveButton b={b} />}
-          <ExtendButton b={b} />
-          {b.status === "reserved" && <CancelButton b={b} />}
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-bad-soft px-4 py-3 text-bad">
+          <div className="min-w-[14rem] flex-1">
+            <div className="font-semibold">
+              คืนช้า {lateUnits > 0 ? `${lateUnits} ${PERIOD_UNIT[b.rate_period]}` : "แล้ว"}
+              {lateFeeNow > 0 && ` · ค่าปรับตอนนี้ ${baht(lateFeeNow)}`}
+            </div>
+            <div className="text-sm">ต้องคืน {thDateTime(b.end_at)} · ค่าปรับคิดให้อัตโนมัติตอนกด “รับของคืน”</div>
+          </div>
+          {b.tenant_phone && (
+            <a href={`tel:${b.tenant_phone}`} className="btn btn-danger max-sm:w-full">
+              <Phone className="size-4" /> โทรหาผู้เช่า
+            </a>
+          )}
         </div>
       )}
-      {b.status !== "cancelled" && (
+
+      <BookingSteps status={b.status} />
+
+      {open && (
+        <div className="mb-4 flex flex-wrap gap-2 *:whitespace-nowrap">
+          {/* ขั้นถัดไปเป็นปุ่มหลักปุ่มเดียว · อย่างอื่นเป็นปุ่มรอง · ยกเลิกอยู่ท้ายสุดแบบไม่เด่น */}
+          <div className="w-full sm:w-auto [&>button]:w-full sm:[&>button]:w-auto">
+            {b.status === "reserved" && <HandOverButton b={b} />}
+            {b.status === "out" && <ReturnButton b={b} nowLocal={isoToLocal(new Date())} />}
+          </div>
+          {due > 0 && <ReceiveButton b={b} />}
+          <ExtendButton b={b} />
+          <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
+            <Printer className="size-4" /> พิมพ์ใบสัญญา
+          </Link>
+        </div>
+      )}
+      {!open && b.status !== "cancelled" && (
         <div className="mb-4">
           <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline w-full sm:w-auto">
-            <Printer className="size-4" /> พิมพ์สัญญาเช่า ให้ผู้เช่าเซ็น
+            <Printer className="size-4" /> พิมพ์ใบสัญญาเช่า
           </Link>
         </div>
       )}
@@ -186,6 +209,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </Card>
         )}
       </div>
+
+      {/* ยกเลิกเป็นปุ่มเงียบท้ายหน้า: ไม่อยู่ข้างปุ่มส่งของ จะได้ไม่กดพลาด */}
+      {b.status === "reserved" && (
+        <div className="mt-6 border-t border-line pt-4">
+          <CancelButton b={b} triggerClassName="btn btn-ghost btn-sm text-bad" />
+        </div>
+      )}
     </div>
   );
 }
@@ -196,6 +226,33 @@ function Line({ label, value, strong }: { label: string; value: ReactNode; stron
       <span className="text-muted">{label}</span>
       <span className={strong ? "tabular font-semibold" : "tabular"}>{value}</span>
     </div>
+  );
+}
+
+/** ขั้นของการเช่ารายวัน: จองไว้ → ส่งของแล้ว → รับคืนแล้ว (บอกว่าตอนนี้อยู่ตรงไหน ขั้นต่อไปคืออะไร) */
+function BookingSteps({ status }: { status: BookingView["status"] }) {
+  if (status === "cancelled") return null;
+  const steps = ["จองไว้", "ส่งของแล้ว", "รับคืนแล้ว"];
+  const at = status === "reserved" ? 0 : status === "out" ? 1 : 2;
+  return (
+    <ol aria-label="ขั้นตอน" className="mb-4 flex items-center gap-2 text-sm">
+      {steps.map((label, i) => (
+        <li key={label} className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            className={clsx(
+              "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold",
+              i <= at ? "bg-ink text-white" : "border-2 border-line text-muted",
+            )}
+          >
+            {i < at || at === 2 ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+          </span>
+          <span className={clsx("truncate", i === at ? "font-semibold" : "text-muted")} aria-current={i === at ? "step" : undefined}>
+            {label}
+          </span>
+          {i < steps.length - 1 && <span aria-hidden className={clsx("h-px flex-1", i < at ? "bg-ink" : "bg-line")} />}
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -77,7 +77,8 @@ export function BulkBilling({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{r.unit_code}</span>
                   <span className="truncate text-sm text-muted">{r.tenant_name}</span>
-                  {overdue && <Badge tone="bad">เลยวันเริ่มรอบแล้ว</Badge>}
+                  {/* เรื่องปกติของบิลที่ถึงรอบ ไม่ใช้สีแดง (สีแดงเก็บไว้ให้ค้างชำระ/คืนช้า) */}
+                  {overdue && <Badge>เริ่มรอบแล้ว</Badge>}
                 </div>
                 <div className="mt-0.5 text-xs text-muted">
                   รอบ {thDate(r.period_start)} – {thDate(r.period_end)} · {BILLING_CYCLE_LABEL[r.billing_cycle]} · {r.branch_name}

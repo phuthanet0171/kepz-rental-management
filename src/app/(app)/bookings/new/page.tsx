@@ -21,7 +21,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   if (typeErr) {
     return (
       <div className="mx-auto max-w-2xl">
-        <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "การจอง" }} />
+        <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่ารายวัน" }} />
         <Alert tone="warn">ฐานข้อมูลยังไม่รองรับการจอง กรุณารันไฟล์ 0020_short_rentals.sql ใน Supabase &gt; SQL Editor ก่อน</Alert>
       </div>
     );
@@ -82,15 +82,15 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   if (!types.length) {
     return (
       <div className="mx-auto max-w-2xl">
-        <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "การจอง" }} />
+        <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่ารายวัน" }} />
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
             title="ยังไม่มีรายการเช่ารายวัน"
-            description="ตั้งให้ของประเภทไหนคิดราคาต่อวัน ในหน้าการจอง ปุ่ม “ราคาและค่าปรับ”"
+            description="ตั้งว่าของประเภทไหนเช่ารายวัน ที่ ตั้งค่า › รายเดือนหรือรายวัน"
             action={
               <Link href="/bookings" className="btn btn-primary">
-                ไปหน้าการจอง
+                ไปหน้าเช่ารายวัน
               </Link>
             }
           />
@@ -105,7 +105,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "การจอง" }} />
+      <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่ารายวัน" }} />
       <BookingForm
         key={crypto.randomUUID()}
         types={types}

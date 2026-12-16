@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
+import { rentalsLabel } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { UnitView } from "@/lib/types";
 import { QuotationForm } from "./quotation-form";
@@ -27,10 +29,11 @@ export default async function QuotationsPage({ searchParams }: PageProps<"/quota
   ]);
   // ใบเสนอราคาค่าเช่ารายเดือน: ของรายวันใช้การจองแทน
   const units = allUnits.filter((u) => !monthly || monthly.has(u.unit_type_code));
+  const contractsLabel = rentalsLabel((await getNavContext()).mode);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        back={fromContracts ? { href: "/contracts", label: "สัญญาเช่า" } : { href: "/tenants", label: "ผู้เช่า" }}
+        back={fromContracts ? { href: "/contracts", label: contractsLabel } : { href: "/tenants", label: "ผู้เช่า" }}
         title="ใบเสนอราคา"
         subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
       />

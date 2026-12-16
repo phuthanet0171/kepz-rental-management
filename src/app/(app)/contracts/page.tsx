@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
 import { BranchChip } from "@/components/branch-chip";
+import { RentalSwitch } from "@/components/money-switch";
 import { ContractStatusBadge } from "@/components/status";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { fetchAll, getBranchName } from "@/lib/data";
+import { getNavContext } from "@/lib/nav-context";
 import { baht, BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView } from "@/lib/types";
@@ -56,12 +58,15 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         c.unit_code.toLowerCase().includes(q) ||
         c.tenant_name.toLowerCase().includes(q),
     );
+  // มีทั้งรายเดือนและรายวัน: หน้านี้เป็นแท็บแรกของเมนู "การเช่า"
+  const both = (await getNavContext()).mode === "both";
   if (tab === "ended") list.sort((a, b) => (b.ended_on ?? "").localeCompare(a.ended_on ?? ""));
 
   return (
     <>
       <PageHeader
-        title="สัญญาเช่า"
+        title={both ? "การเช่า" : "สัญญาเช่า"}
+        subtitle="เช่ารายเดือน: ทำสัญญา แล้วออกบิลทุกรอบจนย้ายออก"
         actions={
           <>
             {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (เปิดจากหน้าผู้เช่าได้ด้วย) */}
@@ -74,6 +79,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           </>
         }
       />
+      {both && <RentalSwitch active="month" />}
 
       <Tabs
         items={TABS.map((t) => ({
