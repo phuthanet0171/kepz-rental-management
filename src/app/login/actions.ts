@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
+import { STAFF_ACCOUNTS } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -19,12 +20,16 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
   // Owner มองเห็นบัญชีทุกคน จึงต้องระบุ user_id ของตัวเอง
   const { data: user, error: userError } = await supabase
     .from("app_users")
-    .select("is_active")
+    .select("is_active, role")
     .eq("user_id", auth.user.id)
     .maybeSingle();
   if (userError) {
     await supabase.auth.signOut();
     return { error: "ฐานข้อมูลยังไม่ได้อัปเดตเป็นเวอร์ชันล่าสุด กรุณารันไฟล์ SQL ล่าสุดใน Supabase (0003_users_roles.sql)" };
+  }
+  if (user && user.is_active && !STAFF_ACCOUNTS && user.role !== "owner") {
+    await supabase.auth.signOut();
+    return { error: "ตอนนี้แต่ละกิจการเข้าระบบได้เฉพาะบัญชีเจ้าของกิจการ" };
   }
   if (!user || !user.is_active) {
     await supabase.auth.signOut();

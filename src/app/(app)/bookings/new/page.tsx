@@ -1,3 +1,4 @@
+import { getBranchScope } from "@/lib/branch-scope";
 import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     }));
   const codes = types.map((t) => t.code);
 
-  const [branches, items, busy, tenants] = await Promise.all([
+  const [allBranches, items, busy, tenants, scope] = await Promise.all([
     getBranches({ activeOnly: true }),
     codes.length
       ? fetchAll<ItemOption>((from, to) =>
@@ -77,6 +78,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     fetchAll<{ id: string; full_name: string; phone: string }>((from, to) =>
       supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
     ),
+    getBranchScope(),
   ]);
 
   if (!types.length) {
@@ -99,6 +101,8 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     );
   }
 
+  // เลือกสาขาไว้ด้านบน = จองได้เฉพาะของในสาขานั้น
+  const branches = scope.id ? allBranches.filter((b) => b.id === scope.id) : allBranches;
   const activeBranch = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const pieces = items.filter((i) => activeBranch.has(i.branch_id)).sort((a, b) => collator.compare(a.code, b.code));

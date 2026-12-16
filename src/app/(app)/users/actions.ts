@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
+import { STAFF_ACCOUNTS } from "@/lib/features";
 import { bool, reqStr } from "@/lib/form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import type { ActionState } from "@/lib/types";
@@ -42,6 +43,7 @@ function authError(msg: string, fallback: string) {
 }
 
 export async function createUser(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!STAFF_ACCOUNTS) return { error: "ตอนนี้ยังเพิ่มบัญชีพนักงานไม่ได้ (1 กิจการ ใช้ 1 บัญชี)" };
   const guard = await ownerGuard();
   if ("error" in guard) return guard;
 

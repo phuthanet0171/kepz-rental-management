@@ -6,7 +6,7 @@ import { signOut } from "@/app/actions";
 import { NAV_ICON } from "@/components/shell/nav-icons";
 import { Card, PageHeader } from "@/components/ui";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
-import { buildNav, NAV_GROUP_LABEL, type NavItem } from "@/lib/nav";
+import { buildNav, type NavItem } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 
 export const metadata: Metadata = { title: "เมนู" };
@@ -23,8 +23,8 @@ export default async function MenuPage() {
     <>
       <PageHeader title="เมนู" subtitle={`${user.display_name || user.email} · ${ROLE_LABEL[user.role]}`} />
       <div className="space-y-4">
-        {work.length > 0 && <Group title={NAV_GROUP_LABEL.work} items={work} />}
-        {nav.manage.length > 0 && <Group title={NAV_GROUP_LABEL.manage} items={nav.manage} />}
+        {work.length > 0 && <Group title={nav.labels.work} items={work} />}
+        {nav.manage.length > 0 && <Group title={nav.labels.manage} items={nav.manage} />}
         <Group
           title="บัญชีและช่วยเหลือ"
           items={[
@@ -61,15 +61,17 @@ function Group({ title, items }: { title?: string; items: NavItem[] }) {
         <ul className="divide-y divide-line">
           {items.map(({ href, label, icon }) => {
             const Icon = NAV_ICON[icon];
+            // สลับสาขา (/branch/...) ต้องโหลดหน้าใหม่ทั้งหน้า
+            const Go = href.startsWith("/branch/") ? "a" : Link;
             return (
               <li key={href}>
-                <Link href={href} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
+                <Go href={href} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
                   <span className="grid size-9 place-items-center rounded-xl bg-brand-soft">
                     <Icon className="size-[18px]" />
                   </span>
                   <span className="flex-1 font-medium">{label}</span>
                   <ChevronRight className="size-4 text-muted" />
-                </Link>
+                </Go>
               </li>
             );
           })}

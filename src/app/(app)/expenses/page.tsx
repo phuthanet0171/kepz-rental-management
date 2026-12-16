@@ -1,3 +1,4 @@
+import { getBranchScope, pageBranch } from "@/lib/branch-scope";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -28,7 +29,9 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // ?unit= ดูเฉพาะห้อง/ของชิ้นเดียว (สาขาตามห้องนั้น) · ?branch= ทั้งสาขา
   const unit = typeof sp.unit === "string" ? form.units.find((u) => u.id === sp.unit) : undefined;
   const unitId = unit?.id ?? null;
-  const branchId = unit ? unit.branch_id : typeof sp.branch === "string" && form.branches.some((b) => b.id === sp.branch) ? sp.branch : null;
+  // ไม่ระบุ = สาขาที่เลือกไว้ด้านบน
+  const [picked, { id: scopeId }] = await Promise.all([pageBranch(sp.branch), getBranchScope()]);
+  const branchId = unit ? unit.branch_id : picked && form.branches.some((b) => b.id === picked) ? picked : null;
   const [summary, allPlans, paid] = await Promise.all([
     getMonthSummary(month, branchId, unitId),
     getExpensePlans(branchId),
@@ -111,7 +114,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             <ChevronRight className="size-5" />
           </Link>
         </div>
-        {form.branches.length > 1 && (
+        {form.branches.length > 1 && !scopeId && (
           <nav className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
             {[{ id: null as string | null, name: "ทุกสาขา" }, ...activeBranches].map((b) => (
               <Link

@@ -52,12 +52,15 @@ export function StaffApp({
   initial,
   branches = [],
   initialBranch = null,
+  locked = false,
 }: {
   initial: Employee[] | null;
   /** สาขาของกิจการ (ให้เลือกว่าพนักงานประจำสาขาไหน) */
   branches?: Branch[];
   /** เปิดหน้ามาพร้อมกรองสาขา (จากหน้าสาขา) */
   initialBranch?: string | null;
+  /** เลือกสาขาไว้ด้านบนแล้ว: แสดงเฉพาะพนักงานของสาขานั้น ไม่มีปุ่มสาขาอื่น */
+  locked?: boolean;
 }) {
   const local = initial === null;
   const [list, setList] = useState<Employee[] | null>(initial);
@@ -190,7 +193,7 @@ export function StaffApp({
   return (
     <>
       <PageHeader
-        title="ทีมงาน"
+        title="พนักงาน"
         subtitle="ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาด ลา สาย และการประเมิน"
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -247,7 +250,7 @@ export function StaffApp({
       )}
       {full && <StorageFull />}
       {/* กรองตามสาขา (ไม่ระบุ = ยังไม่ได้เลือกสาขาให้พนักงาน) */}
-      {branches.length > 1 && list.length > 0 && (
+      {branches.length > 1 && list.length > 0 && !locked && (
         <nav className="no-scrollbar -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
           {[
             { id: null as string | null, name: "ทุกสาขา", n: list.length },

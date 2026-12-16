@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
 import { BranchChip } from "@/components/branch-chip";
+import { pageBranchInfo } from "@/lib/branch-scope";
 import { RentalSwitch } from "@/components/money-switch";
 import { ContractStatusBadge } from "@/components/status";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
@@ -26,7 +27,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : "active";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
-  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
+  // สาขาที่เลือกด้านบน (หรือสาขาที่ลิงก์ระบุมา)
+  const { branch, pinned } = await pageBranchInfo(sp.branch);
 
   const supabase = await createClient();
   const [everything, branchName] = await Promise.all([
@@ -90,7 +92,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         }))}
       />
 
-      {branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={qs({ branch: null })} />}
+      {pinned && branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={qs({ branch: null })} />}
 
       <form className="relative mb-4" action="/contracts">
         <input type="hidden" name="tab" value={tab} />

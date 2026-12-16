@@ -5,10 +5,12 @@ import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { Logo } from "@/components/shell/logo";
 import { BellButton } from "@/components/shell/bell";
+import { BranchSwitcher } from "@/components/shell/branch-switcher";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { getBranchScope } from "@/lib/branch-scope";
 import { buildNav } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { isDemo } from "@/lib/demo/mode";
@@ -41,7 +43,7 @@ async function MobileAccount() {
       className="flex items-center gap-2 rounded-full py-1 pr-1 pl-3 active:bg-white/10"
       aria-label="บัญชีของฉัน"
     >
-      <span className="max-w-[9rem] truncate text-xs text-white/70">{name}</span>
+      <span className="hidden max-w-[9rem] truncate text-xs text-white/70 min-[440px]:block">{name}</span>
       <span className="grid size-8 place-items-center rounded-full bg-brand text-sm font-bold text-ink">
         {initialOf(name)}
       </span>
@@ -64,6 +66,20 @@ async function MemberGate() {
   // เจ้าของที่ยังตั้งค่ากิจการไม่เสร็จ (สมัครแล้วออกไปกลางทาง): พาไปทำต่อ
   if (user?.role === "owner" && (await safely("ข้อมูลเมนู", getNavContext))?.setupDone === false) redirect("/start");
   return null;
+}
+
+/** ตัวเลือกสาขาด้านบน: เฉพาะกิจการที่มีหลายสาขา */
+async function BranchPicker({ compact }: { compact?: boolean }) {
+  const [scope, user] = await Promise.all([safely("ข้อมูลสาขา", getBranchScope), safely("ข้อมูลผู้ใช้", getCurrentUser)]);
+  if (!scope?.multi) return null;
+  return (
+    <BranchSwitcher
+      compact={compact}
+      owner={user?.role === "owner"}
+      current={scope.branch ? { id: scope.branch.id, name: scope.branch.name } : null}
+      branches={scope.branches.map((b) => ({ id: b.id, name: b.name }))}
+    />
+  );
 }
 
 /** ข้อมูลเมนู (โหลดไม่ได้ = เมนูแบบรายเดือนของพนักงาน ไม่ทำให้ทั้งหน้าล่ม) */
@@ -121,6 +137,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <NotificationBell />
           </Suspense>
         </div>
+        <Suspense fallback={null}>
+          <div className="mb-4 empty:hidden">
+            <BranchPicker />
+          </div>
+        </Suspense>
         <Suspense
           fallback={
             <div className="flex-1">
@@ -143,9 +164,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex h-14 items-center justify-between px-4">
-          <Link href="/" aria-label="หน้าภาพรวม">
-            <Logo dark className="text-2xl" />
-          </Link>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" aria-label="หน้าภาพรวม">
+              <Logo dark className="text-2xl" />
+            </Link>
+            <Suspense fallback={null}>
+              <BranchPicker compact />
+            </Suspense>
+          </div>
           <div className="flex items-center gap-1">
             <Suspense fallback={null}>
               <NotificationBell />

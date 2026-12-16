@@ -4,7 +4,7 @@ import clsx from "clsx";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { activeHref, NAV_GROUP_LABEL, type Nav, type NavItem } from "@/lib/nav";
+import { activeHref, type Nav, type NavItem } from "@/lib/nav";
 import { NAV_ICON } from "./nav-icons";
 
 
@@ -16,8 +16,8 @@ export function SidebarNav({ nav }: { nav: Nav }) {
 export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav | null }) {
   if (!nav) return null;
   const groups = [
-    { key: "work", label: NAV_GROUP_LABEL.work, items: nav.work },
-    { key: "manage", label: NAV_GROUP_LABEL.manage, items: nav.manage },
+    { key: "work", label: nav.labels.work, items: nav.work },
+    { key: "manage", label: nav.labels.manage, items: nav.manage },
   ];
   const active = activeHref(pathname, [...nav.work, ...nav.manage]);
   return (
@@ -29,8 +29,10 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
             <div className="space-y-0.5">
               {g.items.map(({ href, label, icon }) => {
                 const Icon = NAV_ICON[icon];
+                // สลับสาขา (/branch/...) ต้องโหลดหน้าใหม่ทั้งหน้า: ใช้ <a> แทน Link ที่อาจแสดงหน้าเดิมจากแคช
+                const Go = href.startsWith("/branch/") ? "a" : Link;
                 return (
-                  <Link
+                  <Go
                     key={href}
                     href={href}
                     className={clsx(
@@ -40,7 +42,7 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
                   >
                     <Icon className="size-[18px]" strokeWidth={2} />
                     {label}
-                  </Link>
+                  </Go>
                 );
               })}
             </div>

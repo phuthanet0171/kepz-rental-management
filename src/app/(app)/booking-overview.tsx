@@ -15,11 +15,12 @@ const OPEN = ["reserved", "out"];
 const monthStartIso = (m: string) => `${m}-01T00:00:00+07:00`;
 
 /** การจองที่ยังไม่ปิด + งานวันนี้ (ส่งของ / รับคืน / คืนช้า) */
-export async function loadToday() {
+export async function loadToday(branch: string | null = null) {
   const supabase = await createClient();
-  const open = await fetchAll<BookingView>((a, b) =>
-    supabase.from("v_bookings").select("*").in("status", OPEN).order("start_at").range(a, b),
-  );
+  const open = await fetchAll<BookingView>((a, b) => {
+    const q = supabase.from("v_bookings").select("*").in("status", OPEN);
+    return (branch ? q.eq("branch_id", branch) : q).order("start_at").range(a, b);
+  });
   const today = todayTH();
   const dateOf = (iso: string) => isoToLocal(iso).slice(0, 10);
   return {

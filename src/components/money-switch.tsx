@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import Link from "next/link";
+import { STAFF_ACCOUNTS } from "@/lib/features";
 
 type Tab<K extends string> = { key: K; href: string; label: string };
 
@@ -51,10 +52,12 @@ export function RentalSwitch({ active }: { active: "month" | "day" }) {
   return <SwitchTabs items={items} active={active} />;
 }
 
-/** เมนู "ทีมงาน" (เฉพาะเจ้าของ): ข้อมูลพนักงาน กับบัญชีที่ใช้เข้าระบบ */
+/** เมนู "พนักงาน" (เฉพาะเจ้าของ): ข้อมูลพนักงาน กับบัญชีที่ใช้เข้าระบบ */
 export function TeamSwitch({ active }: { active: "staff" | "users" }) {
+  // ปิดบัญชีพนักงานอยู่: เหลือหน้าเดียว ไม่ต้องมีแท็บ
+  if (!STAFF_ACCOUNTS) return null;
   const items = [
-    { key: "staff", href: "/staff", label: "พนักงาน" },
+    { key: "staff", href: "/staff", label: "ข้อมูลพนักงาน" },
     { key: "users", href: "/users", label: "บัญชีเข้าระบบ" },
   ] as const;
   return <SwitchTabs items={items} active={active} />;

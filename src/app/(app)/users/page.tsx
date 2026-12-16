@@ -1,6 +1,8 @@
 import { initialOf } from "@/lib/format";
 import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { STAFF_ACCOUNTS } from "@/lib/features";
 import { TeamSwitch } from "@/components/money-switch";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { requireOwner, ROLE_LABEL } from "@/lib/auth";
@@ -13,6 +15,8 @@ export const metadata: Metadata = { title: "บัญชีเข้าระบ
 
 export default async function UsersPage() {
   const me = await requireOwner();
+  // ปิดบัญชีพนักงานอยู่ (lib/features.ts): ไม่มีหน้าจัดการบัญชี
+  if (!STAFF_ACCOUNTS) redirect("/staff");
   const supabase = await createClient();
   const { data } = await supabase.from("app_users").select("user_id, email, display_name, role, is_active, created_at").order("created_at");
   const users = (data ?? []) as UserRow[];
@@ -30,7 +34,7 @@ export default async function UsersPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title="ทีมงาน"
+        title="พนักงาน"
         subtitle={`${users.filter((u) => u.role && u.is_active).length} บัญชีที่ใช้งานอยู่ · มีแต่ Owner ที่สร้างบัญชีได้`}
         actions={isAdminConfigured && <AddUserButton />}
       />

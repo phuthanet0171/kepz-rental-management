@@ -1,3 +1,4 @@
+import { getBranchScope } from "@/lib/branch-scope";
 import type { Metadata } from "next";
 import { TeamSwitch } from "@/components/money-switch";
 import { Alert, PageHeader } from "@/components/ui";
@@ -9,17 +10,22 @@ import type { Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { StaffApp } from "./staff-app";
 
-export const metadata: Metadata = { title: "ทีมงาน" };
+export const metadata: Metadata = { title: "พนักงาน" };
 
 /** ข้อมูลพนักงาน: มีรูปบัตรประชาชน ที่อยู่ เงินเดือน จึงเปิดได้เฉพาะเจ้าของ */
 export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   await requireOwner();
   const sp = await searchParams;
-  const branchParam = typeof sp.branch === "string" ? sp.branch : null;
+  // ไม่ระบุ = พนักงานของสาขาที่เลือกไว้ด้านบน
+  // สาขาเดียว: ไม่กรอง (พนักงานเก่าอาจยังไม่ได้ผูกสาขา)
+  const scope = await getBranchScope();
+  const scopeId = scope.multi ? scope.id : null;
+  const branchParam = typeof sp.branch === "string" ? sp.branch : scopeId;
   // สาขาของกิจการนี้ (สาขาที่ปิดใช้งานยังแสดง เพราะพนักงานเก่าอาจยังผูกอยู่)
   const branches = (await getBranches()).map((b) => ({ id: b.id, name: b.is_active ? b.name : `${b.name} (ปิดใช้งาน)` }));
   const initialBranch = branchParam === "none" || branches.some((b) => b.id === branchParam) ? branchParam : null;
-  if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} />;
+  const locked = Boolean(scopeId) && initialBranch === scopeId;
+  if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} locked={locked} />;
 
   // เฉพาะพนักงานของกิจการตัวเอง (กฎแยกกิจการในฐานข้อมูลบังคับอีกชั้น)
   const supabase = await createClient();
@@ -36,7 +42,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
       })();
       return (
         <>
-          <PageHeader title="ทีมงาน" />
+          <PageHeader title="พนักงาน" />
           <TeamSwitch active="staff" />
           <Alert tone="warn">
             <p className="font-semibold">Supabase หาตารางข้อมูลพนักงาน (staff_members) ไม่เจอ</p>
@@ -52,5 +58,5 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
     }
     throw loadError("โหลดข้อมูลพนักงาน", error);
   }
-  return <StaffApp initial={(data ?? []).map((r) => r.data as Employee)} branches={branches} initialBranch={initialBranch} />;
+  return <StaffApp initial={(data ?? []).map((r) => r.data as Employee)} branches={branches} initialBranch={initialBranch} locked={locked} />;
 }

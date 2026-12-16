@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { isOwner } from "./auth";
+import { getBranchScope } from "./branch-scope";
 import { isoToLocal, type BookingView } from "./bookings";
 import { fetchAll, getBranches } from "./data";
 import { duePlans } from "./expenses";
@@ -41,11 +42,13 @@ function periodText(start: string, end: string) {
 }
 
 /** การจองที่ต้องทำวันนี้: คืนช้า (เร่งสุด) · ต้องส่งของ · ต้องรับคืน · ยังไม่ได้รัน 0020 = ไม่มี */
-async function bookingTasks(today: string): Promise<TaskItem[]> {
+async function bookingTasks(today: string, branch: string | null): Promise<TaskItem[]> {
   const supabase = await createClient();
-  const open = await fetchAll<BookingView>((a, b) =>
-    supabase.from("v_bookings").select("*").in("status", ["reserved", "out"]).order("start_at").order("id").range(a, b),
-  ).catch(() => [] as BookingView[]);
+  const open = (
+    await fetchAll<BookingView>((a, b) =>
+      supabase.from("v_bookings").select("*").in("status", ["reserved", "out"]).order("start_at").order("id").range(a, b),
+    ).catch(() => [] as BookingView[])
+  ).filter((b) => !branch || b.branch_id === branch);
   const dateOf = (iso: string) => isoToLocal(iso).slice(0, 10);
   const item = (b: BookingView, pill: string, tone: TaskTone): TaskItem => ({
     key: b.id,
@@ -69,13 +72,13 @@ async function bookingTasks(today: string): Promise<TaskItem[]> {
 }
 
 /** รายจ่ายประจำเดือนนี้ที่ถึงกำหนดแล้วแต่ยังไม่ได้จ่าย (เฉพาะเจ้าของ · ยังไม่ได้รัน 0027 = ไม่มี) */
-async function expenseTasks(today: string): Promise<TaskItem[]> {
+async function expenseTasks(today: string, branch: string | null): Promise<TaskItem[]> {
   const ym = today.slice(0, 7);
   const [plans, paid, branches] = await Promise.all([getExpensePlans(), getPaidForPeriod(ym), getBranches()]);
   if (plans.missing) return [];
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   return duePlans(plans.rows, paid, ym)
-    .filter((d) => d.dueOn <= today)
+    .filter((d) => d.dueOn <= today && (!branch || d.plan.branch_id === branch))
     .map(({ plan, dueOn }) => {
       const late = daysBetween(dueOn, today);
       return {
@@ -91,12 +94,16 @@ async function expenseTasks(today: string): Promise<TaskItem[]> {
     });
 }
 
-/** cache: กระดิ่งในโครงหน้ากับ "งานวันนี้" บนภาพรวมใช้ชุดเดียวกันในคำขอเดียว (ตัวเลขตรงกัน ไม่โหลดซ้ำ) */
+/**
+ * cache: กระดิ่งในโครงหน้ากับ "งานวันนี้" บนภาพรวมใช้ชุดเดียวกันในคำขอเดียว (ตัวเลขตรงกัน ไม่โหลดซ้ำ)
+ * เลือกสาขาไว้ด้านบน = งานของสาขานั้นเท่านั้น
+ */
 export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
   const supabase = await createClient();
   const today = todayTH();
-  const owner = await isOwner();
-  const [unpaid, due, expiring, bookings, expenses] = await Promise.all([
+  const [owner, { id: branch }] = await Promise.all([isOwner(), getBranchScope()]);
+  const mine = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
+  const [allUnpaid, allDue, allExpiring, bookings, expenses] = await Promise.all([
     fetchAll<InvoiceView>((a, b) =>
       supabase.from("v_invoices").select("*").in("status", ["unpaid", "partial"]).eq("is_overdue", true).order("due_date").order("id").range(a, b),
     ),
@@ -106,9 +113,10 @@ export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
     fetchAll<ContractView>((a, b) =>
       supabase.from("v_contracts").select("*").eq("status", "active").eq("is_expiring", true).order("end_date").range(a, b),
     ),
-    bookingTasks(today),
-    owner ? expenseTasks(today).catch(() => [] as TaskItem[]) : Promise.resolve([] as TaskItem[]),
+    bookingTasks(today, branch),
+    owner ? expenseTasks(today, branch).catch(() => [] as TaskItem[]) : Promise.resolve([] as TaskItem[]),
   ]);
+  const [unpaid, due, expiring] = [mine(allUnpaid), mine(allDue), mine(allExpiring)];
   const overdue = unpaid.sort((a, b) => b.days_overdue - a.days_overdue);
 
   return [

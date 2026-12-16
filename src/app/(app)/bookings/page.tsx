@@ -6,6 +6,7 @@ import { RentalSwitch } from "@/components/money-switch";
 import { Alert, Card, CardHeader, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { isoToLocal, isShortPeriod, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { pageBranch } from "@/lib/branch-scope";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addDays, todayTH } from "@/lib/format";
 import { getNavContext } from "@/lib/nav-context";
@@ -48,14 +49,15 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   }));
   const shortTypes = types.filter((t) => isShortPeriod(t.rate_period));
 
-  const [open, done, branches] = await Promise.all([
-    fetchAll<BookingView>((from, to) =>
-      supabase.from("v_bookings").select("*").in("status", ["reserved", "out"]).order("start_at").range(from, to),
-    ),
+  // สาขาที่เลือกด้านบน: แสดงเฉพาะการจองของสาขานั้น
+  const branch = await pageBranch(sp.branch);
+  const [open, done, allBranches] = await Promise.all([
+    fetchAll<BookingView>((from, to) => {
+      const q = supabase.from("v_bookings").select("*").in("status", ["reserved", "out"]);
+      return (branch ? q.eq("branch_id", branch) : q).order("start_at").range(from, to);
+    }),
     view === "done"
-      ? supabase
-          .from("v_bookings")
-          .select("*")
+      ? (branch ? supabase.from("v_bookings").select("*").eq("branch_id", branch) : supabase.from("v_bookings").select("*"))
           .in("status", ["returned", "cancelled"])
           .order("updated_at", { ascending: false })
           .limit(100)
@@ -63,6 +65,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
       : Promise.resolve([] as BookingView[]),
     getBranches({ activeOnly: true }),
   ]);
+  const branches = branch ? allBranches.filter((b) => b.id === branch) : allBranches;
   const multiBranch = branches.length > 1;
 
   const today = todayTH();

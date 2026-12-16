@@ -125,7 +125,7 @@ export default async function GuidePage() {
         )}
 
         <Card>
-          <CardHeader title="เมนูแต่ละอันไว้ทำอะไร" description="งานประจำ = ใช้ทุกวัน · หลังบ้าน = ดูยอดและตั้งค่า (เจ้าของ)" />
+          <CardHeader title="เมนูแต่ละอันไว้ทำอะไร" description="งานของสาขา = ใช้ทุกวัน (เฉพาะสาขาที่เลือกด้านบน) · ทั้งกิจการ = ภาพรวม รายงาน และตั้งค่า" />
           <div className="grid gap-x-6 px-4 pb-4 sm:grid-cols-2 sm:px-5">
             <MenuGroup title={NAV_GROUP_LABEL.work} items={nav.work} mode={mode} />
             {nav.manage.length > 0 && <MenuGroup title={NAV_GROUP_LABEL.manage} items={nav.manage} mode={mode} />}

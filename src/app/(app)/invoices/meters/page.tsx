@@ -1,3 +1,4 @@
+import { pageBranch } from "@/lib/branch-scope";
 import { Gauge } from "lucide-react";
 import type { Metadata } from "next";
 import { Alert, EmptyState, PageHeader } from "@/components/ui";
@@ -63,7 +64,9 @@ export default async function MetersPage({ searchParams }: PageProps<"/invoices/
   const withMeter = contracts.filter((c) => METER_CATEGORIES.has(catOf.get(c.unit_type_code) ?? "other"));
   const branchIds = [...new Set(withMeter.map((c) => c.branch_id))];
   const branchList = branches.filter((b) => branchIds.includes(b.id));
-  const branchId = typeof sp.branch === "string" && branchIds.includes(sp.branch) ? sp.branch : (branchList[0]?.id ?? null);
+  // ไม่ระบุ = สาขาที่เลือกไว้ด้านบน (ถ้าสาขานั้นมีห้องที่ต้องจดมิเตอร์)
+  const picked = await pageBranch(sp.branch);
+  const branchId = picked && branchIds.includes(picked) ? picked : (branchList[0]?.id ?? null);
   const list = withMeter
     .filter((c) => c.branch_id === branchId)
     .sort((a, b) => a.unit_code.localeCompare(b.unit_code, "th", { numeric: true }));

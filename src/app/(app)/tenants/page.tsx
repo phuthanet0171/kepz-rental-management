@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { fetchAll, getBranches } from "@/lib/data";
 import { baht, initialOf } from "@/lib/format";
+import { getBranchScope, pageBranchInfo } from "@/lib/branch-scope";
 import { createClient } from "@/lib/supabase/server";
 import type { BookingView } from "@/lib/bookings";
 import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
@@ -28,7 +29,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const show: Show = SHOWS.some((x) => x.key === sp.show) ? (sp.show as Show) : "all";
-  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
+  const [{ branch }, scope] = await Promise.all([pageBranchInfo(sp.branch), getBranchScope()]);
   const supabase = await createClient();
   const { mode } = await getNavContext();
   const who = words(mode).people;
@@ -68,7 +69,8 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
   const bills = new Map<string, string[]>();
   for (const i of unpaid) bills.set(i.tenant_id, [...(bills.get(i.tenant_id) ?? []), i.id]);
 
-  const inBranch = allTenants.filter((t) => !branch || active.get(t.id)?.branches.has(branch));
+  // ผู้เช่าไม่มีสาขาของตัวเอง: นับตามที่เช่าอยู่ · ยังไม่ได้เช่าที่ไหน (เพิ่งเพิ่ม/ย้ายออกแล้ว) แสดงทุกสาขา จะได้ทำสัญญาต่อได้
+  const inBranch = allTenants.filter((t) => !branch || !active.has(t.id) || active.get(t.id)!.branches.has(branch));
   const pick: Record<Show, (t: Tenant) => boolean> = {
     all: () => true,
     renting: (t) => active.has(t.id),
@@ -107,7 +109,8 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         }
       />
 
-      {branches.length > 1 && (
+      {/* เลือกสาขาไว้ด้านบนแล้ว ไม่ต้องมีปุ่มสาขาซ้ำ */}
+      {branches.length > 1 && !scope.id && (
         <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
           {[{ id: null as string | null, name: "ทุกสาขา" }, ...branches].map((b) => (
             <Link

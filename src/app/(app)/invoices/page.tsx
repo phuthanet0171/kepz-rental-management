@@ -5,6 +5,7 @@ import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
 import { InvoiceStatusBadge } from "@/components/status";
 import { BranchChip } from "@/components/branch-chip";
+import { pageBranchInfo } from "@/lib/branch-scope";
 import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
@@ -30,7 +31,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const supabase = await createClient();
 
   // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
-  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
+  const { branch, pinned } = await pageBranchInfo(sp.branch);
   const inBranch = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
 
   const [allDue, allUnpaid, branchName, settings] = await Promise.all([
@@ -107,7 +108,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     <>
       <PageHeader title="การเงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
       <MoneySwitch active="bills" owner={await isOwner()} />
-      {branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={`/invoices?tab=${tab}`} />}
+      {pinned && branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={`/invoices?tab=${tab}`} />}
 
       <Tabs
         items={TABS.map((t) => ({

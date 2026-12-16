@@ -35,7 +35,7 @@ async function getBranchStaff(branchId: string): Promise<StaffLite[] | null> {
   }));
 }
 
-/** พนักงานประจำสาขา + ค่าจ้างเดือนนี้ (เงินเดือน + OT) · กดจ่ายแล้วที่หน้าทีมงาน = ลงรายจ่ายของสาขานี้ */
+/** พนักงานประจำสาขา + ค่าจ้างเดือนนี้ (เงินเดือน + OT) · กดจ่ายแล้วที่หน้าพนักงาน = ลงรายจ่ายของสาขานี้ */
 export async function BranchStaffCard({ branchId, month }: { branchId: string; month: string }) {
   const staff = await getBranchStaff(branchId);
   if (!staff) return null;

@@ -1,5 +1,6 @@
 import { isoToLocal } from "@/lib/bookings";
 import { todayTH } from "@/lib/format";
+import { getBranchScope, pageBranch } from "@/lib/branch-scope";
 import { billDueUnitIds } from "@/lib/floor-plans";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -106,7 +107,10 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       .range(from, to),
   );
   const cats = sortCategories(everyUnit.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
-  const scope = typeof sp.branch === "string" && branches.some((b) => b.id === sp.branch) ? sp.branch : null;
+  // สาขาที่เลือกด้านบน (หรือที่ลิงก์ระบุ) · fixed = เลือกไว้ด้านบนแล้ว ไม่ต้องมีปุ่มสาขาในหน้านี้
+  const [picked, fixedScope] = await Promise.all([pageBranch(sp.branch), getBranchScope()]);
+  const scope = picked && branches.some((b) => b.id === picked) ? picked : null;
+  const fixed = Boolean(fixedScope.id) && scope === fixedScope.id;
 
   if (everyUnit.length === 0) {
     const owner = await isOwner();
@@ -163,6 +167,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         types={types}
         branches={branches}
         scope={scope}
+        pickBranch={!fixed}
       />
     );
   }
@@ -172,7 +177,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const catBranches = cat
     ? branches.filter((b) => everyUnit.some((u) => u.branch_id === b.id && catOf(u.unit_type_code) === cat))
     : branches;
-  const branchList = catBranches.length ? catBranches : branches;
+  // เลือกสาขาไว้ด้านบน = ดูสาขานั้นเสมอ (หมวดนี้ไม่มีในสาขานั้นก็แสดงว่างๆ ไม่กระโดดไปสาขาอื่น)
+  const branchList = fixed ? branches.filter((b) => b.id === scope) : catBranches.length ? catBranches : branches;
   const branchId = scope && branchList.some((b) => b.id === scope) ? scope : branchList[0].id;
   const status = typeof sp.status === "string" ? sp.status : "all";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
@@ -314,7 +320,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
 
       {/* สาขา + แบบการดู (ผัง/รายการ) + ปุ่มจัดผังบนมือถือ รวมเป็นแถวเดียว */}
       <div className="mb-3 flex items-center gap-2">
-        {branchList.length > 1 ? (
+        {branchList.length > 1 && !fixed ? (
           <div className="no-scrollbar -ml-4 min-w-0 flex-1 overflow-x-auto pl-4 sm:ml-0 sm:pl-0">
             <div className="flex gap-2">
               {branchList.map((b) => (
@@ -539,6 +545,7 @@ async function CategoryPicker({
   types,
   branches,
   scope,
+  pickBranch,
 }: {
   title: string;
   units: PickerUnit[];
@@ -547,6 +554,8 @@ async function CategoryPicker({
   types: TypeCategory[];
   branches: Branch[];
   scope: string | null;
+  /** แสดงปุ่มเลือกสาขา (ยังไม่ได้เลือกสาขาด้านบน) */
+  pickBranch: boolean;
 }) {
   const shortCodes = new Set(types.filter((t) => t.rate_period !== "month").map((t) => t.code));
   // รายการเช่ารายวัน: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
@@ -585,7 +594,7 @@ async function CategoryPicker({
     <>
       <PageHeader title={title} subtitle={scopeName ? `${scopeName} · เลือกหมวดที่ต้องการดู` : "เลือกหมวดที่ต้องการดู"} />
 
-      {branches.length > 1 && (
+      {branches.length > 1 && pickBranch && (
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div className="flex gap-2">
             {[{ id: "", name: "ทุกสาขา" }, ...branches].map((b) => (

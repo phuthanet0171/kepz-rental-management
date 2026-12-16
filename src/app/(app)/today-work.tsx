@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { AlertTriangle, CalendarClock, FilePlus2, HandCoins, PackageCheck, PackageOpen, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { RentalMode } from "@/lib/nav";
+import { getBranchScope } from "@/lib/branch-scope";
 import { getOpenTasks } from "@/lib/tasks";
 import { loadToday } from "./booking-overview";
 
@@ -12,7 +13,8 @@ type Tile = { key: string; label: string; n: number; href: string; icon: LucideI
  * ตัวเลขมาจากชุดเดียวกับกระดิ่ง จึงตรงกันเสมอ · ช่องที่เป็น 0 แสดงจางๆ ให้รู้ว่าเรื่องนั้นเรียบร้อย
  */
 export async function TodayWork({ mode }: { mode: RentalMode }) {
-  const [groups, day] = await Promise.all([getOpenTasks(), mode === "month" ? Promise.resolve(null) : loadToday().catch(() => null)]);
+  const { id: branch } = await getBranchScope();
+  const [groups, day] = await Promise.all([getOpenTasks(), mode === "month" ? Promise.resolve(null) : loadToday(branch).catch(() => null)]);
   const count = (key: string) => groups.find((g) => g.key === key)?.count ?? 0;
 
   const tiles: Tile[] = [

@@ -1,3 +1,4 @@
+import { getBranchScope } from "@/lib/branch-scope";
 import { Building2, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +16,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const sp = await searchParams;
   const supabase = await createClient();
 
-  const [branches, units, tenants, monthly, settings, types] = await Promise.all([
+  const [allBranches, units, tenants, monthly, settings, types, scope] = await Promise.all([
     getBranches({ activeOnly: true }),
     fetchAll<UnitOption & { type_sort: number; unit_type_code: string }>((from, to) =>
       supabase
@@ -32,9 +33,12 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
     getMonthlyTypeCodes(),
     getSettings(),
     getTypeCategories(),
+    getBranchScope(),
   ]);
   const categoryOfType = new Map(types.map((t) => [t.code, t.category]));
 
+  // เลือกสาขาไว้ด้านบน = ทำสัญญาได้เฉพาะห้องของสาขานั้น
+  const branches = scope.id ? allBranches.filter((b) => b.id === scope.id) : allBranches;
   const activeBranchIds = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const availableUnits = units

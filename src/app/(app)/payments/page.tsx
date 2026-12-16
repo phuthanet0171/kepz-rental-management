@@ -10,6 +10,7 @@ import { BOOKING_STATUS_LABEL, type BookingStatus } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { bookingIncome, getIncomeRows } from "@/lib/expenses-server";
 import { PAYMENT_METHOD_LABEL, addMonths, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { pageBranchInfo } from "@/lib/branch-scope";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
@@ -32,14 +33,12 @@ type BookingRow = {
   deposit_amount: number;
 };
 
-const UUID = /^[0-9a-f-]{36}$/i;
-
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   await requireOwner();
   const sp = await searchParams;
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : todayTH().slice(0, 7);
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const branch = typeof sp.branch === "string" && UUID.test(sp.branch) ? sp.branch : null;
+  const { branch } = await pageBranchInfo(sp.branch);
   const method = typeof sp.method === "string" && sp.method in PAYMENT_METHOD_LABEL ? (sp.method as PaymentMethod) : null;
   const next = addMonths(`${month}-01`, 1).slice(0, 7);
   const startTs = new Date(`${month}-01T00:00:00+07:00`).toISOString();

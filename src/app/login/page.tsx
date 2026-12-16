@@ -61,12 +61,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="mt-8 divide-y divide-line rounded-2xl bg-canvas text-sm ring-1 ring-line">
           <Help icon={<UserRoundPlus className="size-4" />} title="ยังไม่มีบัญชี?">
             ตอนนี้ Kepz เปิดให้ใช้เฉพาะบัญชีที่<span className="whitespace-nowrap">ผู้ดูแลระบบ</span>สร้างให้
-            พนักงานขอบัญชีได้จาก<span className="whitespace-nowrap">เจ้าของกิจการ</span>
+            (1 กิจการ ใช้ 1 บัญชี)
           </Help>
           <Help icon={<KeyRound className="size-4" />} title="ลืมรหัสผ่าน?">
-            พนักงานให้<span className="whitespace-nowrap">เจ้าของกิจการ</span>ตั้งรหัสใหม่ที่เมนู{" "}
-            <span className="whitespace-nowrap">&ldquo;ทีมงาน → บัญชีเข้าระบบ&rdquo;</span> ส่วนเจ้าของกิจการติดต่อ
-            <span className="whitespace-nowrap">ผู้ดูแลระบบ</span>
+            ติดต่อ<span className="whitespace-nowrap">ผู้ดูแลระบบ</span>เพื่อตั้งรหัสผ่านใหม่
           </Help>
         </div>
       )}

@@ -22,6 +22,8 @@ import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
 import { BookingDashboard } from "./booking-overview";
 import { TodayWork } from "./today-work";
+import { BranchHome } from "./branches/[id]/branch-home";
+import { getBranchScope } from "@/lib/branch-scope";
 import { GettingStarted } from "./getting-started";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes } from "@/lib/data";
 import { getExpenses, getIncomeRows, sumBy, type IncomeRow } from "@/lib/expenses-server";
@@ -48,6 +50,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const monthOptions = Array.from({ length: 12 }, (_, i) => addMonths(`${thisMonth}-01`, -i).slice(0, 7));
   const month = typeof sp.month === "string" && monthOptions.includes(sp.month) ? sp.month : thisMonth;
   // เช่ารายวันอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับผู้เช่า) แทนสัญญา/บิล
+  // เลือกสาขาไว้ด้านบน (กิจการหลายสาขา): หน้าแรก = หน้าของสาขานั้น
+  const scopeNow = await getBranchScope();
+  if (scopeNow.multi && scopeNow.id) return <BranchHome id={scopeNow.id} home />;
   const { mode } = await getNavContext();
   if (mode === "short") return <BookingDashboard month={month} monthOptions={monthOptions} owner={owner} />;
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
@@ -181,11 +186,68 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-          ภาพรวมธุรกิจ <span className="font-medium text-muted">({scope})</span>
+          {active.length > 1 ? "ภาพรวมทุกสาขา" : "ภาพรวมธุรกิจ"} {active.length <= 1 && <span className="font-medium text-muted">({scope})</span>}
         </h1>
         <MonthPicker value={month} options={monthOptions} />
       </header>
       {owner && <GettingStarted mode={mode} />}
+      {/* หลายสาขา: เลือกสาขาที่จะเข้าไปจัดการ (สาขาเดียวไม่ต้องแสดง ตัวเลขซ้ำกับด้านล่าง) */}
+      {active.length > 1 && (
+      <section className="mb-5" aria-label="เลือกสาขา">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-bold tracking-tight">
+        <MapPin className="size-4" /> เลือกสาขาที่จะจัดการ
+      </h2>
+      <p className="mb-3 text-sm text-muted">กดสาขาเพื่อเข้าไปทำงาน · ทุกเมนูจะแสดงเฉพาะของสาขานั้น · ตัวเลขเป็นของเดือน {shortMonth(month)}</p>
+      <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+        {active.map((b) => {
+          const bu = units.filter((u) => u.branch_id === b.id);
+          const taken = bu.filter((u) => u.status === "occupied").length;
+          const m = branchMoney.get(b.id) ?? { now: 0, before: 0 };
+          const photo = b.photo_path ? photoUrl.get(b.photo_path) : undefined;
+          return (
+            <li key={b.id} className="w-[78%] max-w-xs shrink-0 snap-start sm:w-auto sm:max-w-none">
+              {/* <a>: เข้าสาขาต้องโหลดหน้าใหม่ทั้งหน้า (ตั้งสาขาที่เลือกใน cookie) */}
+              <a
+                href={`/branch/${b.id}`}
+                className={clsx(
+                  "card group block overflow-hidden transition hover:shadow-md",
+                  owner && b.id === topId ? "border-2 border-brand-strong" : "hover:border-ink/25",
+                )}
+              >
+                <div className="relative h-24 bg-ink">
+                  {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photo} alt={`รูปสาขา ${b.name}`} className="size-full object-cover" />
+                  ) : (
+                    <div className="grid size-full place-items-center bg-[linear-gradient(135deg,#1b1a17,#3a372f)] text-brand">
+                      <Building2 className="size-8" strokeWidth={1.5} />
+                    </div>
+                  )}
+                </div>
+                <div className="p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="truncate">{b.name}</b>
+                    <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
+                  </div>
+                  {owner && (
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="tabular text-xl font-bold">{baht(m.now)}</span>
+                      <Change value={change(m.now, m.before)} small />
+                    </div>
+                  )}
+                  <dl className="mt-2 space-y-1 text-[13px]">
+                    <Stat label="ทั้งหมด" value={countText(bu)} />
+                    <Stat label="มีผู้เช่า" value={`${countText(bu.filter((u) => u.status === "occupied"))} (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`} />
+                    <Stat label="เกินกำหนดชำระ" value={`${overdueByBranch.get(b.id)?.size ?? 0} ราย`} bad={(overdueByBranch.get(b.id)?.size ?? 0) > 0} />
+                  </dl>
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      </section>
+      )}
       {/* งานวันนี้ก้อนเดียวบนสุด (รายเดือน + รายวัน) · ดูเดือนย้อนหลัง = ไม่แสดง */}
       {isCurrent && <TodayWork mode={mode} />}
 
@@ -271,61 +333,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
       </div>
 
-      {/* สาขาเดียว: ตัวเลขซ้ำกับการ์ดด้านบน ไม่ต้องแสดงการ์ดสาขา */}
-      {active.length > 1 && (
-      <>
-      <h2 className="mb-3 flex items-center gap-2 text-base font-bold tracking-tight">
-        <MapPin className="size-4" /> {owner ? "รายได้รายสาขา" : "สาขา"} <span className="font-normal text-muted">({shortMonth(month)})</span>
-      </h2>
-      <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
-        {active.map((b) => {
-          const bu = units.filter((u) => u.branch_id === b.id);
-          const taken = bu.filter((u) => u.status === "occupied").length;
-          const m = branchMoney.get(b.id) ?? { now: 0, before: 0 };
-          const photo = b.photo_path ? photoUrl.get(b.photo_path) : undefined;
-          return (
-            <li key={b.id} className="w-[78%] max-w-xs shrink-0 snap-start sm:w-auto sm:max-w-none">
-              <Link
-                href={`/units?branch=${b.id}`}
-                className={clsx(
-                  "card group block overflow-hidden transition hover:shadow-md",
-                  owner && b.id === topId ? "border-2 border-brand-strong" : "hover:border-ink/25",
-                )}
-              >
-                <div className="relative h-24 bg-ink">
-                  {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt={`รูปสาขา ${b.name}`} className="size-full object-cover" />
-                  ) : (
-                    <div className="grid size-full place-items-center bg-[linear-gradient(135deg,#1b1a17,#3a372f)] text-brand">
-                      <Building2 className="size-8" strokeWidth={1.5} />
-                    </div>
-                  )}
-                </div>
-                <div className="p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <b className="truncate">{b.name}</b>
-                    <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
-                  </div>
-                  {owner && (
-                    <div className="mt-1 flex items-baseline justify-between gap-2">
-                      <span className="tabular text-xl font-bold">{baht(m.now)}</span>
-                      <Change value={change(m.now, m.before)} small />
-                    </div>
-                  )}
-                  <dl className="mt-2 space-y-1 text-[13px]">
-                    <Stat label="ทั้งหมด" value={countText(bu)} />
-                    <Stat label="มีผู้เช่า" value={`${countText(bu.filter((u) => u.status === "occupied"))} (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`} />
-                    <Stat label="เกินกำหนดชำระ" value={`${overdueByBranch.get(b.id)?.size ?? 0} ราย`} bad={(overdueByBranch.get(b.id)?.size ?? 0) > 0} />
-                  </dl>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      </>
-      )}
       {owner && !isCurrent && (
         <p className="mt-3 text-xs text-muted">กำลังดูเดือน {thMonth(month)} · สถานะห้อง เกินกำหนดชำระ และสัญญาใกล้หมด เป็นข้อมูล ณ ตอนนี้</p>
       )}

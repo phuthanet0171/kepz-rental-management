@@ -1,0 +1,283 @@
+import { words } from "@/lib/nav";
+import { getNavContext } from "@/lib/nav-context";
+import { periodSuffix } from "@/lib/bookings";
+import clsx from "clsx";
+import { ChevronRight, FileSignature, HandCoins, Map as MapIcon, MapPin, Phone, Plus, ReceiptText, Warehouse, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
+import { fetchAll, getMonthlyTypeCodes, getTypeCategories, getUnitTypes } from "@/lib/data";
+import { hasFloorPlan } from "@/lib/categories";
+import { duePlans } from "@/lib/expenses";
+import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
+import { baht, thMonthLong, todayTH } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import type { Branch, InvoiceView, UnitView } from "@/lib/types";
+import { PurgeButton, type PurgePreview } from "@/components/purge-button";
+import { AddExpenseButton, type ExpenseFormCtx } from "../../expenses/expense-forms";
+import { DueList, ExpenseList, MoneySummary, type Names } from "../../expenses/parts";
+import { EditBranchButton } from "./branch-actions";
+import { BranchPhoto } from "./branch-photo";
+import { BranchStaffCard } from "./branch-staff";
+import { formatPhone } from "@/lib/thai-validate";
+import { TodayWork } from "../../today-work";
+
+/**
+ * ทุกอย่างของสาขาเดียวในที่เดียว: งานวันนี้ · เงินเดือนนี้ (รับ-จ่าย-คงเหลือ) · ทางลัดไปห้อง ผัง สัญญา บิล รายจ่าย
+ * · รายจ่ายถึงกำหนด · ห้องว่าง/มีผู้เช่า · พนักงาน · ราคา
+ * - home: หน้าแรกเมื่อเลือกสาขานี้ไว้ด้านบน (ไม่มีปุ่มย้อนกลับ ไม่มีปุ่มลบสาขา มี "งานวันนี้" บนสุด)
+ * - ไม่ใช่ home: หน้าจัดการสาขาจากหน้ารายชื่อสาขา
+ * เรียกได้เฉพาะเจ้าของ (ผู้เรียกตรวจสิทธิ์แล้ว)
+ */
+export async function BranchHome({ id, home = false }: { id: string; home?: boolean }) {
+  const supabase = await createClient();
+  const today = todayTH();
+  const month = today.slice(0, 7);
+  const nav = await getNavContext();
+  const w = words(nav.mode);
+  const monthly = nav.mode !== "short";
+
+  const [{ data: branch }, units, { data: preview }, unitTypes, unpaid] = await Promise.all([
+    supabase.from("branches").select("*").eq("id", id).maybeSingle(),
+    fetchAll<UnitView>((from, to) => supabase.from("v_units").select("*").eq("branch_id", id).order("id").range(from, to)),
+    supabase.rpc("purge_preview", { p_kind: "branch", p_id: id }).single<PurgePreview>(),
+    getUnitTypes(id),
+    monthly
+      ? fetchAll<Pick<InvoiceView, "outstanding" | "is_overdue">>((from, to) =>
+          supabase.from("v_invoices").select("outstanding, is_overdue").eq("branch_id", id).in("status", ["unpaid", "partial"]).order("id").range(from, to),
+        )
+      : Promise.resolve([]),
+  ]);
+  if (!branch) notFound();
+  const b = branch as Branch & { photo_path?: string | null };
+
+  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ photo_path) · เงินและรายจ่ายของเดือนนี้
+  const [photo, summary, plans, paid, form] = await Promise.all([
+    b.photo_path
+      ? supabase.storage.from("branch-photos").createSignedUrl(b.photo_path, 60 * 60).then(({ data }) => data?.signedUrl ?? null)
+      : Promise.resolve(null),
+    getMonthSummary(month, id),
+    getExpensePlans(id),
+    getPaidForPeriod(month),
+    getExpenseFormData(),
+  ]);
+  const expensesReady = !summary.missing && !plans.missing;
+
+  const active = units.filter((u) => u.status !== "inactive");
+  // ตัวเลขสรุปนับเฉพาะของรายเดือน (ตรงกับหน้าภาพรวมและหน้าสาขา) · กิจการที่มีแต่รายวัน = นับทุกชิ้น
+  const monthlyTypes = await getMonthlyTypeCodes();
+  const counted = monthlyTypes?.size ? active.filter((u) => monthlyTypes.has(u.unit_type_code)) : active;
+  const dailyCount = active.length - counted.length;
+  const count = (st: string) => counted.filter((u) => u.status === st).length;
+  const occ = count("occupied");
+  const stats = [
+    { label: dailyCount ? "รายเดือนทั้งหมด" : `${w.unitsShort}ทั้งหมด`, value: counted.length, cls: "" },
+    { label: "มีผู้เช่า", value: occ, cls: "" },
+    { label: "ว่าง", value: count("available"), cls: "text-ok" },
+    { label: "ปิดปรับปรุง", value: count("maintenance"), cls: "text-muted" },
+  ];
+  const rate = counted.length ? Math.round((occ / counted.length) * 100) : 0;
+  const expiring = active.filter((u) => u.is_expiring).length;
+  const unpaidTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
+  const overdue = unpaid.filter((i) => i.is_overdue).length;
+
+  const ctx: ExpenseFormCtx = {
+    branches: form.branches.filter((x) => x.is_active || x.id === id).map((x) => ({ id: x.id, name: x.name })),
+    units: form.units.filter((u) => u.status !== "inactive"),
+    categories: form.categories,
+    today,
+    unitWord: w.unitsShort,
+  };
+  const names: Names = {
+    branch: new Map(form.branches.map((x) => [x.id, x.name])),
+    unit: new Map(form.units.map((u) => [u.id, u.code])),
+  };
+  const due = expensesReady ? duePlans(plans.rows, paid, month) : [];
+
+  // ร้านที่มีแต่ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ไม่แสดงทางลัดผังสาขา (เพิ่มของที่หน้ารายการเช่าแทน)
+  const hasPlan = (await getTypeCategories()).some((t) => hasFloorPlan(t.category));
+  const tiles: { href: string; icon: LucideIcon; label: string; detail: ReactNode; tone?: "bad" | "warn" }[] = [
+    {
+      href: `/units?branch=${b.id}`,
+      icon: Warehouse,
+      label: w.units,
+      detail: `${active.length} ${w.unitsShort === "ห้อง" ? "ห้อง" : "รายการ"} · ว่าง ${active.filter((u) => u.status === "available").length}`,
+    },
+    ...(hasPlan
+      ? [
+          {
+            href: `/branches/${b.id}/floor-plan`,
+            icon: MapIcon,
+            label: "ผังสาขา",
+            detail: "จัดผัง / เพิ่มห้อง",
+          },
+        ]
+      : []),
+    ...(monthly
+      ? [
+          {
+            href: `/contracts?branch=${b.id}${expiring ? "&tab=expiring" : ""}`,
+            icon: FileSignature,
+            label: "สัญญาเช่า",
+            detail: expiring ? `ใกล้หมด ${expiring} สัญญา` : `ใช้งานอยู่ ${occ} สัญญา`,
+            tone: expiring ? ("warn" as const) : undefined,
+          },
+          {
+            href: `/invoices?tab=unpaid&branch=${b.id}`,
+            icon: ReceiptText,
+            label: "บิลค้างชำระ",
+            detail: unpaid.length ? `${unpaid.length} ใบ · ${baht(unpaidTotal)}` : "ไม่มียอดค้าง",
+            tone: overdue ? ("bad" as const) : undefined,
+          },
+        ]
+      : []),
+    {
+      href: `/expenses?branch=${b.id}`,
+      icon: HandCoins,
+      label: "รายจ่าย",
+      detail: !expensesReady ? "ต้องรัน 0027 ก่อน" : due.length ? `ถึงกำหนด ${due.length} รายการ` : `เดือนนี้ ${baht(summary.expense)}`,
+      tone: due.length ? ("warn" as const) : undefined,
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        back={home ? undefined : { href: "/branches", label: "สาขา" }}
+        title={
+          <span className="flex items-center gap-2">
+            {b.name} {!b.is_active && <Badge>ปิดใช้งาน</Badge>}
+          </span>
+        }
+        subtitle={
+          <span className="flex flex-wrap gap-x-4 gap-y-0.5">
+            {b.address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-3.5" /> {b.address}
+              </span>
+            )}
+            {b.phone && (
+              <span className="inline-flex items-center gap-1">
+                <Phone className="size-3.5" /> {formatPhone(b.phone)}
+              </span>
+            )}
+          </span>
+        }
+        actions={<EditBranchButton branch={b} unitTypes={unitTypes} />}
+      />
+
+      {home && <TodayWork mode={nav.mode} />}
+
+      {!home && <BranchPhoto branchId={b.id} url={photo} canEdit />}
+
+      {/* เงินเดือนนี้ของสาขา */}
+      <Card className="mb-4 p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-semibold">เดือนนี้ · {thMonthLong(month)}</h2>
+          <Link href={`/expenses?branch=${b.id}`} className="inline-flex items-center gap-0.5 text-sm text-muted hover:text-ink">
+            ดูรายละเอียด <ChevronRight className="size-4" />
+          </Link>
+        </div>
+        <MoneySummary income={summary.income} expense={summary.expense} />
+        {expensesReady && (
+          <AddExpenseButton ctx={ctx} branchId={b.id} triggerClassName="btn btn-outline mt-3 w-full">
+            <Plus className="size-4" /> เพิ่มรายจ่ายของสาขานี้
+          </AddExpenseButton>
+        )}
+      </Card>
+
+      {/* ทางลัดจัดการสาขา */}
+      <h2 className="mb-2 px-1 text-xs font-semibold text-muted">{home ? "ทางลัด" : "จัดการสาขา"}</h2>
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        {tiles.map((t) => (
+          <Link key={t.label} href={t.href} className="card group flex min-w-0 flex-col gap-2.5 p-3.5 transition hover:border-ink/25 active:bg-canvas max-sm:odd:last:col-span-2">
+            <span
+              className={clsx(
+                "grid size-10 place-items-center rounded-xl",
+                t.tone === "bad" ? "bg-bad-soft text-bad" : t.tone === "warn" ? "bg-warn-soft text-warn" : "bg-brand-soft text-ink",
+              )}
+            >
+              <t.icon className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center justify-between gap-1 font-semibold">
+                <span className="truncate">{t.label}</span>
+                <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
+              </span>
+              <span className={clsx("mt-0.5 block truncate text-xs", t.tone === "bad" ? "text-bad" : t.tone === "warn" ? "text-warn" : "text-muted")}>
+                {t.detail}
+              </span>
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      {expensesReady && <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={false} />}
+
+      <Card className="mb-4 p-4 sm:p-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {stats.map((st) => (
+            <div key={st.label} className="rounded-xl bg-canvas px-3 py-2.5">
+              <div className={`tabular text-2xl font-bold ${st.cls}`}>{st.value}</div>
+              <div className="text-xs text-muted">{st.label}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4">
+          <div className="mb-1 flex justify-between text-sm">
+            <span className="text-muted">อัตราการเช่า</span>
+            <span className="tabular font-semibold">{rate}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${rate}%` }} />
+          </div>
+        </div>
+      </Card>
+
+      <BranchStaffCard branchId={b.id} month={month} />
+
+      {expensesReady && (
+        <ExpenseList
+          ctx={ctx}
+          rows={summary.expenses.slice(0, 5)}
+          names={names}
+          showBranch={false}
+          title="รายจ่ายล่าสุดเดือนนี้"
+          empty="เดือนนี้ยังไม่มีรายจ่ายของสาขานี้"
+          action={
+            summary.expenses.length > 5 ? (
+              <Link href={`/expenses?branch=${b.id}`} className="btn btn-ghost btn-sm shrink-0">
+                ทั้งหมด {summary.expenses.length}
+              </Link>
+            ) : undefined
+          }
+        />
+      )}
+
+      <Card className="mb-4">
+        <CardHeader title="ราคา" description="ของสาขานี้ · แก้ได้ที่ปุ่ม “แก้ไข” ด้านบน" />
+        <ul className="divide-y divide-line">
+          {unitTypes.map((t) => (
+            <li key={t.code} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+              <span className="min-w-0">
+                <span className="font-medium">{t.name}</span>
+                {t.size_label && <span className="ml-2 text-sm text-muted">{t.size_label}</span>}
+              </span>
+              <span className="tabular shrink-0 font-semibold">
+                {baht(t.default_monthly_price)}
+                {periodSuffix(t.rate_period)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {preview && !home && (
+        <div className="mt-8 flex justify-end">
+          <PurgeButton kind="branch" id={b.id} name={b.name} preview={preview} />
+        </div>
+      )}
+    </>
+  );
+}

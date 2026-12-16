@@ -2,6 +2,7 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { loadError } from "./app-errors";
+import { STAFF_ACCOUNTS } from "./features";
 import { createClient } from "./supabase/server";
 
 export type Role = "owner" | "staff";
@@ -35,6 +36,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       continue;
     }
     if (!row || !row.is_active) return null;
+    // ปิดบัญชีพนักงานอยู่: บัญชีพนักงานเดิมถือว่าไม่มีสิทธิ์ (หลุดออกจากระบบ)
+    if (!STAFF_ACCOUNTS && row.role !== "owner") return null;
     return { id: claims.sub, email: claims.email ?? "", role: row.role as Role, display_name: row.display_name };
   }
   // ข้อความจริงจาก Supabase อยู่ใน log ของเซิร์ฟเวอร์ · หน้า error บอกผู้ใช้ว่าเป็นปัญหาประเภทไหน
