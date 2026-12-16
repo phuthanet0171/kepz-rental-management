@@ -8,6 +8,7 @@ import {
   FileSignature,
   FileText,
   HandCoins,
+  History,
   IdCard,
   LayoutDashboard,
   Menu,
@@ -35,6 +36,7 @@ export const NAV_ICON: Record<IconKey, LucideIcon> = {
   staff: IdCard,
   users: UserCog,
   settings: Settings,
+  history: History,
   account: CircleUser,
   menu: Menu,
 };

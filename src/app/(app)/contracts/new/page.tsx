@@ -36,7 +36,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const activeBranchIds = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const availableUnits = units
-    // สัญญารายเดือนเท่านั้น: ของรายวัน/ชั่วโมงใช้การจอง
+    // สัญญารายเดือนเท่านั้น: ของรายวันใช้การจอง
     .filter((u) => activeBranchIds.has(u.branch_id) && (!monthly || monthly.has(u.unit_type_code)))
     .sort((a, b) => a.type_sort - b.type_sort || collator.compare(a.code, b.code))
     .map((u) => ({ ...u, category: categoryOfType.get(u.unit_type_code) }));

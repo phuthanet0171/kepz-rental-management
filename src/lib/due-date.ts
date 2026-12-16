@@ -1,5 +1,6 @@
 import { addDays, daysBetween, thDate } from "./format";
 import type { BillingCycle } from "./types";
+import { roundMoney } from "./money";
 
 /**
  * วันครบกำหนดชำระค่าเช่า: "ชำระภายในวันที่ N ของเดือน" (ตั้งค่า → สัญญาเช่า หรือเฉพาะสาขา)
@@ -64,7 +65,7 @@ export function cycleDays(date: string, anchorDay: number): number {
   return Math.round((Date.UTC(ny, nm - 1, at(ny, nm)) - Date.UTC(ay, am - 1, at(ay, am))) / 86_400_000);
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = roundMoney;
 
 export type RentPeriod = {
   unit_code: string;

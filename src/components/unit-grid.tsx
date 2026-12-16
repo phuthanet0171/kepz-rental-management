@@ -65,7 +65,7 @@ export function UnitGrid({ units, overdue, pending }: { units: UnitView[]; overd
   );
 }
 
-/** items = ร้านเช่าของรายวัน/ชั่วโมง: สถานะมาจากการจอง (อยู่กับผู้เช่า / คืนช้า) ไม่มีสัญญาและบิล */
+/** items = ร้านเช่าของรายวัน: สถานะมาจากการจอง (อยู่กับผู้เช่า / คืนช้า) ไม่มีสัญญาและบิล */
 export function UnitLegend({ withOverdue = false, items: itemMode = false }: { withOverdue?: boolean; items?: boolean }) {
   if (itemMode) {
     return (

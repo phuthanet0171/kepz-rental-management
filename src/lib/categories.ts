@@ -3,6 +3,7 @@
  * หน้า "รายการเช่า" ผังสถานที่ และแม่แบบสัญญา แยกตามหมวด ไม่ปนกัน
  * ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์
  */
+import { toRatePeriod } from "./bookings";
 
 export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "equipment" | "other";
 
@@ -50,7 +51,7 @@ export function categoryInfo(c: Category): CategoryInfo {
 export function categoryOf(t: { category?: string | null; kind?: string | null; rate_period?: string | null; name?: string | null }): Category {
   if (isCategory(t.category)) return t.category;
   const name = t.name ?? "";
-  const short = t.rate_period === "day" || t.rate_period === "hour";
+  const short = toRatePeriod(t.rate_period) === "day";
   if (short && /(รถ|มอเตอร์ไซค์|จักรยาน)/.test(name)) return "vehicle";
   if (/(แผง|บูธ|ล็อก|ล็อค)/.test(name)) return "market";
   if (short) return "equipment";

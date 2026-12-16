@@ -196,7 +196,7 @@ function enumText(table: string, key: string, v: string): string {
   if (key === "item_type") return pick(ITEM_TYPE_LABEL);
   if (key === "txn_type") return pick(DEPOSIT_TXN_LABEL);
   if (key === "billing_cycle") return pick(BILLING_CYCLE_LABEL);
-  if (key === "rate_period") return pick(RATE_PERIOD_LABEL);
+  if (key === "rate_period") return pick({ ...RATE_PERIOD_LABEL, hour: "ต่อชั่วโมง (เลิกใช้แล้ว)" });
   if (key === "kind") return pick({ water: "น้ำ", electric: "ไฟ", parking: "ที่จอดรถ", storage: "ห้องเก็บของ", room: "ห้อง" });
   if (key === "role") return pick({ owner: "เจ้าของ", staff: "พนักงาน" });
   return v;

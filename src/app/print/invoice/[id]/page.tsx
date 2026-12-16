@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BillDuePanel, ItemsTable, PartyBoxes, PayToBox, type FootRow } from "@/components/bill-parts";
+import { BillDuePanel, ItemsTable, LateFeeNote, PartyBoxes, PayToBox, type FootRow } from "@/components/bill-parts";
 import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
 import { getSettings } from "@/lib/data";
 import { promptpayIdFrom, promptpayQrSvg } from "@/lib/promptpay";
-import { money, thDateLong } from "@/lib/format";
+import { lateFeesFor } from "@/lib/bill-extras";
+import { money, thDateLong, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { Paper } from "../../doc";
@@ -54,6 +55,12 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
   if (paid) foot.push({ label: "ชำระแล้ว", value: -Number(inv.paid_amount) });
   const due = paid ? Number(inv.outstanding) : Number(inv.total);
   const showDue = !isVoid && due > 0;
+  // พิมพ์/ส่งซ้ำหลังเลยกำหนด: บอกว่าเกินกำหนดแล้ว และค่าปรับที่สะสม (ยังไม่ได้รัน 0028 = ไม่มีค่าปรับ บอกแค่เกินกำหนด)
+  const overdueDays = showDue && inv.is_overdue ? Number(inv.days_overdue) || 0 : 0;
+  const late =
+    overdueDays > 0 && inv.contract_id
+      ? ((await lateFeesFor(supabase, [inv.contract_id], todayTH())).get(inv.contract_id) ?? []).find((f) => f.invoice_id === inv.id && f.open)
+      : undefined;
   // มีเลขพร้อมเพย์ในบัญชีรับเงิน → ใส่ QR พร้อมยอดที่ต้องชำระ
   const ppId = showDue ? promptpayIdFrom(payTo) : null;
   const qr = ppId ? { svg: await promptpayQrSvg(ppId, due), amount: due } : null;
@@ -66,7 +73,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
         text: isVoid
           ? `ใบวางบิล ${inv.invoice_no} (ยกเลิกแล้ว)`
           : showDue
-            ? `ใบวางบิล ${inv.invoice_no} ${business.name}\nยอดที่ต้องชำระ ${money(due)} บาท\nครบกำหนด ${thDateLong(inv.due_date)}${qr ? "\nสแกน QR ในบิลเพื่อจ่ายพร้อมเพย์ได้เลย" : ""}`
+            ? `ใบวางบิล ${inv.invoice_no} ${business.name}\nยอดที่ต้องชำระ ${money(due)} บาท\nครบกำหนด ${thDateLong(inv.due_date)}${overdueDays > 0 ? ` (เกินกำหนดแล้ว ${overdueDays} วัน)` : ""}${qr ? "\nสแกน QR ในบิลเพื่อจ่ายพร้อมเพย์ได้เลย" : ""}`
             : `ใบวางบิล ${inv.invoice_no} ${business.name}\nชำระครบแล้ว ขอบคุณที่ชำระ`,
       }}
     >
@@ -89,8 +96,10 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
           amount={due}
           dueDate={inv.due_date}
           settled={!showDue}
+          overdueDays={overdueDays}
         />
       )}
+      {late && <LateFeeNote rate={late.rate} amount={late.amount} />}
 
       <PartyBoxes partyTitle="ผู้เช่า" tenant={tenant} inv={inv} />
       <ItemsTable items={items} foot={foot} />

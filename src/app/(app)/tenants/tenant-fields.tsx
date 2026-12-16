@@ -1,9 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/ui";
 import type { Tenant } from "@/lib/types";
+import { tenantsWithPhone } from "./actions";
 
 export type BranchOption = { id: string; name: string };
 
@@ -91,15 +93,7 @@ export function TenantFields({
           />
         </Field>
         <Field label="เบอร์โทร" required>
-          <input
-            name="phone"
-            type="tel"
-            inputMode="tel"
-            required
-            placeholder="เช่น 081-234-5678"
-            defaultValue={tenant?.phone}
-            className="input"
-          />
+          <PhoneInput tenant={tenant} />
         </Field>
       </div>
 
@@ -188,5 +182,46 @@ export function TenantFields({
         </div>
       </details>
     </div>
+  );
+}
+
+/** เบอร์โทร: กรอกเสร็จ (ออกจากช่อง) แล้วตรวจว่าซ้ำกับผู้เช่าที่มีอยู่ไหม ถ้าซ้ำเตือนพร้อมลิงก์ไปคนเดิม (บันทึกต่อได้) */
+function PhoneInput({ tenant }: { tenant?: Tenant }) {
+  const [same, setSame] = useState<{ id: string; full_name: string }[]>([]);
+  const check = async (v: string) => {
+    if (tenant && v.trim() === tenant.phone) return setSame([]);
+    setSame(await tenantsWithPhone(v, tenant?.id).catch(() => []));
+  };
+  return (
+    <>
+      <input
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        required
+        placeholder="เช่น 081-234-5678"
+        defaultValue={tenant?.phone}
+        className="input"
+        onBlur={(e) => check(e.target.value)}
+        aria-describedby={same.length ? "phone-dup" : undefined}
+      />
+      {same.length > 0 && (
+        <p id="phone-dup" className="mt-1.5 flex items-start gap-1.5 text-xs text-warn" role="status">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            เบอร์นี้มีอยู่แล้ว:{" "}
+            {same.map((t, i) => (
+              <span key={t.id}>
+                {i > 0 && ", "}
+                <Link href={`/tenants/${t.id}`} target="_blank" className="font-medium underline underline-offset-2">
+                  {t.full_name}
+                </Link>
+              </span>
+            ))}{" "}
+            ถ้าเป็นคนเดียวกันใช้ข้อมูลเดิมได้เลย ไม่ต้องเพิ่มใหม่
+          </span>
+        </p>
+      )}
+    </>
   );
 }

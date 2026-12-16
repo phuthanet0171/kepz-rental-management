@@ -96,7 +96,7 @@ export function EditUnitButton({
 }
 
 export function DeleteUnitButton({ unit, item = false }: { unit: UnitView; item?: boolean }) {
-  // item = ของให้เช่ารายวัน/ชั่วโมง (ไม่ใช่ห้อง)
+  // item = ของให้เช่ารายวัน (ไม่ใช่ห้อง)
   const noun = item ? "รายการ" : "ห้อง";
   return (
     <Sheet

@@ -6,6 +6,7 @@ import { thaiError } from "@/lib/errors";
 import { bool, isDate, isMoney, num, reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { todayTH } from "@/lib/format";
+import { toRatePeriod } from "@/lib/bookings";
 import { rentLine } from "@/lib/due-date";
 import type { ActionState, BillingCycle } from "@/lib/types";
 
@@ -23,6 +24,18 @@ function readCycleDay(fd: FormData, cycle: string): number | null | "bad" {
 /** ยังไม่ได้รัน 0028 (ไม่มีคอลัมน์ cycle_day) หรือฐานข้อมูลยังไม่รับเงินสด */
 function needs0028(e: { code?: string; message?: string } | null) {
   return !!e && (["PGRST204", "42703"].includes(e.code ?? "") ? /cycle_day/.test(e.message ?? "") : e.code === "23514" && /method/.test(e.message ?? ""));
+}
+
+/**
+ * ของชิ้นนี้ให้เช่ารายวัน (ใช้การจอง) ทำสัญญารายเดือนไม่ได้
+ * หาไม่เจอ / อ่านวิธีคิดราคาไม่ได้ (ยังไม่ได้รัน 0020) = ปล่อยให้ฐานข้อมูลตรวจตามเดิม
+ */
+async function dailyUnitError(supabase: Awaited<ReturnType<typeof createClient>>, unitId: string): Promise<string | null> {
+  const { data: u } = await supabase.from("units").select("code, unit_type_code").eq("id", unitId).maybeSingle();
+  if (!u) return null;
+  const { data: t, error } = await supabase.from("unit_types").select("rate_period").eq("code", u.unit_type_code).maybeSingle();
+  if (error || !t) return null;
+  return toRatePeriod(t.rate_period) === "day" ? `${u.code} ให้เช่ารายวัน ใช้การจองแทนการทำสัญญา` : null;
 }
 
 export async function createContract(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -54,6 +67,8 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
   if (cycleDay === "bad") return { error: "วันตัดรอบบิลต้องเป็นวันที่ 1–28" };
 
   const supabase = await createClient();
+  const daily = await dailyUnitError(supabase, unitId);
+  if (daily) return { error: daily };
   const { data: id, error } = await supabase.rpc("create_contract", {
     p_unit_id: unitId,
     p_tenant_id: tenantId,
@@ -186,6 +201,10 @@ export async function updateContractInfo(_: ActionState, fd: FormData): Promise<
       cur.billing_cycle !== cycle ||
       Number(cur.monthly_rent) !== rent ||
       Number(cur.deposit_amount) !== deposit;
+    if (cur && cur.unit_id !== unitId) {
+      const daily = await dailyUnitError(supabase, unitId);
+      if (daily) return { error: daily };
+    }
     if (changed) {
       const { error: coreErr } = await supabase.rpc("update_contract_core", {
         p_contract_id: id,

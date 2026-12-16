@@ -127,7 +127,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
-                        {Number(c.outstanding) > 0 && <span className="tabular text-xs text-bad">ค้าง {money(c.outstanding)}</span>}
+                        {Number(c.outstanding) > 0 && <span className="tabular text-xs text-bad">ค้าง {baht(c.outstanding)}</span>}
                       </div>
                     </Link>
                   </li>

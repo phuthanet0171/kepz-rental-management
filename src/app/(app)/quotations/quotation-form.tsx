@@ -1,10 +1,10 @@
 "use client";
 
-import { FileText } from "lucide-react";
-import { useState } from "react";
+import { FileText, History } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { Alert, Card, Field } from "@/components/ui";
-import { addDays, addMonths, money, todayTH } from "@/lib/format";
-import { QUOTE_KEY, quoteKey, quoteNo, type Quotation } from "@/lib/quotation";
+import { addDays, addMonths, money, thDate, todayTH } from "@/lib/format";
+import { quoteHistoryKey, quoteNo, readQuoteHistory, rememberQuote, subscribeQuoteHistory, type Quotation } from "@/lib/quotation";
 import { DateInput } from "@/components/ui/date-input";
 
 type UnitOption = { id: string; code: string; branch_id: string; unit_type_name: string; effective_price: number };
@@ -51,8 +51,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
     };
     // ส่งข้อมูลไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ใส่ชื่อ/เบอร์ผู้เช่าในที่อยู่เว็บ)
     try {
-      localStorage.removeItem(QUOTE_KEY);
-      localStorage.setItem(quoteKey(userId), JSON.stringify(q));
+      rememberQuote(userId, q);
     } catch {
       return setErr("เปิดใบเสนอราคาไม่ได้ ลองปิดโหมดส่วนตัวของเบราว์เซอร์");
     }
@@ -136,6 +135,50 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
       <button type="submit" className="btn btn-primary w-full sm:w-auto">
         <FileText className="size-4" /> เปิดใบเสนอราคา
       </button>
+      <QuoteHistory userId={userId} />
     </form>
+  );
+}
+
+/** ใบเสนอราคาที่เคยออก (เก็บในเครื่องนี้เท่านั้น) กดเปิดซ้ำเพื่อพิมพ์/ส่งอีกครั้งได้ */
+function QuoteHistory({ userId }: { userId: string }) {
+  // อ่านจากที่เก็บในเครื่อง อัปเดตเมื่อเปิดใบใหม่ (ฝั่งเซิร์ฟเวอร์ไม่มีที่เก็บในเครื่อง = ว่าง)
+  const raw = useSyncExternalStore(
+    subscribeQuoteHistory,
+    () => localStorage.getItem(quoteHistoryKey(userId)) ?? "",
+    () => "",
+  );
+  const list = raw ? readQuoteHistory(userId) : [];
+  if (!list.length) return null;
+  const reopen = (q: Quotation) => {
+    try {
+      rememberQuote(userId, q);
+      window.open("/print/quotation", "_blank");
+    } catch {}
+  };
+  return (
+    <Card className="mt-6">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-semibold sm:px-5">
+        <History className="size-4" /> ใบเสนอราคาที่ออกล่าสุด
+        <span className="ml-auto text-xs font-normal text-muted">เก็บในเครื่องนี้ {list.length} ใบ</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {list.map((q) => (
+          <li key={q.no} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">
+                {q.customerName} <span className="font-normal text-muted">· {q.unitLabel}</span>
+              </div>
+              <div className="truncate text-xs text-muted">
+                {q.no} · {thDate(q.issueDate)} · {money(q.monthlyRent)}/เดือน
+              </div>
+            </div>
+            <button type="button" onClick={() => reopen(q)} className="btn btn-outline btn-sm shrink-0">
+              <FileText className="size-4" /> เปิด
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

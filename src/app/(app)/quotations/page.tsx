@@ -9,7 +9,8 @@ import { QuotationForm } from "./quotation-form";
 export const metadata: Metadata = { title: "ใบเสนอราคา" };
 
 /** ทำใบเสนอราคาค่าเช่าให้ผู้เช่าใหม่ (ยังไม่ทำสัญญา) */
-export default async function QuotationsPage() {
+export default async function QuotationsPage({ searchParams }: PageProps<"/quotations">) {
+  const fromContracts = (await searchParams).from === "contracts";
   const supabase = await createClient();
   const [me, branches, allUnits, monthly] = await Promise.all([
     getCurrentUser(),
@@ -24,12 +25,12 @@ export default async function QuotationsPage() {
     ),
     getMonthlyTypeCodes(),
   ]);
-  // ใบเสนอราคาค่าเช่ารายเดือน: ของรายวัน/ชั่วโมงใช้การจองแทน
+  // ใบเสนอราคาค่าเช่ารายเดือน: ของรายวันใช้การจองแทน
   const units = allUnits.filter((u) => !monthly || monthly.has(u.unit_type_code));
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        back={{ href: "/tenants", label: "ผู้เช่า" }}
+        back={fromContracts ? { href: "/contracts", label: "สัญญาเช่า" } : { href: "/tenants", label: "ผู้เช่า" }}
         title="ใบเสนอราคา"
         subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
       />

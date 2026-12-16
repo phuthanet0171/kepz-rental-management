@@ -67,7 +67,10 @@ export interface UnitType {
   code_prefix: string;
   default_monthly_price: number;
   sort_order: number;
-  /** วิธีคิดราคา: รายเดือน = ทำสัญญา · รายวัน/ชั่วโมง = จอง (ไม่มีค่าถ้ายังไม่ได้รัน 0020) */
+  /**
+   * วิธีคิดราคา: รายเดือน = ทำสัญญา · รายวัน = จอง (ไม่มีค่าถ้ายังไม่ได้รัน 0020)
+   * "hour" มีได้เฉพาะฐานข้อมูลที่ยังไม่ได้รัน 0029 · อ่านผ่าน toRatePeriod() เสมอ
+   */
   rate_period?: "month" | "day" | "hour";
   default_deposit?: number;
   late_fee?: number;

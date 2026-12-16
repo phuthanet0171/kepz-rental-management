@@ -89,3 +89,22 @@ export async function updateTenant(_: ActionState, fd: FormData): Promise<Action
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/**
+ * ผู้เช่าที่ใช้เบอร์นี้อยู่แล้ว (ไว้เตือนตอนกรอกฟอร์ม ไม่บล็อกการบันทึก เพราะคนละคนอาจใช้เบอร์เดียวกันได้ เช่น ผู้ติดต่อของบริษัท)
+ * เทียบทั้งแบบมีขีด (081-234-5678) และตัวเลขล้วน เพราะผู้เช่าที่สร้างจากหน้าการจองอาจเก็บแบบไม่มีขีด
+ */
+export async function tenantsWithPhone(phone: string, exceptId?: string): Promise<{ id: string; full_name: string }[]> {
+  const raw = phone.trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 9) return [];
+  const supabase = await createClient();
+  let q = supabase
+    .from("tenants")
+    .select("id, full_name")
+    .in("phone", [...new Set([raw, digits, formatPhone(raw)])])
+    .limit(3);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  return (data ?? []) as { id: string; full_name: string }[];
+}

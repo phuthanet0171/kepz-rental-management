@@ -89,7 +89,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         ),
       ])
     : [[], []];
-  // ย้ายไปได้เฉพาะของที่คิดรายเดือน (ของรายวัน/ชั่วโมงใช้การจอง)
+  // ย้ายไปได้เฉพาะของที่คิดรายเดือน (ของรายวันใช้การจอง)
   const editUnits = allEditUnits.filter((u) => u.id === c.unit_id || !monthlyTypes || monthlyTypes.has(u.unit_type_code));
   const depositAmount = Number(c.deposit_amount);
 

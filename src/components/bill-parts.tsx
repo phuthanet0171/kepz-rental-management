@@ -1,7 +1,7 @@
 /** ส่วนที่ใช้ร่วมกันของใบวางบิลและใบเสร็จ (เรียบ โล่ง ใช้เส้นคั่นแทนกล่อง) */
 import type { ReactNode } from "react";
 import { bahtText } from "@/lib/baht-text";
-import { money, num, thDateLong } from "@/lib/format";
+import { money, num, thDate, thDateLong } from "@/lib/format";
 import clsx from "clsx";
 import type { InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { SectionLabel } from "./print-kit";
@@ -163,11 +163,14 @@ export function BillDuePanel({
   amount,
   dueDate,
   settled,
+  overdueDays = 0,
 }: {
   label: string;
   amount: number | string;
   dueDate: string;
   settled: boolean;
+  /** เลยวันครบกำหนดมาแล้วกี่วัน (0 = ยังไม่เลย) */
+  overdueDays?: number;
 }) {
   if (settled) {
     return (
@@ -187,10 +190,28 @@ export function BillDuePanel({
           <span className="text-[13.5px]">({bahtText(Number(amount))})</span>
         </div>
       </div>
-      <div className="flex w-[15rem] shrink-0 flex-col justify-center bg-ink px-5 py-3.5 text-white">
-        <div className="text-[13.5px] font-semibold text-[#ffd21f]">กรุณาชำระภายใน</div>
-        <div className="text-[20px] leading-snug font-bold">{thDateLong(dueDate)}</div>
-      </div>
+      {overdueDays > 0 ? (
+        <div className="flex w-[15rem] shrink-0 flex-col justify-center bg-bad px-5 py-3.5 text-white">
+          <div className="text-[13.5px] font-semibold">เกินกำหนดชำระ {overdueDays} วัน</div>
+          <div className="text-[15px] leading-snug">ครบกำหนด {thDate(dueDate)}</div>
+          <div className="text-[14px] leading-snug font-bold">กรุณาชำระโดยเร็ว</div>
+        </div>
+      ) : (
+        <div className="flex w-[15rem] shrink-0 flex-col justify-center bg-ink px-5 py-3.5 text-white">
+          <div className="text-[13.5px] font-semibold text-[#ffd21f]">กรุณาชำระภายใน</div>
+          <div className="text-[20px] leading-snug font-bold">{thDateLong(dueDate)}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** ใบวางบิลที่เลยกำหนด: ค่าปรับที่สะสมแล้ว (แยกจากยอดบิลนี้ เก็บในบิลถัดไป) */
+export function LateFeeNote({ rate, amount }: { rate: number; amount: number }) {
+  return (
+    <div className="mt-2 rounded-lg border border-bad/40 bg-bad-soft px-4 py-2 text-[13.5px] text-bad break-inside-avoid">
+      ค่าปรับชำระล่าช้า {money(rate)} บาท/วัน · สะสมถึงวันนี้ <b className="tabular">{money(amount)} บาท</b> (ยังไม่รวมในยอดข้างบน
+      จะเรียกเก็บในบิลรอบถัดไป)
     </div>
   );
 }

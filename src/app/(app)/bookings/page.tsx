@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, CardHeader, EmptyState, PageHeader, StatCard, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { isoToLocal, isShortPeriod, type BookingView, type RatePeriod } from "@/lib/bookings";
+import { isoToLocal, isShortPeriod, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addDays, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -33,7 +33,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
       <>
         <PageHeader title="การจอง" />
         <Alert tone="warn">
-          ฐานข้อมูลยังไม่รองรับการจองเช่ารายวัน/รายชั่วโมง กรุณารันไฟล์ 0020_short_rentals.sql ใน Supabase &gt; SQL Editor แล้วรีเฟรชหน้านี้
+          ฐานข้อมูลยังไม่รองรับการจองเช่ารายวัน กรุณารันไฟล์ 0020_short_rentals.sql ใน Supabase &gt; SQL Editor แล้วรีเฟรชหน้านี้
         </Alert>
       </>
     );
@@ -75,10 +75,10 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const header = (
     <PageHeader
       title="การจอง"
-      subtitle="เช่ารายวัน / รายชั่วโมง"
+      subtitle="เช่ารายวัน"
       actions={
         <>
-          {owner && <RentalTypesButton types={types.map((t) => ({ ...t, rate_period: t.rate_period as RatePeriod }))} />}
+          {owner && <RentalTypesButton types={types.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} />}
           {shortTypes.length > 0 && (
             <Link href="/bookings/new" className="btn btn-primary">
               <CalendarPlus className="size-4" /> จองใหม่
@@ -96,11 +96,11 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
-            title="ยังไม่มีรายการเช่ารายวันหรือรายชั่วโมง"
+            title="ยังไม่มีรายการเช่ารายวัน"
             description={
               owner
-                ? "กด “ราคาและค่าปรับ” แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นต่อวันหรือต่อชั่วโมง"
-                : "ให้เจ้าของกิจการตั้งรายการเช่ารายวันหรือรายชั่วโมงก่อน"
+                ? "กด “ราคาและค่าปรับ” แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นต่อวัน"
+                : "ให้เจ้าของกิจการตั้งรายการเช่ารายวันก่อน"
             }
           />
         </Card>
@@ -225,9 +225,15 @@ async function Calendar({
   const byUnit = new Map<string, BookingView[]>();
   for (const b of open) byUnit.set(b.unit_id, [...(byUnit.get(b.unit_id) ?? []), b]);
 
-  /** การจองที่คาบเกี่ยววันนั้น (เวลาไทย) */
+  /**
+   * การจองที่คาบเกี่ยววันนั้น (เวลาไทย)
+   * ของที่คืนช้า (ส่งแล้ว เลยเวลาคืน ยังไม่รับคืน) ไม่ว่างจนกว่าจะบันทึกรับคืน จึงกินทุกวันหลังจากนั้นด้วย
+   * และแสดงก่อนการจองอื่นที่ทับวันเดียวกัน เพราะของยังไม่กลับมา
+   */
+  const covers = (b: BookingView, day: string) =>
+    isoToLocal(b.start_at).slice(0, 10) <= day && (b.is_overdue || isoToLocal(b.end_at) > `${day}T00:00`);
   const onDay = (list: BookingView[] | undefined, day: string) =>
-    list?.find((b) => isoToLocal(b.start_at).slice(0, 10) <= day && (isoToLocal(b.end_at) > `${day}T00:00`));
+    list?.find((b) => b.is_overdue && covers(b, day)) ?? list?.find((b) => covers(b, day));
 
   return (
     <Card>
@@ -243,7 +249,7 @@ async function Calendar({
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีรายการเช่ารายวันหรือรายชั่วโมง</p>
+        <p className="px-5 py-6 text-sm text-muted">ยังไม่มีรายการเช่ารายวัน</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-xs">
@@ -275,15 +281,16 @@ async function Calendar({
                   </th>
                   {days.map((d) => {
                     const b = onDay(byUnit.get(p.id), d);
+                    const stillOut = b?.is_overdue && d > today;
                     return (
                       <td key={d} className={clsx("border-b border-line p-0.5", d === today && "bg-brand-soft/40")}>
                         {b ? (
                           <Link
                             href={`/bookings/${b.id}`}
-                            title={`${b.booking_no} · ${b.tenant_name}`}
+                            title={`${b.booking_no} · ${b.tenant_name}${b.is_overdue ? " · ยังไม่ได้รับคืน จองไม่ได้จนกว่าจะบันทึกรับคืน" : ""}`}
                             className={clsx(
                               "block h-8 rounded-md",
-                              b.is_overdue ? "bg-bad" : b.status === "out" ? "bg-ink" : "bg-info/70",
+                              stillOut ? "bg-bad/35" : b.is_overdue ? "bg-bad" : b.status === "out" ? "bg-ink" : "bg-info/70",
                             )}
                           />
                         ) : (
@@ -303,6 +310,7 @@ async function Calendar({
         <Legend cls="bg-info/70" label="จองไว้" />
         <Legend cls="bg-ink" label="อยู่กับผู้เช่า" />
         <Legend cls="bg-bad" label="คืนช้า" />
+        <Legend cls="bg-bad/35" label="ยังไม่คืน จองไม่ได้จนกว่าจะรับคืน" />
         <span>แตะชื่อชิ้นเพื่อจอง · แตะช่องสีเพื่อดูการจอง</span>
       </div>
     </Card>

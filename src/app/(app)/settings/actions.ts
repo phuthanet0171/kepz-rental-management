@@ -129,7 +129,7 @@ export async function saveBilling(_: ActionState, fd: FormData): Promise<ActionS
   return { ok: true, message: applied ? `บันทึกแล้ว · เปลี่ยนวันตัดรอบสัญญาที่เช่าอยู่ ${applied} สัญญา` : "บันทึกแล้ว" };
 }
 
-/** บัญชีรับเงิน (ร้านเช่ารายวัน/ชั่วโมงที่ไม่มีสัญญารายเดือน) */
+/** บัญชีรับเงิน (ร้านเช่ารายวันที่ไม่มีสัญญารายเดือน) */
 export async function savePaymentAccount(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };

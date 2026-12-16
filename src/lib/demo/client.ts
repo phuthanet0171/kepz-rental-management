@@ -22,6 +22,8 @@ const RELATIONS: Record<string, Record<string, (db: DemoDb, row: Row) => Row | u
     branches: (db, r) => db.branches.find((x) => x.id === r.branch_id),
   },
   payments: { invoices: (db, r) => db.invoices.find((x) => x.id === r.invoice_id) },
+  bookings: { units: (db, r) => db.units.find((u) => u.id === r.unit_id) },
+  booking_payments: { bookings: (db, r) => db.bookings.find((x) => x.id === r.booking_id) },
   invoices: { contracts: (db, r) => db.contracts.find((x) => x.id === r.contract_id) },
 };
 

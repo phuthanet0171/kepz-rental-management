@@ -103,18 +103,22 @@ export function RecordPaymentButton({
   label = "รับชำระ",
   triggerClassName = "btn btn-brand",
   hidden = false,
+  autoOpen = false,
 }: {
   invoiceId: string;
   outstanding: number;
   today: string;
   label?: string;
   triggerClassName?: string;
+  /** เปิดกล่องรับชำระทันที (มาจากปุ่ม "รับเงิน" ในรายการบิลค้าง/กระดิ่ง) */
+  autoOpen?: boolean;
   /** ซ่อนปุ่ม (บิลชำระครบแล้ว) แต่ยังคงหน้าต่างไว้ เพื่อให้เปิดใบเสร็จต่อได้หลังบันทึก */
   hidden?: boolean;
 }) {
   const router = useRouter();
   return (
     <Sheet
+      autoOpen={autoOpen}
       title="บันทึกรับชำระ"
       description={`ยอดค้าง ${money(outstanding)} บาท · บันทึกแล้วจะเปิดใบเสร็จให้พิมพ์ทันที`}
       triggerClassName={hidden ? "hidden" : triggerClassName}

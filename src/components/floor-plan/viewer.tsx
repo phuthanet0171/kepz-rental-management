@@ -23,11 +23,12 @@ import {
 type ViewMode = "plan" | "status";
 const MODE_KEY = "kepz-plan-view";
 const modeListeners = new Set<() => void>();
+/** ค่าเริ่มต้น = ดูสถานะเช่า (ใช้งานประจำวัน) · จำแบบที่เลือกล่าสุดไว้ในเครื่อง */
 function readMode(): ViewMode {
   try {
-    return localStorage.getItem(MODE_KEY) === "status" ? "status" : "plan";
+    return localStorage.getItem(MODE_KEY) === "plan" ? "plan" : "status";
   } catch {
-    return "plan";
+    return "status";
   }
 }
 function writeMode(m: ViewMode) {
@@ -144,7 +145,7 @@ export function FloorPlanViewer({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   // แบบที่เลือกล่าสุดถูกจำไว้ในเครื่องนี้ (ครั้งแรก = ผังปกติ)
-  const mode = useSyncExternalStore(subscribeMode, readMode, () => "plan" as ViewMode);
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => "status" as ViewMode);
   const [zoom, setZoom] = useState(1);
   const fitted = useRef<string | null>(null);
   // มือถือ: แตะห้องแล้วแสดงข้อมูลย่อจากด้านล่าง (ไม่ต้องออกจากผัง)

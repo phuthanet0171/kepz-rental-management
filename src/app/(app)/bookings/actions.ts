@@ -10,9 +10,12 @@ import {
   localToIso,
   round2,
   settle,
+  thDay,
   thRange,
+  thTime,
+  toRatePeriod,
   type BookingStatus,
-  type ShortPeriod,
+  type BookingPeriod,
 } from "@/lib/bookings";
 import { thaiError } from "@/lib/errors";
 import { isMoney, num, reqStr, str } from "@/lib/form";
@@ -46,13 +49,54 @@ async function findClash(supabase: Supabase, unitId: string, startIso: string, e
   if (exceptId) q = q.neq("id", exceptId);
   const { data } = await q;
   const c = data?.[0] as { booking_no: string; tenant_name: string; start_at: string; end_at: string } | undefined;
-  return c ? `ชนกับการจอง ${c.booking_no} ของ ${c.tenant_name} (${thRange(c.start_at, c.end_at)})` : null;
+  if (c) return `ชนกับการจอง ${c.booking_no} ของ ${c.tenant_name} (${thRange(c.start_at, c.end_at)})`;
+
+  // ของที่ส่งไปแล้วเลยเวลาคืนแต่ยังไม่รับคืน: ถือว่ายังไม่กลับมา จองช่วงไหนก็ไม่ได้จนกว่าจะบันทึกรับคืน
+  let o = supabase
+    .from("v_bookings")
+    .select("booking_no, tenant_name, end_at")
+    .eq("unit_id", unitId)
+    .eq("status", "out")
+    .lte("end_at", new Date().toISOString())
+    .limit(1);
+  if (exceptId) o = o.neq("id", exceptId);
+  const { data: late } = await o;
+  const l = late?.[0] as { booking_no: string; tenant_name: string; end_at: string } | undefined;
+  return l
+    ? `ชิ้นนี้ยังไม่ได้รับคืนจากการจอง ${l.booking_no} ของ ${l.tenant_name} (เลยเวลาคืน ${thDay(l.end_at)} ${thTime(l.end_at)}) บันทึกรับคืนก่อนจึงจะจองใหม่ได้`
+    : null;
 }
 
 /** รูปที่อัปโหลดจากเบราว์เซอร์แล้ว: รับเฉพาะไฟล์ในโฟลเดอร์ของการจองนี้ */
 function readPhotos(fd: FormData, bookingId: string) {
   const raw = fd.getAll("photo").filter((v): v is string => typeof v === "string");
   return raw.filter((p) => p.startsWith(`${bookingId}/`) && /^[\w-]+\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(p)).slice(0, 12);
+}
+
+/* ===== บันทึกการรับ/คืนเงินทีละครั้ง พร้อมวิธีรับเงิน (ตาราง booking_payments จาก 0030) ===== */
+const MONEY_METHODS = ["transfer", "cash", "credit_card"] as const;
+type MoneyMethod = (typeof MONEY_METHODS)[number];
+type MoneyKind = "receive" | "extra" | "refund";
+
+function readMethod(fd: FormData, name = "method"): MoneyMethod | null {
+  const v = reqStr(fd, name);
+  return (MONEY_METHODS as readonly string[]).includes(v) ? (v as MoneyMethod) : null;
+}
+
+/** ยังไม่ได้รัน 0030 = ไม่มีตาราง (ข้ามไป ยอดรวมในการจองยังบันทึกครบ) */
+function missingLedger(err: { code?: string; message?: string }) {
+  return err.code === "42P01" || err.code === "PGRST205" || /booking_payments/.test(err.message ?? "");
+}
+
+/**
+ * บันทึกการรับ/คืนเงิน 1 ครั้ง หลังอัปเดตยอดรวมในการจองสำเร็จแล้ว
+ * คืนข้อความเตือนถ้าบันทึกไม่สำเร็จ (ยอดรวมในการจองบันทึกแล้ว จึงไม่ย้อนกลับ)
+ */
+async function logMoney(supabase: Supabase, bookingId: string, kind: MoneyKind, amount: number, method: MoneyMethod | null) {
+  if (!(amount > 0) || !method) return "";
+  const { error } = await supabase.from("booking_payments").insert({ booking_id: bookingId, kind, amount: round2(amount), method });
+  if (!error || missingLedger(error)) return "";
+  return " (แต่บันทึกวิธีรับเงินไม่สำเร็จ)";
 }
 
 /* ===== จองใหม่ ===== */
@@ -74,6 +118,8 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
   if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
   if (!isMoney(received)) return { error: "ยอดที่รับเงินแล้วไม่ถูกต้อง" };
   if (received > rent + deposit) return { error: "รับเงินเกินค่าเช่ารวมมัดจำ" };
+  const method = readMethod(fd);
+  if (received > 0 && !method) return { error: "กรุณาเลือกวิธีรับเงิน" };
 
   const supabase = await createClient();
   const { data: unitRow } = await supabase
@@ -118,7 +164,8 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
       tenant_id: tenantId,
       start_at: startIso,
       end_at: endIso,
-      rate_period: type.rate_period,
+      // จองใหม่คิดรายวันเท่านั้น (ประเภทรายชั่วโมงเก่าที่ยังไม่ได้รัน 0029 ก็คิดเป็นรายวัน)
+      rate_period: "day",
       rate: Number(unit.effective_price),
       rent_amount: rent,
       deposit_amount: deposit,
@@ -129,6 +176,7 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("id")
     .single();
   if (error || !data) return { error: bookingError(error, "บันทึกการจองไม่สำเร็จ") };
+  await logMoney(supabase, data.id as string, "receive", received, method);
 
   revalidatePath("/bookings");
   redirect(`/bookings/${data.id}?created=1`);
@@ -149,7 +197,7 @@ async function loadBooking(supabase: Supabase, id: string) {
       status: BookingStatus;
       start_at: string;
       end_at: string;
-      rate_period: ShortPeriod;
+      rate_period: BookingPeriod;
       rate: number;
       rent_amount: number;
       deposit_amount: number;
@@ -172,6 +220,8 @@ export async function handOver(_: ActionState, fd: FormData): Promise<ActionStat
   const id = reqStr(fd, "id");
   const more = num(fd, "receive_now") ?? 0;
   if (!isMoney(more)) return { error: "ยอดรับเงินไม่ถูกต้อง" };
+  const method = readMethod(fd);
+  if (more > 0 && !method) return { error: "กรุณาเลือกวิธีรับเงิน" };
 
   const supabase = await createClient();
   const res = await loadBooking(supabase, id);
@@ -195,7 +245,8 @@ export async function handOver(_: ActionState, fd: FormData): Promise<ActionStat
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการส่งของไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  return done(id, "บันทึกการส่งของแล้ว");
+  const warn = await logMoney(supabase, id, "receive", more, method);
+  return done(id, `บันทึกการส่งของแล้ว${warn}`);
 }
 
 /* ===== รับของคืน ตรวจสภาพ คิดค่าปรับ และคืนมัดจำ ===== */
@@ -219,6 +270,8 @@ export async function returnItem(_: ActionState, fd: FormData): Promise<ActionSt
   const late = lateInput ?? suggested;
   if (!isMoney(late)) return { error: "ค่าปรับคืนช้าไม่ถูกต้อง" };
   const s = settle({ received: Number(b.received_amount), rent: Number(b.rent_amount), lateFee: late, damageFee: damage });
+  const method = readMethod(fd);
+  if ((s.collect > 0 || s.refund > 0) && !method) return { error: s.collect > 0 ? "กรุณาเลือกวิธีรับเงิน" : "กรุณาเลือกวิธีคืนเงิน" };
 
   const { data: rows, error } = await supabase
     .from("bookings")
@@ -237,7 +290,8 @@ export async function returnItem(_: ActionState, fd: FormData): Promise<ActionSt
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการรับคืนไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  return done(id, "รับคืนเรียบร้อย ปิดการจองแล้ว");
+  const warn = s.collect > 0 ? await logMoney(supabase, id, "extra", s.collect, method) : await logMoney(supabase, id, "refund", s.refund, method);
+  return done(id, `รับคืนเรียบร้อย ปิดการจองแล้ว${warn}`);
 }
 
 /* ===== รับเงินเพิ่ม (ก่อนส่งของ หรือระหว่างเช่า) ===== */
@@ -245,6 +299,8 @@ export async function receivePayment(_: ActionState, fd: FormData): Promise<Acti
   const id = reqStr(fd, "id");
   const amount = num(fd, "amount");
   if (!isMoney(amount, { allowZero: false })) return { error: "กรุณากรอกยอดเงินที่รับ" };
+  const method = readMethod(fd);
+  if (!method) return { error: "กรุณาเลือกวิธีรับเงิน" };
 
   const supabase = await createClient();
   const res = await loadBooking(supabase, id);
@@ -262,7 +318,8 @@ export async function receivePayment(_: ActionState, fd: FormData): Promise<Acti
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการรับเงินไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  return done(id, "บันทึกการรับเงินแล้ว");
+  const warn = await logMoney(supabase, id, "receive", amount, method);
+  return done(id, `บันทึกการรับเงินแล้ว${warn}`);
 }
 
 /* ===== ขยายเวลาคืน (เช่าต่อ) ===== */
@@ -296,6 +353,8 @@ export async function cancelBooking(_: ActionState, fd: FormData): Promise<Actio
   const id = reqStr(fd, "id");
   const refund = num(fd, "refund") ?? 0;
   if (!isMoney(refund)) return { error: "ยอดคืนเงินไม่ถูกต้อง" };
+  const method = readMethod(fd);
+  if (refund > 0 && !method) return { error: "กรุณาเลือกวิธีคืนเงิน" };
 
   const supabase = await createClient();
   const res = await loadBooking(supabase, id);
@@ -317,7 +376,8 @@ export async function cancelBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("id");
   if (error) return { error: bookingError(error, "ยกเลิกการจองไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  return done(id, "ยกเลิกการจองแล้ว");
+  const warn = await logMoney(supabase, id, "refund", refund, method);
+  return done(id, `ยกเลิกการจองแล้ว${warn}`);
 }
 
 /* ===== ตั้งค่ารายการเช่า: วิธีคิดราคา มัดจำ ค่าปรับ (เฉพาะ Owner) ===== */
@@ -329,11 +389,16 @@ export async function saveRentalType(_: ActionState, fd: FormData): Promise<Acti
   const deposit = num(fd, "default_deposit") ?? 0;
   const lateFee = num(fd, "late_fee") ?? 0;
   if (!code) return { error: "ไม่พบประเภทรายการเช่า" };
-  if (period !== "month" && !isShortPeriod(period)) return { error: "กรุณาเลือกวิธีคิดราคา" };
+  if (period !== "month" && period !== "day") return { error: "กรุณาเลือกวิธีคิดราคา (รายเดือน หรือ รายวัน)" };
   if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
   if (!isMoney(lateFee)) return { error: "ค่าปรับไม่ถูกต้อง" };
 
   const supabase = await createClient();
+  const { data: cur } = await supabase.from("unit_types").select("rate_period").eq("code", code).maybeSingle();
+  if (cur && toRatePeriod(cur.rate_period) !== period) {
+    const blocked = await periodChangeBlocker(supabase, code, period);
+    if (blocked) return { error: blocked };
+  }
   const { error } = await supabase
     .from("unit_types")
     .update({ rate_period: period, default_deposit: deposit, late_fee: lateFee })
@@ -341,4 +406,33 @@ export async function saveRentalType(_: ActionState, fd: FormData): Promise<Acti
   if (error) return { error: bookingError(error, "บันทึกไม่สำเร็จ") };
   revalidatePath("/", "layout");
   return { ok: true, message: "บันทึกแล้ว" };
+}
+
+/**
+ * เปลี่ยนวิธีคิดราคาได้เฉพาะเมื่อไม่มีงานค้างของวิธีเดิม
+ * รายเดือน → รายวัน: ต้องไม่มีสัญญาที่ใช้งานอยู่ (ไม่อย่างนั้นสัญญารายเดือนจะค้างอยู่กับของเช่ารายวัน)
+ * รายวัน → รายเดือน: ต้องไม่มีการจองที่ยังไม่ปิด (จองไว้ / อยู่กับผู้เช่า)
+ * ตรวจไม่สำเร็จ = ไม่ให้เปลี่ยน (กันข้อมูลปน)
+ */
+async function periodChangeBlocker(supabase: Supabase, code: string, to: "month" | "day"): Promise<string | null> {
+  if (to === "day") {
+    const { count, error } = await supabase
+      .from("contracts")
+      .select("id, unit:units!inner(unit_type_code)", { count: "exact", head: true })
+      .eq("status", "active")
+      .eq("unit.unit_type_code", code);
+    if (error) return "ตรวจสอบสัญญาของประเภทนี้ไม่สำเร็จ ลองใหม่อีกครั้ง";
+    return count
+      ? `ยังมีสัญญาเช่ารายเดือนที่ใช้งานอยู่ ${count} สัญญาในประเภทนี้ เปลี่ยนเป็นรายวันไม่ได้ ให้ทำ "ย้ายออก / สิ้นสุดสัญญา" ให้ครบก่อน`
+      : null;
+  }
+  const { count, error } = await supabase
+    .from("bookings")
+    .select("id, unit:units!inner(unit_type_code)", { count: "exact", head: true })
+    .in("status", ["reserved", "out"])
+    .eq("unit.unit_type_code", code);
+  if (error) return "ตรวจสอบการจองของประเภทนี้ไม่สำเร็จ ลองใหม่อีกครั้ง";
+  return count
+    ? `ยังมีการจองที่ยังไม่ปิด ${count} รายการในประเภทนี้ (จองไว้ / อยู่กับผู้เช่า) เปลี่ยนเป็นรายเดือนไม่ได้ ให้รับคืนหรือยกเลิกก่อน`
+    : null;
 }

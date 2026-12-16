@@ -3,6 +3,7 @@ import { daysBetween, money } from "./format";
 import { fetchAll } from "./data";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, usesMeter, utilityItem } from "./meter-calc";
 import type { createClient } from "./supabase/server";
+import { roundMoney } from "./money";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -89,7 +90,7 @@ export async function lateFeesFor(supabase: Supa, contractIds: string[], asOf: s
       until,
       days,
       rate,
-      amount: Math.round(days * rate * 100) / 100,
+      amount: roundMoney(days * rate),
       open: r.status !== "paid",
     });
     out.set(r.contract_id, list);
@@ -225,7 +226,7 @@ export function utilityCharges(unitId: string, readings: Reading[], rates: Rates
     );
     if (!span) continue;
     const { base, newest, ids } = span;
-    const usage = Math.round((newest.value - base.value) * 100) / 100;
+    const usage = roundMoney(newest.value - base.value);
     const label = METER_LABEL[kind];
     const common = {
       unit_id: unitId,

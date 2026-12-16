@@ -68,12 +68,26 @@ export async function getUsedCategories() {
 }
 
 /** รายรับหนึ่งรายการ (หักเงินประกันแล้ว) · on = วันที่นับเป็นรายรับ (YYYY-MM-DD เวลาไทย) */
-export type IncomeRow = { branch_id: string; unit_id: string; amount: number; on: string };
+/** source: receipt = ใบเสร็จค่าเช่า (หักส่วนเงินประกันแล้ว) · booking = เงินจากการจองเช่ารายวัน */
+export type IncomeRow = { branch_id: string; unit_id: string; amount: number; on: string; source: "receipt" | "booking" };
+
+/** ยอดเงินจากการจองที่นับเป็นรายได้ ต้องมีคอลัมน์เหล่านี้ */
+export type BookingMoney = { status: string; received_amount: number; extra_received?: number | null; refund_amount?: number | null; deposit_amount: number };
+
+/**
+ * รายได้จากการจอง 1 รายการ = เงินที่รับ + เก็บเพิ่มตอนคืน − เงินที่คืนลูกค้า
+ * การจองที่ยังไม่ปิด หักมัดจำที่ยังถือไว้ (ต้องคืนตอนคืนของ) · นับเข้าเดือนที่เริ่มเช่า
+ */
+export function bookingIncome(k: BookingMoney) {
+  const received = Number(k.received_amount) + Number(k.extra_received ?? 0) - Number(k.refund_amount ?? 0);
+  const held = k.status === "reserved" || k.status === "out" ? Number(k.deposit_amount) : 0;
+  return Math.max(0, received - held);
+}
 
 /**
  * รายรับในช่วงวันที่ ทีละรายการ (ทุกห้อง หรือเฉพาะห้องเดียวเมื่อระบุ unitId)
  * - บิลรายเดือน: เงินที่รับตามใบเสร็จ (วันที่รับเงิน) ไม่รวมเงินประกัน (ต้องคืนผู้เช่า)
- * - การจองรายวัน/ชั่วโมง: นับตามวันเริ่มเช่า · ยังไม่คืนของ = รับแล้วหักมัดจำ · คืนแล้ว/ยกเลิก = รับทั้งหมดหักที่คืนลูกค้า
+ * - การจองรายวัน: นับตามวันเริ่มเช่า · ยังไม่คืนของ = รับแล้วหักมัดจำ · คืนแล้ว/ยกเลิก = รับทั้งหมดหักที่คืนลูกค้า
  */
 export async function getIncomeRows(from: string, to: string, unitId?: string | null): Promise<IncomeRow[]> {
   const supabase = await createClient();
@@ -119,13 +133,12 @@ export async function getIncomeRows(from: string, to: string, unitId?: string | 
     unit_id: p.unit_id,
     amount: Number(p.amount) - (dep.get(p.id) ?? 0),
     on: p.paid_on,
+    source: "receipt" as const,
   }));
   // ยังไม่ได้รัน 0020 (ไม่มีการจอง) = นับเฉพาะบิล
   if (!bookings.error) {
     for (const k of bookings.rows) {
-      const received = Number(k.received_amount) + Number(k.extra_received ?? 0) - Number(k.refund_amount ?? 0);
-      const held = k.status === "reserved" || k.status === "out" ? Number(k.deposit_amount) : 0;
-      out.push({ branch_id: k.branch_id, unit_id: k.unit_id, amount: Math.max(0, received - held), on: dateOfTH(k.start_at) });
+      out.push({ branch_id: k.branch_id, unit_id: k.unit_id, amount: bookingIncome(k), on: dateOfTH(k.start_at), source: "booking" });
     }
   }
   return out;

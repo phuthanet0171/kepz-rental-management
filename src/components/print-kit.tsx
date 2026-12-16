@@ -48,11 +48,14 @@ export function BrandHeader({
   badge,
   title,
   meta,
+  titleAs: Title = "h1",
 }: {
   business: DocBusiness;
   badge: string;
   title: string;
   meta: { label: string; value: ReactNode }[];
+  /** ตัวอย่างเอกสารที่ฝังในหน้าแอป (หน้านั้นมีหัวข้อหลักของตัวเองแล้ว) ใช้ h2 */
+  titleAs?: "h1" | "h2";
 }) {
   return (
     <header>
@@ -72,7 +75,7 @@ export function BrandHeader({
           <div className="inline-block rounded-md bg-[var(--doc-badgeBg,#111111)] px-3 py-1 text-[11.5px] font-semibold tracking-[0.18em] text-[var(--doc-badgeFg,#ffd21f)]">
             {badge}
           </div>
-          <h1 className="mt-2 text-[26px] leading-tight font-bold">{title}</h1>
+          <Title className="mt-2 text-[26px] leading-tight font-bold">{title}</Title>
           <table className="mt-2 ml-auto text-left text-[13.5px] leading-normal">
             <tbody>
               {meta.map((m) => (

@@ -12,6 +12,7 @@ import { fmtMeter, METER_LABEL, type MeterKind, type Rates, utilityItem } from "
 import { computeTax, type TaxChoice } from "@/lib/tax";
 import { moveOut } from "./actions";
 import { DateInput } from "@/components/ui/date-input";
+import { roundMoney } from "@/lib/money";
 
 export type MoveOutMeter = {
   kind: MeterKind;
@@ -31,7 +32,7 @@ type Extra = { key: number; description: string; amount: string };
 const ICON: Record<MeterKind, typeof Droplets> = { water: Droplets, electric: Zap };
 const METER_WORD: Record<MeterKind, string> = { water: "มิเตอร์น้ำ", electric: "มิเตอร์ไฟ" };
 const PRESETS = ["ค่าทำความสะอาด", "ค่าซ่อมแซม", "ค่าเสียหาย", "ค่ากุญแจ/คีย์การ์ด", "ค่าปรับผิดสัญญา"];
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const r2 = roundMoney;
 const toNum = (v: string) => {
   const t = v.replace(/,/g, "").trim();
   if (t === "") return null;

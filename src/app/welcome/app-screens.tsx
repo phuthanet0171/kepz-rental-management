@@ -154,7 +154,7 @@ function PaidScreen() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <span className="text-[15px] leading-tight font-bold">INV-2569-0142</span>
+        <span className="text-[15px] leading-tight font-bold">INV2569-0142</span>
         <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[10px] font-medium text-ok ring-1 ring-ok/20 ring-inset">
           ชำระแล้ว
         </span>

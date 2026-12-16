@@ -81,14 +81,23 @@ function invalidMessage(el: Control) {
     return what ? `กรุณา${verb}${what}` : `กรุณา${verb}ช่องนี้`;
   }
   if (v.badInput) return "กรุณากรอกเป็นตัวเลข";
-  if (v.rangeUnderflow) return `${name || "ค่านี้"}ต้องไม่น้อยกว่า ${(el as HTMLInputElement).min}`;
-  if (v.rangeOverflow) return `${name || "ค่านี้"}ต้องไม่เกิน ${(el as HTMLInputElement).max}`;
+  if (v.rangeUnderflow) return limitMessage(name, "ต้องไม่น้อยกว่า", (el as HTMLInputElement).min);
+  if (v.rangeOverflow) return limitMessage(name, "ต้องไม่เกิน", (el as HTMLInputElement).max);
   if (v.stepMismatch) return "ตัวเลขไม่ถูกต้อง (ทศนิยมได้ไม่เกิน 2 ตำแหน่ง)";
   if (v.typeMismatch) return (el as HTMLInputElement).type === "email" ? "รูปแบบอีเมลไม่ถูกต้อง" : "รูปแบบไม่ถูกต้อง";
   if (v.tooLong) return `ยาวเกิน ${(el as HTMLInputElement).maxLength} ตัวอักษร`;
   if (v.tooShort) return `สั้นเกินไป ต้องมีอย่างน้อย ${(el as HTMLInputElement).minLength} ตัวอักษร`;
   if (v.patternMismatch) return "รูปแบบไม่ถูกต้อง";
   return el.validationMessage;
+}
+
+/** "ยอดที่ได้รับ (บาท)" + 3900 → "ยอดที่ได้รับ ต้องไม่เกิน 3,900 บาท" (หน่วยในวงเล็บย้ายไปหลังตัวเลข ตัวเลขมีลูกน้ำ) */
+function limitMessage(name: string, rule: string, limit: string) {
+  const unit = name.match(/\s*\(([^)]+)\)$/);
+  const base = (unit ? name.slice(0, unit.index) : name) || "ค่านี้";
+  const n = Number(limit);
+  const value = limit !== "" && Number.isFinite(n) ? n.toLocaleString("th-TH", { maximumFractionDigits: 2 }) : limit;
+  return `${base} ${rule} ${value}${unit ? ` ${unit[1]}` : ""}`;
 }
 
 /** ทำเครื่องหมายช่องที่ผิดด้วยกรอบแดงและข้อความใต้ช่อง */
@@ -204,16 +213,22 @@ export function Sheet({
   title,
   description,
   children,
+  autoOpen = false,
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
   title: ReactNode;
   description?: ReactNode;
   children: (close: () => void) => ReactNode;
+  /** เปิดหน้าต่างให้ทันทีครั้งแรกที่เข้าหน้า (เช่น กด "รับเงิน" จากรายการบิลค้าง) */
+  autoOpen?: boolean;
 }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const close = useCallback(() => dialog?.close(), [dialog]);
+  useEffect(() => {
+    if (autoOpen && dialog && !dialog.open) dialog.showModal();
+  }, [autoOpen, dialog]);
   // วางหน้าต่างไว้ที่ <body> เสมอ ไม่ให้ฟอร์มในหน้าต่างไปซ้อนในฟอร์มของหน้า (ฟอร์มซ้อนกันจะส่งข้อมูลไม่ได้)
   const mounted = useSyncExternalStore(
     noopSubscribe,

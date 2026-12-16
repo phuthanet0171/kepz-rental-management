@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Bell, CheckCircle2, ChevronRight, X } from "lucide-react";
+import { Bell, CheckCircle2, ChevronRight, Phone, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +14,7 @@ const PILL: Record<TaskTone, string> = {
 };
 const DOT: Record<TaskTone, string> = { bad: "bg-bad", warn: "bg-warn", brand: "bg-brand-strong" };
 
-/** กระดิ่งแจ้งเตือน: จุดแดงเมื่อมีงานค้าง กดแล้วเห็นรายการ ค้างชำระ / ถึงวันวางบิล / สัญญาใกล้หมด */
+/** กระดิ่งแจ้งเตือน: จุดแดงเมื่อมีงานค้าง กดแล้วเห็นรายการ ค้างชำระ / การจอง / ถึงวันวางบิล / รายจ่าย / สัญญาใกล้หมด · มีปุ่มรับเงินและโทรในแถว */
 export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -84,8 +84,8 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
                   </Link>
                   <ul>
                     {g.items.map((r) => (
-                      <li key={r.key}>
-                        <Link href={r.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-canvas">
+                      <li key={r.key} className="flex items-center pr-2 hover:bg-canvas">
+                        <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4">
                           <span className="grid h-9 w-16 shrink-0 place-items-center rounded-lg bg-canvas px-1 text-xs font-bold">
                             <span className="truncate">{r.code}</span>
                           </span>
@@ -97,8 +97,28 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
                             {r.amount && <span className={clsx("tabular text-xs font-semibold", r.tone === "bad" && "text-bad")}>{r.amount}</span>}
                             <span className={clsx("rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", PILL[r.tone])}>{r.pill}</span>
                           </span>
-                          <ChevronRight className="size-4 shrink-0 text-muted" />
+                          {!r.payHref && !r.phone && <ChevronRight className="size-4 shrink-0 text-muted" />}
                         </Link>
+                        {r.payHref && (
+                          <Link
+                            href={r.payHref}
+                            className="ml-1 grid size-10 shrink-0 place-items-center rounded-lg text-ink hover:bg-brand-soft"
+                            aria-label={`รับเงิน ${r.code} ${r.title}`}
+                            title="รับเงิน"
+                          >
+                            <Wallet className="size-4" />
+                          </Link>
+                        )}
+                        {r.phone && (
+                          <a
+                            href={`tel:${r.phone}`}
+                            className="grid size-10 shrink-0 place-items-center rounded-lg text-ink hover:bg-brand-soft"
+                            aria-label={`โทรหา ${r.title}`}
+                            title={`โทร ${r.phone}`}
+                          >
+                            <Phone className="size-4" />
+                          </a>
+                        )}
                       </li>
                     ))}
                   </ul>

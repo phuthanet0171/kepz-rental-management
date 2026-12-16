@@ -52,7 +52,7 @@ const STATUS_FILTERS = [
   { key: "expiring", label: "ใกล้หมดสัญญา" },
   { key: "maintenance", label: "ปิดปรับปรุง" },
 ];
-/** ร้านเช่าของรายวัน/ชั่วโมง: ไม่มีสัญญา จึงไม่มี "ใกล้หมดสัญญา" */
+/** ร้านเช่าของรายวัน: ไม่มีสัญญา จึงไม่มี "ใกล้หมดสัญญา" */
 const ITEM_FILTERS = [
   { key: "all", label: "ทั้งหมด" },
   { key: "available", label: "ว่าง" },
@@ -204,12 +204,12 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   ]);
 
   const catTypes = types.filter((t) => t.category === cat);
-  // หมวดนี้เช่ารายวัน/ชั่วโมงทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
+  // หมวดนี้เช่ารายวันทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
   const shortCat = catTypes.length ? catTypes.every((t) => t.rate_period !== "month") : mode === "short";
   const info = cat ? categoryInfo(cat) : null;
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
-  // รายการเช่ารายวัน/ชั่วโมง: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
+  // รายการเช่ารายวัน: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
   const outByUnit = new Map(outRows.map((b) => [b.unit_id, b]));
   const lateItems = new Set(outRows.filter((b) => b.is_overdue).map((b) => b.unit_id));
   const isShortType = (code: string) => {
@@ -226,6 +226,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         status: u.status === "maintenance" ? "maintenance" : out ? "occupied" : "available",
         tenant_name: out?.tenant_name ?? null,
         is_expiring: false,
+        contract_end_date: null,
       };
     });
   const plans = ((planRows ?? []) as FloorPlan[]).filter((p) => !cat || !p.category || p.category === cat);
@@ -243,9 +244,14 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         : "plan";
   const addTypes = owner && noPlan ? await itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : [];
   const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
-  const overdue = new Set([...overdueRows.filter((r) => r.is_overdue).map((r) => r.unit_id), ...lateItems]);
+  // ของเช่ารายวัน: "!" = คืนช้าเท่านั้น ไม่เอาบิลค้าง/วันวางบิลของสัญญารายเดือนมาปน
+  const shortIds = new Set(all.filter((u) => isShortType(u.unit_type_code)).map((u) => u.id));
+  const monthly = (id: string) => !shortIds.has(id);
+  const overdue = new Set([...overdueRows.filter((r) => r.is_overdue && monthly(r.unit_id)).map((r) => r.unit_id), ...lateItems]);
   // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
-  const pending = new Set([...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))]);
+  const pending = new Set(
+    [...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))].filter(monthly),
+  );
 
   const counts: Record<string, number> = { all: all.length, available: 0, occupied: 0, expiring: 0, maintenance: 0 };
   for (const u of all) {
@@ -534,7 +540,7 @@ async function CategoryPicker({
   scope: string | null;
 }) {
   const shortCodes = new Set(types.filter((t) => t.rate_period !== "month").map((t) => t.code));
-  // รายการเช่ารายวัน/ชั่วโมง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
+  // รายการเช่ารายวัน: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
   const outRows = units.some((u) => shortCodes.has(u.unit_type_code))
     ? await fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
         (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),

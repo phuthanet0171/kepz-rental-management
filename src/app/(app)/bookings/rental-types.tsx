@@ -9,13 +9,13 @@ import { saveRentalType } from "./actions";
 
 export type RentalTypeRow = { code: string; name: string; rate_period: RatePeriod; default_deposit: number; late_fee: number };
 
-/** ตั้งค่ารายการเช่าแต่ละประเภท: คิดราคาต่อเดือน/วัน/ชั่วโมง มัดจำต่อชิ้น และค่าปรับคืนช้า (เฉพาะ Owner) */
+/** ตั้งค่ารายการเช่าแต่ละประเภท: คิดราคาต่อเดือน/ต่อวัน มัดจำต่อชิ้น และค่าปรับคืนช้า (เฉพาะ Owner) */
 export function RentalTypesButton({ types }: { types: RentalTypeRow[] }) {
   return (
     <Sheet
       trigger="ราคาและค่าปรับ"
-      title="รายการเช่ารายวัน / รายชั่วโมง"
-      description="เลือกว่าของแต่ละประเภทคิดราคาแบบไหน ของที่คิดต่อวันหรือต่อชั่วโมงจะใช้การจอง ส่วนรายเดือนใช้การทำสัญญาเหมือนเดิม ราคาต่อชิ้นแก้ได้ในหน้าสาขา"
+      title="รายการเช่ารายวัน"
+      description="เลือกว่าของแต่ละประเภทคิดราคาแบบไหน ของที่คิดต่อวันจะใช้การจอง ส่วนรายเดือนใช้การทำสัญญาเหมือนเดิม ราคาต่อชิ้นแก้ได้ในหน้าสาขา"
     >
       {() => (
         <div className="space-y-4">
@@ -36,7 +36,7 @@ function TypeForm({ t }: { t: RentalTypeRow }) {
       <input type="hidden" name="code" value={t.code} />
       <input type="hidden" name="rate_period" value={period} />
       <div className="font-semibold">{t.name}</div>
-      <div className="grid grid-cols-3 rounded-xl bg-canvas p-1" role="radiogroup" aria-label={`คิดราคา ${t.name}`}>
+      <div className="grid grid-cols-2 rounded-xl bg-canvas p-1" role="radiogroup" aria-label={`คิดราคา ${t.name}`}>
         {(Object.keys(RATE_PERIOD_LABEL) as RatePeriod[]).map((p) => (
           <button
             key={p}
@@ -53,12 +53,17 @@ function TypeForm({ t }: { t: RentalTypeRow }) {
           </button>
         ))}
       </div>
+      {period !== t.rate_period && (
+        <p className="text-xs text-muted">
+          เปลี่ยนวิธีคิดราคาได้เมื่อประเภทนี้ไม่มีสัญญาที่ใช้งานอยู่ และไม่มีการจองที่ยังไม่ปิด
+        </p>
+      )}
       {short ? (
         <div className="grid grid-cols-2 gap-3">
           <Field label="มัดจำต่อชิ้น">
             <input name="default_deposit" inputMode="decimal" defaultValue={t.default_deposit || ""} placeholder="0" className="input tabular" />
           </Field>
-          <Field label={`คืนช้า ปรับต่อ${period === "day" ? "วัน" : "ชั่วโมง"}`}>
+          <Field label="คืนช้า ปรับต่อวัน">
             <input name="late_fee" inputMode="decimal" defaultValue={t.late_fee || ""} placeholder="0" className="input tabular" />
           </Field>
         </div>

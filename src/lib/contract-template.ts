@@ -352,7 +352,7 @@ export function templateFor(saved: Map<string, string> | null, s: Settings, cate
   return defaultTemplateFor(category, period);
 }
 
-/** สัญญาเช่ารายวัน / รายชั่วโมง (พิมพ์จากการจอง) */
+/** สัญญาเช่ารายวัน (พิมพ์จากการจอง) */
 export function defaultShortTemplate(category: Category) {
   const thing = categoryInfo(category).thing;
   return `# สัญญาเช่า${thing}
@@ -381,7 +381,7 @@ export function defaultShortTemplate(category: Category) {
 คู่สัญญาทั้งสองฝ่ายได้อ่านและเข้าใจข้อความในสัญญานี้แล้ว จึงลงลายมือชื่อไว้เป็นหลักฐาน`;
 }
 
-/** ข้อมูลของการจองสำหรับเติมสัญญาเช่ารายวัน/ชั่วโมง */
+/** ข้อมูลของการจองสำหรับเติมสัญญาเช่ารายวัน */
 export type BookingTemplateInput = {
   booking_no: string;
   created_at: string;
@@ -441,7 +441,7 @@ export function buildBookingFields(d: BookingTemplateInput): Record<string, stri
   };
 }
 
-/** ช่องข้อมูลของสัญญาเช่ารายวัน/ชั่วโมง (ปุ่ม "ใส่ข้อมูลอัตโนมัติ") */
+/** ช่องข้อมูลของสัญญาเช่ารายวัน (ปุ่ม "ใส่ข้อมูลอัตโนมัติ") */
 export const SHORT_FIELD_GROUPS: { title: string; fields: string[] }[] = [
   { title: "การเช่า", fields: ["เลขที่สัญญา", "วันที่ทำสัญญา", "วันเริ่มสัญญา", "วันสิ้นสุดสัญญา", "ระยะเวลาเช่า", "หมายเหตุ"] },
   { title: "ผู้ให้เช่า / สาขา", fields: ["ชื่อผู้ให้เช่า", "ชื่อกิจการ", "ชื่อสาขา", "ที่อยู่สาขา", "บัญชีธนาคาร"] },

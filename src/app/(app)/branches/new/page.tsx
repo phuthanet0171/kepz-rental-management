@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "เพิ่มสาขา" };
 export default async function NewBranchPage() {
   await requireOwner();
   const [unitTypes, { mode }] = await Promise.all([getUnitTypes(), getNavContext()]);
-  // ร้านให้เช่าของ: เรียก "ชิ้น" และไม่แสดงรายได้ต่อเดือน (ของคิดราคารายวัน/ชั่วโมง)
+  // ร้านให้เช่าของ: เรียก "ชิ้น" และไม่แสดงรายได้ต่อเดือน (ของคิดราคารายวัน)
   const unitWord = words(mode).unitsShort === "ห้อง" ? "ห้อง" : "ชิ้น";
   return (
     <div className="mx-auto max-w-2xl">

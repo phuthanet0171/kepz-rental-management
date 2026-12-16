@@ -20,6 +20,7 @@ import { addDays, todayTH } from "@/lib/format";
 import { type MoveOutSummary, unbilledRent } from "@/lib/move-out";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, ContractView } from "@/lib/types";
+import { roundMoney } from "@/lib/money";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS: MeterKind[] = ["water", "electric"];
@@ -63,7 +64,7 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
   const summaryItems: { description: string; amount: number }[] = [];
   const push = (it: Item) => {
     items.push(it);
-    summaryItems.push({ description: it.description, amount: Math.round(it.quantity * it.unit_price * 100) / 100 });
+    summaryItems.push({ description: it.description, amount: roundMoney(it.quantity * it.unit_price) });
   };
 
   // 1) ค่าเช่าถึงวันย้ายออก (ยอดแก้ได้ · คำอธิบายจากช่วงวันที่คำนวณที่นี่)

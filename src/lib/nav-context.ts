@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
+import { toRatePeriod } from "./bookings";
 import type { NavContext, RentalMode } from "./nav";
 import { createClient } from "./supabase/server";
 
@@ -17,9 +18,9 @@ export const getNavContext = cache(async (): Promise<NavContext> => {
 
   let mode: RentalMode = "month";
   if (!types.error && types.data?.length) {
-    const periods = new Set((types.data as { rate_period: string | null }[]).map((t) => t.rate_period ?? "month"));
+    const periods = new Set((types.data as { rate_period: string | null }[]).map((t) => toRatePeriod(t.rate_period)));
     const hasMonth = periods.has("month");
-    const hasShort = periods.has("day") || periods.has("hour");
+    const hasShort = periods.has("day");
     mode = hasMonth && hasShort ? "both" : hasShort ? "short" : "month";
   }
 

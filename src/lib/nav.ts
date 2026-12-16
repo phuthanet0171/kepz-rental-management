@@ -2,7 +2,7 @@
  * เมนูของแอป: เปลี่ยนตามสิ่งที่กิจการปล่อยเช่า (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์ ไม่มี import ฝั่งเซิร์ฟเวอร์)
  *
  * - month = เช่ารายเดือนอย่างเดียว (หอพัก ห้องเก็บของ ที่จอด): สัญญา บิล ไม่มีการจอง
- * - short = เช่ารายวัน/ชั่วโมงอย่างเดียว (ชุด อุปกรณ์ รถ): การจองเป็นหลัก ไม่มีสัญญา/บิล
+ * - short = เช่ารายวันอย่างเดียว (ชุด อุปกรณ์ รถ): การจองเป็นหลัก ไม่มีสัญญา/บิล
  * - both  = มีทั้งสองแบบ
  * เมนูที่ซ่อนยังเปิดได้จาก "เมนูอื่น" ในหน้าเมนู
  */
@@ -34,6 +34,7 @@ export type IconKey =
   | "staff"
   | "users"
   | "settings"
+  | "history"
   | "account"
   | "menu";
 
@@ -72,6 +73,8 @@ export function buildNav({ role, mode }: NavContext): Nav {
     // พนักงาน + บัญชีผู้ใช้ รวมเป็นเมนูเดียว (สลับด้วยแท็บในหน้า)
     team: { href: "/staff", label: "ทีมงาน", icon: "staff" },
     settings: { href: "/settings", label: "ตั้งค่า", icon: "settings" },
+    // ใครแก้อะไรเมื่อไร (เจ้าของเท่านั้น)
+    audit: { href: "/settings/audit", label: "ประวัติการแก้ไข", icon: "history" },
   } satisfies Record<string, NavItem>;
   const menu: NavItem = { href: "/menu", label: "เมนู", icon: "menu" };
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
@@ -87,7 +90,7 @@ export function buildNav({ role, mode }: NavContext): Nav {
         ? [I.home, I.units, I.people, I.contracts, I.money, ...ownerWork]
         : [I.home, I.today, I.units, I.people, I.contracts, I.money, ...ownerWork];
 
-  const manage: NavItem[] = owner ? [I.team, I.settings] : [];
+  const manage: NavItem[] = owner ? [I.team, I.settings, I.audit] : [];
 
   const bottom: NavItem[] =
     mode === "short"

@@ -3,12 +3,16 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
+import { PayMethodField } from "@/components/pay-method-field";
 import { Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { DateTimeInput } from "@/components/ui/date-input";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import {
   addLocal,
   billablePeriods,
+  busyUntil,
   isLocalDateTime,
+  isOverdueOut,
   localToIso,
   PERIOD_UNIT,
   RATE_PERIOD_LABEL,
@@ -27,7 +31,7 @@ export type ItemOption = { id: string; code: string; branch_id: string; unit_typ
 export type BusySlot = { unit_id: string; start_at: string; end_at: string; booking_no: string; tenant_name: string; status: string };
 type TenantOption = { id: string; full_name: string; phone: string };
 
-const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7], hour: [1, 2, 3, 4, 6, 8] };
+const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7] };
 
 export function BookingForm({
   types,
@@ -79,7 +83,7 @@ export function BookingForm({
     const s = Date.parse(localToIso(start));
     const e = Date.parse(localToIso(end));
     for (const b of busy) {
-      if (Date.parse(b.start_at) < e && Date.parse(b.end_at) > s && !map.has(b.unit_id)) map.set(b.unit_id, b);
+      if (Date.parse(b.start_at) < e && busyUntil(b) > s && !map.has(b.unit_id)) map.set(b.unit_id, b);
     }
     return map;
   }, [busy, start, end, validTime]);
@@ -164,11 +168,10 @@ export function BookingForm({
         <CardHeader title="2. รับของและคืนของเมื่อไร" />
         <div className="space-y-4 p-4 sm:p-5">
           <Field label="รับของ" required hint={isLocalDateTime(start) ? `${thDay(localToIso(start))} ${thTime(localToIso(start))}` : undefined}>
-            <input
-              type="datetime-local"
+            <DateTimeInput
               name="start_local"
               required
-              className="input"
+              aria-label="รับของ"
               value={start}
               onChange={(e) => {
                 setStart(e.target.value);
@@ -213,12 +216,11 @@ export function BookingForm({
           </div>
           <Field label="คืนของ" required>
             {length === "custom" ? (
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 name="end_local"
                 required
                 min={start}
-                className="input"
+                aria-label="คืนของ"
                 value={customEnd}
                 onChange={(e) => {
                   setCustomEnd(e.target.value);
@@ -272,7 +274,7 @@ export function BookingForm({
                   >
                     <span className="block font-semibold">{p.code}</span>
                     <span className="block text-xs">
-                      {clash ? `ไม่ว่าง · ${clash.tenant_name}` : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
+                      {clash ? `${isOverdueOut(clash) ? "ยังไม่คืน" : "ไม่ว่าง"} · ${clash.tenant_name}` : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
                     </span>
                     {on && <Check className="absolute top-2.5 right-2.5 size-4" />}
                   </button>
@@ -410,6 +412,7 @@ export function BookingForm({
             )}
             <input type="hidden" name="received_amount" value={String(round2(received))} />
           </fieldset>
+          {received > 0 && <PayMethodField />}
 
           <div className="rounded-2xl bg-canvas p-4 text-sm">
             <div className="flex justify-between">

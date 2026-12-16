@@ -1,4 +1,5 @@
-import { CalendarCheck, Gauge, ReceiptText, Search } from "lucide-react";
+import clsx from "clsx";
+import { CalendarCheck, Gauge, Phone, ReceiptText, Search, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
@@ -8,11 +9,12 @@ import { MoneySwitch } from "@/components/money-switch";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { extrasFor, extrasTotal } from "@/lib/bill-extras";
-import { fetchAll, getBranchName, getTypeCategories } from "@/lib/data";
+import { fetchAll, getBranchName, getSettings, getTypeCategories } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
+import { RemindOverdue, type OverdueTenant } from "./remind-overdue";
 import { MonthInput } from "@/components/ui/date-input";
 
 export const metadata: Metadata = { title: "การเงิน" };
@@ -31,7 +33,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
   const inBranch = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
 
-  const [allDue, allUnpaid, branchName] = await Promise.all([
+  const [allDue, allUnpaid, branchName, settings] = await Promise.all([
     fetchAll<BillingDue>((from, to) =>
       supabase.from("v_billing_due").select("*").eq("is_due", true).order("period_start").order("contract_id").range(from, to),
     ),
@@ -39,9 +41,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       supabase.from("v_invoices").select("*").in("status", ["unpaid", "partial"]).order("due_date").order("id").range(from, to),
     ),
     getBranchName(branch),
+    getSettings(),
   ]);
   const due = inBranch(allDue);
   const unpaid = inBranch(allUnpaid);
+  const reminders = overdueTenants(unpaid, settings.business_name, settings.bank_account);
 
   const defaultTab = due.length > 0 ? "due" : "unpaid";
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : defaultTab;
@@ -159,6 +163,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 enterKeyHint="search"
               />
             </div>
+            {tab === "unpaid" && reminders.length > 0 && (
+              <RemindOverdue rows={reminders} total={money(reminders.reduce((a, r) => a + r.sum, 0))} />
+            )}
             {tab === "all" && (
               <div className="flex gap-2">
                 <MonthInput name="month" defaultValue={month} className="sm:w-44" wrapperClassName="flex-1 sm:flex-none" aria-label="เดือนที่ออกบิล" />
@@ -189,10 +196,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                           <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
                         </div>
                       </Link>
+                      {payable(i) && <QuickActions i={i} className="px-4 pb-3" />}
                     </li>
                   ))}
                 </ul>
-                <div className="hidden md:block">
+                <div className="hidden overflow-x-auto md:block">
                   <table className="table">
                     <thead>
                       <tr>
@@ -203,6 +211,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                         <th className="text-right">ยอดรวม</th>
                         <th className="text-right">คงค้าง</th>
                         <th>สถานะ</th>
+                        <th className="w-0">
+                          <span className="sr-only">ทำรายการ</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -228,6 +239,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                           <td>
                             <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
                           </td>
+                          <td className="whitespace-nowrap">{payable(i) && <QuickActions i={i} compact />}</td>
                         </RowLink>
                       ))}
                     </tbody>
@@ -239,5 +251,65 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         </>
       )}
     </>
+  );
+}
+
+/** ผู้เช่าที่มีบิลเกินกำหนด (รวมหลายบิล/หลายห้องของคนเดียวกันเป็นข้อความเดียว) เกินนานสุดก่อน */
+function overdueTenants(rows: InvoiceView[], business: string, bank: string | null): (OverdueTenant & { sum: number })[] {
+  const groups = new Map<string, InvoiceView[]>();
+  for (const i of rows) {
+    if (!i.is_overdue || !payable(i)) continue;
+    const k = i.tenant_id || i.tenant_name;
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  }
+  return [...groups.entries()]
+    .map(([key, bills]) => {
+      const first = bills[0];
+      const sum = bills.reduce((a, i) => a + Number(i.outstanding), 0);
+      const units = [...new Set(bills.map((i) => i.unit_code))].join(", ");
+      const lines = bills.map(
+        (i) => `- ${i.invoice_no} ครบกำหนด ${thDate(i.due_date)} ค้าง ${money(i.outstanding)} บาท (เกิน ${i.days_overdue} วัน)`,
+      );
+      const message = [
+        `เรียน ${first.tenant_name}`,
+        `แจ้งยอดค้างชำระค่าเช่า ${units}`,
+        ...lines,
+        ...(bills.length > 1 ? [`รวมค้างชำระ ${money(sum)} บาท`] : []),
+        ...(bank ? [`ชำระได้ที่ ${bank}`] : []),
+        "รบกวนชำระโดยเร็ว หากชำระแล้วขออภัยและขอบคุณมาก",
+        business,
+      ].join("\n");
+      return {
+        key,
+        name: first.tenant_name,
+        phone: first.tenant_phone || null,
+        units,
+        total: money(sum),
+        sum,
+        days: Math.max(...bills.map((i) => i.days_overdue)),
+        message,
+      };
+    })
+    .sort((a, b) => b.days - a.days);
+}
+
+/** บิลที่ยังรับเงินได้ */
+const payable = (i: InvoiceView) => i.status === "unpaid" || i.status === "partial";
+
+/** ปุ่มด่วนในแถวบิลค้าง: รับเงิน (เปิดกล่องรับชำระทันที) และโทรหาผู้เช่า */
+function QuickActions({ i, className, compact }: { i: InvoiceView; className?: string; compact?: boolean }) {
+  // ในตาราง (compact) เหลือแค่ไอคอน ไม่ให้ตารางกว้างจนคอลัมน์ท้ายถูกตัด
+  const size = compact ? "btn-sm size-9 p-0" : "btn-sm";
+  return (
+    <div className={clsx("flex gap-2", className)}>
+      <Link href={`/invoices/${i.id}?pay=1`} className={clsx("btn btn-brand", size)} aria-label={`รับเงิน ${i.invoice_no}`} title="รับเงิน">
+        <Wallet className="size-4" /> {!compact && "รับเงิน"}
+      </Link>
+      {i.tenant_phone && (
+        <a href={`tel:${i.tenant_phone}`} className={clsx("btn btn-outline", size)} aria-label={`โทรหา ${i.tenant_name}`} title={`โทร ${i.tenant_phone}`}>
+          <Phone className="size-4" /> {!compact && "โทร"}
+        </a>
+      )}
+    </div>
   );
 }

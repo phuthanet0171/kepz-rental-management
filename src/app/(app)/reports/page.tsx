@@ -64,7 +64,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         .order("id")
         .range(a, b),
     ),
-    // รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน/ชม.) และรายจ่าย ของทั้งปี: ใช้คิดกำไร
+    // รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน) และรายจ่าย ของทั้งปี: ใช้คิดกำไร
     getIncomeRows(from, to),
     getExpenses({ from, to }),
   ]);
@@ -178,7 +178,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const years = Array.from({ length: 4 }, (_, i) => currentYear - i);
   const maxRent = Math.max(1, ...monthly.map((m) => m.received));
   const be = year + 543;
-  // รายรับ = ค่าเช่าและรายการอื่นในบิล (+ เช่ารายวัน/ชม.) ไม่รวมเงินประกันที่ต้องคืน · ตรงกับส่วนกำไรด้านล่าง
+  // รายรับ = ค่าเช่าและรายการอื่นในบิล (+ เช่ารายวัน) ไม่รวมเงินประกันที่ต้องคืน · ตรงกับส่วนกำไรด้านล่าง
   const bookingIncome = Math.max(0, yearIncome - sum("rent"));
   const showDepositCol = sum("fromDeposit") > 0;
 
@@ -231,7 +231,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               <div className="rounded-xl bg-brand px-3.5 py-2.5 text-ink">
                 <div className="text-xs font-medium text-ink/70">{bookingIncome > 0 ? "ค่าเช่าตามบิล" : "ค่าเช่าและค่าอื่นในบิล"}</div>
                 <div className="tabular text-xl font-bold">{baht(sum("rent"))}</div>
-                {bookingIncome > 0 && <div className="tabular mt-0.5 text-xs text-ink/70">+ เช่ารายวัน/ชม. {baht(bookingIncome)}</div>}
+                {bookingIncome > 0 && <div className="tabular mt-0.5 text-xs text-ink/70">+ เช่ารายวัน {baht(bookingIncome)}</div>}
               </div>
               <div className="rounded-xl bg-white/10 px-3.5 py-2.5">
                 <div className="text-xs font-medium text-white/60">เงินประกันที่รับไว้</div>
@@ -312,7 +312,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <div className="p-3 sm:p-4">
           <MoneySummary income={yearIncome} expense={yearExpense} />
           <p className="mt-2 px-1 text-xs text-muted">
-            รายรับ = ค่าเช่าที่รับแล้ว{nav.mode === "both" ? " รวมเช่ารายวัน/ชม." : ""} ไม่รวมเงินประกันที่ต้องคืน · รายจ่าย = ที่บันทึกในหน้ารายจ่าย
+            รายรับ = ค่าเช่าที่รับแล้ว{nav.mode === "both" ? " รวมเช่ารายวัน" : ""} ไม่รวมเงินประกันที่ต้องคืน · รายจ่าย = ที่บันทึกในหน้ารายจ่าย
           </p>
         </div>
         {expenseRes.missing ? (
@@ -414,7 +414,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </div>
         {nav.mode === "both" && bookingIncome > 0 && (
           <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
-            ตารางนี้นับเฉพาะเงินที่รับตามบิลรายเดือน · เช่ารายวัน/ชม. ดูในส่วนกำไรด้านบน
+            ตารางนี้นับเฉพาะเงินที่รับตามบิลรายเดือน · เช่ารายวัน ดูในส่วนกำไรด้านบน
           </p>
         )}
       </Section>
@@ -463,7 +463,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                       กำไร {signed(b.income - b.expense)}
                     </div>
                     <div className={clsx("tabular text-xs", b.outstanding > 0 ? "font-semibold text-bad" : "text-muted")}>
-                      {b.outstanding > 0 ? `ค้าง ${money(b.outstanding)}` : "ไม่มีค้าง"}
+                      {b.outstanding > 0 ? `ค้าง ${baht(b.outstanding)}` : "ไม่มีค้าง"}
                     </div>
                   </div>
                   <ChevronRight className="no-print size-4 shrink-0 text-muted" />

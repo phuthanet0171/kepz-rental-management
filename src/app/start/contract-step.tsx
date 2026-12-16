@@ -55,7 +55,7 @@ import { Chips, Field, Head } from "./steps";
 type Update = (fn: (d: Draft) => Draft) => void;
 type HeadRef = RefObject<HTMLHeadingElement | null>;
 
-/** สัญญาที่ระบบจะเตรียมให้: 1 ฉบับต่อหมวด และต่อชนิดการเช่า (รายเดือน / รายวัน-ชั่วโมง) */
+/** สัญญาที่ระบบจะเตรียมให้: 1 ฉบับต่อหมวด และต่อชนิดการเช่า (รายเดือน / รายวัน) */
 export function contractsFor(d: Draft) {
   const out: { category: Category; period: TemplatePeriod; name: string }[] =
     [];
@@ -254,7 +254,7 @@ export function TermsStep({
 
         {/* ร้านเช่ารายวันอย่างเดียว: ยืนยันว่าเงื่อนไขของแต่ละแบบจะอยู่ในสัญญา (ร้านแบบผสมตั้งไว้แล้วหน้าก่อน) */}
         {!monthly && shortGroups.length > 0 && (
-          <Section icon={FileText} title="รายการเช่ารายวัน/ชั่วโมง">
+          <Section icon={FileText} title="รายการเช่ารายวัน">
             <div>
               <p className="text-sm text-muted">
                 ในสัญญาจะใส่มัดจำและค่าปรับคืนช้าตามที่ตั้งไว้ในหน้า
@@ -271,8 +271,7 @@ export function TermsStep({
                     </span>
                     <span className="text-muted">
                       มัดจำ {money(g.deposit ?? 0)} บาท · คืนช้าปรับ{" "}
-                      {money(g.lateFee ?? 0)} บาท/
-                      {g.period === "hour" ? "ชม." : "วัน"}
+                      {money(g.lateFee ?? 0)} บาท/วัน
                     </span>
                   </li>
                 ))}
@@ -527,20 +526,17 @@ function sampleFields(
     [draft.billing.bank, draft.billing.bankAccount].filter(Boolean).join(" ") ||
     null;
   const today = todayTH();
-  const hourly = g?.period === "hour";
   const fields =
     period === "short"
       ? buildBookingFields({
           booking_no: "BK0000-0001",
           created_at: thDateLong(today),
           start_label: `${thDateLong(today)} 10:00 น.`,
-          end_label: hourly
-            ? `${thDateLong(today)} 14:00 น.`
-            : `${thDateLong(addDays(today, 2))} 10:00 น.`,
-          duration: hourly ? "4 ชั่วโมง" : "2 วัน",
-          period_unit: hourly ? "ชั่วโมง" : "วัน",
+          end_label: `${thDateLong(addDays(today, 2))} 10:00 น.`,
+          duration: "2 วัน",
+          period_unit: "วัน",
           rate: price,
-          rent_amount: price * (hourly ? 4 : 2),
+          rent_amount: price * 2,
           deposit_amount: g?.deposit ?? 0,
           late_fee_rate: g?.lateFee ?? 0,
           out_condition: "สภาพดี",

@@ -132,7 +132,7 @@ export default async function ContractTemplatePage() {
   await requireOwner();
   const [s, types, saved] = await Promise.all([getSettings(), getTypeCategories(), getContractTemplates()]);
 
-  // สัญญา 1 ฉบับต่อหมวด และต่อชนิดการเช่า (รายเดือน = สัญญาเช่า · รายวัน/ชั่วโมง = สัญญาตอนจอง)
+  // สัญญา 1 ฉบับต่อหมวด และต่อชนิดการเช่า (รายเดือน = สัญญาเช่า · รายวัน = สัญญาตอนจอง)
   const wanted: { category: Category; period: TemplatePeriod; names: string[]; codes: string[] }[] = [];
   for (const category of sortCategories(types.map((t) => t.category))) {
     const inCat = types.filter((t) => t.category === category);

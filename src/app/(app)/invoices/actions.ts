@@ -11,6 +11,7 @@ import { extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/li
 import { createClient } from "@/lib/supabase/server";
 import type { TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingDue, ItemType } from "@/lib/types";
+import { roundMoney } from "@/lib/money";
 
 const ITEM_TYPES: ItemType[] = ["rent", "late_fee", "other", "discount", "deposit"];
 
@@ -47,7 +48,7 @@ export async function createInvoice(_: ActionState, fd: FormData): Promise<Actio
       };
       if (Array.isArray(o.meter_ids)) meterIds.push(...o.meter_ids.map(String));
       const ref = asLateRef(o.late_ref);
-      if (ref) lateKept.push({ ...ref, amount: Math.round(it.quantity * it.unit_price * 100) / 100 });
+      if (ref) lateKept.push({ ...ref, amount: roundMoney(it.quantity * it.unit_price) });
       return it;
     });
     const waived = JSON.parse(String(fd.get("late_waived") ?? "[]")) as unknown[];

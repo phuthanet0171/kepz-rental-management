@@ -1,8 +1,11 @@
 const DIGITS = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
 const PLACES = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"];
 
-/** อ่านจำนวนเต็มบวกไม่เกิน 6 หลัก */
-function readGroup(n: string): string {
+/**
+ * อ่านจำนวนเต็มบวกไม่เกิน 6 หลัก
+ * afterMillion: กลุ่มนี้ต่อท้ายหลักล้าน เลข 1 ตัวท้ายอ่านว่า "เอ็ด" (1,000,001 = หนึ่งล้านเอ็ด)
+ */
+function readGroup(n: string, afterMillion = false): string {
   n = n.replace(/^0+/, "");
   let out = "";
   const len = n.length;
@@ -10,7 +13,7 @@ function readGroup(n: string): string {
     const d = Number(n[i]);
     const place = len - i - 1;
     if (d === 0) continue;
-    if (place === 0 && d === 1 && len > 1) out += "เอ็ด";
+    if (place === 0 && d === 1 && (len > 1 || afterMillion)) out += "เอ็ด";
     else if (place === 1 && d === 2) out += "ยี่";
     else if (place === 1 && d === 1) out += "";
     else out += DIGITS[d];
@@ -25,7 +28,7 @@ function readInteger(n: string): string {
   if (n.length <= 6) return readGroup(n);
   const head = n.slice(0, n.length - 6);
   const tail = n.slice(-6);
-  return readInteger(head) + "ล้าน" + readGroup(tail);
+  return readInteger(head) + "ล้าน" + readGroup(tail, true);
 }
 
 /** แปลงจำนวนเงินเป็นคำอ่านภาษาไทย เช่น 1250.50 → "หนึ่งพันสองร้อยห้าสิบบาทห้าสิบสตางค์" */

@@ -80,7 +80,7 @@ export async function BookingTodayStrip() {
   );
 }
 
-/** ภาพรวมของกิจการเช่ารายวัน/ชั่วโมง */
+/** ภาพรวมของกิจการเช่ารายวัน */
 export async function BookingDashboard({ month, monthOptions, owner }: { month: string; monthOptions: string[]; owner: boolean }) {
   const supabase = await createClient();
   const prev = addMonths(`${month}-01`, -1).slice(0, 7);

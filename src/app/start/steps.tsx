@@ -503,7 +503,7 @@ function GroupCard({
         <div className="col-span-2 sm:col-span-1">
           <span className="mb-1.5 block text-sm text-muted">คิดราคา</span>
           <div
-            className="grid h-12 grid-cols-3 rounded-xl bg-canvas p-1"
+            className="grid h-12 grid-cols-2 rounded-xl bg-canvas p-1"
             role="radiogroup"
             aria-label="คิดราคา"
           >
@@ -675,7 +675,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
   );
 }
 
-/* ===== การเก็บเงิน: มัดจำและค่าปรับรายการเช่ารายวัน/ชั่วโมง ===== */
+/* ===== การเก็บเงิน: มัดจำและค่าปรับรายการเช่ารายวัน ===== */
 export function ShortFeesStep({ draft, update, headRef }: StepProps) {
   const monthly = draft.groups.some((g) => g.period === "month");
   const shortGroups = draft.groups.filter((g) => g.period !== "month");
@@ -689,13 +689,13 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
       <Head
         headRef={headRef}
         title="มัดจำและค่าปรับคืนช้า"
-        sub="ของที่เช่าเป็นวันหรือชั่วโมง เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
+        sub="ของที่เช่าเป็นวัน เก็บค่าเช่าและมัดจำตอนจองหรือตอนรับของ คืนของแล้ว Kepz หักค่าปรับและบอกยอดคืนมัดจำให้"
       />
       <Card>
         <fieldset className="space-y-3">
           <legend className="label text-[15px]">
             {monthly
-              ? "ของที่เช่ารายวัน / รายชั่วโมง"
+              ? "ของที่เช่ารายวัน"
               : "ตั้งต่อชิ้น แก้ได้ทีหลัง"}
           </legend>
           {shortGroups.map((g) => (
@@ -716,7 +716,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
                   onChange={(v) => setGroup(g.id, { deposit: v })}
                 />
                 <MoneyBox
-                  label={`คืนช้า ปรับต่อ${g.period === "hour" ? "ชั่วโมง" : "วัน"}`}
+                  label="คืนช้า ปรับต่อวัน"
                   value={g.lateFee ?? 0}
                   onChange={(v) => setGroup(g.id, { lateFee: v })}
                 />

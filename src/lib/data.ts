@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { loadError } from "./app-errors";
+import { toRatePeriod, type RatePeriod } from "./bookings";
 import { type Category, categoryOf, ORDER } from "./categories";
 import { createClient } from "./supabase/server";
 import type { Branch, DocWatermark, Settings, UnitType } from "./types";
@@ -65,14 +66,14 @@ export async function getUnitTypes(branchId?: string): Promise<UnitType[]> {
 }
 
 /**
- * รหัสประเภทของที่คิดราคารายเดือน (ทำสัญญา/ออกบิล/ใบเสนอราคาได้) · ของรายวัน/ชั่วโมงใช้การจองแทน
+ * รหัสประเภทของที่คิดราคารายเดือน (ทำสัญญา/ออกบิล/ใบเสนอราคาได้) · ของรายวันใช้การจองแทน
  * อ่านไม่ได้ (ยังไม่ได้รัน 0020) = null แปลว่าทุกประเภทเป็นรายเดือน
  */
 export async function getMonthlyTypeCodes(): Promise<Set<string> | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("unit_types").select("code, rate_period");
   if (error || !data) return null;
-  return new Set((data as { code: string; rate_period: string | null }[]).filter((t) => t.rate_period !== "day" && t.rate_period !== "hour").map((t) => t.code));
+  return new Set((data as { code: string; rate_period: string | null }[]).filter((t) => toRatePeriod(t.rate_period) === "month").map((t) => t.code));
 }
 
 /** รหัสประเภทที่เป็นที่จอดรถ (นับเป็น "ช่องจอด" ไม่ใช่ "ห้อง") */
@@ -91,7 +92,7 @@ export type TypeCategory = {
   code: string;
   name: string;
   category: Category;
-  rate_period: "month" | "day" | "hour";
+  rate_period: RatePeriod;
   sort_order: number;
 };
 
@@ -108,7 +109,7 @@ export const getTypeCategories = cache(async (): Promise<TypeCategory[]> => {
       code: t.code,
       name: t.name,
       category: categoryOf(t),
-      rate_period: t.rate_period === "day" || t.rate_period === "hour" ? t.rate_period : ("month" as const),
+      rate_period: toRatePeriod(t.rate_period),
       sort_order: t.sort_order,
     }))
     .sort((a, b) => (ORDER.get(a.category) ?? 99) - (ORDER.get(b.category) ?? 99) || a.sort_order - b.sort_order);

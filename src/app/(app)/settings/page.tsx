@@ -97,7 +97,7 @@ const SECTIONS: {
   },
 ];
 
-/** หัวข้อตามประเภทกิจการ: ร้านเช่ารายวัน/ชั่วโมงไม่มีสัญญารายเดือนและการแจ้งเตือนบิล */
+/** หัวข้อตามประเภทกิจการ: ร้านเช่ารายวันไม่มีสัญญารายเดือนและการแจ้งเตือนบิล */
 function sectionsFor(mode: RentalMode) {
   if (mode !== "short") return SECTIONS;
   return SECTIONS.filter((x) => x.key !== "alerts" && x.key !== "billing").map((x) =>
@@ -246,7 +246,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   );
 }
 
-/** รายการเช่ารายวัน/ชั่วโมง: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
+/** รายการเช่ารายวัน: วิธีคิดราคา มัดจำต่อชิ้น และค่าปรับคืนช้า (แก้ได้ที่นี่ หรือปุ่มในหน้าการจอง) */
 async function RentalPricesCard() {
   const supabase = await createClient();
   const { data } = await supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee").order("sort_order");
@@ -259,7 +259,7 @@ async function RentalPricesCard() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">ราคา มัดจำ และค่าปรับคืนช้า</span>
-        <span className="block text-xs text-muted">ของที่เช่ารายวัน / รายชั่วโมง</span>
+        <span className="block text-xs text-muted">ของที่เช่ารายวัน</span>
       </span>
       <RentalTypesButton types={types} />
     </div>

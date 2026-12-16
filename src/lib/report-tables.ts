@@ -340,7 +340,7 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       return { title: "รายงานรายจ่าย", scope: `ปี พ.ศ. ${be}`, fileBase: `kepz-expenses-${year}`, columns, rows, totals: sumCols(columns, rows) };
     }
     case "profit": {
-      // กำไรแยกห้อง: รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน/ชม.) − รายจ่ายที่ระบุห้อง · ค่าใช้จ่ายรวมของสาขาแยกเป็นแถวของสาขา
+      // กำไรแยกห้อง: รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน) − รายจ่ายที่ระบุห้อง · ค่าใช้จ่ายรวมของสาขาแยกเป็นแถวของสาขา
       const [income, ex, us] = await Promise.all([
         getIncomeRows(from, to),
         getExpenses({ from, to }),

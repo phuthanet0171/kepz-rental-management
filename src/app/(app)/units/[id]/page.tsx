@@ -8,7 +8,7 @@ import { isOwner } from "@/lib/auth";
 import { categoryInfo } from "@/lib/categories";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
-import { periodSuffix, RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
+import { periodSuffix, RATE_PERIOD_LABEL, thRange, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
@@ -51,10 +51,10 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
     lastPayment = data ? { paid_on: data.paid_on, amount: data.amount } : null;
   }
 
-  // รายการเช่ารายวัน/ชั่วโมง: แสดงคิวจองแทนสัญญา
-  const ratePeriod = unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period ?? "month";
+  // รายการเช่ารายวัน: แสดงคิวจองแทนสัญญา
+  const ratePeriod = toRatePeriod(unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period);
   const shortTerm = ratePeriod !== "month";
-  // ห้อง (รายเดือน) หรือ ของ (รายวัน/ชั่วโมง)
+  // ห้อง (รายเดือน) หรือ ของ (รายวัน)
   const noun = shortTerm ? "ของชิ้นนี้" : "ห้อง";
   const w = words((await getNavContext()).mode);
   const bookings: BookingView[] = shortTerm

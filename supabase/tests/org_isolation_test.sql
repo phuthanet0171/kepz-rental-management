@@ -216,7 +216,12 @@ declare
   v_t2     uuid;
   v_ct     uuid;
   v_inv    uuid;
+  v_inv2   uuid;
   v_plan   uuid;
+  v_unit2  uuid;
+  v_ct2    uuid;
+  v_book   uuid;
+  v_eplan  uuid;
 begin
   v_branch := public.create_branch(p_tag || ' สาขา 1', 'ที่อยู่ ' || p_tag, '02-000-0000', '', '{"S":3,"PARKING":1}'::jsonb);
   perform public.add_units(v_branch, 'M', 2);
@@ -236,6 +241,25 @@ begin
   perform public.record_payment(v_inv, 1600, d, 'transfer', null, v_inv || '/slip.jpg', null);
   perform public.renew_contract(v_ct, d + 729, 1700, null);
 
+  -- 0028: บิลรอบถัดไปที่คิดค่าปรับจ่ายช้าของบิลแรก + เลขมิเตอร์ที่ออกบิลแล้ว
+  v_inv2 := public.create_invoice(v_ct, d + 31, d + 60, d + 31, d + 36,
+    '[{"item_type":"rent","description":"ค่าเช่า","quantity":1,"unit_price":1700}]'::jsonb, null);
+  insert into public.late_fee_charges (invoice_id, charged_invoice_id, until_date, days, amount)
+  values (v_inv, v_inv2, d + 31, 3, 150);
+  insert into public.meter_readings (unit_id, kind, read_on, value, invoice_id) values (v_unit, 'water', d, 120, v_inv2);
+
+  -- 0028: สัญญาที่สองย้ายออกผ่าน move_out() (บิลสุดท้าย + สรุปการย้ายออก)
+  select id into v_unit2 from public.units where unit_type_code = 'S' and id <> v_unit order by code limit 1;
+  v_ct2 := public.create_contract(v_unit2, v_t1, d, d + 364, 'monthly', 1500, 1500, null, d, 'transfer', null);
+  perform public.move_out(v_ct2, d, '[{"item_type":"other","description":"ค่าทำความสะอาด","quantity":1,"unit_price":300}]'::jsonb,
+    true, 'transfer', null, null, '{}'::jsonb, 'ended');
+
+  -- 0027: รายจ่ายประจำ + รายจ่ายที่จ่ายจากรายการนั้น
+  insert into public.expense_plans (branch_id, category, amount, day_of_month) values (v_branch, 'ค่าไฟส่วนกลาง', 2500, 5)
+  returning id into v_eplan;
+  insert into public.expenses (branch_id, unit_id, category, amount, plan_id, period)
+  values (v_branch, v_unit, 'ค่าไฟส่วนกลาง', 2500, v_eplan, date_trunc('month', d)::date);
+
   insert into public.floor_plans (branch_id, name, cols, rows) values (v_branch, 'ชั้น 1', 20, 10) returning id into v_plan;
   perform public.save_floor_plan_v2(v_plan, 'ชั้น 1', 20, 10,
     jsonb_build_array(jsonb_build_object('unit_id', v_unit, 'x', 1, 'y', 1, 'w', 2, 'h', 2)),
@@ -243,7 +267,10 @@ begin
     '[]'::jsonb, '[]'::jsonb);
 
   insert into public.bookings (booking_no, unit_id, tenant_id, start_at, end_at, rate_period, rate, rent_amount, deposit_amount, late_fee_rate)
-  values ('', v_munit, v_t2, now() + interval '1 day', now() + interval '3 days', 'day', 500, 1000, 500, 100);
+  values ('', v_munit, v_t2, now() + interval '1 day', now() + interval '3 days', 'day', 500, 1000, 500, 100)
+  returning id into v_book;
+  -- 0030: รับเงินการจองทีละครั้ง
+  insert into public.booking_payments (booking_id, kind, amount, method) values (v_book, 'receive', 500, 'cash');
 
   insert into public.staff_members (id, data)
   values ('emp' || p_tag, jsonb_build_object('id', 'emp' || p_tag, 'firstName', 'พนักงาน ' || p_tag, 'salary', 15000));

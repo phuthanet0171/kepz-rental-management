@@ -98,7 +98,7 @@ function build(t: string): DemoDb {
     { code: "PARKING", name: "ที่จอดรถ", kind: "parking", size_label: null, code_prefix: "P", default_monthly_price: 1500, sort_order: 4 },
     // เช่าระยะสั้น (สาขาแรกเท่านั้น)
     { code: "DRESS", name: "ชุดราตรี", kind: "storage", size_label: null, code_prefix: "D", default_monthly_price: 800, sort_order: 5, rate_period: "day", default_deposit: 1500, late_fee: 300 },
-    { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 150, sort_order: 6, rate_period: "hour", default_deposit: 3000, late_fee: 200 },
+    { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 300, sort_order: 6, rate_period: "day", default_deposit: 3000, late_fee: 200 },
   ];
   for (const ut of unit_types) {
     ut.category = ut.code === "PARKING" ? "parking" : ut.rate_period ? "equipment" : "storage";
@@ -154,7 +154,7 @@ function build(t: string): DemoDb {
     }
   });
 
-  // รายการเช่ารายวัน/ชั่วโมงในสาขาแรก
+  // รายการเช่ารายวันในสาขาแรก
   for (const [code, n] of [["DRESS", 6], ["CAM", 3]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
       un++;
@@ -209,6 +209,8 @@ function build(t: string): DemoDb {
   // ห้องที่มีผู้เช่า ~75% · บางสัญญาใกล้หมด บางห้องค้างจ่าย บางห้องถึงวันวางบิล
   units.forEach((u, i) => {
     if (u.is_maintenance) return;
+    // ของเช่ารายวันใช้การจอง ไม่มีสัญญารายเดือน
+    if (typeOf(u.unit_type_code as string).rate_period === "day") return;
     const roll = r();
     if (roll > 0.76) return;
     const tenant = newTenant(u.branch_id as string);
@@ -387,10 +389,12 @@ function build(t: string): DemoDb {
   ];
 
   const bookings = demoBookings(units, tenants);
+  const booking_payments = demoBookingPayments(bookings);
   const { expense_plans, expenses } = demoExpenses(t, branches, units);
 
   const db: DemoDb = {
     bookings,
+    booking_payments,
     expense_plans,
     expenses,
     settings: [settings],
@@ -565,6 +569,21 @@ export function nextBillingPeriod(db: DemoDb, contractId: string, t = today()) {
   return { period_start: start, period_end, months: 1, is_partial: period_end !== end };
 }
 
+/* ===== การรับ/คืนเงินของการจองทีละครั้ง (สลับโอน/เงินสด ให้เห็นการแยกวิธีรับเงิน) ===== */
+function demoBookingPayments(bookings: Row[]): Row[] {
+  const day = (iso: unknown) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(iso as string));
+  const out: Row[] = [];
+  const add = (k: Row, kind: string, amount: number, method: string, at: unknown) => {
+    if (amount > 0) out.push({ id: uid("q0000001", out.length + 1), booking_id: k.id, kind, amount, method, paid_on: day(at), created_at: at });
+  };
+  bookings.forEach((k, i) => {
+    add(k, "receive", Number(k.received_amount), i % 2 ? "cash" : "transfer", k.created_at);
+    add(k, "extra", Number(k.extra_received), "cash", k.returned_at ?? k.updated_at);
+    add(k, "refund", Number(k.refund_amount), "transfer", k.returned_at ?? k.cancelled_at ?? k.updated_at);
+  });
+  return out;
+}
+
 /* ===== การจองเช่าระยะสั้น: มีทุกสถานะ (คืนช้า ต้องส่งวันนี้ ต้องรับคืนวันนี้ จองล่วงหน้า คืนแล้ว ยกเลิก) ===== */
 function demoBookings(units: Row[], tenants: Row[]): Row[] {
   const H = 3_600_000;
@@ -592,12 +611,12 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
     ["D02", 1, 49, 1, "reserved", 1600, 1500, {}],
     ["D03", -46, 3, 2, "out", 1600, 3100, { picked_up_at: at(-46), out_condition: "ซิปด้านหลังฝืดเล็กน้อย" }],
     ["D04", 72, 120, 3, "reserved", 1600, 0, { note: "ขอไซซ์ M ส่งที่โรงแรม" }],
-    ["C01", 2, 6, 4, "reserved", 600, 3600, {}],
+    ["C01", 26, 74, 4, "reserved", 600, 3600, {}],
     ["D05", -170, -122, 5, "returned", 1600, 3100, {
       picked_up_at: at(-170), returned_at: at(-110), out_condition: "ครบชุด", in_condition: "มีคราบไวน์ที่ชายกระโปรง",
       late_fee: 300, damage_fee: 500, refund_amount: 700,
     }],
-    ["C02", 30, 34, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
+    ["C02", 30, 78, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
   ];
   return rows.map(([code, s, e, ti, status, rent, received, extra], i) => {
     const isCam = code.startsWith("C");
@@ -609,8 +628,8 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       tenant_id: tenants[ti].id,
       start_at: at(s),
       end_at: at(e),
-      rate_period: isCam ? "hour" : "day",
-      rate: isCam ? 150 : 800,
+      rate_period: "day",
+      rate: isCam ? 300 : 800,
       rent_amount: rent,
       deposit_amount: isCam ? 3000 : 1500,
       late_fee_rate: isCam ? 200 : 300,

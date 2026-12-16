@@ -1,4 +1,5 @@
 /** ค่าน้ำ/ค่าไฟจากหน่วยที่ใช้ · ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์ (หน้าจดมิเตอร์คำนวณให้ดูทันทีที่พิมพ์) */
+import { roundMoney } from "./money";
 
 export type MeterKind = "water" | "electric";
 export const METER_LABEL: Record<MeterKind, string> = { water: "ค่าน้ำ", electric: "ค่าไฟ" };
@@ -16,7 +17,7 @@ export function utilityItem(kind: MeterKind, usage: number, fromValue: number, t
   const label = METER_LABEL[kind];
   const rate = kind === "water" ? rates.water_rate : rates.electric_rate;
   const min = kind === "water" ? rates.water_min : rates.electric_min;
-  const byRate = Math.round(usage * rate * 100) / 100;
+  const byRate = roundMoney(usage * rate);
   const meter = `เลขมิเตอร์ ${fmtMeter(fromValue)} → ${fmtMeter(toValue)}`;
   if (byRate >= min && byRate > 0) {
     return {

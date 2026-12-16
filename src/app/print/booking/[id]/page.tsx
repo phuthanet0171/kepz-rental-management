@@ -12,7 +12,7 @@ import { Paper } from "../../doc";
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
 
-/** สัญญาเช่ารายวัน / รายชั่วโมง พิมพ์จากการจอง (ใช้แม่แบบ "สัญญาเช่ารายวัน" ของหมวดนั้น) */
+/** สัญญาเช่ารายวัน พิมพ์จากการจอง (ใช้แม่แบบ "สัญญาเช่ารายวัน" ของหมวดนั้น) */
 export default async function PrintBookingContractPage({ params }: PageProps<"/print/booking/[id]">) {
   const { id } = await params;
   const supabase = await createClient();

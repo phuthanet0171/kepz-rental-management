@@ -8,6 +8,7 @@ import { money, PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceItem, InvoiceView, Payment, Tenant } from "@/lib/types";
 import { Paper } from "../../doc";
+import { roundMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "ใบเสร็จรับเงิน" };
 
@@ -46,14 +47,14 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
   const before = others
     .filter((x) => x.paid_on < p.paid_on || (x.paid_on === p.paid_on && x.created_at < p.created_at))
     .reduce((a, x) => a + Number(x.amount), 0);
-  const remaining = Math.max(0, Math.round((total - before - amount) * 100) / 100);
+  const remaining = Math.max(0, roundMoney(total - before - amount));
   // ใบเดียวจ่ายครบทั้งบิล = แสดงแบบเต็ม · ใบอื่น = แสดงยอดรับครั้งนี้เทียบกับยอดบิล
   const isFull = before === 0 && amount >= total;
   const settled = remaining <= 0;
   const hasWht = Number(inv.wht_rate) > 0;
   // แบ่งภาษีตามสัดส่วนยอดที่รับครั้งนี้ (ยอดรับ = ยอดหลังหัก ณ ที่จ่าย)
   const share = Number(inv.total) > 0 ? amount / Number(inv.total) : 0;
-  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const r2 = roundMoney;
   const whtPart = hasWht ? (isFull ? Number(inv.wht_amount) : r2(Number(inv.wht_amount) * share)) : 0;
   // เงินประกันไม่คิดภาษี แยกออกจากมูลค่าบริการ
   const depositSum = items.filter((it) => it.item_type === "deposit").reduce((a, it) => a + Number(it.amount), 0);

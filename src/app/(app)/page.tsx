@@ -23,6 +23,7 @@ import { getNavContext } from "@/lib/nav-context";
 import { BookingDashboard, BookingTodayStrip } from "./booking-overview";
 import { GettingStarted } from "./getting-started";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes } from "@/lib/data";
+import { getExpenses, getIncomeRows, sumBy, type IncomeRow } from "@/lib/expenses-server";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +46,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const thisMonth = today.slice(0, 7);
   const monthOptions = Array.from({ length: 12 }, (_, i) => addMonths(`${thisMonth}-01`, -i).slice(0, 7));
   const month = typeof sp.month === "string" && monthOptions.includes(sp.month) ? sp.month : thisMonth;
-  // เช่ารายวัน/ชั่วโมงอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับผู้เช่า) แทนสัญญา/บิล
+  // เช่ารายวันอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับผู้เช่า) แทนสัญญา/บิล
   const { mode } = await getNavContext();
   if (mode === "short") return <BookingDashboard month={month} monthOptions={monthOptions} owner={owner} />;
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
@@ -53,7 +54,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const prevMonth = months[4];
   const isCurrent = month === thisMonth;
 
-  const [branches, allUnits, leases, overdueInv, expiring, payments, monthlyTypes, parkingTypes, depositHeld] = await Promise.all([
+  const [branches, allUnits, leases, overdueInv, expiring, payments, monthlyTypes, parkingTypes, depositHeld, incomeRows, monthExpenses] = await Promise.all([
     getBranches() as Promise<BranchPhoto[]>,
     fetchAll<Pick<UnitView, "branch_id" | "status" | "unit_type_code">>((a, b) =>
       supabase.from("v_units").select("branch_id, status, unit_type_code").neq("status", "inactive").order("id").range(a, b),
@@ -91,6 +92,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           supabase.from("v_contracts").select("deposit_balance").neq("status", "cancelled").order("id").range(a, b),
         ).then((rows) => rows.reduce((t, r) => t + Math.max(0, Number(r.deposit_balance) || 0), 0))
       : Promise.resolve(0),
+    owner ? getIncomeRows(`${months[0]}-01`, monthEnd) : Promise.resolve([] as IncomeRow[]),
+    owner ? getExpenses({ from: `${month}-01`, to: monthEnd }) : Promise.resolve(null),
   ]);
   // อัตราการเช่า/สถานะห้อง นับเฉพาะของที่เช่ารายเดือน (ชุด กล้อง ฯลฯ ที่เช่ารายวัน ดูในการจอง)
   const units = allUnits.filter((u) => !monthlyTypes || monthlyTypes.has(u.unit_type_code));
@@ -103,43 +106,34 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   if (branches.length === 0) return <Welcome owner={owner} />;
 
-  // ---- เงินเข้า: รายได้ (ค่าเช่า) แยกจากเงินประกัน ตามวันที่รับชำระ ----
+  // ---- เงินประกันที่รับแต่ละเดือน (ต้องคืนผู้เช่า ไม่นับเป็นรายได้) ----
   const depShare = owner ? await depositShares(payments) : new Map<string, number>();
-  const rent = new Map(months.map((m) => [m, 0]));
   const dep = new Map(months.map((m) => [m, 0]));
   for (const p of payments) {
     const m = p.paid_on.slice(0, 7);
-    if (!rent.has(m)) continue;
-    const d = depShare.get(p.id) ?? 0;
-    rent.set(m, rent.get(m)! + Number(p.amount) - d);
-    dep.set(m, dep.get(m)! + d);
+    if (dep.has(m)) dep.set(m, dep.get(m)! + (depShare.get(p.id) ?? 0));
   }
-  // รายได้ = เงินที่รับตามบิล ไม่รวมเงินประกัน (ต้องคืนผู้เช่า) · ตรงกับหน้ารายงานและรายจ่าย
-  const income = (m: string) => rent.get(m) ?? 0;
-  const incomeOf = (p: Pay) => Number(p.amount) - (depShare.get(p.id) ?? 0);
+  // รายได้ = ค่าเช่าตามบิล (ไม่รวมเงินประกัน) + เช่ารายวัน · คิดแบบเดียวกับหน้ารายงาน รายจ่าย และสาขา
+  const monthIncome = sumBy(incomeRows, (r) => r.on.slice(0, 7), (r) => r.amount);
+  const income = (m: string) => monthIncome.get(m) ?? 0;
   // เดือนปัจจุบันยังไม่จบ: เทียบกับช่วงเดียวกันของเดือนก่อน (วันที่ 1 ถึงวันนี้) ไม่งั้นจะดูลดลงทุกครั้ง
   const cutoff = isCurrent ? `${prevMonth}-${today.slice(8, 10)}` : null;
-  const inPrev = (paidOn: string) => paidOn.startsWith(prevMonth) && (!cutoff || paidOn <= cutoff);
-  const prevTotal = payments.filter((p) => inPrev(p.paid_on)).reduce((a, p) => a + incomeOf(p), 0);
+  const inPrev = (on: string) => on.startsWith(prevMonth) && (!cutoff || on <= cutoff);
+  const prevTotal = incomeRows.filter((r) => inPrev(r.on)).reduce((a, r) => a + r.amount, 0);
   const change = (now: number, before: number) => (before > 0 ? ((now - before) / before) * 100 : null);
 
-  // ---- รายได้แต่ละสาขา (ดูจากใบวางบิลของการรับเงิน) เดือนนี้กับเดือนก่อน ----
-  const pick = payments.filter((p) => p.paid_on.startsWith(month) || inPrev(p.paid_on));
-  const invIds = [...new Set(pick.map((p) => p.invoice_id))];
-  const invBranch = new Map<string, string>();
-  for (let i = 0; i < invIds.length; i += 150) {
-    const { data } = await supabase.from("v_invoices").select("id, branch_id").in("id", invIds.slice(i, i + 150));
-    for (const r of (data ?? []) as { id: string; branch_id: string }[]) invBranch.set(r.id, r.branch_id);
-  }
+  // ---- รายได้แต่ละสาขา เดือนนี้กับเดือนก่อน ----
   const branchMoney = new Map<string, { now: number; before: number }>();
-  for (const p of pick) {
-    const b = invBranch.get(p.invoice_id);
-    if (!b) continue;
-    const x = branchMoney.get(b) ?? { now: 0, before: 0 };
-    if (p.paid_on.startsWith(month)) x.now += incomeOf(p);
-    else x.before += incomeOf(p);
-    branchMoney.set(b, x);
+  for (const r of incomeRows) {
+    const isNow = r.on.startsWith(month);
+    if (!isNow && !inPrev(r.on)) continue;
+    const x = branchMoney.get(r.branch_id) ?? { now: 0, before: 0 };
+    if (isNow) x.now += r.amount;
+    else x.before += r.amount;
+    branchMoney.set(r.branch_id, x);
   }
+  // รายจ่ายเดือนที่เลือก (ยังไม่ได้รัน 0027 = ไม่มีตารางรายจ่าย แสดงเงินเข้ารวมแทน)
+  const expenseTotal = monthExpenses && !monthExpenses.error ? monthExpenses.rows.reduce((a, e) => a + Number(e.amount), 0) : null;
 
   // ---- อัตราการเช่า: ห้องที่มีสัญญามีผลในวันอ้างอิงของแต่ละเดือน (สิ้นเดือน หรือวันนี้ถ้าเป็นเดือนปัจจุบัน) ----
   const totalUnits = units.length;
@@ -205,7 +199,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               <div className="tabular mt-0.5 text-[1.3rem] leading-tight font-bold tracking-tight sm:text-3xl lg:text-[2rem]">{baht(totalNow)}</div>
               <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
             </div>
-            <MoneyCard icon={<Coins className="size-4" />} label="เงินเข้ารวม" value={(rent.get(month) ?? 0) + (dep.get(month) ?? 0)} />
+            {expenseTotal === null ? (
+              <MoneyCard icon={<Coins className="size-4" />} label="เงินเข้ารวม" value={totalNow + (dep.get(month) ?? 0)} sub="รวมเงินประกันที่รับ" />
+            ) : (
+              <MoneyCard
+                icon={<Coins className="size-4" />}
+                label="คงเหลือ"
+                value={totalNow - expenseTotal}
+                sub={`รายจ่าย ${baht(expenseTotal)}`}
+                title="รายได้เดือนนี้ หักรายจ่ายที่บันทึกในหน้ารายจ่าย"
+              />
+            )}
             <MoneyCard
               icon={<ShieldCheck className="size-4" />}
               label="เงินประกันที่ถืออยู่"
@@ -229,12 +233,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:gap-5">
             <OccupancyDonut {...mix} />
             <ul className="w-full space-y-1.5 text-[13px] sm:w-auto sm:min-w-[10rem] sm:flex-1 sm:space-y-2 sm:text-sm">
-              <MixRow dot="bg-brand" label="มีผู้เช่า" n={mix.occupied} />
-              <MixRow dot="bg-[#9ca3af]" label="ว่าง" n={mix.available} />
-              <MixRow dot="bg-[#e5e7eb]" label="ปิดปรับปรุง" n={mix.maintenance} />
-              <li className="flex justify-between border-t border-line pt-2 font-semibold sm:pt-2.5">
-                <span>ทั้งหมด</span>
-                <span className="tabular text-right">{countText(units)}</span>
+              <MixRow dot="bg-brand" label="มีผู้เช่า" value={countText(units.filter((u) => u.status === "occupied"))} />
+              <MixRow dot="bg-[#9ca3af]" label="ว่าง" value={countText(units.filter((u) => u.status === "available"))} />
+              <MixRow dot="bg-[#e5e7eb]" label="ปิดปรับปรุง" value={countText(units.filter((u) => u.status === "maintenance"))} />
+              <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-2 font-semibold sm:pt-2.5">
+                <span className="whitespace-nowrap">ทั้งหมด</span>
+                <MixValue text={countText(units)} />
               </li>
             </ul>
           </div>
@@ -361,15 +365,31 @@ function MoneyCard({ icon, label, value, sub, title }: { icon: ReactNode; label:
   );
 }
 
-function MixRow({ dot, label, n }: { dot: string; label: string; n: number }) {
+/** value = จำนวนที่แยกห้องกับช่องจอด เช่น "42 ห้อง · 15 ช่องจอด" */
+function MixRow({ dot, label, value }: { dot: string; label: string; value: string }) {
   return (
-    <li className="flex items-center justify-between gap-3">
-      <span className="flex items-center gap-2">
-        <span className={clsx("size-3 rounded-full", dot)} />
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className={clsx("size-3 shrink-0 self-center rounded-full", dot)} />
         {label}
       </span>
-      <span className="tabular font-semibold">{n} ห้อง</span>
+      <MixValue text={value} className="font-semibold" />
     </li>
+  );
+}
+
+/** "42 ห้อง · 15 ช่องจอด": จอแคบให้ขึ้นบรรทัดใหม่ตรง · เท่านั้น ไม่ตัดกลางคำ */
+function MixValue({ text, className }: { text: string; className?: string }) {
+  const parts = text.split(" · ");
+  return (
+    <span className={clsx("tabular ml-auto text-right", className)}>
+      {parts.map((p, i) => (
+        <span key={i} className="inline-block whitespace-nowrap">
+          {p}
+          {i < parts.length - 1 && <>&nbsp;·&nbsp;</>}
+        </span>
+      ))}
+    </span>
   );
 }
 

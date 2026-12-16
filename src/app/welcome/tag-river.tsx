@@ -20,7 +20,7 @@ const ROW_B: Tag[] = [
   { title: "กล้อง A7 IV", badge: "รายวัน", detail: "฿900 + ประกัน ฿5,000", tone: "info", art: "camera" },
   { title: "ห้องเช่า 4B", badge: "ค้างจ่าย", detail: "เกินกำหนด 5 วัน", tone: "late", art: "dorm" },
   { title: "โกดัง 2", badge: "ว่าง", detail: "40 ตร.ม.", tone: "free", art: "warehouse" },
-  { title: "จักรยาน #07", badge: "รายชั่วโมง", detail: "฿40/ชม.", tone: "info", art: "bike" },
+  { title: "จักรยาน #07", badge: "รายวัน", detail: "฿150/วัน", tone: "info", art: "bike" },
   { title: "โต๊ะจัดเลี้ยง", badge: "ว่าง", detail: "64 จาก 100 ตัว", tone: "free", art: "table" },
   { title: "ห้องประชุม B", badge: "จองแล้ว", detail: "13:00–15:00", tone: "busy", art: "meeting" },
 ];

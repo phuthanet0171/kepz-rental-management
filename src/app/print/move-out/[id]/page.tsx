@@ -10,6 +10,7 @@ import type { MoveOutSummary } from "@/lib/move-out";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, ContractView, InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { Paper } from "../../doc";
+import { roundMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "ใบสรุปการย้ายออก" };
 
@@ -58,7 +59,7 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
   const settled = Number(mo.settled);
   const refund = Number(mo.refund);
   const owed = Number(mo.still_owed);
-  const waiting = Math.max(0, Math.round((before - settled - refund) * 100) / 100);
+  const waiting = Math.max(0, roundMoney(before - settled - refund));
   const unpaid = s.unpaid ?? [];
   const meters = s.meters ?? [];
   const cancelled = (s.status ?? c.status) === "cancelled";

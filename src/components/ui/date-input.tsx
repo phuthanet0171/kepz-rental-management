@@ -501,3 +501,61 @@ export function MonthInput(props: BaseProps) {
     </div>
   );
 }
+
+/** เวลาให้เลือกทีละ 30 นาที */
+const TIMES = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
+
+/**
+ * ช่องเลือกวันและเวลา ภาษาไทย ปี พ.ศ. ใช้แทน <input type="datetime-local"> (บนคอมขึ้นแบบอเมริกัน ค.ศ. AM/PM)
+ * แบบควบคุมเท่านั้น (value + onChange) · ค่ายังเป็นรูปแบบเดิม "YYYY-MM-DDTHH:mm" ฝั่งเซิร์ฟเวอร์ไม่ต้องแก้
+ * min / max ใช้รูปแบบเดียวกัน: เวลาที่เกินช่วงในวันเดียวกันจะเลือกไม่ได้
+ */
+export function DateTimeInput({
+  name,
+  value,
+  onChange,
+  min,
+  max,
+  required,
+  className,
+  "aria-label": ariaLabel,
+}: Pick<BaseProps, "name" | "min" | "max" | "required" | "className" | "aria-label"> & {
+  value: string;
+  onChange: (e: ChangeLike) => void;
+}) {
+  const date = value.slice(0, 10);
+  const time = value.slice(11, 16);
+  const emit = (d: string, t: string) => onChange({ target: { value: d && t ? `${d}T${t}` : "" } });
+  // เวลาเดิมที่ไม่ลงตัว 30 นาที (เช่น เวลาตอนนี้) ยังเลือกค้างไว้ได้
+  const times = time && !TIMES.includes(time) ? [...TIMES, time].sort() : TIMES;
+  const outOfRange = (t: string) =>
+    Boolean((min && date === min.slice(0, 10) && t < min.slice(11, 16)) || (max && date === max.slice(0, 10) && t > max.slice(11, 16)));
+  return (
+    <div className={clsx("flex gap-2", className)}>
+      {name && <input type="hidden" name={name} value={value} />}
+      <DateInput
+        value={date}
+        onChange={(e) => emit(e.target.value, time || "09:00")}
+        min={min?.slice(0, 10)}
+        max={max?.slice(0, 10)}
+        required={required}
+        wrapperClassName="min-w-0 flex-1"
+        aria-label={ariaLabel ? `${ariaLabel} วันที่` : "วันที่"}
+      />
+      <select
+        className="input w-[7.75rem] shrink-0"
+        value={time}
+        required={required}
+        onChange={(e) => emit(date, e.target.value)}
+        aria-label={ariaLabel ? `${ariaLabel} เวลา` : "เวลา"}
+      >
+        {!time && <option value="">เวลา</option>}
+        {times.map((t) => (
+          <option key={t} value={t} disabled={outOfRange(t)}>
+            {t} น.
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

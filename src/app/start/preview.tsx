@@ -428,13 +428,11 @@ function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
   );
 }
 
-/** ใบจองตัวอย่าง (ของเช่ารายวัน/ชั่วโมง) */
+/** ใบจองตัวอย่าง (ของเช่ารายวัน) */
 function BookingPreview({ draft, mark }: { draft: Draft; mark?: "fees" | "payment" }) {
   const g = draft.groups.find((x) => x.period !== "month") ?? draft.groups[0];
   const code = g ? unitCodes(g, 1)[0] : "A-01";
-  const hour = g?.period === "hour";
-  const unit = hour ? "ชั่วโมง" : "วัน";
-  const n = hour ? 3 : 2;
+  const n = 2;
   const rent = (g?.price || 0) * n;
   const deposit = g?.deposit || 0;
   const fees = mark === "fees";
@@ -443,15 +441,15 @@ function BookingPreview({ draft, mark }: { draft: Draft; mark?: "fees" | "paymen
       <Letterhead draft={draft} label="ใบจอง" />
       <div className="mt-4 space-y-1.5">
         <Row label="ผู้เช่า">คุณสมชาย · {code}</Row>
-        <Row label="รับของ">{hour ? "5 ม.ค. 10:00" : "5 ม.ค. 70"}</Row>
+        <Row label="รับของ">5 ม.ค. 70</Row>
         <Row label="คืนของ" strong>
-          {hour ? "5 ม.ค. 13:00" : "7 ม.ค. 70"}
+          7 ม.ค. 70
         </Row>
       </div>
       <div className="mt-4 space-y-1 border-t border-dashed border-line pt-3 text-sm">
         <div className="flex justify-between gap-3">
           <span className="min-w-0 truncate">
-            ค่าเช่า {g?.name || ""} {n} {unit}
+            ค่าเช่า {g?.name || ""} {n} วัน
           </span>
           <span className="tabular">{money(rent)}</span>
         </div>
@@ -472,7 +470,7 @@ function BookingPreview({ draft, mark }: { draft: Draft; mark?: "fees" | "paymen
       {((g?.lateFee ?? 0) > 0 || fees) && (
         <p className="mt-3 text-xs text-muted">
           <Mark on={fees}>
-            {(g?.lateFee ?? 0) > 0 ? `คืนช้า ปรับ ฿${money(g!.lateFee!)} ต่อ${unit} หักจากมัดจำ` : "คืนช้า ไม่มีค่าปรับ"}
+            {(g?.lateFee ?? 0) > 0 ? `คืนช้า ปรับ ฿${money(g!.lateFee!)} ต่อวัน หักจากมัดจำ` : "คืนช้า ไม่มีค่าปรับ"}
           </Mark>
         </p>
       )}

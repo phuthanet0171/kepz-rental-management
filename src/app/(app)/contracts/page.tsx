@@ -1,4 +1,4 @@
-import { FileSignature, Plus, Search } from "lucide-react";
+import { FileSignature, FileText, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RowLink } from "@/components/ui/client";
@@ -9,6 +9,7 @@ import { fetchAll, getBranchName } from "@/lib/data";
 import { baht, BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView } from "@/lib/types";
+import { RenewContractButton } from "./[id]/contract-actions";
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
 
@@ -62,9 +63,15 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
       <PageHeader
         title="สัญญาเช่า"
         actions={
-          <Link href="/contracts/new" className="btn btn-primary">
-            <Plus className="size-4" /> ทำสัญญาใหม่
-          </Link>
+          <>
+            {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (เปิดจากหน้าผู้เช่าได้ด้วย) */}
+            <Link href="/quotations?from=contracts" className="btn btn-outline">
+              <FileText className="size-4" /> ใบเสนอราคา
+            </Link>
+            <Link href="/contracts/new" className="btn btn-primary">
+              <Plus className="size-4" /> ทำสัญญาใหม่
+            </Link>
+          </>
         }
       />
 
@@ -115,10 +122,15 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                       </span>
                       <span className="tabular">
                         {baht(c.monthly_rent)}/เดือน
-                        {Number(c.outstanding) > 0 && <span className="ml-1 text-bad">ค้าง {money(c.outstanding)}</span>}
+                        {Number(c.outstanding) > 0 && <span className="ml-1 text-bad">ค้าง {baht(c.outstanding)}</span>}
                       </span>
                     </div>
                   </Link>
+                  {renewable(c) && (
+                    <div className="px-4 pb-3">
+                      <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -158,7 +170,10 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                         {Number(c.outstanding) > 0 ? money(c.outstanding) : "-"}
                       </td>
                       <td>
-                        <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
+                          {renewable(c) && <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />}
+                        </div>
                       </td>
                     </RowLink>
                   ))}
@@ -171,3 +186,6 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
     </>
   );
 }
+
+/** สัญญาใกล้หมด/หมดแล้วแต่ยังไม่ปิด → ต่อสัญญาได้จากรายการเลย */
+const renewable = (c: ContractView) => c.status === "active" && c.is_expiring;

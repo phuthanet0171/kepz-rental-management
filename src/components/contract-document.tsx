@@ -80,7 +80,7 @@ export function ContractDocument({
   lessorName: string | null;
   tenantName: string;
   preview?: boolean;
-  /** สัญญาเช่ารายวัน/ชั่วโมง (จากการจอง): สรุปเป็นเวลารับ-คืน ค่าเช่ารวม มัดจำ ค่าปรับคืนช้า */
+  /** สัญญาเช่ารายวัน (จากการจอง): สรุปเป็นเวลารับ-คืน ค่าเช่ารวม มัดจำ ค่าปรับคืนช้า */
   short?: boolean;
 }) {
   // หัวเรื่องแรกของแม่แบบ (# ...) ย้ายไปแสดงที่หัวกระดาษ
@@ -173,6 +173,7 @@ export function ContractDocument({
         business={business}
         badge={BADGE[cat]}
         title={title}
+        titleAs={preview ? "h2" : "h1"}
         meta={[
           { label: "เลขที่สัญญา", value: v("เลขที่สัญญา") },
           { label: "วันที่ทำสัญญา", value: v("วันที่ทำสัญญา") },

@@ -23,7 +23,6 @@ import type { ActionState } from "@/lib/types";
 const PERIOD_NOTE = {
   month: "",
   day: " (ราคาต่อวัน)",
-  hour: " (ราคาต่อชั่วโมง)",
 } as const;
 
 /** ฐานข้อมูลยังไม่มีคอลัมน์/ตารางนี้ (ยังไม่ได้รันไฟล์อัปเดต) */
@@ -183,7 +182,7 @@ export async function finishOnboarding(
     kind: categoryOfGroup(g) === "parking" ? "parking" : "storage",
     size_label: g.size.trim() || null,
     code_prefix: g.prefix,
-    // รายวัน/ชั่วโมง: คอลัมน์นี้เก็บราคาต่อวัน/ชั่วโมง (ชื่อคอลัมน์เดิมจากตอนรองรับแค่รายเดือน)
+    // รายวัน: คอลัมน์นี้เก็บราคาต่อวัน (ชื่อคอลัมน์เดิมจากตอนรองรับแค่รายเดือน)
     default_monthly_price: g.price,
     sort_order: i + 1,
   });

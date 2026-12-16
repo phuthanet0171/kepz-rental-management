@@ -2,7 +2,7 @@ import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
-import { hoursAgoIso, isShortPeriod, nextHourLocal, type ShortPeriod } from "@/lib/bookings";
+import { hoursAgoIso, isShortPeriod, nextHourLocal } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { BookingForm, type BusySlot, type ItemOption, type RentalTypeOption } from "./booking-form";
@@ -32,7 +32,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     .map((t) => ({
       code: t.code,
       name: t.name,
-      rate_period: t.rate_period as ShortPeriod,
+      rate_period: "day" as const,
       default_deposit: Number(t.default_deposit),
       late_fee: Number(t.late_fee),
     }));
@@ -52,15 +52,27 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         )
       : Promise.resolve([] as ItemOption[]),
     codes.length
-      ? fetchAll<BusySlot>((from, to) =>
-          supabase
-            .from("v_bookings")
-            .select("unit_id, start_at, end_at, booking_no, tenant_name, status")
-            .in("status", ["reserved", "out"])
-            .gt("end_at", hoursAgoIso(24))
-            .order("start_at")
-            .range(from, to),
-        )
+      ? Promise.all([
+          fetchAll<BusySlot>((from, to) =>
+            supabase
+              .from("v_bookings")
+              .select("unit_id, start_at, end_at, booking_no, tenant_name, status")
+              .in("status", ["reserved", "out"])
+              .gt("end_at", hoursAgoIso(24))
+              .order("start_at")
+              .range(from, to),
+          ),
+          // ส่งของไปแล้ว เลยเวลาคืนนานแล้วแต่ยังไม่บันทึกรับคืน: ของยังไม่กลับมา ต้องถือว่าไม่ว่าง
+          fetchAll<BusySlot>((from, to) =>
+            supabase
+              .from("v_bookings")
+              .select("unit_id, start_at, end_at, booking_no, tenant_name, status")
+              .eq("status", "out")
+              .lte("end_at", hoursAgoIso(24))
+              .order("start_at")
+              .range(from, to),
+          ),
+        ]).then(([recent, overdue]) => [...overdue, ...recent])
       : Promise.resolve([] as BusySlot[]),
     fetchAll<{ id: string; full_name: string; phone: string }>((from, to) =>
       supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
@@ -74,8 +86,8 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
-            title="ยังไม่มีรายการเช่ารายวันหรือรายชั่วโมง"
-            description="ตั้งให้ของประเภทไหนคิดราคาต่อวันหรือต่อชั่วโมง ในหน้าการจอง ปุ่ม “ราคาและค่าปรับ”"
+            title="ยังไม่มีรายการเช่ารายวัน"
+            description="ตั้งให้ของประเภทไหนคิดราคาต่อวัน ในหน้าการจอง ปุ่ม “ราคาและค่าปรับ”"
             action={
               <Link href="/bookings" className="btn btn-primary">
                 ไปหน้าการจอง

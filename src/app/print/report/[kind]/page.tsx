@@ -27,8 +27,10 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/pri
   const { kind } = await params;
   const sp = await searchParams;
   const year = parseYear(typeof sp.year === "string" ? sp.year : null);
-  const base = TITLES[kind] ?? "รายงาน";
-  return { title: { absolute: `${base} ${YEAR_KINDS.includes(kind) ? `ปี ${year + 543}` : todayTH()}` } };
+  const base = TITLES[kind];
+  if (!base) return { title: { absolute: "ไม่พบรายงาน" } };
+  // รายงานรายปี = "ปี 2569" · รายงาน ณ วันนี้ = "ณ 17 ธ.ค. 2569" (พ.ศ. เหมือนกันทุกไฟล์)
+  return { title: { absolute: `${base} ${YEAR_KINDS.includes(kind) ? `ปี ${year + 543}` : `ณ ${thDate(todayTH())}`}` } };
 }
 
 function fmt(c: ReportColumn, v: Cell) {

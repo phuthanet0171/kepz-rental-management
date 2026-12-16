@@ -2,8 +2,10 @@
 
 import { Camera, CalendarClock, Loader2, PackageCheck, PackageOpen, Wallet, X, XCircle } from "lucide-react";
 import { useState } from "react";
+import { PayMethodField } from "@/components/pay-method-field";
 import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
+import { DateTimeInput } from "@/components/ui/date-input";
 import {
   addLocal,
   isLocalDateTime,
@@ -134,6 +136,7 @@ export function HandOverButton({ b }: { b: BookingView }) {
             </Alert>
           )}
           {due > 0 && <MoneyInput name="receive_now" label="รับเงินตอนนี้" defaultValue={due} hint="แก้ได้ถ้ารับไม่ครบ" />}
+          {due > 0 && <PayMethodField />}
           <Field label="สภาพของตอนส่ง">
             <textarea name="condition" rows={3} maxLength={1000} className="input" placeholder="เช่น ครบชุด มีรอยขีดเล็กที่แขนซ้าย" />
           </Field>
@@ -180,12 +183,11 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
     <ActionForm action={returnItem} onSuccess={onDone}>
       <input type="hidden" name="id" value={b.id} />
       <Field label="รับคืนเมื่อ" required>
-        <input
-          type="datetime-local"
+        <DateTimeInput
           name="returned_local"
           required
           max={nowLocal}
-          className="input"
+          aria-label="รับคืนเมื่อ"
           value={at}
           onChange={(e) => {
             setAt(e.target.value);
@@ -246,6 +248,7 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
           )}
         </div>
       </div>
+      {(s.collect > 0 || s.refund > 0) && <PayMethodField label={s.collect > 0 ? "วิธีรับเงินที่เก็บเพิ่ม" : "วิธีคืนเงิน"} />}
       <SubmitButton className="btn btn-primary w-full">
         {s.collect > 0 ? `ยืนยันรับคืน และเก็บเพิ่ม ${baht(s.collect)}` : `ยืนยันรับคืน และคืนเงิน ${baht(s.refund)}`}
       </SubmitButton>
@@ -278,6 +281,7 @@ export function ReceiveButton({ b }: { b: BookingView }) {
         <ActionForm action={receivePayment} onSuccess={close}>
           <input type="hidden" name="id" value={b.id} />
           <MoneyInput name="amount" label="จำนวนเงิน" defaultValue={due} />
+          <PayMethodField />
           <SubmitButton className="btn btn-primary w-full">บันทึกรับเงิน</SubmitButton>
         </ActionForm>
       )}
@@ -305,11 +309,10 @@ export function ExtendButton({ b }: { b: BookingView }) {
         <ActionForm action={extendBooking} onSuccess={close}>
           <input type="hidden" name="id" value={b.id} />
           <Field label="คืนของใหม่" required>
-            <input
-              type="datetime-local"
+            <DateTimeInput
               name="end_local"
               required
-              className="input"
+              aria-label="คืนของใหม่"
               value={end}
               onChange={(e) => {
                 setEnd(e.target.value);
@@ -363,6 +366,7 @@ export function CancelButton({ b }: { b: BookingView }) {
               hint={`รับไว้แล้ว ${baht(received)} ถ้าร้านเก็บค่ายกเลิก ใส่ยอดที่คืนจริง`}
             />
           )}
+          {received > 0 && <PayMethodField label="วิธีคืนเงิน" />}
           <SubmitButton className="btn btn-primary w-full bg-bad">ยืนยันยกเลิก</SubmitButton>
         </ActionForm>
       )}

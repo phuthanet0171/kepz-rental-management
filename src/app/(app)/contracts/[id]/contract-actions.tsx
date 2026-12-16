@@ -4,19 +4,19 @@ import { CalendarPlus, LogOut, Pencil, PiggyBank } from "lucide-react";
 import { useState } from "react";
 import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
-import { addDays, addMonths, money, thDate } from "@/lib/format";
+import { addDays, addMonths, baht, money, thDate } from "@/lib/format";
 import type { ContractView, DepositTxnType } from "@/lib/types";
 import { purposeFieldOf } from "@/lib/categories";
 import { endContract, recordDeposit, renewContract, updateContractInfo } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
 import { formatPhone } from "@/lib/thai-validate";
 
-export function RenewContractButton({ contract }: { contract: ContractView }) {
+export function RenewContractButton({ contract, triggerClassName = "btn btn-outline" }: { contract: ContractView; triggerClassName?: string }) {
   return (
     <Sheet
-      title="ต่อสัญญา"
-      description={`สัญญาเดิมสิ้นสุด ${thDate(contract.end_date)}`}
-      triggerClassName="btn btn-outline"
+      title={`ต่อสัญญา ${contract.unit_code}`}
+      description={`${contract.tenant_name} · สัญญาเดิมสิ้นสุด ${thDate(contract.end_date)}`}
+      triggerClassName={triggerClassName}
       trigger={
         <>
           <CalendarPlus className="size-4" /> ต่อสัญญา
@@ -164,7 +164,7 @@ function DepositForm({
       <Field label="ประเภทรายการ" required>
         <select name="txn_type" value={type} onChange={(e) => setType(e.target.value as DepositTxnType)} className="input">
           <option value="receive" disabled={toReceive <= 0}>
-            รับเงินประกัน (ค้างรับ {money(toReceive)})
+            รับเงินประกัน (ค้างรับ {baht(toReceive)})
           </option>
           <option value="refund" disabled={balance <= 0}>
             คืนเงินประกันให้ผู้เช่า

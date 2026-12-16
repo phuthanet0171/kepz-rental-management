@@ -1,4 +1,5 @@
 /** ภาษีในใบวางบิล: VAT 7% และ/หรือ หัก ณ ที่จ่าย 5% (ต้องตรงกับ apply_invoice_tax ใน 0008) */
+import { roundMoney } from "./money";
 export const VAT_RATE = 7;
 export const WHT_RATE = 5;
 
@@ -17,7 +18,7 @@ export type TaxBreakdown = {
   total: number;
 };
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const r2 = roundMoney;
 
 /** sum = ยอดรายการที่คิดภาษี (ไม่รวมเงินประกัน) · deposit = เงินประกัน บวกท้ายโดยไม่คิดภาษี */
 export function computeTax(sum: number, t: TaxChoice, vatRate = VAT_RATE, deposit = 0): TaxBreakdown {

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
-import { durationText, isoToLocal, PERIOD_UNIT, RATE_PERIOD_LABEL, thRange, type BookingView } from "@/lib/bookings";
-import { baht, thDateTime } from "@/lib/format";
+import { BOOKING_RATE_LABEL, durationText, isoToLocal, PERIOD_UNIT, thRange, type BookingView } from "@/lib/bookings";
+import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
+import type { PaymentMethod } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 import { BookingStatusBadge } from "../booking-parts";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
@@ -26,6 +27,14 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
     const { data: signed } = await supabase.storage.from("booking-photos").createSignedUrls(paths, 60 * 60);
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
   }
+
+  // ประวัติการรับ/คืนเงินทีละครั้ง (ยังไม่ได้รัน 0030 หรือการจองก่อนหน้านั้น = ไม่มี)
+  const { data: moneyRows } = await supabase
+    .from("booking_payments")
+    .select("id, kind, amount, method, paid_on")
+    .eq("booking_id", id)
+    .order("created_at");
+  const moneyLog = (moneyRows ?? []) as { id: string; kind: "receive" | "extra" | "refund"; amount: number; method: PaymentMethod; paid_on: string }[];
 
   const open = b.status === "reserved" || b.status === "out";
   const due = Number(b.due_amount);
@@ -94,7 +103,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 },
                 { label: "ช่วงเวลา", value: thRange(b.start_at, b.end_at), full: true },
                 { label: "ระยะเวลา", value: durationText(b.start_at, b.end_at, b.rate_period) },
-                { label: "ราคา", value: `${baht(b.rate)} ${RATE_PERIOD_LABEL[b.rate_period]}` },
+                { label: "ราคา", value: `${baht(b.rate)} ${BOOKING_RATE_LABEL[b.rate_period]}` },
                 {
                   label: "คืนช้า ปรับ",
                   value: Number(b.late_fee_rate) > 0 ? `${baht(b.late_fee_rate)} ต่อ${PERIOD_UNIT[b.rate_period]}` : "ไม่ปรับ",
@@ -135,6 +144,25 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 <Line label="คืนเงินผู้เช่า" value={baht(b.refund_amount)} />
                 <Line label="ร้านเก็บไว้" value={baht(Number(b.received_amount) - Number(b.refund_amount))} strong />
               </>
+            )}
+            {moneyLog.length > 0 && (
+              <div className="mt-3 border-t border-line pt-3">
+                <div className="mb-1 text-xs font-semibold text-muted">ประวัติรับ/คืนเงิน</div>
+                <ul className="space-y-1 text-xs">
+                  {moneyLog.map((m) => (
+                    <li key={m.id} className="flex justify-between gap-3">
+                      <span className="text-muted">
+                        {thDate(m.paid_on)} · {m.kind === "refund" ? "คืนเงิน" : m.kind === "extra" ? "เก็บเพิ่ม" : "รับเงิน"} ·{" "}
+                        {PAYMENT_METHOD_LABEL[m.method]}
+                      </span>
+                      <span className={`tabular ${m.kind === "refund" ? "text-ok" : ""}`}>
+                        {m.kind === "refund" ? "− " : ""}
+                        {baht(m.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         </Card>

@@ -1,50 +1,132 @@
 import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
-import { Wallet } from "lucide-react";
+import clsx from "clsx";
+import { CalendarCheck, FileText, Search, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MoneySwitch } from "@/components/money-switch";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll } from "@/lib/data";
-import { PAYMENT_METHOD_LABEL, addMonths, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { BOOKING_STATUS_LABEL, type BookingStatus } from "@/lib/bookings";
+import { fetchAll, getBranches } from "@/lib/data";
+import { bookingIncome, getIncomeRows } from "@/lib/expenses-server";
+import { PAYMENT_METHOD_LABEL, addMonths, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
 export const metadata: Metadata = { title: "ใบเสร็จ" };
 
 type Row = Payment & {
-  invoices: { invoice_no: string; contracts: { units: { code: string }; tenants: { full_name: string } } };
+  invoices: { invoice_no: string; contracts: { units: { code: string; branch_id: string }; tenants: { full_name: string } } };
 };
+type BookingRow = {
+  id: string;
+  booking_no: string;
+  unit_code: string;
+  tenant_name: string;
+  branch_id: string;
+  start_at: string;
+  status: BookingStatus;
+  received_amount: number;
+  extra_received: number;
+  refund_amount: number;
+  deposit_amount: number;
+};
+
+const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   await requireOwner();
   const sp = await searchParams;
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : todayTH().slice(0, 7);
-  const [y, m] = month.split("-").map(Number);
-  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const branch = typeof sp.branch === "string" && UUID.test(sp.branch) ? sp.branch : null;
+  const method = typeof sp.method === "string" && sp.method in PAYMENT_METHOD_LABEL ? (sp.method as PaymentMethod) : null;
+  const next = addMonths(`${month}-01`, 1).slice(0, 7);
+  const startTs = new Date(`${month}-01T00:00:00+07:00`).toISOString();
+  const endTs = new Date(`${next}-01T00:00:00+07:00`).toISOString();
 
   const supabase = await createClient();
-  const rows = await fetchAll<Row>((from, to) =>
+  const [rows, bookingRes, incomeRows, branches, ledgerRes] = await Promise.all([
+    fetchAll<Row>((from, to) =>
+      supabase
+        .from("payments")
+        .select("*, invoices!inner(invoice_no, contracts!inner(units!inner(code, branch_id), tenants!inner(full_name)))")
+        .gte("paid_on", `${month}-01`)
+        .lt("paid_on", `${next}-01`)
+        .order("paid_on", { ascending: false })
+        .order("receipt_no", { ascending: false })
+        .range(from, to),
+    ),
+    // เงินจากการจองเช่ารายวัน (ไม่มีใบเสร็จ) นับเข้าเดือนที่เริ่มเช่า เหมือนหน้าภาพรวมและรายงาน · ยังไม่ได้รัน 0020 = ไม่มี
+    fetchAll<BookingRow>((from, to) =>
+      supabase
+        .from("v_bookings")
+        .select("id, booking_no, unit_code, tenant_name, branch_id, start_at, status, received_amount, extra_received, refund_amount, deposit_amount")
+        .gte("start_at", startTs)
+        .lt("start_at", endTs)
+        .order("start_at", { ascending: false })
+        .range(from, to),
+    ).catch(() => [] as BookingRow[]),
+    getIncomeRows(`${month}-01`, `${next}-01`),
+    getBranches({ activeOnly: true }),
+    // เงินจากการจองที่รับ/คืนจริงในเดือนนี้ แยกวิธี (ตาราง booking_payments จาก 0030 · ยังไม่ได้รัน = ไม่มี)
     supabase
-      .from("payments")
-      .select("*, invoices!inner(invoice_no, contracts!inner(units!inner(code), tenants!inner(full_name)))")
+      .from("booking_payments")
+      .select("kind, amount, method, bookings!inner(units!inner(branch_id))")
       .gte("paid_on", `${month}-01`)
       .lt("paid_on", `${next}-01`)
-      .order("paid_on", { ascending: false })
-      .order("receipt_no", { ascending: false })
-      .range(from, to),
-  );
+      .limit(5000),
+  ]);
+  const ledger = (ledgerRes.error ? [] : (ledgerRes.data ?? [])) as unknown as {
+    kind: "receive" | "extra" | "refund";
+    amount: number;
+    method: PaymentMethod;
+    bookings: { units: { branch_id: string } };
+  }[];
 
-  const active = rows.filter((r) => !r.is_void);
-  const total = active.reduce((a, r) => a + Number(r.amount), 0);
+  // ---- รายได้เดือนนี้ (สูตรเดียวกับหน้าภาพรวม/รายงาน) แยกเป็นใบเสร็จ หักเงินประกัน และเงินจากการจอง ----
+  const inBranch = (id: string) => !branch || id === branch;
+  const income = incomeRows.filter((r) => inBranch(r.branch_id));
+  const incomeTotal = income.reduce((a, r) => a + r.amount, 0);
+  const bookingTotal = income.filter((r) => r.source === "booking").reduce((a, r) => a + r.amount, 0);
+  const receiptAll = rows.filter((r) => !r.is_void && inBranch(r.invoices.contracts.units.branch_id)).reduce((a, r) => a + Number(r.amount), 0);
+  const depositPart = Math.max(0, receiptAll - (incomeTotal - bookingTotal));
+
+  // ---- ตัวกรอง: สาขา วิธีชำระ คำค้น ----
+  const needle = q.toLowerCase();
+  const hit = (...texts: string[]) => !needle || texts.some((t) => t.toLowerCase().includes(needle));
+  const inScope = rows.filter(
+    (r) =>
+      inBranch(r.invoices.contracts.units.branch_id) &&
+      hit(r.receipt_no ?? "", r.invoices.invoice_no, r.invoices.contracts.units.code, r.invoices.contracts.tenants.full_name),
+  );
+  const shown = method ? inScope.filter((r) => r.method === method) : inScope;
+  const active = inScope.filter((r) => !r.is_void);
+  const total = active.filter((r) => !method || r.method === method).reduce((a, r) => a + Number(r.amount), 0);
   // โอน เงินสด บัตร แสดงเสมอ · หักจากเงินประกัน (ตอนย้ายออก) แสดงเฉพาะเดือนที่มี
   const byMethod = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[])
     .map((k) => ({
       key: k,
       label: PAYMENT_METHOD_LABEL[k],
       sum: active.filter((r) => r.method === k).reduce((a, r) => a + Number(r.amount), 0),
+      // เงินจากการจองด้วยวิธีนี้ (รับ − คืน) ตามวันที่รับจริง
+      booking: ledger
+        .filter((m) => m.method === k && inBranch(m.bookings.units.branch_id))
+        .reduce((a, m) => a + (m.kind === "refund" ? -1 : 1) * Number(m.amount), 0),
     }))
     .filter((b) => b.key !== "deposit" || b.sum > 0);
+  const bookings = bookingRes
+    .filter((k) => inBranch(k.branch_id) && hit(k.booking_no, k.unit_code, k.tenant_name))
+    .map((k) => ({ ...k, income: bookingIncome(k) }))
+    .filter((k) => k.income > 0);
+
+  const href = (p: Record<string, string | null>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries({ month, q: q || null, branch, method, ...p })) if (v) u.set(k, v);
+    const s = u.toString();
+    return s ? `/payments?${s}` : "/payments";
+  };
+  const filtered = !!(q || method);
 
   return (
     <>
@@ -62,28 +144,90 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       />
       <MoneySwitch active="receipts" owner />
 
+      {branches.length > 1 && (
+        <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
+          {[{ id: null as string | null, name: "ทุกสาขา" }, ...branches].map((b) => (
+            <Link
+              key={b.id ?? "all"}
+              href={href({ branch: b.id })}
+              className={clsx(
+                "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm whitespace-nowrap transition",
+                branch === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+              )}
+            >
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {/* รายได้เดือนนี้ = ใบเสร็จ − ส่วนที่เป็นเงินประกัน + เงินจากการจอง (ตรงกับหน้าภาพรวมและรายงาน) */}
+      <Card className="mb-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-sm text-muted">รายได้เดือนนี้</span>
+          <span className="tabular text-2xl font-bold">฿{money(incomeTotal)}</span>
+        </div>
+        <div className="tabular mt-1 text-xs text-muted">
+          ใบเสร็จ ฿{money(receiptAll)}
+          {depositPart > 0 && <> − เงินประกัน (ต้องคืน) ฿{money(depositPart)}</>}
+          {bookingTotal > 0 && <> + เงินจากการจอง ฿{money(bookingTotal)}</>}
+          {" · "}ตรงกับหน้าภาพรวมและรายงาน
+        </div>
+      </Card>
+
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="col-span-2 bg-ink p-4 text-white sm:col-span-1">
-          <div className="text-sm text-white/60">รับชำระรวม</div>
+          <div className="text-sm text-white/60">รับชำระรวม{method ? ` · ${PAYMENT_METHOD_LABEL[method]}` : ""}</div>
           <div className="tabular mt-1 text-2xl font-bold">{money(total)}</div>
-          <div className="text-xs text-white/50">{active.length} ใบเสร็จ</div>
+          <div className="text-xs text-white/50">{active.filter((r) => !method || r.method === method).length} ใบเสร็จ</div>
         </Card>
         {byMethod.map((b) => (
-          <Card key={b.key} className="p-4">
+          <Link
+            key={b.key}
+            href={href({ method: method === b.key ? null : b.key })}
+            aria-pressed={method === b.key}
+            className={clsx("card block p-4 transition hover:border-ink/30", method === b.key && "ring-2 ring-ink")}
+          >
             <div className="text-sm text-muted">{b.label}</div>
             <div className="tabular mt-1 text-xl font-bold">{money(b.sum)}</div>
-          </Card>
+            {b.booking !== 0 && <div className="tabular text-xs text-muted">{b.booking > 0 ? "+" : "−"} การจอง {money(Math.abs(b.booking))}</div>}
+          </Link>
         ))}
       </div>
 
+      <form className="relative mb-4" action="/payments">
+        <input type="hidden" name="month" value={month} />
+        {branch && <input type="hidden" name="branch" value={branch} />}
+        {method && <input type="hidden" name="method" value={method} />}
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+        <input
+          name="q"
+          defaultValue={q}
+          placeholder="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
+          aria-label="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
+          className="input pl-10"
+          type="search"
+          enterKeyHint="search"
+        />
+      </form>
+      {filtered && (
+        <p className="mb-3 text-sm text-muted">
+          พบ {shown.length} ใบเสร็จ ·{" "}
+          <Link href={href({ q: null, method: null })} className="font-medium text-ink underline underline-offset-2">
+            ล้างตัวกรอง
+          </Link>
+        </p>
+      )}
+
       <Card className="overflow-hidden">
-        {rows.length === 0 ? (
-          <EmptyState icon={<Wallet className="size-6" />} title="ไม่มีการรับชำระในเดือนนี้" />
+        {shown.length === 0 ? (
+          <EmptyState icon={<Wallet className="size-6" />} title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ไม่มีการรับชำระในเดือนนี้"} />
         ) : (
           <ul className="divide-y divide-line">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Link href={`/invoices/${r.invoice_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
+            {shown.map((r) => (
+              <li key={r.id} className="flex items-center gap-2 pr-3 hover:bg-canvas/50 sm:pr-4">
+                {/* แตะแถว = เปิดใบเสร็จ (พิมพ์/บันทึกรูป/ส่งต่อได้ในหน้านั้น) */}
+                <Link href={`/print/receipt/${r.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-4 sm:pl-5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`font-medium ${r.is_void ? "text-muted line-through" : ""}`}>{r.receipt_no}</span>
@@ -96,11 +240,47 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                   </div>
                   <span className={`tabular shrink-0 font-semibold ${r.is_void ? "text-muted line-through" : ""}`}>{money(r.amount)}</span>
                 </Link>
+                <Link
+                  href={`/invoices/${r.invoice_id}`}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-canvas hover:text-ink"
+                  aria-label={`ดูใบวางบิล ${r.invoices.invoice_no}`}
+                  title={`ใบวางบิล ${r.invoices.invoice_no}`}
+                >
+                  <FileText className="size-4" />
+                  <span className="max-sm:hidden">บิล</span>
+                </Link>
               </li>
             ))}
           </ul>
         )}
       </Card>
+
+      {/* เงินจากการจองยังไม่มีใบเสร็จและไม่แยกวิธีรับเงิน: แสดงแยก เพื่อให้รวมแล้วตรงกับรายได้ด้านบน */}
+      {!method && bookings.length > 0 && (
+        <Card className="mt-4 overflow-hidden">
+          <div className="border-b border-line px-4 py-3 sm:px-5">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <CalendarCheck className="size-4" /> เงินจากการจองเช่ารายวัน
+            </h2>
+            <p className="text-xs text-muted">ไม่มีใบเสร็จ · นับเข้าเดือนที่เริ่มเช่า · การจองที่ยังไม่ปิดหักมัดจำที่ต้องคืนแล้ว</p>
+          </div>
+          <ul className="divide-y divide-line">
+            {bookings.map((k) => (
+              <li key={k.id}>
+                <Link href={`/bookings/${k.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
+                  <div className="min-w-0">
+                    <div className="font-medium">{k.booking_no}</div>
+                    <div className="truncate text-xs text-muted">
+                      {thDate(dateOfTH(k.start_at))} · {k.unit_code} · {k.tenant_name} · {BOOKING_STATUS_LABEL[k.status]}
+                    </div>
+                  </div>
+                  <span className="tabular shrink-0 font-semibold">{money(k.income)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </>
   );
 }

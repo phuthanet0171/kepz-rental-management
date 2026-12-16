@@ -1,5 +1,5 @@
 -- =====================================================================
--- Kepz — ตั้งค่าฐานข้อมูลทั้งหมดในครั้งเดียว (รวมไฟล์ migrations 0001–0028 ตามลำดับ)
+-- Kepz — ตั้งค่าฐานข้อมูลทั้งหมดในครั้งเดียว (รวมไฟล์ migrations 0001–0031 ตามลำดับ)
 -- ใช้กับ Supabase project ใหม่ที่ยังว่างเท่านั้น: วางทั้งไฟล์ใน SQL Editor แล้วกด Run ครั้งเดียว
 -- ห้ามรันกับฐานข้อมูลที่ใช้งานจริงหรือที่เคยรันไฟล์เหล่านี้แล้ว
 -- ไฟล์นี้สร้างจาก supabase/migrations — ถ้าแก้ migration ให้สร้างไฟล์นี้ใหม่
@@ -5152,5 +5152,173 @@ from public.meter_readings r;
 
 grant select on public.v_late_fee_pending to authenticated;
 grant select on public.v_meter_readings to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------
+-- 0029_remove_hourly.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — ตัดการเช่ารายชั่วโมงออก (เหลือ รายเดือน / รายวัน)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0028 แล้ว (รันครั้งเดียว รันซ้ำได้)
+--
+-- 1) ยังมีการจองรายชั่วโมงที่ยังไม่ปิด (จองไว้ / ส่งของแล้ว) = หยุด ไม่เปลี่ยนอะไร
+--    ให้รับของคืนหรือยกเลิกการจองนั้นในหน้าเว็บก่อน แล้วรันไฟล์นี้ใหม่
+-- 2) ประเภทของที่คิดราคาต่อชั่วโมง เปลี่ยนเป็นต่อวัน
+--    ราคา มัดจำ และค่าปรับคืนช้าเดิมเป็นตัวเลขต่อชั่วโมง ไม่ได้คูณให้
+--    → ตั้งราคาต่อวันใหม่ที่หน้าการจอง > "ราคาและค่าปรับ" และราคาของแต่ละสาขา
+--    (ไฟล์นี้แสดงรายชื่อประเภทที่เปลี่ยนในแท็บ Messages / Notices)
+-- 3) ประเภทของตั้งได้แค่ รายเดือน / รายวัน · การจองใหม่เป็นรายวันเท่านั้น
+-- 4) การจองรายชั่วโมงที่ปิดไปแล้วเก็บไว้ตามเดิม เป็นเอกสารการเงิน ไม่แก้ย้อนหลัง
+-- =====================================================================
+
+do $$
+declare
+  v_open text;
+  v_types text;
+begin
+  select string_agg(booking_no, ', ' order by booking_no) into v_open
+  from public.bookings
+  where rate_period = 'hour' and status in ('reserved', 'out');
+  if v_open is not null then
+    raise exception 'ยังมีการจองรายชั่วโมงที่ยังไม่ปิด: % · รับของคืนหรือยกเลิกก่อน แล้วรันไฟล์นี้ใหม่', v_open;
+  end if;
+
+  select string_agg(name, ', ' order by name) into v_types
+  from public.unit_types
+  where rate_period = 'hour';
+  if v_types is not null then
+    raise notice 'เปลี่ยนเป็นรายวันแล้ว กรุณาตั้งราคา/ค่าปรับต่อวันใหม่: %', v_types;
+  end if;
+end;
+$$;
+
+update public.unit_types set rate_period = 'day' where rate_period = 'hour';
+
+alter table public.unit_types drop constraint if exists unit_types_rate_period_check;
+alter table public.unit_types add constraint unit_types_rate_period_check check (rate_period in ('month', 'day'));
+
+-- การจองใหม่ (และการจองที่ยังไม่ปิด) ต้องเป็นรายวัน
+-- ไม่ใช้ check constraint เพราะการจองรายชั่วโมงเก่าที่ปิดแล้วต้องเก็บไว้ได้
+create or replace function public.bookings_day_only()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.rate_period <> 'day' and (tg_op = 'INSERT' or new.rate_period is distinct from old.rate_period) then
+    raise exception 'การจองคิดราคารายวันเท่านั้น (ยกเลิกการเช่ารายชั่วโมงแล้ว)';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists bookings_day_only on public.bookings;
+create trigger bookings_day_only before insert or update on public.bookings
+  for each row execute function public.bookings_day_only();
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------
+-- 0030_booking_payments.sql
+-- ---------------------------------------------------------------------
+
+-- =====================================================================
+-- Kepz — บันทึกการรับ/คืนเงินของการจองทีละครั้ง พร้อมวิธีรับเงิน
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0029 แล้ว (รันครั้งเดียว รันซ้ำได้)
+--
+-- เดิมการจองเก็บเงินเป็นยอดรวม (received_amount / extra_received / refund_amount) ไม่รู้ว่ารับวันไหน ด้วยวิธีไหน
+-- ตารางนี้เก็บทุกครั้งที่รับหรือคืนเงิน: ตอนจอง ตอนส่งของ รับเพิ่ม เก็บเพิ่มตอนคืนของ และคืนเงิน
+--   kind = receive (รับค่าเช่า/มัดจำ) · extra (เก็บเพิ่มตอนคืนของ) · refund (คืนเงินผู้เช่า)
+-- ยอดรวมในตาราง bookings ยังใช้เหมือนเดิม (รายงานรายได้ไม่เปลี่ยน) ตารางนี้ใช้แยกวิธีรับเงิน
+-- เป็นเอกสารการเงิน: เพิ่มได้ แก้/ลบไม่ได้ · การจองก่อนรันไฟล์นี้ไม่มีรายการ (แสดงเป็น "ไม่ระบุวิธี")
+-- =====================================================================
+
+create table if not exists public.booking_payments (
+  id          uuid primary key default gen_random_uuid(),
+  org_id      uuid not null default public.current_org_id() references public.orgs (id) on delete cascade,
+  booking_id  uuid not null references public.bookings (id) on delete cascade,
+  kind        text not null check (kind in ('receive', 'extra', 'refund')),
+  amount      numeric(12,2) not null check (amount > 0),
+  method      text not null check (method in ('transfer', 'cash', 'credit_card')),
+  paid_on     date not null default (now() at time zone 'Asia/Bangkok')::date,
+  created_at  timestamptz not null default now()
+);
+create index if not exists booking_payments_booking_idx on public.booking_payments (booking_id);
+create index if not exists booking_payments_paid_on_idx on public.booking_payments (org_id, paid_on);
+
+create or replace function public.booking_payments_guard()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not exists (select 1 from public.bookings where id = new.booking_id and org_id = new.org_id) then
+    raise exception 'ไม่พบการจองนี้ในกิจการของคุณ';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists booking_payments_guard on public.booking_payments;
+create trigger booking_payments_guard before insert or update on public.booking_payments
+  for each row execute function public.booking_payments_guard();
+
+drop trigger if exists booking_payments_audit on public.booking_payments;
+create trigger booking_payments_audit after insert or update or delete on public.booking_payments
+  for each row execute function public.audit_trigger();
+
+alter table public.booking_payments enable row level security;
+drop policy if exists booking_payments_select on public.booking_payments;
+drop policy if exists booking_payments_insert on public.booking_payments;
+drop policy if exists booking_payments_org_only on public.booking_payments;
+-- พนักงานรับเงินจากการจองได้ (เหมือนสิทธิ์แก้การจอง) · ไม่มีสิทธิ์แก้/ลบ
+create policy booking_payments_select on public.booking_payments for select to authenticated using (public.is_member());
+create policy booking_payments_insert on public.booking_payments for insert to authenticated with check (public.is_member());
+create policy booking_payments_org_only on public.booking_payments as restrictive for all to authenticated
+  using (org_id = public.current_org_id()) with check (org_id = public.current_org_id());
+revoke all on public.booking_payments from anon, public;
+grant select, insert on public.booking_payments to authenticated;
+grant all on public.booking_payments to service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------
+-- 0031_move_outs_guard.sql
+-- ---------------------------------------------------------------------
+-- =====================================================================
+-- Kepz — กันการอ้างข้อมูลข้ามกิจการในตารางย้ายออก (move_outs)
+-- วิธีใช้: รันใน Supabase > SQL Editor หลังจากรัน 0030 แล้ว (รันครั้งเดียว รันซ้ำได้)
+--
+-- พบจากชุดทดสอบแยกกิจการ (npm run test:db): move_outs ไม่มีตัวตรวจแบบตารางอื่น
+-- เจ้าของกิจการหนึ่งจึงแก้แถวย้ายออกของตัวเองให้ชี้ไปใบวางบิล/สัญญาของอีกกิจการได้
+-- (อ่านข้อมูลของอีกกิจการไม่ได้ เพราะ RLS ของ invoices/contracts ยังกันอยู่ แต่ข้อมูลอ้างข้ามกิจการต้องไม่เกิดขึ้นเลย)
+-- ตัวตรวจนี้: สัญญาและบิลสุดท้ายต้องอยู่ในกิจการเดียวกัน บิลสุดท้ายต้องเป็นของสัญญานั้น และย้ายแถวไปสัญญา/กิจการอื่นไม่ได้
+-- =====================================================================
+
+create or replace function public.move_outs_guard()
+returns trigger
+language plpgsql
+as $$
+begin
+  if tg_op = 'UPDATE' and (new.org_id <> old.org_id or new.contract_id <> old.contract_id) then
+    raise exception 'ย้ายข้อมูลการย้ายออกไปสัญญาหรือกิจการอื่นไม่ได้';
+  end if;
+  if not exists (select 1 from public.contracts where id = new.contract_id and org_id = new.org_id) then
+    raise exception 'ไม่พบสัญญานี้ในกิจการของคุณ';
+  end if;
+  if new.final_invoice_id is not null
+     and (tg_op = 'INSERT' or new.final_invoice_id is distinct from old.final_invoice_id)
+     and not exists (
+       select 1 from public.invoices
+       where id = new.final_invoice_id and org_id = new.org_id and contract_id = new.contract_id
+     ) then
+    raise exception 'ไม่พบใบวางบิลนี้ในสัญญานี้';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists move_outs_guard on public.move_outs;
+create trigger move_outs_guard before insert or update on public.move_outs
+  for each row execute function public.move_outs_guard();
 
 notify pgrst, 'reload schema';

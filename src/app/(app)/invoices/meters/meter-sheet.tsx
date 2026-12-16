@@ -12,6 +12,7 @@ import { fmtMeter, METER_LABEL, type MeterKind, type Rates, usesMeter, utilityIt
 import { createInvoicesBulk } from "../actions";
 import { type MeterEntry, saveMeterReadings } from "./actions";
 import { DateInput } from "@/components/ui/date-input";
+import { roundMoney } from "@/lib/money";
 
 type Point = { value: number; date: string };
 export type MeterRow = {
@@ -234,7 +235,7 @@ export function MeterSheet({
                 const locked = Boolean(info.cur?.billed);
                 const num = v.trim() === "" ? null : Number(v.replace(/,/g, ""));
                 const bad = num !== null && (!Number.isFinite(num) || num < 0);
-                const usage = num !== null && !bad && info.base ? Math.round((num - info.base.value) * 100) / 100 : null;
+                const usage = num !== null && !bad && info.base ? roundMoney(num - info.base.value) : null;
                 const est = usage !== null && usage >= 0 && usesMeter(rates, k) ? utilityItem(k, usage, info.base!.value, num!, rates) : null;
                 return (
                   <div key={k} className={clsx("rounded-xl border p-2.5", locked ? "border-line bg-canvas" : "border-line")}>

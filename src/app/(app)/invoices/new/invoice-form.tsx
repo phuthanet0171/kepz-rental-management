@@ -11,6 +11,7 @@ import { computeTax, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
 import { createInvoice } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
+import { roundMoney } from "@/lib/money";
 
 type LateRef = { invoice_id: string; until: string; days: number };
 type Row = {
@@ -146,7 +147,7 @@ export function InvoiceForm({
   };
 
   const amountOf = (r: Row) => {
-    const a = Math.round((Number(r.quantity) || 0) * (Number(r.unit_price) || 0) * 100) / 100;
+    const a = roundMoney((Number(r.quantity) || 0) * (Number(r.unit_price) || 0));
     return r.item_type === "discount" ? -a : a;
   };
   const depositSum = rows.filter((r) => r.item_type === "deposit").reduce((a, r) => a + amountOf(r), 0);

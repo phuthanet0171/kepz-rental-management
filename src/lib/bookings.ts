@@ -1,10 +1,17 @@
 /**
- * เช่าระยะสั้น (รายวัน / รายชั่วโมง): ชนิดข้อมูล ป้ายสถานะ และการคำนวณเงิน
+ * เช่าระยะสั้น (รายวัน): ชนิดข้อมูล ป้ายสถานะ และการคำนวณเงิน
  * ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์ (ไม่มี import ฝั่งเซิร์ฟเวอร์)
  */
+import { roundMoney } from "./money";
 
-export type RatePeriod = "month" | "day" | "hour";
+/** วิธีคิดราคาของประเภทรายการเช่า: รายเดือน = ทำสัญญา · รายวัน = จอง (ตัดรายชั่วโมงออกแล้วใน 0029) */
+export type RatePeriod = "month" | "day";
 export type ShortPeriod = Exclude<RatePeriod, "month">;
+/**
+ * วิธีคิดราคาที่บันทึกในการจอง: การจองใหม่เป็นรายวันเสมอ
+ * "hour" = การจองรายชั่วโมงเก่าก่อนตัดออก เก็บไว้เป็นเอกสารการเงิน ใช้แสดงผลเท่านั้น
+ */
+export type BookingPeriod = ShortPeriod | "hour";
 export type BookingStatus = "reserved" | "out" | "returned" | "cancelled";
 
 export interface BookingView {
@@ -14,7 +21,7 @@ export interface BookingView {
   tenant_id: string;
   start_at: string;
   end_at: string;
-  rate_period: ShortPeriod;
+  rate_period: BookingPeriod;
   rate: number;
   rent_amount: number;
   deposit_amount: number;
@@ -46,19 +53,24 @@ export interface BookingView {
   is_late_pickup: boolean;
 }
 
-export const RATE_PERIOD_LABEL: Record<RatePeriod, string> = { month: "ต่อเดือน", day: "ต่อวัน", hour: "ต่อชั่วโมง" };
+export const RATE_PERIOD_LABEL: Record<RatePeriod, string> = { month: "ต่อเดือน", day: "ต่อวัน" };
+/** ป้ายราคาของการจอง (รวมการจองรายชั่วโมงเก่า) */
+export const BOOKING_RATE_LABEL: Record<BookingPeriod, string> = { day: "ต่อวัน", hour: "ต่อชั่วโมง" };
 
-/** ต่อท้ายราคา เช่น ฿800/วัน · ไม่รู้วิธีคิดราคา (ยังไม่ได้รัน 0020) = รายเดือน */
-export const PERIOD_SUFFIX: Record<RatePeriod, string> = { month: "/เดือน", day: "/วัน", hour: "/ชม." };
+/**
+ * วิธีคิดราคาจากฐานข้อมูล → ของแอป
+ * ไม่มีค่า (ยังไม่ได้รัน 0020) = รายเดือน · "hour" (ยังไม่ได้รัน 0029) = รายวัน เหมือนที่ 0029 แปลงให้
+ */
+export function toRatePeriod(p: string | null | undefined): RatePeriod {
+  return p === "day" || p === "hour" ? "day" : "month";
+}
+
+/** ต่อท้ายราคา เช่น ฿800/วัน */
 export function periodSuffix(p: string | null | undefined) {
-  return PERIOD_SUFFIX[(p === "day" || p === "hour" ? p : "month") as RatePeriod];
+  return toRatePeriod(p) === "day" ? "/วัน" : "/เดือน";
 }
-/** ของประเภทนี้คิดราคารายเดือน (ทำสัญญา/ออกบิลได้) */
-export function isMonthly(p: string | null | undefined) {
-  return p !== "day" && p !== "hour";
-}
-export const PERIOD_UNIT: Record<ShortPeriod, string> = { day: "วัน", hour: "ชั่วโมง" };
-const PERIOD_MS: Record<ShortPeriod, number> = { day: 86_400_000, hour: 3_600_000 };
+export const PERIOD_UNIT: Record<BookingPeriod, string> = { day: "วัน", hour: "ชั่วโมง" };
+const PERIOD_MS: Record<BookingPeriod, number> = { day: 86_400_000, hour: 3_600_000 };
 
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   reserved: "จองไว้",
@@ -67,32 +79,46 @@ export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   cancelled: "ยกเลิก",
 };
 
-export function isShortPeriod(p: string | null | undefined): p is ShortPeriod {
-  return p === "day" || p === "hour";
+/** ของประเภทนี้ให้เช่าผ่านการจอง (รายวัน) ไม่ใช่สัญญารายเดือน */
+export function isShortPeriod(p: string | null | undefined) {
+  return toRatePeriod(p) === "day";
 }
 
-/** จำนวนวัน/ชั่วโมงที่คิดเงิน (เศษปัดขึ้น อย่างน้อย 1) */
-export function billablePeriods(startIso: string, endIso: string, period: ShortPeriod) {
+/** จำนวนวันที่คิดเงิน (เศษปัดขึ้น อย่างน้อย 1) · "hour" ใช้กับการจองรายชั่วโมงเก่าเท่านั้น */
+export function billablePeriods(startIso: string, endIso: string, period: BookingPeriod) {
   const ms = Date.parse(endIso) - Date.parse(startIso);
   if (!(ms > 0)) return 0;
   return Math.max(1, Math.ceil(ms / PERIOD_MS[period] - 1e-9));
 }
 
 /**
- * คืนช้ากี่วัน/ชั่วโมง (เศษปัดขึ้น)
- * ผ่อนผันให้ 15 นาทีสำหรับรายชั่วโมง และ 1 ชั่วโมงสำหรับรายวัน เพื่อไม่ให้คืนช้าไม่กี่นาทีโดนปรับเต็มหน่วย
+ * คืนช้ากี่วัน (เศษปัดขึ้น)
+ * ผ่อนผันให้ 1 ชั่วโมง เพื่อไม่ให้คืนช้าไม่กี่นาทีโดนปรับเต็มวัน (การจองรายชั่วโมงเก่า ผ่อนผัน 15 นาที)
  */
-export const LATE_GRACE_MS: Record<ShortPeriod, number> = { day: 3_600_000, hour: 15 * 60_000 };
+export const LATE_GRACE_MS: Record<BookingPeriod, number> = { day: 3_600_000, hour: 15 * 60_000 };
 
-export function latePeriods(endIso: string, returnedIso: string, period: ShortPeriod) {
+export function latePeriods(endIso: string, returnedIso: string, period: BookingPeriod) {
   const late = Date.parse(returnedIso) - Date.parse(endIso);
   if (!(late > LATE_GRACE_MS[period])) return 0;
   return Math.ceil(late / PERIOD_MS[period] - 1e-9);
 }
 
-export function round2(n: number) {
-  return Math.round(n * 100) / 100;
+/**
+ * ของถูกใช้อยู่ถึงเมื่อไหร่ (ms): ของที่ส่งให้ผู้เช่าแล้วและเลยเวลาคืนแต่ยังไม่บันทึกรับคืน
+ * ถือว่ายังไม่กลับมา จึงไม่ว่างจนกว่าจะกดรับคืน (Infinity) ไม่ใช่ว่างตั้งแต่เวลาคืนตามนัด
+ */
+export function busyUntil(b: { status: string; end_at: string }, nowMs = Date.now()) {
+  const end = Date.parse(b.end_at);
+  return b.status === "out" && end <= nowMs ? Infinity : end;
 }
+
+/** ของที่ส่งไปแล้วเลยเวลาคืน แต่ยังไม่ได้รับคืน */
+export function isOverdueOut(b: { status: string; end_at: string }, nowMs = Date.now()) {
+  return busyUntil(b, nowMs) === Infinity;
+}
+
+/** ปัดเป็นสตางค์ให้ตรงกับฐานข้อมูล */
+export const round2 = roundMoney;
 
 /**
  * สรุปเงินตอนรับคืน
@@ -152,7 +178,7 @@ export function hoursAgoIso(n: number) {
 }
 
 /** บวกเวลาให้ค่า datetime-local */
-export function addLocal(v: string, period: ShortPeriod, n: number) {
+export function addLocal(v: string, period: BookingPeriod, n: number) {
   return isoToLocal(new Date(Date.parse(localToIso(v)) + n * PERIOD_MS[period]));
 }
 
@@ -177,7 +203,7 @@ export function thRange(startIso: string, endIso: string) {
     : `${thDay(startIso)} ${thTime(startIso)} → ${thDay(endIso)} ${thTime(endIso)}`;
 }
 
-/** ระยะเวลา เช่น "3 วัน" "5 ชั่วโมง" */
-export function durationText(startIso: string, endIso: string, period: ShortPeriod) {
+/** ระยะเวลา เช่น "3 วัน" (การจองรายชั่วโมงเก่า "5 ชั่วโมง") */
+export function durationText(startIso: string, endIso: string, period: BookingPeriod) {
   return `${billablePeriods(startIso, endIso, period)} ${PERIOD_UNIT[period]}`;
 }

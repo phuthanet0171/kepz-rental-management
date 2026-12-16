@@ -1,8 +1,9 @@
 /** คำนวณตอนย้ายออก · ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์ */
 import { cycleDays } from "./due-date";
 import { addDays, daysBetween, thDate } from "./format";
+import { roundMoney } from "./money";
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = roundMoney;
 const dim = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 

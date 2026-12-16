@@ -167,7 +167,7 @@ begin
   end loop;
 
   -- ---------------------------------------------------------------
-  -- 2) ลูกค้าจองของเช่ารายวัน/ชั่วโมง (สูงสุด 6 ชิ้น) ครบทุกสถานะ
+  -- 2) ลูกค้าจองของเช่ารายวัน (สูงสุด 6 ชิ้น) ครบทุกสถานะ
   -- ---------------------------------------------------------------
   i := 0;
   for r in
@@ -179,7 +179,7 @@ begin
     from public.units u
     join public.unit_types t on t.code = u.unit_type_code
     where u.is_active and not u.is_maintenance
-      and coalesce(to_jsonb(t) ->> 'rate_period', 'month') in ('day', 'hour')
+      and coalesce(to_jsonb(t) ->> 'rate_period', 'month') = 'day'
     order by u.branch_id, u.code
     limit 6
   loop
@@ -189,8 +189,8 @@ begin
             case when i % 2 = 0 then 'line_booking' || i end, addrs[1 + i % 4], v_mark, r.branch_id)
     returning id into v_tenant;
 
-    v_unit := case when r.period = 'hour' then interval '1 hour' else interval '1 day' end;
-    v_hours := case when r.period = 'hour' then 4 else 2 end;    -- จำนวนชั่วโมง/วันที่เช่า
+    v_unit := interval '1 day';   -- เช่ารายวันเท่านั้น (ตัดรายชั่วโมงแล้วใน 0029)
+    v_hours := 2;                 -- จำนวนวันที่เช่า
     -- ช่วงเวลาตามสถานการณ์
     v_s := case i
       when 1 then v_now - 10 * v_unit        -- คืนแล้ว (เมื่อก่อน)

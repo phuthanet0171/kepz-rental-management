@@ -2,6 +2,7 @@
  * ข้อมูลพนักงาน: ใช้งานจริงเก็บในฐานข้อมูล (ตาราง staff_members แยกตามกิจการ, 0024)
  * โหมดทดลองใช้ข้อมูลตัวอย่างในเครื่อง · ข้อมูลส่วนบุคคล หน้าที่ใช้ต้องเปิดได้เฉพาะเจ้าของ
  */
+import { roundMoney } from "./money";
 
 export type WorkHistory = { place: string; role: string; period: string };
 export type OtEntry = { id: string; date: string; hours: number; rate: number; note: string };
@@ -88,7 +89,7 @@ export function emptyEmployee(): Employee {
 
 /** ค่าแรง OT ต่อชั่วโมงตั้งต้น: (เงินเดือน ÷ 30 ÷ 8) × 1.5 */
 export function defaultOtRate(salary: number) {
-  return Math.round((salary / 30 / 8) * 1.5 * 100) / 100;
+  return roundMoney((salary / 30 / 8) * 1.5);
 }
 
 export const monthOf = (date: string) => date.slice(0, 7);
@@ -108,7 +109,7 @@ export function payroll(e: Employee, month: string) {
     otPay,
     advances,
     net: e.salary + otPay - advances,
-    cost: Math.round((e.salary + otPay) * 100) / 100,
+    cost: roundMoney(e.salary + otPay),
     paid: e.paidMonths.includes(month),
   };
 }

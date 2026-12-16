@@ -4,7 +4,7 @@
  */
 import { categoryInfo, categoryOf } from "./categories";
 
-export type Period = "month" | "day" | "hour";
+export type Period = "month" | "day";
 
 export type BusinessType =
   | "storage"
@@ -26,7 +26,7 @@ export type RentalGroup = {
   price: number;
   period: Period;
   size: string;
-  /** เฉพาะรายการเช่ารายวัน/ชั่วโมง: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน/ชั่วโมง */
+  /** เฉพาะรายการเช่ารายวัน: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน */
   deposit?: number;
   lateFee?: number;
 };
@@ -98,7 +98,6 @@ export function unitWord(d: Pick<Draft, "groups">) {
 export const PERIOD_LABEL: Record<Period, string> = {
   month: "ต่อเดือน",
   day: "ต่อวัน",
-  hour: "ต่อชั่วโมง",
 };
 
 export const BUSINESS_TYPES: {
@@ -325,6 +324,8 @@ export function loadDraft(owner?: string): Draft | null {
       // ร่างรุ่นก่อนยังไม่มีหมวด/ข้อมูลสัญญา: เติมให้
       groups: (d.groups ?? []).map((g) => ({
         ...g,
+        // ร่างก่อนตัดรายชั่วโมง: เปลี่ยนเป็นรายวัน
+        period: (g.period as string) === "hour" ? "day" : g.period,
         category:
           g.category ?? categoryOf({ name: g.name, rate_period: g.period }),
       })),

@@ -1,27 +1,39 @@
-import { ChevronRight, FileText, Phone, Plus, Search, Users } from "lucide-react";
+import clsx from "clsx";
+import { ChevronRight, FileText, Phone, Plus, Search, Users, Wallet } from "lucide-react";
 import { words } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
-import { fetchAll } from "@/lib/data";
-import { initialOf, money } from "@/lib/format";
+import { Badge, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { fetchAll, getBranches } from "@/lib/data";
+import { baht, initialOf } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { ContractView, Tenant } from "@/lib/types";
+import type { BookingView } from "@/lib/bookings";
+import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
 import { formatPhone } from "@/lib/thai-validate";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: words((await getNavContext()).mode).people };
 }
 
+const SHOWS = [
+  { key: "all", label: "ทั้งหมด" },
+  { key: "renting", label: "เช่าอยู่" },
+  { key: "owing", label: "ค้างชำระ" },
+  { key: "none", label: "ไม่มีสัญญา" },
+] as const;
+type Show = (typeof SHOWS)[number]["key"];
+
 export default async function TenantsPage({ searchParams }: PageProps<"/tenants">) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const show: Show = SHOWS.some((x) => x.key === sp.show) ? (sp.show as Show) : "all";
+  const branch = typeof sp.branch === "string" && /^[0-9a-f-]{36}$/i.test(sp.branch) ? sp.branch : null;
   const supabase = await createClient();
   const { mode } = await getNavContext();
   const who = words(mode).people;
 
-  const [tenants, contracts] = await Promise.all([
+  const [allTenants, contracts, bookings, unpaid, branches] = await Promise.all([
     fetchAll<Tenant>((from, to) => {
       let query = supabase.from("tenants").select("*").order("full_name").range(from, to);
       if (q) {
@@ -30,18 +42,50 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
       }
       return query;
     }),
-    fetchAll<Pick<ContractView, "tenant_id" | "unit_code" | "outstanding">>((from, to) =>
-      supabase.from("v_contracts").select("tenant_id, unit_code, outstanding").eq("status", "active").order("id").range(from, to),
+    fetchAll<Pick<ContractView, "tenant_id" | "unit_code" | "outstanding" | "branch_id">>((from, to) =>
+      supabase.from("v_contracts").select("tenant_id, unit_code, outstanding, branch_id").eq("status", "active").order("id").range(from, to),
     ),
+    // การจองที่ยังไม่ปิด (เช่ารายวัน) นับเป็นการเช่าอยู่ด้วย · ยังไม่ได้รัน 0020 = ไม่มี
+    fetchAll<Pick<BookingView, "tenant_id" | "unit_code" | "due_amount" | "branch_id">>((from, to) =>
+      supabase.from("v_bookings").select("tenant_id, unit_code, due_amount, branch_id").in("status", ["reserved", "out"]).order("id").range(from, to),
+    ).catch(() => []),
+    // บิลค้าง: ใช้ทำปุ่มรับเงินด่วน (มีบิลเดียว = เปิดกล่องรับชำระของบิลนั้นเลย)
+    fetchAll<Pick<InvoiceView, "id" | "tenant_id">>((from, to) =>
+      supabase.from("v_invoices").select("id, tenant_id").in("status", ["unpaid", "partial"]).order("due_date").order("id").range(from, to),
+    ),
+    getBranches({ activeOnly: true }),
   ]);
 
-  const active = new Map<string, { units: string[]; outstanding: number }>();
-  for (const c of contracts) {
-    const a = active.get(c.tenant_id) ?? { units: [], outstanding: 0 };
+  // ผู้เช่าแต่ละรายเช่าอะไรอยู่ ที่สาขาไหน ค้างเท่าไร
+  const active = new Map<string, { units: string[]; outstanding: number; branches: Set<string> }>();
+  for (const c of [...contracts, ...bookings.map((b) => ({ ...b, outstanding: b.due_amount }))]) {
+    const a = active.get(c.tenant_id) ?? { units: [], outstanding: 0, branches: new Set<string>() };
     a.units.push(c.unit_code);
     a.outstanding += Number(c.outstanding);
+    a.branches.add(c.branch_id);
     active.set(c.tenant_id, a);
   }
+  const bills = new Map<string, string[]>();
+  for (const i of unpaid) bills.set(i.tenant_id, [...(bills.get(i.tenant_id) ?? []), i.id]);
+
+  const inBranch = allTenants.filter((t) => !branch || active.get(t.id)?.branches.has(branch));
+  const pick: Record<Show, (t: Tenant) => boolean> = {
+    all: () => true,
+    renting: (t) => active.has(t.id),
+    owing: (t) => (active.get(t.id)?.outstanding ?? 0) > 0,
+    none: (t) => !active.has(t.id),
+  };
+  const tenants = inBranch.filter(pick[show]);
+  const href = (p: { show?: Show; branch?: string | null }) => {
+    const u = new URLSearchParams();
+    if (q) u.set("q", q);
+    const s = p.show ?? show;
+    if (s !== "all") u.set("show", s);
+    const b = p.branch === undefined ? branch : p.branch;
+    if (b) u.set("branch", b);
+    const str = u.toString();
+    return str ? `/tenants?${str}` : "/tenants";
+  };
 
   return (
     <>
@@ -63,7 +107,35 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         }
       />
 
+      {branches.length > 1 && (
+        <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
+          {[{ id: null as string | null, name: "ทุกสาขา" }, ...branches].map((b) => (
+            <Link
+              key={b.id ?? "all"}
+              href={href({ branch: b.id })}
+              className={clsx(
+                "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm whitespace-nowrap transition",
+                branch === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+              )}
+            >
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <Tabs
+        items={SHOWS.map((x) => ({
+          href: href({ show: x.key }),
+          label: x.label,
+          active: show === x.key,
+          count: x.key === "all" ? undefined : inBranch.filter(pick[x.key]).length,
+        }))}
+      />
+
       <form className="relative mb-4" action="/tenants">
+        {show !== "all" && <input type="hidden" name="show" value={show} />}
+        {branch && <input type="hidden" name="branch" value={branch} />}
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
         <input
           name="q"
@@ -80,16 +152,19 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         {tenants.length === 0 ? (
           <EmptyState
             icon={<Users className="size-6" />}
-            title={q ? `ไม่พบ${who}` : `ยังไม่มี${who}`}
+            title={q || show !== "all" || branch ? `ไม่พบ${who}ในรายการนี้` : `ยังไม่มี${who}`}
             description={q ? "ลองค้นหาด้วยคำอื่น" : undefined}
           />
         ) : (
           <ul className="divide-y divide-line">
             {tenants.map((t) => {
               const a = active.get(t.id);
+              const owe = bills.get(t.id) ?? [];
+              const payHref =
+                owe.length === 1 ? `/invoices/${owe[0]}?pay=1` : owe.length > 1 ? `/invoices?tab=unpaid&q=${encodeURIComponent(t.full_name)}` : null;
               return (
-                <li key={t.id}>
-                  <Link href={`/tenants/${t.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas/50 sm:px-5">
+                <li key={t.id} className="flex items-center transition hover:bg-canvas/50">
+                  <Link href={`/tenants/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 sm:pl-5">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-semibold">
                       {initialOf(t.full_name)}
                     </span>
@@ -106,11 +181,21 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ไม่มีสัญญา</Badge>}
                       {a && a.outstanding > 0 && (
-                        <span className="tabular text-xs font-medium text-bad">ค้าง {money(a.outstanding)}</span>
+                        <span className="tabular text-xs font-medium text-bad">ค้าง {baht(a.outstanding)}</span>
                       )}
                     </div>
-                    <ChevronRight className="hidden size-4 text-muted sm:block" />
+                    {!payHref && <ChevronRight className="mr-4 hidden size-4 text-muted sm:mr-5 sm:block" />}
                   </Link>
+                  {payHref && (
+                    <Link
+                      href={payHref}
+                      className="btn btn-brand btn-sm mx-3 size-10 shrink-0 p-0 sm:mr-4 sm:w-auto sm:px-3"
+                      aria-label={`รับเงิน ${t.full_name}`}
+                      title={owe.length > 1 ? `ค้าง ${owe.length} บิล` : "รับเงิน"}
+                    >
+                      <Wallet className="size-4" /> <span className="max-sm:sr-only">รับเงิน</span>
+                    </Link>
+                  )}
                 </li>
               );
             })}

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceStatusBadge } from "@/components/status";
-import { Alert, Badge, Card, CardHeader, PageHeader } from "@/components/ui";
+import { Alert, Badge, Card, CardHeader, FormActions, PageHeader } from "@/components/ui";
 import { EXTRA_BILL_LABEL, money, num, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
 import { lateFeesFor } from "@/lib/bill-extras";
 import { getSettings } from "@/lib/data";
@@ -16,8 +16,8 @@ import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "ใบวางบิล" };
 
-export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
-  const { id } = await params;
+export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
   const [{ data: invData }, { data: itemData }, { data: payData }, settings] = await Promise.all([
@@ -263,6 +263,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   label="รับชำระเงิน"
                   triggerClassName="btn btn-brand w-full"
                   hidden={!canPay}
+                  autoOpen={canPay && sp.pay === "1"}
                 />
               )
             }
@@ -273,6 +274,28 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           />
         </div>
       </div>
+
+      {/* มือถือ: ปุ่มรับชำระติดล่างจอ ไม่ต้องเลื่อนผ่านรายการก่อน (ซ่อนเมื่อชำระครบ แต่คงหน้าต่างไว้ให้เปิดใบเสร็จต่อได้) */}
+      {inv.status !== "void" && (
+        <FormActions
+          className={canPay ? "mt-4 lg:hidden" : "hidden"}
+          summary={
+            <>
+              <span className="text-muted">ยอดคงค้าง</span>
+              <span className="tabular font-bold">{money(inv.outstanding)} บาท</span>
+            </>
+          }
+        >
+          <RecordPaymentButton
+            invoiceId={inv.id}
+            outstanding={Number(inv.outstanding)}
+            today={todayTH()}
+            label="รับชำระเงิน"
+            triggerClassName="btn btn-brand"
+            hidden={!canPay}
+          />
+        </FormActions>
+      )}
     </>
   );
 }
