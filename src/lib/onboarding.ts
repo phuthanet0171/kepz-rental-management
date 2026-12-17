@@ -23,7 +23,12 @@ export type RentalGroup = {
   /** เฉพาะสิ่งของรายวัน: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน (สถานที่รายวันไม่มี) */
   deposit?: number;
   lateFee?: number;
+  /** หลายสาขา: จำนวนที่สาขาอื่น (กุญแจ = id ใน draft.branches) · count = จำนวนที่สาขาแรก */
+  split?: Record<string, number>;
 };
+
+/** สาขาที่ 2 ขึ้นไป (สาขาแรกคือ draft.branch) */
+export type BranchDraft = { id: string; name: string; address: string };
 
 export type Draft = {
   /** รุ่นของร่าง: 2 = ขั้นตั้งค่า 3 ขั้น (รุ่นก่อนมี 4 ขั้น ขั้นที่ 2 เป็นสาขา) */
@@ -31,7 +36,10 @@ export type Draft = {
   step: number;
   owner: { name: string; email: string };
   business: { name: string; types: BusinessType[]; phone: string };
+  /** สาขาแรก · ชื่อสาขาเจ้าของต้องพิมพ์เอง (ไม่ตั้งให้) · ที่อยู่ใช้เป็นที่อยู่บนเอกสารด้วย */
   branch: { name: string; address: string };
+  /** สาขาอื่น (ถ้ามี) · รายการเช่าแบบเดียวกันทุกสาขา ใส่จำนวนแยกสาขาได้ */
+  branches?: BranchDraft[];
   groups: RentalGroup[];
   billing: {
     /** "start" = ตามวันเริ่มสัญญาของแต่ละคน, ตัวเลข = ทุกวันที่นั้นของเดือน */
@@ -268,6 +276,11 @@ function tailorPreset(
   return g;
 }
 
+/**
+ * แบบแรกของแต่ละหมวดที่เลือก: ชื่อ จำนวน และราคา ว่างไว้ให้เจ้าของกรอกเอง (ไม่ใส่ค่าแทน กันเข้าใจผิด)
+ * ตั้งให้เฉพาะอักษรหน้ารหัส และรายเดือน/รายวัน ตามที่หมวดนั้นใช้กันส่วนใหญ่ (แก้ได้)
+ * ตัวอย่างของหมวดแสดงเป็นคำแนะนำจางๆ ในช่อง (presetHint)
+ */
 export function presetGroups(
   types: BusinessType[],
   used: Set<string> = new Set(),
@@ -275,16 +288,41 @@ export function presetGroups(
 ): RentalGroup[] {
   const out: RentalGroup[] = [];
   for (const t of types.length ? types : (["other"] as BusinessType[])) {
-    for (const preset of PRESET[t]) {
-      const g = tailorPreset(t, preset, bizName);
-      // อักษรหน้ารหัสห้ามซ้ำกับแบบที่มีอยู่แล้ว
-      let prefix = g.prefix;
-      for (let n = 2; used.has(prefix); n++) prefix = `${g.prefix}${n}`;
-      used.add(prefix);
-      out.push({ ...g, prefix, category: t, id: uid() });
-    }
+    const g = tailorPreset(t, PRESET[t][0], bizName);
+    // อักษรหน้ารหัสห้ามซ้ำกับแบบที่มีอยู่แล้ว
+    let prefix = g.prefix;
+    for (let n = 2; used.has(prefix); n++) prefix = `${g.prefix}${n}`;
+    used.add(prefix);
+    out.push({ id: uid(), category: t, name: "", prefix, count: 0, price: 0, period: g.period, size: "" });
   }
   return out;
+}
+
+/** คำแนะนำจางๆ ในช่อง (placeholder) ของหมวดนี้ เช่น "เช่น ห้องพัดลม, ห้องแอร์" */
+export function presetHint(category: BusinessType, bizName = "") {
+  const list = PRESET[category].map((g) => tailorPreset(category, g, bizName));
+  const first = list[0];
+  return {
+    name: `เช่น ${list.map((g) => g.name).join(", ")}`,
+    count: `เช่น ${first.count}`,
+    price: `เช่น ${first.price.toLocaleString("th-TH")}`,
+    size: first.size ? `เช่น ${first.size}` : "เช่น 2 × 2 ม.",
+  };
+}
+
+/** จำนวนของแบบนี้ที่แต่ละสาขา [สาขาแรก, ...สาขาอื่นตามลำดับ] */
+export function branchCounts(g: RentalGroup, d: Pick<Draft, "branches">): number[] {
+  return [g.count, ...(d.branches ?? []).map((b) => g.split?.[b.id] ?? 0)];
+}
+
+/** จำนวนรวมทุกสาขา */
+export function totalCount(g: RentalGroup, d: Pick<Draft, "branches">) {
+  return branchCounts(g, d).reduce((a, n) => a + n, 0);
+}
+
+/** ชื่อสาขาทั้งหมด [สาขาแรก, ...สาขาอื่น] */
+export function branchNames(d: Pick<Draft, "branch" | "branches">) {
+  return [d.branch.name, ...(d.branches ?? []).map((b) => b.name)];
 }
 
 /** เลือกประเภทกิจการเพิ่มทีหลัง: เติมตัวอย่างของหมวดที่ยังไม่มี ไม่แตะของเดิม */
@@ -317,7 +355,8 @@ export function emptyDraft(): Draft {
     step: 0,
     owner: { name: "", email: "" },
     business: { name: "", types: [], phone: "" },
-    branch: { name: "สาขาหลัก", address: "" },
+    branch: { name: "", address: "" },
+    branches: [],
     groups: [],
     billing: {
       billDay: 1,
@@ -374,6 +413,9 @@ export function loadDraft(owner?: string): Draft | null {
           g.category ?? categoryOf({ name: g.name, rate_period: g.period }),
       })),
       contract: { ...base.contract, ...d.contract },
+      // ร่างรุ่นก่อนตั้งชื่อสาขาให้เอง ("สาขาหลัก"): ล้างออก ให้เจ้าของพิมพ์ชื่อสาขาเอง
+      branch: { ...base.branch, ...d.branch, name: d.branch?.name === "สาขาหลัก" ? "" : (d.branch?.name ?? "") },
+      branches: d.branches ?? [],
       v: 2,
     };
   } catch {

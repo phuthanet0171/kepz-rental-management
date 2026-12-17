@@ -21,6 +21,7 @@ import {
   EMPTY_LOGO,
   type LogoDraft,
   addMissingGroups,
+  branchCounts,
   clearDraft,
   draftFlows,
   emptyDraft,
@@ -39,6 +40,7 @@ import { PHASES } from "./phases";
 import { PreviewPanel, previewTitle } from "./preview";
 import {
   BillingStep,
+  BranchesStep,
   BusinessStep,
   ContactStep,
   PaymentStep,
@@ -89,6 +91,8 @@ function buildPages(d: Draft): Page[] {
       title: "เบอร์โทรและที่อยู่",
       empty: (x) => !x.business.phone.trim() && !x.branch.address.trim(),
     },
+    // ชื่อสาขาต้องตั้งเอง (ไม่ตั้งให้) · หลายสาขา = หน้ารายการเช่าใส่จำนวนแยกสาขา
+    { key: "branches", phase: 0, title: "สาขา" },
     ...cats.map((c) => ({
       key: `units:${c}`,
       phase: 1,
@@ -119,6 +123,17 @@ function validate(page: Page | undefined, d: Draft): Errors {
     if (!d.business.name.trim()) e["business.name"] = "ใส่ชื่อกิจการ ชื่อนี้จะขึ้นบนบิลและใบเสร็จ";
     if (!d.business.types.length) e["business.types"] = "เลือกอย่างน้อย 1 อย่าง เราจะเตรียมตัวอย่างให้ตรงกับกิจการ";
   }
+  if (page?.key === "branches") {
+    const names = new Map<string, string>();
+    const check = (key: string, name: string) => {
+      const n = name.trim();
+      if (!n) e[key] = "ตั้งชื่อสาขา ชื่อนี้ใช้เลือกสาขาในแอป และขึ้นบนเอกสารของสาขานั้น";
+      else if (names.has(n)) e[key] = `ชื่อซ้ำกับสาขาที่ ${names.get(n)} เปลี่ยนเป็นชื่ออื่น`;
+      else names.set(n, String(names.size + 1));
+    };
+    check("branch.name", d.branch.name);
+    for (const b of d.branches ?? []) check(`b.${b.id}.name`, b.name);
+  }
   if (page?.key === "payment") {
     const pp = promptpayError(d.billing.promptpay);
     if (pp) e["billing.promptpay"] = pp;
@@ -135,14 +150,17 @@ function validate(page: Page | undefined, d: Draft): Errors {
       if (!g.prefix.trim()) e[`g.${g.id}.prefix`] = "ใส่อักษรหน้ารหัส";
       else if (!/^[A-Z0-9]{1,6}$/.test(g.prefix)) e[`g.${g.id}.prefix`] = "ใช้ได้เฉพาะ A–Z และตัวเลข";
       else if (d.groups.some((o) => o.id !== g.id && o.prefix === g.prefix)) e[`g.${g.id}.prefix`] = "ซ้ำกับแบบอื่น เปลี่ยนเป็นอักษรอื่น";
-      if (g.count < 1) e[`g.${g.id}.count`] = "อย่างน้อย 1";
+      const counts = branchCounts(g, d);
+      if (counts.reduce((a, n) => a + n, 0) < 1)
+        e[`g.${g.id}.count`] = counts.length > 1 ? "ใส่จำนวนอย่างน้อย 1 สาขา" : "ใส่จำนวน";
+      else if (counts.some((n) => n > 500)) e[`g.${g.id}.count`] = "สาขาละไม่เกิน 500";
       if (!(g.price > 0)) e[`g.${g.id}.price`] = "ใส่ราคา";
     }
   }
   return e;
 }
 
-export function Wizard({ ownerId, ownerName, orgName }: { ownerId?: string; ownerName?: string; orgName?: string }) {
+export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: string }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [ready, setReady] = useState(false);
   // ครั้งแรกที่เข้ามา (ยังไม่มีร่าง): แสดงหน้าต้อนรับก่อน
@@ -162,21 +180,16 @@ export function Wizard({ ownerId, ownerName, orgName }: { ownerId?: string; owne
   // โหลดร่างที่ค้างไว้ (กลับมาทำต่อจากขั้นเดิมได้)
   useEffect(() => {
     const d = loadDraft(ownerId);
-    // ชื่อกิจการที่ตั้งไว้แล้ว (เช่น ผู้ดูแลระบบเปิดบัญชีให้) เติมให้เลย ไม่ต้องพิมพ์ซ้ำ
-    const withName = (x: Draft): Draft =>
-      orgName && !x.business.name.trim() ? { ...x, business: { ...x.business, name: orgName } } : x;
+    // ชื่อกิจการ ชื่อสาขา และรายการเช่า เจ้าของต้องพิมพ์เองเสมอ (ไม่เติมให้ กันเข้าใจผิดว่าเป็นของตัวเอง)
     // ร่างเก่าอาจค้างที่หน้า "เสร็จ" (จากรุ่นทดลอง): กลับมาที่ขั้นสุดท้ายเสมอ
     // หน้าเสร็จแสดงได้เฉพาะหลังบันทึกเข้าระบบสำเร็จในครั้งนี้เท่านั้น
     // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านร่างจาก localStorage ได้หลัง mount เท่านั้น
-    if (d) setDraft(withName({ ...d, step: Math.min(d.step, buildPages(d).length - 1) }));
-    else {
-      setDraft((x) => withName(x));
-      setIntro(true);
-    }
+    if (d) setDraft({ ...d, step: Math.min(d.step, buildPages(d).length - 1) });
+    else setIntro(true);
     const l = loadLogo(ownerId);
     if (l) setLogo(l);
     setReady(true);
-  }, [ownerId, orgName]);
+  }, [ownerId]);
 
   // เก็บโลโก้ไว้ในเครื่อง (รีโหลดหน้าแล้วไม่หาย)
   useEffect(() => {
@@ -329,6 +342,7 @@ export function Wizard({ ownerId, ownerName, orgName }: { ownerId?: string; owne
 
             {page?.key === "business" && <BusinessStep {...props} greet={first} />}
             {page?.key === "contact" && <ContactStep {...props} />}
+            {page?.key === "branches" && <BranchesStep {...props} />}
             {page?.category && <UnitsStep {...props} category={page.category} />}
             {page?.key === "billing" && <BillingStep {...props} />}
             {page?.key === "short-fees" && <ShortFeesStep {...props} />}

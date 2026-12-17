@@ -12,7 +12,11 @@ import {
   type Period,
   PERIOD_LABEL,
   type RentalGroup,
+  type BranchDraft,
+  branchCounts,
+  branchNames,
   groupFlow,
+  presetHint,
   uid,
   unitCodes,
 } from "@/lib/onboarding";
@@ -275,7 +279,7 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
             placeholder="08x-xxx-xxxx"
           />
         </Field>
-        <Field label="ที่อยู่ร้าน" hint="มีหลายสาขา เพิ่มได้ทีหลังในหน้าสาขา">
+        <Field label="ที่อยู่ร้าน" hint="ขึ้นบนบิลและใบเสร็จ · เป็นที่อยู่ของสาขาแรกด้วย (มีหลายสาขา ใส่ได้ในหน้าถัดไป)">
           <textarea
             value={draft.branch.address}
             onChange={(e) =>
@@ -292,6 +296,135 @@ export function ContactStep({ draft, update, headRef }: StepProps) {
         </Field>
       </Card>
     </>
+  );
+}
+
+/* ===== สาขา (สาขาแรกต้องตั้งชื่อ · เพิ่มสาขาอื่นได้) ===== */
+export function BranchesStep({ draft, update, errors, headRef }: StepProps) {
+  const more = draft.branches ?? [];
+  const setFirst = (patch: Partial<Draft["branch"]>) => update((d) => ({ ...d, branch: { ...d.branch, ...patch } }));
+  const setMore = (id: string, patch: Partial<BranchDraft>) =>
+    update((d) => ({ ...d, branches: (d.branches ?? []).map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
+  const add = () => update((d) => ({ ...d, branches: [...(d.branches ?? []), { id: uid(), name: "", address: "" }] }));
+  // ลบสาขา: เอาจำนวนของสาขานั้นออกจากทุกแบบด้วย
+  const remove = (id: string) =>
+    update((d) => ({
+      ...d,
+      branches: (d.branches ?? []).filter((b) => b.id !== id),
+      groups: d.groups.map((g) => {
+        if (!g.split || !(id in g.split)) return g;
+        const split = { ...g.split };
+        delete split[id];
+        return { ...g, split };
+      }),
+    }));
+  return (
+    <>
+      <Head
+        headRef={headRef}
+        title="กิจการของคุณมีกี่สาขา"
+        sub="ตั้งชื่อสาขาให้จำง่าย เช่น ชื่อย่านหรือชื่อถนน มีที่เดียวก็ตั้งชื่อเดียว · ถ้ามีหลายที่ กด “เพิ่มสาขา” ขั้นต่อไปจะให้ใส่จำนวนห้องหรือของแยกแต่ละสาขา"
+      />
+      <div className="space-y-4">
+        <BranchCard
+          n={1}
+          name={draft.branch.name}
+          address={draft.branch.address}
+          nameError={errors["branch.name"]}
+          addressHint="ที่อยู่นี้ขึ้นบนบิลและใบเสร็จด้วย"
+          onName={(name) => setFirst({ name })}
+          onAddress={(address) => setFirst({ address })}
+          autoFocus
+        />
+        {more.map((b, i) => (
+          <BranchCard
+            key={b.id}
+            n={i + 2}
+            name={b.name}
+            address={b.address}
+            nameError={errors[`b.${b.id}.name`]}
+            onName={(name) => setMore(b.id, { name })}
+            onAddress={(address) => setMore(b.id, { address })}
+            onRemove={() => remove(b.id)}
+          />
+        ))}
+        {/* ตั้งค่าครั้งแรกได้ไม่เกิน 20 สาขา (ตรงกับ finishOnboarding) ที่เหลือเพิ่มในหน้าสาขา */}
+        {more.length + 1 < 20 ? (
+          <button
+            type="button"
+            onClick={add}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/25 py-4 font-semibold text-ink-2 transition hover:border-ink hover:bg-white hover:text-ink"
+          >
+            <Plus className="size-5" /> เพิ่มสาขา
+          </button>
+        ) : (
+          <p className="text-center text-sm text-muted">ตั้งค่าครั้งแรกได้ 20 สาขา สาขาที่เหลือเพิ่มได้ในหน้า “สาขา” หลังตั้งค่าเสร็จ</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function BranchCard({
+  n,
+  name,
+  address,
+  nameError,
+  addressHint,
+  onName,
+  onAddress,
+  onRemove,
+  autoFocus,
+}: {
+  n: number;
+  name: string;
+  address: string;
+  nameError?: string;
+  addressHint?: string;
+  onName: (v: string) => void;
+  onAddress: (v: string) => void;
+  onRemove?: () => void;
+  autoFocus?: boolean;
+}) {
+  return (
+    <div className="rounded-3xl border border-line bg-white p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-7 grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-brand">{n}</span>
+        <div className="min-w-0 flex-1 space-y-4">
+          <Field label={`ชื่อสาขาที่ ${n}`} error={nameError}>
+            <input
+              value={name}
+              onChange={(e) => onName(e.target.value)}
+              aria-invalid={Boolean(nameError) || undefined}
+              autoFocus={autoFocus}
+              maxLength={60}
+              className="input h-12 text-lg font-semibold"
+              placeholder={n === 1 ? "เช่น สาขาพระราม 2" : "เช่น สาขาบางนา"}
+            />
+          </Field>
+          <Field label={<>ที่อยู่<Optional /></>} hint={addressHint}>
+            <textarea
+              value={address}
+              onChange={(e) => onAddress(e.target.value)}
+              rows={2}
+              autoComplete="street-address"
+              className="input"
+              placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
+            />
+          </Field>
+        </div>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="mt-6 grid size-12 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-bad-soft hover:text-bad"
+            aria-label={`ลบสาขาที่ ${n}`}
+          >
+            <Trash2 className="size-5" />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -327,12 +460,13 @@ export function UnitsStep({
         ...d,
         groups: [
           ...d.groups,
+          // ชื่อ จำนวน ราคา ว่างไว้ให้กรอกเอง
           {
             id: uid(),
             category,
             name: "",
             prefix,
-            count: 1,
+            count: 0,
             price: 0,
             period,
             size: "",
@@ -358,13 +492,18 @@ export function UnitsStep({
         title={
           multi ? `${label} มีแบบไหนบ้าง` : "มีอะไรให้เช่า กี่ชิ้น ราคาเท่าไร"
         }
-        sub="ใส่ตัวอย่างไว้ให้แล้ว แก้ให้ตรงกับของจริง ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
+        sub={
+          (draft.branches ?? []).length
+            ? "ใส่ชื่อ จำนวนของแต่ละสาขา และราคา ตามของจริง · ของที่ราคาเท่ากันรวมเป็นแบบเดียว สาขาไหนไม่มีใส่ 0"
+            : "ใส่ชื่อ จำนวน และราคา ตามของจริง · ของที่ราคาเท่ากันรวมเป็นแบบเดียว"
+        }
       />
       <section aria-label={label} className="space-y-4">
         {list.map((g) => (
           <GroupCard
             key={g.id}
             g={g}
+            draft={draft}
             tone={toneOf(draft, g.id)}
             errors={errors}
             onChange={(p) => setGroup(g.id, p)}
@@ -387,19 +526,31 @@ export function UnitsStep({
 
 function GroupCard({
   g,
+  draft,
   tone,
   errors,
   onChange,
   onRemove,
 }: {
   g: RentalGroup;
+  draft: Draft;
   tone: string;
   errors: Errors;
   onChange: (p: Partial<RentalGroup>) => void;
   onRemove?: () => void;
 }) {
   const e = (k: string) => errors[`g.${g.id}.${k}`];
-  const codes = unitCodes(g);
+  const hint = presetHint(g.category, draft.business.name);
+  const more = draft.branches ?? [];
+  const counts = branchCounts(g, draft);
+  const names = branchNames(draft);
+  // หลายสาขา: รหัสเริ่ม 01 ใหม่ทุกสาขา แสดงช่วงตามสาขาที่มีมากสุด
+  const codes = unitCodes({ ...g, count: Math.max(...counts) });
+  const setCount = (i: number, n: number) => {
+    const v = Math.min(500, Math.max(0, Math.floor(n) || 0));
+    if (i === 0) onChange({ count: v });
+    else onChange({ split: { ...g.split, [more[i - 1].id]: v } });
+  };
   return (
     <div className="rounded-3xl border border-line bg-white p-4 sm:p-5">
       <div className="flex items-start gap-3">
@@ -417,7 +568,7 @@ function GroupCard({
               value={g.name}
               onChange={(ev) => onChange({ name: ev.target.value })}
               aria-invalid={Boolean(e("name")) || undefined}
-              placeholder="เช่น ชุดราตรี, ห้องแอร์, ที่จอดรถ"
+              placeholder={hint.name}
               maxLength={40}
               className="input h-12 text-lg font-semibold"
             />
@@ -436,43 +587,13 @@ function GroupCard({
         )}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[7rem_10rem_minmax(0,1fr)]">
-        <div>
-          <span className="mb-1.5 block text-sm text-muted">จำนวน</span>
-          <div className="flex h-12 items-center rounded-xl border border-line">
-            <button
-              type="button"
-              onClick={() => onChange({ count: Math.max(1, g.count - 1) })}
-              className="grid h-full w-10 place-items-center text-ink-2 hover:text-ink"
-              aria-label="ลดจำนวน"
-            >
-              <Minus className="size-4" />
-            </button>
-            <input
-              value={g.count}
-              onChange={(ev) =>
-                onChange({
-                  count: Math.min(
-                    500,
-                    Math.max(0, Math.floor(Number(ev.target.value) || 0)),
-                  ),
-                })
-              }
-              inputMode="numeric"
-              aria-label="จำนวน"
-              aria-invalid={Boolean(e("count")) || undefined}
-              className="tabular h-full min-w-0 flex-1 bg-transparent text-center text-lg font-semibold outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => onChange({ count: Math.min(500, g.count + 1) })}
-              className="grid h-full w-10 place-items-center text-ink-2 hover:text-ink"
-              aria-label="เพิ่มจำนวน"
-            >
-              <Plus className="size-4" />
-            </button>
+      <div className={clsx("mt-3 grid gap-3", more.length ? "grid-cols-2 sm:grid-cols-[10rem_minmax(0,1fr)]" : "grid-cols-2 sm:grid-cols-[8rem_10rem_minmax(0,1fr)]")}>
+        {!more.length && (
+          <div>
+            <span className="mb-1.5 block text-sm text-muted">จำนวน</span>
+            <CountBox value={g.count} onChange={(n) => setCount(0, n)} invalid={Boolean(e("count"))} placeholder={hint.count} label="จำนวน" />
           </div>
-        </div>
+        )}
         <label className="block">
           <span className="mb-1.5 block text-sm text-muted">ราคา</span>
           <span className="relative block">
@@ -491,7 +612,7 @@ function GroupCard({
               }
               inputMode="decimal"
               aria-invalid={Boolean(e("price")) || undefined}
-              placeholder="0"
+              placeholder={hint.price}
               className="input tabular h-12 pl-8 text-lg font-semibold"
             />
           </span>
@@ -524,6 +645,28 @@ function GroupCard({
           </div>
         </div>
       </div>
+
+      {more.length > 0 && (
+        <fieldset className="mt-4">
+          <legend className="mb-1.5 text-sm text-muted">จำนวนแต่ละสาขา (สาขาไหนไม่มีใส่ 0)</legend>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {names.map((name, i) => (
+              <li key={i} className="flex items-center gap-3 rounded-xl bg-canvas py-1.5 pr-1.5 pl-3">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{name.trim() || `สาขาที่ ${i + 1}`}</span>
+                <div className="w-32 shrink-0">
+                  <CountBox
+                    value={counts[i]}
+                    onChange={(n) => setCount(i, n)}
+                    invalid={Boolean(e("count"))}
+                    placeholder="0"
+                    label={`จำนวนที่${name.trim() || `สาขาที่ ${i + 1}`}`}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      )}
 
       <details className="group mt-3">
         <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-muted select-none hover:text-ink">
@@ -566,7 +709,7 @@ function GroupCard({
               onChange={(ev) => onChange({ size: ev.target.value })}
               maxLength={60}
               className="input h-12"
-              placeholder="เช่น 2 × 2 ม."
+              placeholder={hint.size}
             />
           </label>
         </div>
@@ -591,6 +734,51 @@ function GroupCard({
           <span className="px-1 text-xs text-muted">+{codes.length - 24}</span>
         )}
       </div>
+    </div>
+  );
+}
+
+/** ช่องจำนวน มีปุ่ม − + · 0 แสดงเป็นช่องว่างพร้อมคำแนะนำจางๆ (ยังไม่ได้กรอก) */
+function CountBox({
+  value,
+  onChange,
+  invalid,
+  placeholder,
+  label,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  invalid?: boolean;
+  placeholder?: string;
+  label: string;
+}) {
+  return (
+    <div className={clsx("flex h-12 items-center rounded-xl border bg-white", invalid ? "border-bad" : "border-line")}>
+      <button
+        type="button"
+        onClick={() => onChange(value - 1)}
+        className="grid h-full w-10 shrink-0 place-items-center text-ink-2 hover:text-ink"
+        aria-label={`ลด${label}`}
+      >
+        <Minus className="size-4" />
+      </button>
+      <input
+        value={value || ""}
+        onChange={(ev) => onChange(Number(ev.target.value.replace(/\D/g, "")))}
+        inputMode="numeric"
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        placeholder={placeholder}
+        className="tabular h-full min-w-0 flex-1 bg-transparent text-center text-lg font-semibold outline-none placeholder:text-base placeholder:font-normal placeholder:text-ink/30"
+      />
+      <button
+        type="button"
+        onClick={() => onChange(value + 1)}
+        className="grid h-full w-10 shrink-0 place-items-center text-ink-2 hover:text-ink"
+        aria-label={`เพิ่ม${label}`}
+      >
+        <Plus className="size-4" />
+      </button>
     </div>
   );
 }

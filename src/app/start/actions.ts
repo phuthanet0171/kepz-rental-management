@@ -10,7 +10,7 @@ import {
 import { isDefaultDoc, parseDoc, serializeDoc } from "@/lib/contract-clauses";
 import { createStarterFloorPlans } from "@/lib/auto-floor-plan";
 import { contractDueDay } from "@/lib/due-date";
-import { type Draft, groupFlow, type LogoDraft } from "@/lib/onboarding";
+import { type Draft, branchCounts, groupFlow, type LogoDraft } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatPhone,
@@ -52,7 +52,7 @@ function missingRateColumns(error: { code?: string; message?: string } | null) {
 }
 
 /**
- * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภทรายการเช่า และสาขาแรกพร้อมช่องเช่า
+ * บันทึกการตั้งค่ากิจการครั้งแรก: ชื่อกิจการ ข้อมูลติดต่อ บัญชีรับเงิน ประเภทรายการเช่า และทุกสาขาพร้อมช่องเช่าของแต่ละสาขา
  * ทำได้ครั้งเดียวต่อกิจการ (ถ้ามีสาขาแล้ว ให้ไปแก้ในหน้าสาขา/ตั้งค่าแทน)
  */
 export async function finishOnboarding(
@@ -66,18 +66,29 @@ export async function finishOnboarding(
     return { error: "ตั้งค่ากิจการได้เฉพาะเจ้าของกิจการ" };
 
   const bizName = draft.business.name.trim();
-  // ขั้นตั้งค่าไม่ถามชื่อสาขาแล้ว (ร้านส่วนใหญ่มีที่เดียว): ใช้ "สาขาหลัก" เปลี่ยนชื่อ/เพิ่มสาขาได้ในหน้าสาขา
-  const branchName = draft.branch.name.trim() || "สาขาหลัก";
   if (!bizName) return { error: "กรุณาใส่ชื่อกิจการ" };
+  // ทุกสาขา (สาขาแรก + สาขาที่เพิ่ม) ชื่อต้องพิมพ์เอง ไม่ตั้งให้
+  const branches = [
+    { key: "", name: draft.branch.name.trim(), address: draft.branch.address.trim() },
+    ...(draft.branches ?? []).map((b) => ({ key: b.id, name: (b.name ?? "").trim(), address: (b.address ?? "").trim() })),
+  ];
+  if (branches.some((b) => !b.name)) return { error: `กรุณาตั้งชื่อสาขาให้ครบ (แก้ได้ที่หน้า "สาขา")` };
+  if (new Set(branches.map((b) => b.name)).size !== branches.length)
+    return { error: `ชื่อสาขาซ้ำกัน (แก้ได้ที่หน้า "สาขา")` };
+  if (branches.length > 20) return { error: "ตั้งค่าครั้งแรกเพิ่มได้ไม่เกิน 20 สาขา เพิ่มสาขาที่เหลือได้ในหน้าสาขา" };
   if (!draft.groups.length)
     return { error: "กรุณาเพิ่มรายการเช่าอย่างน้อย 1 แบบ" };
   for (const g of draft.groups) {
+    if (!g.name.trim()) return { error: "กรุณาตั้งชื่อรายการเช่าให้ครบ" };
     if (!/^[A-Z0-9]{1,6}$/.test(g.prefix))
       return {
         error: `อักษรหน้ารหัสของ "${g.name}" ใช้ได้เฉพาะ A–Z และตัวเลข`,
       };
-    if (!(g.count >= 1 && g.count <= 500))
-      return { error: `จำนวนของ "${g.name}" ต้องอยู่ระหว่าง 1–500` };
+    const counts = branchCounts(g, draft);
+    if (counts.some((n) => !Number.isInteger(n) || n < 0 || n > 500))
+      return { error: `จำนวนของ "${g.name}" ต้องอยู่ระหว่าง 0–500 ต่อสาขา` };
+    if (counts.reduce((a, n) => a + n, 0) < 1)
+      return { error: `กรุณาใส่จำนวนของ "${g.name}"` };
     if (!(g.price > 0)) return { error: `กรุณาใส่ราคาของ "${g.name}"` };
   }
   const image = logo?.image ?? null;
@@ -219,30 +230,41 @@ export async function finishOnboarding(
   if (typeErr)
     return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 
-  // สาขาแรก พร้อมช่องเช่าตามจำนวนที่กรอก
-  const { data: branchId, error: brErr } = await supabase.rpc("create_branch", {
-    p_name: branchName,
-    p_address: draft.branch.address.trim(),
-    p_phone: draft.business.phone.trim(),
-    p_note: "",
-    p_counts: Object.fromEntries(draft.groups.map((g) => [g.prefix, g.count])),
-  });
-  if (brErr) return { error: thaiError(brErr, "สร้างสาขาไม่สำเร็จ") };
+  // ทุกสาขา พร้อมช่องเช่าตามจำนวนของสาขานั้น (สาขาแรก = count, สาขาอื่น = split)
+  for (const [i, br] of branches.entries()) {
+    const countOf = (g: Draft["groups"][number]) => branchCounts(g, draft)[i] ?? 0;
+    const { data: branchId, error: brErr } = await supabase.rpc("create_branch", {
+      p_name: br.name,
+      p_address: br.address,
+      p_phone: draft.business.phone.trim(),
+      p_note: "",
+      p_counts: Object.fromEntries(draft.groups.map((g) => [g.prefix, countOf(g)])),
+    });
+    if (brErr)
+      return {
+        error:
+          i === 0
+            ? thaiError(brErr, "สร้างสาขาไม่สำเร็จ")
+            : `${thaiError(brErr, `สร้าง${br.name}ไม่สำเร็จ`)} · สาขาก่อนหน้าสร้างแล้ว เพิ่มสาขาที่เหลือได้ในหน้าสาขา`,
+      };
 
-  // ผังเริ่มต้น: ห้อง/ช่องเรียงเป็นแถวตามประเภท เปิดหน้าผังแล้วเห็นทันที (ไม่สำเร็จก็ข้าม)
-  if (typeof branchId === "string") {
-    try {
-      await createStarterFloorPlans(
-        supabase,
-        branchId,
-        draft.groups.map((g) => ({
-          code: g.prefix,
-          category: categoryOfGroup(g),
-          monthly: g.period === "month",
-        })),
-      );
-    } catch (e) {
-      console.error("onboarding floor plan", e);
+    // ผังเริ่มต้น: ห้อง/ช่องเรียงเป็นแถวตามประเภท เปิดหน้าผังแล้วเห็นทันที (ไม่สำเร็จก็ข้าม)
+    if (typeof branchId === "string") {
+      try {
+        await createStarterFloorPlans(
+          supabase,
+          branchId,
+          draft.groups
+            .filter((g) => countOf(g) > 0)
+            .map((g) => ({
+              code: g.prefix,
+              category: categoryOfGroup(g),
+              monthly: g.period === "month",
+            })),
+        );
+      } catch (e) {
+        console.error("onboarding floor plan", e);
+      }
     }
   }
 

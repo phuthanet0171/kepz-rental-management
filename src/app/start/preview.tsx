@@ -3,6 +3,8 @@
 import clsx from "clsx";
 import {
   BellRing,
+  Building2,
+  ChevronDown,
   FileClock,
   Info,
   LayoutGrid,
@@ -18,6 +20,8 @@ import { type Category, categoryInfo, hasFloorPlan } from "@/lib/categories";
 import {
   BUSINESS_TYPES,
   type Draft,
+  branchCounts,
+  branchNames,
   draftMode,
   money,
   PERIOD_LABEL,
@@ -50,6 +54,16 @@ function viewOf(draft: Draft, key: string): View {
           ? "ชื่อกิจการขึ้นหัวบิล ใบจอง ใบเสร็จ และสัญญาทุกใบ ที่ส่งให้ผู้เช่า"
           : "เบอร์โทรและที่อยู่ขึ้นใต้ชื่อกิจการ ผู้เช่าเห็นแล้ว ติดต่อกลับได้ทันที",
       body: <DocHead draft={draft} pageKey={key} />,
+    };
+  if (key === "branches")
+    return {
+      title: "เลือกสาขาในแอป",
+      icon: Building2,
+      note:
+        (draft.branches ?? []).length > 0
+          ? "กดชื่อสาขาที่มุมบนของแอป เลือกสาขาที่จะทำงาน ทุกหน้าจะแสดงเฉพาะของสาขานั้น หรือเลือก “ภาพรวมทุกสาขา” ดูรวมกัน"
+          : "ชื่อสาขาขึ้นที่มุมบนของแอป ภายหลังเพิ่มสาขาได้ในหน้า “สาขา”",
+      body: <BranchesPreview draft={draft} />,
     };
   if (key.startsWith("units:")) {
     const category = key.slice(6) as Category;
@@ -248,14 +262,52 @@ function DocHead({ draft, pageKey }: { draft: Draft; pageKey: string }) {
   );
 }
 
+/* ===== สาขา: เมนูเลือกสาขาที่มุมบนของแอป ===== */
+
+function BranchesPreview({ draft }: { draft: Draft }) {
+  const names = branchNames(draft);
+  const multi = names.length > 1;
+  const first = names[0].trim();
+  return (
+    <div className={clsx(PAPER, "p-0")}>
+      <div className="flex items-center gap-2 rounded-t-2xl bg-ink px-4 py-3 text-white">
+        <span className="text-lg font-bold">
+          kepz<span className="text-brand">.</span>
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold">
+          <span className={clsx("truncate", !first && "text-white/40")}>{multi ? "ทุกสาขา" : first || "ชื่อสาขา"}</span>
+          <ChevronDown className="size-4 shrink-0" />
+        </span>
+      </div>
+      <ul className="space-y-1 p-3 text-sm">
+        {multi && (
+          <li className="flex items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 font-semibold">
+            <LayoutGrid className="size-4" /> ภาพรวมทุกสาขา
+          </li>
+        )}
+        {names.map((n, i) => (
+          <li key={i} className="flex items-center gap-2 rounded-lg px-3 py-2">
+            <Building2 className="size-4 shrink-0 text-muted" />
+            <span className={clsx("truncate", !n.trim() && "text-ink/30")}>{n.trim() || `ชื่อสาขาที่ ${i + 1}`}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /* ===== ผังรายการเช่า: หน้าตาแบบผังในแอป (ช่องสีตามแบบ) ===== */
 
 function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
   const info = categoryInfo(category);
   const Icon = CATEGORY_ICON[category];
   const groups = draft.groups.filter((g) => g.category === category);
-  const total = groups.reduce((a, g) => a + unitCodes(g).length, 0);
-  const monthly = groups.filter((g) => g.period === "month").reduce((a, g) => a + g.count * g.price, 0);
+  // หลายสาขา: ช่องในผังแสดงของสาขาแรก (ทุกสาขารหัสเริ่ม 01) · ตัวเลขรวมนับทุกสาขา
+  const sum = (g: Draft["groups"][number]) => branchCounts(g, draft).reduce((a, n) => a + n, 0);
+  const multi = (draft.branches ?? []).length > 0;
+  const firstName = draft.branch.name.trim() || "สาขาที่ 1";
+  const total = groups.reduce((a, g) => a + sum(g), 0);
+  const monthly = groups.filter((g) => g.period === "month").reduce((a, g) => a + sum(g) * g.price, 0);
   const shortOnes = groups.filter((g) => g.period !== "month" && g.price > 0);
   // แสดงช่องรวมไม่เกิน MAX_TILES (แบบแรกๆ ได้ก่อน)
   const limits = groups.reduce<number[]>((acc, g) => {
@@ -270,7 +322,10 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-soft">
               <Icon className="size-4" />
             </span>
-            <span className="truncate">{info.label}</span>
+            <span className="truncate">
+              {info.label}
+              {multi && <span className="font-normal text-muted"> · {firstName}</span>}
+            </span>
           </p>
           <span className="shrink-0 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok">
             ว่าง {total} {info.unit}
@@ -300,6 +355,13 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
                     </span>
                   ))}
                 </div>
+                {multi && (
+                  <p className="mt-1 text-[11px] text-muted">
+                    {branchNames(draft)
+                      .map((n, i) => `${n.trim() || `สาขาที่ ${i + 1}`} ${branchCounts(g, draft)[i]}`)
+                      .join(" · ")}
+                  </p>
+                )}
                 {g.count > codes.length && (
                   <p className="mt-1 text-[11px] text-muted">
                     และอีก {g.count - codes.length} {info.unit}
@@ -312,7 +374,7 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="ทั้งหมด" value={`${total} ${info.unit}`} />
+        <Stat label={multi ? "ทั้งหมดทุกสาขา" : "ทั้งหมด"} value={`${total} ${info.unit}`} />
         {monthly > 0 ? (
           <Stat label="ถ้าเช่าเต็ม" value={`฿${money(monthly)}`} sub="ต่อเดือน" strong />
         ) : shortOnes.length ? (
@@ -323,7 +385,7 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
             strong
           />
         ) : (
-          <Stat label="รวมทุกหมวด" value={`${draft.groups.reduce((a, g) => a + g.count, 0)} ${unitWord(draft)}`} />
+          <Stat label="รวมทุกหมวด" value={`${draft.groups.reduce((a, g) => a + sum(g), 0)} ${unitWord(draft)}`} />
         )}
       </div>
     </div>
@@ -537,8 +599,9 @@ function Notice({ icon: Icon, tone, title, body }: { icon: LucideIcon; tone: str
 export function BusinessTag({ draft }: { draft: Draft }) {
   const types = BUSINESS_TYPES.filter((t) => draft.business.types.includes(t.key));
   const all = draft.groups.flatMap((g) => unitCodes(g).map((c) => ({ c, g: g.id })));
-  const total = all.length;
-  const monthly = draft.groups.filter((g) => g.period === "month").reduce((a, g) => a + g.count * g.price, 0);
+  const sum = (g: Draft["groups"][number]) => branchCounts(g, draft).reduce((a, n) => a + n, 0);
+  const total = draft.groups.reduce((a, g) => a + sum(g), 0);
+  const monthly = draft.groups.filter((g) => g.period === "month").reduce((a, g) => a + sum(g) * g.price, 0);
   const others = draft.groups.filter((g) => g.period !== "month" && g.count > 0 && g.price > 0);
 
   return (
@@ -563,7 +626,9 @@ export function BusinessTag({ draft }: { draft: Draft }) {
         {draft.business.name && (
           <p className="mt-3 flex items-center gap-1.5 text-sm text-white/60">
             <MapPin className="size-4" />
-            <span className="line-clamp-2">{draft.branch.address.trim() || draft.branch.name || "สาขาหลัก"}</span>
+            <span className="line-clamp-2">
+              {(draft.branches ?? []).length ? `${branchNames(draft).length} สาขา` : draft.branch.address.trim() || draft.branch.name}
+            </span>
           </p>
         )}
 

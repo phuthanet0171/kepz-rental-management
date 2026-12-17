@@ -32,14 +32,6 @@ async function Gate() {
     .from("branches")
     .select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) redirect("/");
-  // ชื่อกิจการที่ตั้งไว้แล้ว (เช่น ผู้ดูแลระบบเปิดบัญชีให้) · ชื่อตั้งต้นตอนสมัครเองไม่นับ
-  const { data: org } = await supabase.from("orgs").select("name").limit(1).maybeSingle();
-  const orgName = (org as { name?: string } | null)?.name?.trim();
-  return (
-    <Wizard
-      ownerId={me.id}
-      ownerName={me.display_name ?? undefined}
-      orgName={orgName && orgName !== "กิจการของฉัน" ? orgName : undefined}
-    />
-  );
+  // ชื่อกิจการไม่เติมให้ (แม้ผู้ดูแลระบบตั้งไว้) เจ้าของพิมพ์เองในขั้นแรก
+  return <Wizard ownerId={me.id} ownerName={me.display_name ?? undefined} />;
 }
