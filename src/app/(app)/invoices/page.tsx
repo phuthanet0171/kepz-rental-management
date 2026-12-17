@@ -2,7 +2,6 @@ import clsx from "clsx";
 import { CalendarCheck, Gauge, Phone, ReceiptText, Search, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RowLink } from "@/components/ui/client";
 import { InvoiceStatusBadge } from "@/components/status";
 import { BranchChip } from "@/components/branch-chip";
 import { pageBranchInfo } from "@/lib/branch-scope";
@@ -180,72 +179,50 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               <EmptyState icon={<ReceiptText className="size-6" />} title={tab === "unpaid" ? "ไม่มียอดค้างชำระ" : "ไม่มีใบวางบิลในเดือนนี้"} />
             ) : (
               <>
-                <ul className="divide-y divide-line md:hidden">
-                  {list.map((i) => (
-                    <li key={i.id}>
-                      <Link href={`/invoices/${i.id}`} className="block px-4 py-3 active:bg-canvas">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold">
-                            {i.unit_code} <span className="font-normal text-muted">· {i.tenant_name}</span>
-                          </span>
-                          <span className="tabular font-semibold">{money(tab === "unpaid" ? i.outstanding : i.total)}</span>
+                {/* แถวเดียวต่อบิล ทั้งมือถือและคอม: ห้อง · ผู้เช่า · เลขบิล/รอบ/ครบกำหนด · ยอด · สถานะ · ปุ่มรับเงิน */}
+                <ul className="divide-y divide-line">
+                  {list.map((i) => {
+                    const voided = i.status === "void";
+                    const owe = !voided && Number(i.outstanding) > 0;
+                    return (
+                      <li key={i.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 sm:py-4">
+                        <span className="grid h-11 min-w-14 shrink-0 place-items-center rounded-xl bg-canvas px-2 text-[15px] font-bold whitespace-nowrap">
+                          {i.unit_code}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/invoices/${i.id}`}
+                            className={`block truncate font-semibold after:absolute after:inset-0 hover:underline ${voided ? "text-muted line-through" : ""}`}
+                          >
+                            {i.tenant_name}
+                          </Link>
+                          <div className="mt-0.5 text-xs text-muted sm:text-sm">
+                            <span className="whitespace-nowrap">{i.invoice_no}</span>
+                            {i.period_start && (
+                              <span className="whitespace-nowrap max-sm:hidden">
+                                {" "}
+                                · รอบ {thDate(i.period_start)} – {thDate(i.period_end)}
+                              </span>
+                            )}
+                            <span className="whitespace-nowrap"> · ครบกำหนด {thDate(i.due_date)}</span>
+                          </div>
                         </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
-                          <span>
-                            {i.invoice_no} · ครบกำหนด {thDate(i.due_date)}
-                          </span>
+                        <div className="text-right max-sm:ml-auto">
+                          <div className={`tabular text-sm font-semibold whitespace-nowrap sm:text-base ${owe ? "text-bad" : ""}`}>
+                            {voided ? "-" : money(tab === "unpaid" ? i.outstanding : i.total)}
+                          </div>
+                          {tab !== "unpaid" && owe && Number(i.outstanding) < Number(i.total) && (
+                            <div className="tabular text-xs whitespace-nowrap text-bad">ค้าง {money(i.outstanding)}</div>
+                          )}
+                        </div>
+                        <div className="relative z-10 flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:w-64 sm:justify-end">
                           <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
+                          {payable(i) && <QuickActions i={i} />}
                         </div>
-                      </Link>
-                      {payable(i) && <QuickActions i={i} className="px-4 pb-3" />}
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>เลขที่</th>
-                        <th>ห้อง / ผู้เช่า</th>
-                        <th>รอบบิล</th>
-                        <th>ครบกำหนด</th>
-                        <th className="text-right">ยอดรวม</th>
-                        <th className="text-right">คงค้าง</th>
-                        <th>สถานะ</th>
-                        <th className="w-0">
-                          <span className="sr-only">ทำรายการ</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((i) => (
-                        <RowLink key={i.id} href={`/invoices/${i.id}`}>
-                          <td>
-                            <Link href={`/invoices/${i.id}`} className={`font-medium hover:underline ${i.status === "void" ? "text-muted line-through" : ""}`}>
-                              {i.invoice_no}
-                            </Link>
-                          </td>
-                          <td>
-                            {i.unit_code}
-                            <div className="text-xs text-muted">{i.tenant_name}</div>
-                          </td>
-                          <td className="whitespace-nowrap text-muted">
-                            {i.period_start ? `${thDate(i.period_start)} – ${thDate(i.period_end)}` : "-"}
-                          </td>
-                          <td className="whitespace-nowrap">{thDate(i.due_date)}</td>
-                          <td className="tabular text-right">{money(i.total)}</td>
-                          <td className={`tabular text-right ${Number(i.outstanding) > 0 && i.status !== "void" ? "font-medium text-bad" : "text-muted"}`}>
-                            {i.status === "void" ? "-" : money(i.outstanding)}
-                          </td>
-                          <td>
-                            <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
-                          </td>
-                          <td className="whitespace-nowrap">{payable(i) && <QuickActions i={i} compact />}</td>
-                        </RowLink>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </>
             )}
           </Card>
@@ -300,7 +277,7 @@ const payable = (i: InvoiceView) => i.status === "unpaid" || i.status === "parti
 /** ปุ่มด่วนในแถวบิลค้าง: รับเงิน (เปิดกล่องรับชำระทันที) และโทรหาผู้เช่า */
 function QuickActions({ i, className, compact }: { i: InvoiceView; className?: string; compact?: boolean }) {
   // ในตาราง (compact) เหลือแค่ไอคอน ไม่ให้ตารางกว้างจนคอลัมน์ท้ายถูกตัด
-  const size = compact ? "btn-sm size-9 p-0" : "btn-sm";
+  const size = compact ? "btn-sm size-9 p-0" : "btn-sm whitespace-nowrap";
   return (
     <div className={clsx("flex gap-2", className)}>
       <Link href={`/invoices/${i.id}?pay=1`} className={clsx("btn btn-brand", size)} aria-label={`รับเงิน ${i.invoice_no}`} title="รับเงิน">
