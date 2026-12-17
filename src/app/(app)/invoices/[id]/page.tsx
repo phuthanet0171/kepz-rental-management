@@ -1,4 +1,5 @@
 import { Paperclip, Phone, Printer, StickyNote } from "lucide-react";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,7 +69,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         back={{ href: `/contracts/${inv.contract_id}`, label: inv.contract_no }}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {inv.invoice_no} <InvoiceStatusBadge status={inv.status} overdue={inv.is_overdue} days={inv.days_overdue} />
+            <span className="inline-flex items-center">
+              {inv.invoice_no}
+              <CopyButton text={inv.invoice_no} label="คัดลอกเลขบิล" className="-my-2 ml-0.5" />
+            </span>
+            <InvoiceStatusBadge status={inv.status} overdue={inv.is_overdue} days={inv.days_overdue} />
           </span>
         }
         subtitle={inv.unit_code}
@@ -113,9 +118,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <Link href={`/tenants/${inv.tenant_id}`} className="block truncate text-[15px] underline-offset-2 hover:underline">
               {inv.tenant_name}
             </Link>
-            <a href={`tel:${inv.tenant_phone}`} className="inline-flex items-center gap-1 text-sm font-medium text-ink-2 underline-offset-2 hover:underline">
-              <Phone className="size-3.5" /> {formatPhone(inv.tenant_phone)}
-            </a>
+            <span className="flex items-center gap-0.5">
+              <a href={`tel:${inv.tenant_phone}`} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-ink-2 underline-offset-2 hover:underline">
+                <Phone className="size-3.5 shrink-0" /> {formatPhone(inv.tenant_phone)}
+              </a>
+              <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />
+            </span>
             {tenantAddress && (
               <span className="mt-1 block text-xs leading-snug font-normal whitespace-pre-line text-muted">
                 ที่อยู่ {tenantAddress}

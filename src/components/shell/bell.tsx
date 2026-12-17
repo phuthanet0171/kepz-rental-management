@@ -20,6 +20,20 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
   const box = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const total = groups.reduce((a, g) => a + g.count, 0);
+  // เลขบนกระดิ่งเด้งเมื่อมีงานเพิ่มจากครั้งก่อน (จำเลขล่าสุดไว้ในแท็บนี้ · ลดลงหรือเท่าเดิมไม่เด้ง)
+  const [pop, setPop] = useState(false);
+  useEffect(() => {
+    let prev = total;
+    try {
+      prev = Number(sessionStorage.getItem("kepz-bell") ?? total);
+      sessionStorage.setItem("kepz-bell", String(total));
+    } catch {}
+    if (total <= prev) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- เทียบกับค่าที่เก็บนอก React (sessionStorage)
+    setPop(true);
+    const t = setTimeout(() => setPop(false), 700);
+    return () => clearTimeout(t);
+  }, [total]);
 
   // ปิดเมื่อเปลี่ยนหน้า กด Esc หรือแตะนอกกล่อง
   // eslint-disable-next-line react-hooks/set-state-in-effect -- ปิดแผงเมื่อเปลี่ยนหน้า
@@ -50,7 +64,12 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
       >
         <Bell className="size-5" />
         {total > 0 && (
-          <span className="tabular absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] leading-5 font-bold text-white ring-2 ring-ink">
+          <span
+            className={clsx(
+              "tabular absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] leading-5 font-bold text-white ring-2 ring-ink",
+              pop && "badge-pop",
+            )}
+          >
             {total > 99 ? "99+" : total}
           </span>
         )}

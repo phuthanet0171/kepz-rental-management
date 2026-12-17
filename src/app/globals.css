@@ -185,6 +185,20 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 
+/* เลขบนกระดิ่งเด้งเมื่อมีงานเพิ่ม · ปิดเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว */
+@keyframes badge-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); }
+  60% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+.badge-pop {
+  animation: badge-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-pop { animation: none; }
+}
+
 /* ตัวโหลด Kepz (B1): จุดเหลืองเด้ง · ค่อยๆ ปรากฏหลังรอสักครู่ ไม่กะพริบตอนโหลดเร็ว */
 @keyframes kepz-bounce {
   0%,

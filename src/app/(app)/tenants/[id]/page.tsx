@@ -1,4 +1,5 @@
 import { FileSignature, Mail, MessageCircle, Phone } from "lucide-react";
+import { CopyButton } from "@/components/ui/copy-button";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
@@ -75,9 +76,12 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
           <Card>
             <CardHeader title="ข้อมูลติดต่อ" />
             <div className="space-y-2 p-4 sm:p-5">
-              <a href={`tel:${t.phone}`} className="btn btn-outline w-full justify-start">
-                <Phone className="size-4" /> {formatPhone(t.phone)}
-              </a>
+              <div className="flex items-center gap-1">
+                <a href={`tel:${t.phone}`} className="btn btn-outline min-w-0 flex-1 justify-start">
+                  <Phone className="size-4" /> {formatPhone(t.phone)}
+                </a>
+                <CopyButton text={t.phone} label="คัดลอกเบอร์" className="h-11 min-w-11" />
+              </div>
               {t.line_id && (
                 <div className="flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm">
                   <MessageCircle className="size-4" /> LINE: {t.line_id}

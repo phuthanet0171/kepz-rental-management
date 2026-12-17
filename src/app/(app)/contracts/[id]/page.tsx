@@ -1,4 +1,5 @@
 import { CalendarClock, FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -106,7 +107,11 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         back={{ href: "/contracts", label: backLabel }}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {c.contract_no} <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
+            <span className="inline-flex items-center">
+              {c.contract_no}
+              <CopyButton text={c.contract_no} label="คัดลอกเลขสัญญา" className="-my-2 ml-0.5" />
+            </span>
+            <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
           </span>
         }
         subtitle={`${c.unit_code} · ${c.unit_type_name} · ${c.branch_name}`}
@@ -204,9 +209,12 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                   {
                     label: "เบอร์โทร",
                     value: (
-                      <a href={`tel:${c.tenant_phone}`} className="inline-flex items-center gap-1 underline">
-                        <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
-                      </a>
+                      <span className="inline-flex items-center gap-1">
+                        <a href={`tel:${c.tenant_phone}`} className="inline-flex items-center gap-1 underline">
+                          <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
+                        </a>
+                        <CopyButton text={c.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />
+                      </span>
                     ),
                   },
                   {

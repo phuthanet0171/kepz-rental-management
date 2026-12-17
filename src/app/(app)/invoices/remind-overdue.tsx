@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Check, Copy, MessageSquareText, Phone, Send } from "lucide-react";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/client";
+import { writeClipboard } from "@/components/ui/copy-button";
 
 /** ผู้เช่าที่ค้างชำระเกินกำหนด 1 ราย (รวมทุกบิลที่ค้าง) พร้อมข้อความเตือนที่เตรียมไว้แล้ว */
 export type OverdueTenant = {
@@ -102,24 +103,4 @@ export function RemindOverdue({ rows, total }: { rows: OverdueTenant[]; total: s
       )}
     </Sheet>
   );
-}
-
-/** คัดลอกข้อความ: ใช้ Clipboard API ก่อน ถ้าเครื่อง/เบราว์เซอร์ไม่ยอม ใช้วิธีเลือกข้อความแล้วคัดลอกแบบเดิม */
-async function writeClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const box = document.createElement("textarea");
-    box.value = text;
-    box.setAttribute("readonly", "");
-    box.style.position = "fixed";
-    box.style.opacity = "0";
-    // วางไว้ในหน้าต่างที่เปิดอยู่ (dialog แบบ modal บล็อกการเลือกข้อความนอกตัวมัน)
-    (document.querySelector("dialog[open]") ?? document.body).appendChild(box);
-    box.select();
-    const ok = document.execCommand("copy");
-    box.remove();
-    return ok;
-  }
 }
