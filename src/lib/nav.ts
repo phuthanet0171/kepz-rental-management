@@ -10,8 +10,8 @@
  * เมนูที่ซ่อนยังเปิดได้จาก "เมนูอื่น" ในหน้าเมนู
  *
  * เมนูแบ่ง 2 กลุ่ม:
- * - งานของสาขา (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน พนักงาน · แสดงเฉพาะสาขาที่เลือกด้านบน
- * - ทั้งกิจการ: ภาพรวมทุกสาขา รายงาน ตั้งค่า
+ * - งานของสาขา (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน รายจ่าย พนักงาน · แสดงเฉพาะสาขาที่เลือกด้านบน
+ * - ทั้งกิจการ: ภาพรวมทุกสาขา (+ รายจ่ายรวมทุกสาขา) รายงาน ตั้งค่า
  * กิจการหลายสาขาที่ยังไม่เลือกสาขา (ดูภาพรวมทุกสาขา) เห็นแค่กลุ่ม "ทั้งกิจการ" แล้วกดเข้าสาขาจากหน้าภาพรวม
  */
 
@@ -152,16 +152,20 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const menu: NavItem = { href: "/menu", label: "เมนู", icon: "menu" };
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
-  // งานของสาขา: เรียงตามที่ใช้บ่อย · ใบเสนอราคาเป็นปุ่มในหน้าสัญญา/ผู้เช่า · เช่ารายวันอย่างเดียวไม่มีบิล: รายจ่ายอยู่ตรงนี้แทนการเงิน
+  // งานของสาขา: เรียงตามที่ใช้บ่อย · ใบเสนอราคาเป็นปุ่มในหน้าสัญญา/ผู้เช่า · จองสิ่งของอย่างเดียวไม่มีบิล: ไม่มีเมนูการเงิน
+  // รายจ่าย (รวมเงินเดือนพนักงาน) เป็นเมนูของตัวเองเสมอ (เจ้าของเท่านั้น) ไม่ซ่อนเป็นแท็บใต้การเงิน
   const rent = many ? I.rentals : f.booking ? I.today : f.daily ? I.daily : I.contracts;
   const onlyBooking = f.booking && !many;
   const onlyMonth = f.month && !many;
   const work: NavItem[] = overview
     ? []
-    : [I.home, rent, I.units, I.people, onlyBooking ? I.expenses : I.money, ...(owner ? [I.team] : [])];
+    : [I.home, rent, I.units, I.people, ...(onlyBooking ? [] : [I.money]), ...(owner ? [I.expenses, I.team] : [])];
 
   // ทั้งกิจการ (เจ้าของ): จัดการสาขาอยู่ในตัวเลือกสาขาด้านบน + หน้าตั้งค่า · ประวัติการแก้ไขเปิดจากหน้าตั้งค่า
-  const manage: NavItem[] = owner ? [...(overview ? [I.home] : multi ? [I.allBranches] : []), I.reports, I.settings] : [];
+  // ภาพรวมทุกสาขา: เปิดรายจ่ายรวมได้ (ในหน้ามีปุ่มกรองทีละสาขา)
+  const manage: NavItem[] = owner
+    ? [...(overview ? [I.home, I.expenses] : multi ? [I.allBranches] : []), I.reports, I.settings]
+    : [];
 
   // แถบล่างมือถือที่แคบ: ใช้คำสั้น "ภาพรวม"
   const homeShort = short(I.home, "ภาพรวม");

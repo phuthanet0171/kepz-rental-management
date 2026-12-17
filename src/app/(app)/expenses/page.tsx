@@ -3,7 +3,6 @@ import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MoneySwitch } from "@/components/money-switch";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { duePlans, isMonth, shiftMonth } from "@/lib/expenses";
@@ -40,14 +39,12 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const plans = { ...allPlans, rows: unitId ? allPlans.rows.filter((p) => p.unit_id === unitId) : allPlans.rows };
 
   const w = wordsOf(nav);
-  // อยู่ใต้เมนู "การเงิน" (แท็บที่ 3) · เช่าระยะสั้นมีเมนู "รายจ่าย" ของตัวเอง
-  const title = nav.mode === "short" ? "รายจ่าย" : "การเงิน";
-  const switcher = nav.mode !== "short" && <MoneySwitch active="expenses" owner />;
+  // เมนู "รายจ่าย" ของตัวเอง (ทุกแบบกิจการ) · เงินเดือนพนักงานที่กดจ่ายแล้วลงเป็นหมวด "ค่าจ้าง" ของสาขาพนักงาน
+  const title = "รายจ่าย";
   if (summary.missing || plans.missing) {
     return (
       <>
         <PageHeader title={title} />
-        {switcher}
         <Alert tone="warn">
           <p className="font-semibold">ฐานข้อมูลยังไม่มีตารางรายจ่าย</p>
           <p className="mt-1">เปิด Supabase &gt; SQL Editor แล้วรันไฟล์ 0027_expenses.sql จากนั้นรีเฟรชหน้านี้</p>
@@ -94,7 +91,6 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         subtitle={`เงินที่จ่ายออก แยกตามสาขาและ${w.unitsShort}`}
         actions={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} />}
       />
-      {switcher}
 
       {/* เดือน + สาขา */}
       <div className="mb-4 space-y-3">

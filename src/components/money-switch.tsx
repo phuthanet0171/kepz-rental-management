@@ -31,15 +31,14 @@ function SwitchTabs<K extends string>({ items, active }: { items: readonly Tab<K
 }
 
 /**
- * เมนู "การเงิน": สลับระหว่างใบวางบิล ใบเสร็จ และรายจ่าย
- * (ใบเสร็จและรายจ่ายเห็นเฉพาะเจ้าของ · พนักงานไม่เห็นแท็บเลย) · รายงานเป็นเมนูของตัวเองในกลุ่มหลังบ้าน
+ * เมนู "การเงิน": สลับระหว่างใบวางบิลและใบเสร็จ
+ * (ใบเสร็จเห็นเฉพาะเจ้าของ · พนักงานไม่เห็นแท็บเลย) · รายจ่ายและรายงานเป็นเมนูของตัวเอง
  */
-export function MoneySwitch({ active, owner }: { active: "bills" | "receipts" | "expenses"; owner: boolean }) {
+export function MoneySwitch({ active, owner }: { active: "bills" | "receipts"; owner: boolean }) {
   if (!owner) return null;
   const items = [
     { key: "bills", href: "/invoices", label: "ใบวางบิล" },
     { key: "receipts", href: "/payments", label: "ใบเสร็จ" },
-    { key: "expenses", href: "/expenses", label: "รายจ่าย" },
   ] as const;
   return <SwitchTabs items={items} active={active} />;
 }
