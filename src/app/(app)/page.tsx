@@ -213,14 +213,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             />
           </section>
 
-          <Card className="mb-3 p-4">
+          <Card className="card-dark mb-3 p-4">
             <TrendChart months={months} revenue={months.map(income)} occupancy={occupancy} />
           </Card>
         </>
       )}
 
       <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3">
-        <Card className="p-3 sm:p-4">
+        <Card className="card-dark p-3 sm:p-4">
           <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold sm:gap-2 sm:text-[15px]">
             <Warehouse className="size-4 shrink-0" /> สถานะห้อง <span className="font-normal text-muted max-sm:hidden">({scope})</span>
           </h2>
@@ -238,7 +238,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           </div>
         </Card>
 
-        <Card className="p-3 sm:p-4">
+        <Card className="card-dark p-3 sm:p-4">
           <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold sm:mb-2 sm:gap-2 sm:text-[15px]">
             <ClipboardList className="size-4 shrink-0" /> <span>
               สรุป<span className="max-sm:hidden">ธุรกิจ</span>เดือน {shortMonth(month)}
@@ -285,11 +285,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <a
                     href={`/branch/${b.id}`}
                     className={clsx(
-                      "card group block overflow-hidden transition hover:shadow-md",
+                      "card card-dark group block overflow-hidden transition hover:shadow-md",
                       owner && b.id === topId ? "border-2 border-brand-strong shadow-[0_8px_24px_-14px_rgb(255_210_31/0.9)]" : "hover:border-ink/25",
                     )}
                   >
-                    <div className="relative h-24 bg-ink sm:h-28">
+                    <div className="relative h-24 bg-[#111] sm:h-28">
                       {photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={photo} alt={`รูปสาขา ${b.name}`} className="size-full object-cover" />

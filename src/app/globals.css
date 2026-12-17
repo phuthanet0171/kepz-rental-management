@@ -109,6 +109,21 @@ textarea.input {
   @apply rounded-card border border-line bg-surface;
 }
 
+/* การ์ดพื้นดำ (หน้าภาพรวม): สลับสีตัวอักษร เส้น และสีสถานะในการ์ดเป็นโทนสว่าง
+   ชิ้นส่วนข้างในใช้คลาสสีเดิมได้เลย (text-ink, text-muted, border-line ...) */
+.card-dark {
+  --color-surface: #111111;
+  --color-ink: #ffffff;
+  --color-ink-2: rgb(255 255 255 / 0.82);
+  --color-muted: rgb(255 255 255 / 0.6);
+  --color-line: rgb(255 255 255 / 0.13);
+  --color-ok: #4ade80;
+  --color-bad: #f87171;
+  --color-warn: #fbbf24;
+  color: var(--color-ink);
+  color-scheme: dark;
+}
+
 .label {
   @apply mb-1.5 block text-sm font-medium text-ink-2;
 }

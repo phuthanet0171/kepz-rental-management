@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ชิ้นส่วนหน้าภาพรวมแบบใหม่ (พื้นสว่าง): เลือกเดือน กราฟ 6 เดือน (รายได้/อัตราการเช่า) วงแหวนสถานะห้อง
+ * ชิ้นส่วนหน้าภาพรวม (วางในการ์ดพื้นดำ .card-dark): เลือกเดือน กราฟ 6 เดือน (รายได้/อัตราการเช่า) วงแหวนสถานะห้อง
  */
 import clsx from "clsx";
 import { CalendarDays, ChevronDown } from "lucide-react";
@@ -70,7 +70,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
               role="tab"
               aria-selected={mode === k}
               onClick={() => setMode(k)}
-              className={clsx("rounded-lg px-2.5 py-1.5 whitespace-nowrap transition sm:px-3", mode === k ? "bg-brand text-ink shadow-sm" : "text-muted hover:text-ink")}
+              className={clsx("rounded-lg px-2.5 py-1.5 whitespace-nowrap transition sm:px-3", mode === k ? "bg-brand text-[#111] shadow-sm" : "text-muted hover:text-ink")}
             >
               {l}
             </button>
@@ -121,7 +121,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                       )}
                     </span>
                     <div
-                      className={clsx("absolute inset-x-0.5 bottom-0 rounded-t-lg transition-[height] duration-500 sm:inset-x-2", cur ? "bg-brand" : "bg-brand/45")}
+                      className={clsx("absolute inset-x-0.5 bottom-0 rounded-t-lg transition-[height] duration-500 sm:inset-x-2", cur ? "bg-brand" : "bg-brand/70")}
                       style={{ height: pct ? `${pct}%` : "2px" }}
                     />
                   </div>
@@ -158,7 +158,7 @@ export function OccupancyDonut({ occupied, available, maintenance }: { occupied:
   return (
     <div className="relative size-24 shrink-0 sm:size-28">
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#efeee9" strokeWidth="12" />
+        <circle cx="50" cy="50" r={r} fill="none" className="stroke-line" strokeWidth="12" />
         {total > 0 &&
           segs.map((s, i) => {
             const len = (s.n / total) * c;
