@@ -1,15 +1,16 @@
-import { CalendarPlus, FilePlus2, FileSignature, Phone, ReceiptText } from "lucide-react";
+import { CalendarPlus, FilePlus2, FileSignature, Phone, ReceiptText, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContractStatusBadge, UnitStatusBadge } from "@/components/status";
 import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { categoryInfo } from "@/lib/categories";
+import { categoryInfo, flowOf } from "@/lib/categories";
+import { DAILY_MISSING_TEXT, getDailyFees } from "@/lib/daily-fees";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
-import { baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
+import { addDays, baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
 import { periodSuffix, RATE_PERIOD_LABEL, thRange, toRatePeriod, type BookingView } from "@/lib/bookings";
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
@@ -53,10 +54,13 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
 
   // รายการเช่ารายวัน: แสดงคิวจองแทนสัญญา
   const ratePeriod = toRatePeriod(unitTypes.find((t) => t.code === unit.unit_type_code)?.rate_period);
-  const shortTerm = ratePeriod !== "month";
-  // ห้อง (รายเดือน) หรือ ของ (รายวัน)
-  const noun = shortTerm ? "ของชิ้นนี้" : "ห้อง";
-  const w = words((await getNavContext()).mode);
+  // สถานที่รายวัน (แผงตลาด): เก็บค่าเช่ารายวัน ไม่มีคิวจอง/ส่งของ/รับคืน
+  const dailyPlace = flowOf({ category: cat, rate_period: ratePeriod, name: unit.unit_type_name }) === "daily";
+  // สิ่งของที่เช่ารายวัน: แสดงคิวจองแทนสัญญา
+  const shortTerm = ratePeriod !== "month" && !dailyPlace;
+  // ห้อง (รายเดือน) · ของ (จอง) · แผง/ที่ (สถานที่รายวัน)
+  const noun = dailyPlace ? (cat ? categoryInfo(cat).unit : "ที่") : shortTerm ? "ของชิ้นนี้" : "ห้อง";
+  const w = wordsOf(await getNavContext());
   const bookings: BookingView[] = shortTerm
     ? (((
         await supabase
@@ -86,6 +90,11 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
 
   const today = todayTH();
   const daysLeft = current ? daysBetween(today, current.end_date) : 0;
+  // ค่าเช่ารายวันของที่นี้ 30 วันล่าสุด
+  const fees = dailyPlace
+    ? await getDailyFees({ from: addDays(today, -30), to: addDays(today, 1), unitId: id })
+    : { rows: [], missing: false };
+  const paidToday = fees.rows.filter((f) => f.fee_date === today);
 
   return (
     <>
@@ -103,7 +112,50 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* มือถือ: ข้อมูลห้องขึ้นก่อน แล้วค่อยผู้เช่า/ทำสัญญา และประวัติ */}
         <div className="space-y-4 max-lg:contents lg:col-span-2">
-          {shortTerm && !current ? (
+          {dailyPlace ? (
+            <Card className="max-lg:order-2">
+              <CardHeader
+                title="ค่าเช่ารายวัน"
+                description={`${baht(unit.effective_price)} ต่อวัน · ${paidToday.length ? `วันนี้เก็บแล้ว (${paidToday[0].payer_name})` : "วันนี้ยังไม่ได้เก็บ"}`}
+                action={
+                  unit.status === "available" && (
+                    <Link
+                      href={`/daily?${new URLSearchParams({ branch: unit.branch_id })}`}
+                      className="btn btn-primary btn-sm"
+                    >
+                      <Store className="size-3.5" /> เก็บค่าเช่า
+                    </Link>
+                  )
+                }
+              />
+              {fees.missing ? (
+                <div className="p-4 sm:p-5">
+                  <Alert tone="warn">{DAILY_MISSING_TEXT}</Alert>
+                </div>
+              ) : fees.rows.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-muted">30 วันที่ผ่านมายังไม่มีการเก็บค่าเช่า{noun}นี้</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {fees.rows.map((f) => (
+                    <li key={f.id}>
+                      <Link
+                        href={`/print/daily/${f.id}`}
+                        className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{f.payer_name}</span>
+                          <span className="block text-xs text-muted">
+                            {thDate(f.fee_date)} · {f.receipt_no}
+                          </span>
+                        </span>
+                        <span className="tabular font-semibold whitespace-nowrap">{baht(f.amount)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : shortTerm && !current ? (
             <Card className="max-lg:order-2">
               <CardHeader
                 title="คิวจอง"
@@ -247,7 +299,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
             </Card>
           )}
           {/* ร้านเช่ารายวัน: แสดงประวัติสัญญาเฉพาะเมื่อเคยทำสัญญารายเดือนกับชิ้นนี้ */}
-          {(!shortTerm || contracts.length > 0) && (
+          {((!shortTerm && !dailyPlace) || contracts.length > 0) && (
           <Card className="max-lg:order-3">
             <CardHeader title="ประวัติการเช่า" description={contractCountText(contracts)} />
             {contracts.length === 0 ? (
@@ -276,7 +328,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
             <UnitMoneyCard
               unitId={unit.id}
               branchId={unit.branch_id}
-              noun={shortTerm ? "ชิ้นนี้" : "ห้องนี้"}
+              noun={dailyPlace ? `${noun}นี้` : shortTerm ? "ชิ้นนี้" : "ห้องนี้"}
               unitWord={w.unitsShort}
               className="max-lg:order-3"
             />
@@ -285,7 +337,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
 
         <div className="space-y-4 max-lg:contents">
           <Card className="max-lg:order-1">
-            <CardHeader title={shortTerm ? "ข้อมูล" : "ข้อมูลห้อง"} />
+            <CardHeader title={shortTerm || dailyPlace ? "ข้อมูล" : "ข้อมูลห้อง"} />
             <div className="p-4 sm:p-5">
               <DefinitionList
                 items={[
@@ -297,7 +349,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                       <>
                         {baht(unit.effective_price)}
                         {periodSuffix(ratePeriod)}
-                        <span className="block text-xs text-muted">{unit.monthly_price !== null ? `ราคาเฉพาะ${shortTerm ? "ชิ้นนี้" : "ห้องนี้"}` : "ราคาของสาขา"}</span>
+                        <span className="block text-xs text-muted">{unit.monthly_price !== null ? `ราคาเฉพาะ${dailyPlace ? `${noun}นี้` : shortTerm ? "ชิ้นนี้" : "ห้องนี้"}` : "ราคาของสาขา"}</span>
                       </>
                     ),
                   },

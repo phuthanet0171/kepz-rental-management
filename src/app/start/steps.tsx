@@ -1,27 +1,18 @@
 "use client";
 
 import clsx from "clsx";
-import {
-  BedDouble,
-  CarFront,
-  Minus,
-  Plus,
-  Shapes,
-  SquareParking,
-  Store,
-  Tent,
-  Trash2,
-  Warehouse,
-  type LucideIcon,
-} from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { CATEGORY_ICON } from "@/components/category-icon";
 import {
   BUSINESS_TYPES,
   type BusinessType,
   type Draft,
+  KIND_INFO,
   type Period,
   PERIOD_LABEL,
   type RentalGroup,
+  groupFlow,
   uid,
   unitCodes,
 } from "@/lib/onboarding";
@@ -36,15 +27,7 @@ type StepProps = {
   headRef: RefObject<HTMLHeadingElement | null>;
 };
 
-const TYPE_ICON: Record<BusinessType, LucideIcon> = {
-  storage: Warehouse,
-  dorm: BedDouble,
-  parking: SquareParking,
-  market: Store,
-  vehicle: CarFront,
-  equipment: Tent,
-  other: Shapes,
-};
+const TYPE_ICON = CATEGORY_ICON;
 
 export function Head({
   headRef,
@@ -188,11 +171,22 @@ export function BusinessStep({
             <span className="font-normal text-muted">เลือกได้มากกว่า 1</span>
           </legend>
           <div
-            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+            className="space-y-6"
             aria-invalid={Boolean(errors["business.types"]) || undefined}
             tabIndex={errors["business.types"] ? -1 : undefined}
           >
-            {BUSINESS_TYPES.map(({ key, label, hint }) => {
+          {(["place", "thing"] as const).map((kind) => (
+          <div key={kind}>
+            {/* แยก สถานที่ / สิ่งของ: วิธีใช้งานต่างกัน (สัญญา/เก็บรายวัน กับ จอง-ส่ง-คืน) */}
+            <div className="mb-2.5">
+              <div className="font-bold">
+                {kind === "place" ? "1." : "2."} {KIND_INFO[kind].label}{" "}
+                <span className="font-normal text-muted">({KIND_INFO[kind].hint})</span>
+              </div>
+              <p className="text-sm leading-snug text-muted">{KIND_INFO[kind].how}</p>
+            </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {BUSINESS_TYPES.filter((t) => t.kind === kind).map(({ key, label, hint }) => {
               const Icon = TYPE_ICON[key];
               const on = types.includes(key);
               return (
@@ -239,6 +233,9 @@ export function BusinessStep({
                 </label>
               );
             })}
+          </div>
+          </div>
+          ))}
           </div>
           <Err msg={errors["business.types"]} />
         </fieldset>
@@ -678,7 +675,7 @@ export function BillingStep({ draft, update, headRef }: StepProps) {
 /* ===== การเก็บเงิน: มัดจำและค่าปรับรายการเช่ารายวัน ===== */
 export function ShortFeesStep({ draft, update, headRef }: StepProps) {
   const monthly = draft.groups.some((g) => g.period === "month");
-  const shortGroups = draft.groups.filter((g) => g.period !== "month");
+  const shortGroups = draft.groups.filter((g) => groupFlow(g) === "booking");
   const setGroup = (id: string, patch: Partial<RentalGroup>) =>
     update((d) => ({
       ...d,

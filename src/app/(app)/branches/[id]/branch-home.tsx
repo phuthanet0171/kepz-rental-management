@@ -1,4 +1,4 @@
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { periodSuffix } from "@/lib/bookings";
 import clsx from "clsx";
@@ -35,7 +35,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
   const today = todayTH();
   const month = today.slice(0, 7);
   const nav = await getNavContext();
-  const w = words(nav.mode);
+  const w = wordsOf(nav);
   const monthly = nav.mode !== "short";
 
   const [{ data: branch }, units, { data: preview }, unitTypes, unpaid] = await Promise.all([

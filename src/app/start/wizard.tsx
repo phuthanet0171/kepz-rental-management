@@ -22,7 +22,7 @@ import {
   type LogoDraft,
   addMissingGroups,
   clearDraft,
-  draftMode,
+  draftFlows,
   emptyDraft,
   loadDraft,
   loadLogo,
@@ -77,7 +77,9 @@ function categoriesOf(d: Draft): BusinessType[] {
 }
 
 function buildPages(d: Draft): Page[] {
-  const mode = draftMode(d);
+  const flows = draftFlows(d);
+  // มีสัญญา (รายเดือน หรือจองสิ่งของ) · สถานที่รายวันอย่างเดียว = ไม่มีสัญญา ข้ามขั้นสัญญา
+  const contracts = flows.month || flows.booking;
   const cats = categoriesOf(d);
   const pages: Page[] = [
     { key: "business", phase: 0, title: "ชื่อกิจการ" },
@@ -94,8 +96,8 @@ function buildPages(d: Draft): Page[] {
       title: cats.length > 1 ? (BUSINESS_TYPES.find((t) => t.key === c)?.label ?? "อื่นๆ") : "รายการเช่า",
     })),
   ];
-  if (mode !== "short") pages.push({ key: "billing", phase: 2, title: "รอบบิล" });
-  if (mode !== "month") pages.push({ key: "short-fees", phase: 2, title: "มัดจำและค่าปรับ" });
+  if (flows.month) pages.push({ key: "billing", phase: 2, title: "รอบบิล" });
+  if (flows.booking) pages.push({ key: "short-fees", phase: 2, title: "มัดจำและค่าปรับ" });
   pages.push(
     {
       key: "payment",
@@ -103,10 +105,11 @@ function buildPages(d: Draft): Page[] {
       title: "ช่องทางรับเงิน",
       empty: (x) => !x.billing.promptpay.trim() && !x.billing.bank.trim() && !x.billing.bankAccount.trim() && !x.billing.taxId.trim(),
     },
-    { key: "terms", phase: 3, title: "เงื่อนไขสัญญา" },
   );
-  if (mode !== "short") pages.push({ key: "alerts", phase: 3, title: "การแจ้งเตือน" });
-  pages.push({ key: "logo", phase: 3, title: "โลโก้บนเอกสาร", wide: true }, { key: "review", phase: 3, title: "ตรวจสัญญา", wide: true });
+  if (contracts) pages.push({ key: "terms", phase: 3, title: "เงื่อนไขสัญญา" });
+  if (flows.month) pages.push({ key: "alerts", phase: 3, title: "การแจ้งเตือน" });
+  pages.push({ key: "logo", phase: 3, title: "โลโก้บนเอกสาร", wide: true });
+  if (contracts) pages.push({ key: "review", phase: 3, title: "ตรวจสัญญา", wide: true });
   return pages;
 }
 

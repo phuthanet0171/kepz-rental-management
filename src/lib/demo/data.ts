@@ -99,9 +99,12 @@ function build(t: string): DemoDb {
     // เช่าระยะสั้น (สาขาแรกเท่านั้น)
     { code: "DRESS", name: "ชุดราตรี", kind: "storage", size_label: null, code_prefix: "D", default_monthly_price: 800, sort_order: 5, rate_period: "day", default_deposit: 1500, late_fee: 300 },
     { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 300, sort_order: 6, rate_period: "day", default_deposit: 3000, late_fee: 200 },
+    // สถานที่รายวัน: แผงตลาด เก็บค่าเช่ารายวัน (สาขาแรกเท่านั้น)
+    { code: "STALL", name: "แผงขายของ", kind: "storage", size_label: "2 × 2 ม.", code_prefix: "K", default_monthly_price: 250, sort_order: 7, rate_period: "day", category: "market" },
   ];
+  const CAT: Record<string, string> = { PARKING: "parking", DRESS: "clothing", CAM: "equipment" };
   for (const ut of unit_types) {
-    ut.category = ut.code === "PARKING" ? "parking" : ut.rate_period ? "equipment" : "storage";
+    ut.category ??= CAT[ut.code as string] ?? "storage";
     ut.rate_period ??= "month";
     ut.default_deposit ??= 0;
     ut.late_fee ??= 0;
@@ -155,7 +158,7 @@ function build(t: string): DemoDb {
   });
 
   // รายการเช่ารายวันในสาขาแรก
-  for (const [code, n] of [["DRESS", 6], ["CAM", 3]] as [string, number][]) {
+  for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
       un++;
       units.push({
@@ -392,7 +395,38 @@ function build(t: string): DemoDb {
   const booking_payments = demoBookingPayments(bookings);
   const { expense_plans, expenses } = demoExpenses(t, branches, units);
 
+  // ค่าเช่ารายวันของแผงตลาด: วันนี้เก็บไปแล้วบางแผง · ย้อนหลัง 20 วัน
+  const VENDORS = ["ป้าแดง ขายผลไม้", "ลุงชัย ขายผัก", "พี่นก ขนมไทย", "น้องเมย์ เสื้อผ้ามือสอง", "เจ๊หมวย ลูกชิ้นทอด", "พี่ต้น น้ำปั่น", "ยายบุญ ดอกไม้", "พี่โอ๋ ของเล่น"];
+  const stalls = units.filter((u) => u.unit_type_code === "STALL");
+  const daily_fees: Row[] = [];
+  let dn = 0;
+  for (let back = 20; back >= 0; back--) {
+    const day = addDays(t, -back);
+    stalls.forEach((u, i) => {
+      // วันนี้: เก็บไปแล้ว 5 แผงแรก · วันก่อน: มีคนเช่าราว 70%
+      if (back === 0 ? i >= 5 : r() > 0.7) return;
+      dn++;
+      daily_fees.push({
+        id: uid("d0000001", dn),
+        receipt_no: `RC2569-${String(5000 + dn).padStart(4, "0")}`,
+        unit_id: u.id,
+        branch_id: u.branch_id,
+        fee_date: day,
+        payer_name: VENDORS[(i + back) % VENDORS.length],
+        payer_phone: null,
+        amount: 250,
+        method: (i + back) % 3 === 0 ? "transfer" : "cash",
+        note: null,
+        is_void: false,
+        void_reason: null,
+        voided_at: null,
+        created_at: `${day}T07:${String(10 + (i % 40)).padStart(2, "0")}:00+07:00`,
+      });
+    });
+  }
+
   const db: DemoDb = {
+    daily_fees,
     bookings,
     booking_payments,
     expense_plans,

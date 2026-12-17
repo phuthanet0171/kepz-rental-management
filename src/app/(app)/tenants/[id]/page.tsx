@@ -1,5 +1,5 @@
 import { FileSignature, Mail, MessageCircle, Phone } from "lucide-react";
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -47,7 +47,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   return (
     <>
       <PageHeader
-        back={{ href: "/tenants", label: words((await getNavContext()).mode).people }}
+        back={{ href: "/tenants", label: wordsOf(await getNavContext()).people }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {t.full_name} {company && <Badge>นิติบุคคล</Badge>}

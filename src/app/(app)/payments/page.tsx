@@ -1,7 +1,7 @@
 import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
 import clsx from "clsx";
-import { CalendarCheck, FileText, Search, Wallet } from "lucide-react";
+import { CalendarCheck, FileText, Search, Store, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MoneySwitch } from "@/components/money-switch";
@@ -10,7 +10,8 @@ import { BOOKING_STATUS_LABEL, type BookingStatus } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { bookingIncome, getIncomeRows } from "@/lib/expenses-server";
 import { PAYMENT_METHOD_LABEL, addMonths, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
-import { pageBranchInfo } from "@/lib/branch-scope";
+import { getBranchScope, pageBranchInfo } from "@/lib/branch-scope";
+import { getDailyFees } from "@/lib/daily-fees";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
@@ -45,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const endTs = new Date(`${next}-01T00:00:00+07:00`).toISOString();
 
   const supabase = await createClient();
-  const [rows, bookingRes, incomeRows, branches, ledgerRes] = await Promise.all([
+  const [rows, bookingRes, incomeRows, branches, ledgerRes, dailyRes, scope] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase
         .from("payments")
@@ -75,6 +76,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       .gte("paid_on", `${month}-01`)
       .lt("paid_on", `${next}-01`)
       .limit(5000),
+    // ค่าเช่ารายวันของสถานที่ (0032 · ยังไม่ได้รัน = ไม่มี) รวมใบที่ยกเลิก (แสดงขีดฆ่า)
+    getDailyFees({ from: `${month}-01`, to: `${next}-01`, branch, withVoid: true }),
+    getBranchScope(),
   ]);
   const ledger = (ledgerRes.error ? [] : (ledgerRes.data ?? [])) as unknown as {
     kind: "receive" | "extra" | "refund";
@@ -88,8 +92,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const income = incomeRows.filter((r) => inBranch(r.branch_id));
   const incomeTotal = income.reduce((a, r) => a + r.amount, 0);
   const bookingTotal = income.filter((r) => r.source === "booking").reduce((a, r) => a + r.amount, 0);
+  const dailyTotal = income.filter((r) => r.source === "daily").reduce((a, r) => a + r.amount, 0);
   const receiptAll = rows.filter((r) => !r.is_void && inBranch(r.invoices.contracts.units.branch_id)).reduce((a, r) => a + Number(r.amount), 0);
-  const depositPart = Math.max(0, receiptAll - (incomeTotal - bookingTotal));
+  const depositPart = Math.max(0, receiptAll - (incomeTotal - bookingTotal - dailyTotal));
 
   // ---- ตัวกรอง: สาขา วิธีชำระ คำค้น ----
   const needle = q.toLowerCase();
@@ -112,12 +117,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       booking: ledger
         .filter((m) => m.method === k && inBranch(m.bookings.units.branch_id))
         .reduce((a, m) => a + (m.kind === "refund" ? -1 : 1) * Number(m.amount), 0),
+      daily: dailyRes.rows.filter((d) => !d.is_void && d.method === k).reduce((a, d) => a + d.amount, 0),
     }))
     .filter((b) => b.key !== "deposit" || b.sum > 0);
   const bookings = bookingRes
     .filter((k) => inBranch(k.branch_id) && hit(k.booking_no, k.unit_code, k.tenant_name))
     .map((k) => ({ ...k, income: bookingIncome(k) }))
     .filter((k) => k.income > 0);
+  const dailyShown = dailyRes.rows.filter((d) => (!method || d.method === method) && hit(d.receipt_no, d.payer_name));
 
   const href = (p: Record<string, string | null>) => {
     const u = new URLSearchParams();
@@ -143,7 +150,8 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       />
       <MoneySwitch active="receipts" owner />
 
-      {branches.length > 1 && (
+      {/* เลือกสาขาด้านบนแล้ว = แสดงเฉพาะสาขานั้น ไม่ต้องมีปุ่มสาขา */}
+      {branches.length > 1 && !scope.id && (
         <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
           {[{ id: null as string | null, name: "ทุกสาขา" }, ...branches].map((b) => (
             <Link
@@ -170,6 +178,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           ใบเสร็จ ฿{money(receiptAll)}
           {depositPart > 0 && <> − เงินประกัน (ต้องคืน) ฿{money(depositPart)}</>}
           {bookingTotal > 0 && <> + เงินจากการจอง ฿{money(bookingTotal)}</>}
+          {dailyTotal > 0 && <> + ค่าเช่ารายวัน ฿{money(dailyTotal)}</>}
           {" · "}ตรงกับหน้าภาพรวมและรายงาน
         </div>
       </Card>
@@ -190,6 +199,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             <div className="text-sm text-muted">{b.label}</div>
             <div className="tabular mt-1 text-xl font-bold">{money(b.sum)}</div>
             {b.booking !== 0 && <div className="tabular text-xs text-muted">{b.booking > 0 ? "+" : "−"} การจอง {money(Math.abs(b.booking))}</div>}
+            {b.daily > 0 && <div className="tabular text-xs text-muted">+ รายวัน {money(b.daily)}</div>}
           </Link>
         ))}
       </div>
@@ -253,6 +263,36 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           </ul>
         )}
       </Card>
+
+      {/* ค่าเช่ารายวันของสถานที่ (แผงตลาด ที่จอดรายวัน): ใบเสร็จออกทันทีตอนรับเงิน */}
+      {dailyShown.length > 0 && (
+        <Card className="mt-4 overflow-hidden">
+          <div className="border-b border-line px-4 py-3 sm:px-5">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Store className="size-4" /> ค่าเช่ารายวัน (สถานที่)
+            </h2>
+            <p className="text-xs text-muted">ใบเสร็จจากหน้าเก็บค่าเช่ารายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ</p>
+          </div>
+          <ul className="divide-y divide-line">
+            {dailyShown.map((d) => (
+              <li key={d.id}>
+                <Link href={`/print/daily/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-medium ${d.is_void ? "text-muted line-through" : ""}`}>{d.receipt_no}</span>
+                      {d.is_void && <Badge tone="bad">ยกเลิก</Badge>}
+                    </div>
+                    <div className="truncate text-xs text-muted">
+                      {thDate(d.fee_date)} · {d.payer_name} · {PAYMENT_METHOD_LABEL[d.method]}
+                    </div>
+                  </div>
+                  <span className={`tabular shrink-0 font-semibold ${d.is_void ? "text-muted line-through" : ""}`}>{money(d.amount)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {/* เงินจากการจองยังไม่มีใบเสร็จและไม่แยกวิธีรับเงิน: แสดงแยก เพื่อให้รวมแล้วตรงกับรายได้ด้านบน */}
       {!method && bookings.length > 0 && (

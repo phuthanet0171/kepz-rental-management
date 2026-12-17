@@ -271,6 +271,8 @@ begin
   returning id into v_book;
   -- 0030: รับเงินการจองทีละครั้ง
   insert into public.booking_payments (booking_id, kind, amount, method) values (v_book, 'receive', 500, 'cash');
+  -- 0032: ค่าเช่ารายวันของสถานที่
+  insert into public.daily_fees (unit_id, payer_name, amount, method) values (v_unit2, 'แม่ค้า ' || p_tag, 250, 'cash');
 
   insert into public.staff_members (id, data)
   values ('emp' || p_tag, jsonb_build_object('id', 'emp' || p_tag, 'firstName', 'พนักงาน ' || p_tag, 'salary', 15000));

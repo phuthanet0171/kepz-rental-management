@@ -8,6 +8,7 @@ import { RentalSwitch } from "@/components/money-switch";
 import { ContractStatusBadge } from "@/components/status";
 import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { fetchAll, getBranchName } from "@/lib/data";
+import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { baht, BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,9 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         c.tenant_name.toLowerCase().includes(q),
     );
   // มีทั้งรายเดือนและรายวัน: หน้านี้เป็นแท็บแรกของเมนู "การเช่า"
-  const both = (await getNavContext()).mode === "both";
+  // มีหลายวิธีเช่า: หน้านี้เป็นแท็บ "สถานที่ · รายเดือน" ของเมนู "การเช่า"
+  const flows = flowsOf(await getNavContext());
+  const both = flows.daily || flows.booking;
   if (tab === "ended") list.sort((a, b) => (b.ended_on ?? "").localeCompare(a.ended_on ?? ""));
 
   return (
@@ -81,7 +84,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           </>
         }
       />
-      {both && <RentalSwitch active="month" />}
+      <RentalSwitch active="month" flows={flows} />
 
       <Tabs
         items={TABS.map((t) => ({

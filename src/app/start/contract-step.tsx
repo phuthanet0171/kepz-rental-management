@@ -45,6 +45,7 @@ import { contractDueDay } from "@/lib/due-date";
 import {
   type Draft,
   draftMode,
+  groupFlow,
   type LogoDraft,
   money,
   unitCodes,
@@ -62,7 +63,8 @@ export function contractsFor(d: Draft) {
   for (const category of sortCategories(d.groups.map((g) => g.category))) {
     const inCat = d.groups.filter((g) => g.category === category);
     const month = inCat.find((g) => g.period === "month");
-    const short = inCat.find((g) => g.period !== "month");
+    // สถานที่รายวัน (แผงตลาด) ไม่มีสัญญา: เก็บค่าเช่ารายวัน ได้ใบเสร็จ
+    const short = inCat.find((g) => groupFlow(g) === "booking");
     if (month)
       out.push({
         category,
@@ -186,7 +188,7 @@ export function TermsStep({
   const mode = draftMode(draft);
   const monthly = mode !== "short";
   const q = clauses(c);
-  const shortGroups = draft.groups.filter((g) => g.period !== "month");
+  const shortGroups = draft.groups.filter((g) => groupFlow(g) === "booking");
 
   return (
     <>
@@ -511,7 +513,7 @@ function sampleFields(
   const g = draft.groups.find(
     (x) =>
       x.category === category &&
-      (period === "month" ? x.period === "month" : x.period !== "month"),
+      (period === "month" ? x.period === "month" : groupFlow(x) === "booking"),
   );
   const price = g?.price || 1000;
   const code = g ? unitCodes(g, 1)[0] : "A-01";

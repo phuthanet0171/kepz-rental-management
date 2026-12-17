@@ -1,9 +1,12 @@
 /**
  * เมนูของแอป: เปลี่ยนตามสิ่งที่กิจการปล่อยเช่า (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์ ไม่มี import ฝั่งเซิร์ฟเวอร์)
  *
- * - month = เช่ารายเดือนอย่างเดียว (หอพัก ห้องเก็บของ ที่จอด): สัญญา บิล ไม่มีการจอง
- * - short = เช่ารายวันอย่างเดียว (ชุด อุปกรณ์ รถ): การจองเป็นหลัก ไม่มีสัญญา/บิล
- * - both  = มีทั้งสองแบบ: สัญญากับเช่ารายวันรวมเป็นเมนู "การเช่า" เดียว (สลับด้วยแท็บในหน้า)
+ * วิธีเช่า (flows) มี 3 แบบ แบ่งตาม สถานที่ / สิ่งของ:
+ * - month   = สถานที่รายเดือน (หอพัก ห้องเก็บของ ที่จอด): สัญญา บิล
+ * - daily   = สถานที่รายวัน (แผงตลาด): เก็บค่าเช่ารายวัน ได้ใบเสร็จทันที
+ * - booking = สิ่งของ (รถ ชุด เครื่องประดับ อุปกรณ์): จอง ส่งของ รับคืน
+ * มีแบบเดียว = เมนูตรงไปหน้านั้น · หลายแบบ = เมนู "การเช่า" เดียว สลับด้วยแท็บ สถานที่ / สิ่งของ ในหน้า
+ * mode (เดิม) ยังใช้กับคำเรียกและหน้าภาพรวม: short = จองสิ่งของอย่างเดียว · both = มีการจองและอย่างอื่น
  * เมนูที่ซ่อนยังเปิดได้จาก "เมนูอื่น" ในหน้าเมนู
  *
  * เมนูแบ่ง 2 กลุ่ม:
@@ -14,9 +17,16 @@
 
 export type RentalMode = "month" | "short" | "both";
 export type Role = "owner" | "staff";
+/** month = สัญญารายเดือน · daily = เก็บค่าเช่ารายวันของสถานที่ · booking = จองสิ่งของ */
+export type Flows = { month: boolean; daily: boolean; booking: boolean };
+/** มีสถานที่ / สิ่งของ ให้เช่าไหม */
+export type Kinds = { place: boolean; thing: boolean };
 export type NavContext = {
   role: Role;
   mode: RentalMode;
+  /** วิธีเช่าที่กิจการนี้มี (ไม่ระบุ = เดาจาก mode แบบเดิม) */
+  flows?: Flows;
+  kinds?: Kinds;
   /** สาขาที่เปิดใช้งาน */
   branchCount: number;
   /** ตั้งค่ากิจการครั้งแรกเสร็จแล้ว (มีสาขาอย่างน้อย 1) · false = ยังไม่ผ่านขั้นตั้งค่า */
@@ -76,11 +86,23 @@ export function rentalsLabel(mode: RentalMode) {
 /** ชื่อกลุ่มเมนู (แถบข้างบนคอม + หน้าเมนูบนมือถือ) */
 export const NAV_GROUP_LABEL = { work: "งานประจำ", manage: "ทั้งกิจการ" } as const;
 
+/** วิธีเช่าที่มี: ใช้ค่าจากฐานข้อมูล ไม่มี = เดาจาก mode แบบเดิม */
+export function flowsOf(ctx: Pick<NavContext, "mode" | "flows">): Flows {
+  return ctx.flows ?? { month: ctx.mode !== "short", daily: false, booking: ctx.mode !== "month" };
+}
+
 /**
  * คำเรียกตามประเภทกิจการ
  * ไม่ใช้คำว่า "รายการเช่า" กับของ/ห้อง เพราะฟังเหมือนรายการที่มีคนมาเช่า (ซ้อนกับการจอง/สัญญา)
+ * ระบุ kinds = เรียกตามกลุ่ม สถานที่ / สิ่งของ
  */
-export function words(mode: RentalMode) {
+export function words(mode: RentalMode, kinds?: Kinds) {
+  if (kinds)
+    return kinds.place && kinds.thing
+      ? { units: "สถานที่และสิ่งของ", unitsShort: "ห้อง/ของ", people: "ผู้เช่า" }
+      : kinds.thing
+        ? { units: "สิ่งของให้เช่า", unitsShort: "ของเช่า", people: "ผู้เช่า" }
+        : { units: "สถานที่ให้เช่า", unitsShort: "สถานที่", people: "ผู้เช่า" };
   return mode === "month"
     ? { units: "ห้องและที่จอด", unitsShort: "ห้อง", people: "ผู้เช่า" }
     : mode === "short"
@@ -88,11 +110,18 @@ export function words(mode: RentalMode) {
       : { units: "ห้องและของเช่า", unitsShort: "ห้อง/ของ", people: "ผู้เช่า" };
 }
 
-export function buildNav({ role, mode, multi = false, branchName = null }: NavContext): Nav {
+/** คำเรียกตามสิ่งที่กิจการนี้ปล่อยเช่า (สถานที่ / สิ่งของ) */
+export function wordsOf(ctx: Pick<NavContext, "mode" | "kinds">) {
+  return words(ctx.mode, ctx.kinds);
+}
+
+export function buildNav({ role, mode, flows, kinds, multi = false, branchName = null }: NavContext): Nav {
   const owner = role === "owner";
   // หลายสาขาแต่ยังไม่เลือก = หน้าภาพรวมทุกสาขา (เลือกสาขาก่อนถึงจะเห็นงานของสาขา)
   const overview = multi && !branchName;
-  const w = words(mode);
+  const w = words(mode, kinds);
+  const f = flowsOf({ mode, flows });
+  const many = [f.month, f.daily, f.booking].filter(Boolean).length > 1;
   const I = {
     home: { href: "/", label: overview ? "ภาพรวมทุกสาขา" : multi ? "ภาพรวมสาขา" : "ภาพรวม", icon: "home" },
     // ออกจากสาขาไปดูภาพรวมทุกสาขา (ผ่าน /branch/all ที่ล้างสาขาที่เลือก)
@@ -102,9 +131,17 @@ export function buildNav({ role, mode, multi = false, branchName = null }: NavCo
     units: { href: "/units", label: w.units, icon: "units" },
     people: { href: "/tenants", label: w.people, icon: "people" },
     contracts: { href: "/contracts", label: "สัญญาเช่า", icon: "contract" },
-    // มีทั้งรายเดือนและรายวัน: เมนูเดียว แท็บ "รายเดือน (สัญญา)" / "รายวัน"
-    rentals: { href: "/contracts", label: "การเช่า", icon: "contract", also: ["/bookings"] },
-    money: { href: "/invoices", label: "การเงิน", icon: "money" },
+    // สถานที่รายวัน (แผงตลาด): เลือกแผง → ชื่อ → รับเงิน → ใบเสร็จ
+    daily: { href: "/daily", label: "เก็บค่าเช่ารายวัน", icon: "today" },
+    // มีหลายแบบ: เมนูเดียว แท็บ สถานที่ / สิ่งของ ในหน้า
+    rentals: {
+      href: f.month ? "/contracts" : f.daily ? "/daily" : "/bookings",
+      label: "การเช่า",
+      icon: "contract",
+      also: ["/contracts", "/daily", "/bookings"],
+    },
+    // ไม่มีสัญญารายเดือน = ไม่มีบิล: การเงินเปิดที่ใบเสร็จ
+    money: { href: f.month ? "/invoices" : "/payments", label: "การเงิน", icon: "money" },
     reports: { href: "/reports", label: "รายงาน", icon: "report" },
     branches: { href: "/branches", label: "สาขา", icon: "branch" },
     expenses: { href: "/expenses", label: "รายจ่าย", icon: "expense" },
@@ -116,10 +153,12 @@ export function buildNav({ role, mode, multi = false, branchName = null }: NavCo
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
   // งานของสาขา: เรียงตามที่ใช้บ่อย · ใบเสนอราคาเป็นปุ่มในหน้าสัญญา/ผู้เช่า · เช่ารายวันอย่างเดียวไม่มีบิล: รายจ่ายอยู่ตรงนี้แทนการเงิน
-  const rent = mode === "short" ? I.today : mode === "month" ? I.contracts : I.rentals;
+  const rent = many ? I.rentals : f.booking ? I.today : f.daily ? I.daily : I.contracts;
+  const onlyBooking = f.booking && !many;
+  const onlyMonth = f.month && !many;
   const work: NavItem[] = overview
     ? []
-    : [I.home, rent, I.units, I.people, mode === "short" ? I.expenses : I.money, ...(owner ? [I.team] : [])];
+    : [I.home, rent, I.units, I.people, onlyBooking ? I.expenses : I.money, ...(owner ? [I.team] : [])];
 
   // ทั้งกิจการ (เจ้าของ): จัดการสาขาอยู่ในตัวเลือกสาขาด้านบน + หน้าตั้งค่า · ประวัติการแก้ไขเปิดจากหน้าตั้งค่า
   const manage: NavItem[] = owner ? [...(overview ? [I.home] : multi ? [I.allBranches] : []), I.reports, I.settings] : [];
@@ -128,14 +167,14 @@ export function buildNav({ role, mode, multi = false, branchName = null }: NavCo
   const homeShort = short(I.home, "ภาพรวม");
   const bottom: NavItem[] = overview
     ? [homeShort, I.reports, I.settings, menu]
-    : mode === "short"
+    : onlyBooking
       ? [homeShort, I.today, short(I.units, w.unitsShort), I.people, menu]
-      : mode === "month"
+      : onlyMonth
         ? [homeShort, short(I.units, w.unitsShort), I.people, I.money, menu]
-        : [homeShort, I.rentals, short(I.units, w.unitsShort), I.money, menu];
+        : [homeShort, short(rent, rent === I.daily ? "เก็บค่าเช่า" : rent.label), short(I.units, w.unitsShort), I.money, menu];
 
   const shown = new Set([...work, ...manage].flatMap((i) => [i.href, ...(i.also ?? [])]));
-  const all = overview ? [] : [I.home, I.today, I.units, I.people, I.contracts, I.money];
+  const all = overview ? [] : [I.home, ...(f.booking ? [I.today] : []), ...(f.daily ? [I.daily] : []), I.units, I.people, I.contracts, I.money];
   const more = all.filter((i) => !shown.has(i.href));
 
   const labels = { work: multi && branchName ? branchName : NAV_GROUP_LABEL.work, manage: NAV_GROUP_LABEL.manage };
@@ -145,9 +184,11 @@ export function buildNav({ role, mode, multi = false, branchName = null }: NavCo
 /** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "การเงิน" */
 export function activeHref(pathname: string, items: NavItem[]): string | null {
   const has = (href: string) => items.some((i) => i.href === href);
-  let path = pathname.startsWith("/payments") ? "/invoices" : pathname;
+  let path = pathname.startsWith("/payments") && has("/invoices") ? "/invoices" : pathname;
+  // ใบวางบิล/รายจ่ายอยู่ใต้ "การเงิน" ที่เปิดหน้าใบเสร็จ (กิจการที่ไม่มีสัญญารายเดือน)
+  if ((path.startsWith("/invoices") || path.startsWith("/expenses")) && has("/payments") && !has("/expenses")) path = "/payments";
   // รายจ่ายอยู่ใต้ "การเงิน" เมื่อไม่มีเมนูรายจ่ายแยก
-  if (path.startsWith("/expenses") && !has("/expenses")) path = "/invoices";
+  if (path.startsWith("/expenses") && !has("/expenses") && has("/invoices")) path = "/invoices";
   // บัญชีผู้ใช้อยู่ใต้ "พนักงาน" · ใบเสนอราคาเปิดจากหน้าผู้เช่า
   if (path.startsWith("/users") && has("/staff")) path = "/staff";
   if (path.startsWith("/quotations") && has("/tenants")) path = "/tenants";

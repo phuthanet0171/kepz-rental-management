@@ -24,9 +24,10 @@ export async function createStarterFloorPlans(
   const units = unitRows as { id: string; code: string; unit_type_code: string }[];
   let made = 0;
 
-  const cats = sortCategories(types.filter((t) => t.monthly && PLAN_CATEGORIES.has(t.category)).map((t) => t.category));
+  // สถานที่ทุกแบบมีผัง (รวมแผงตลาดรายวัน) · สิ่งของไม่มีผัง
+  const cats = sortCategories(types.filter((t) => PLAN_CATEGORIES.has(t.category)).map((t) => t.category));
   for (const cat of cats) {
-    const catTypes = types.filter((t) => t.monthly && t.category === cat);
+    const catTypes = types.filter((t) => t.category === cat);
     const box = cat === "parking" ? { w: 3, h: 5 } : { w: 3, h: 3 };
     const placements: { unit_id: string; x: number; y: number; w: number; h: number; shape: "rect"; color: PlanColor }[] = [];
     let y = 0;

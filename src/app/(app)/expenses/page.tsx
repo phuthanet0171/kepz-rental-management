@@ -9,7 +9,7 @@ import { requireOwner } from "@/lib/auth";
 import { duePlans, isMonth, shiftMonth } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
 import { thMonthLong, todayTH } from "@/lib/format";
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
 import { UnitFilter } from "./unit-filter";
@@ -39,7 +39,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   ]);
   const plans = { ...allPlans, rows: unitId ? allPlans.rows.filter((p) => p.unit_id === unitId) : allPlans.rows };
 
-  const w = words(nav.mode);
+  const w = wordsOf(nav);
   // อยู่ใต้เมนู "การเงิน" (แท็บที่ 3) · เช่าระยะสั้นมีเมนู "รายจ่าย" ของตัวเอง
   const title = nav.mode === "short" ? "รายจ่าย" : "การเงิน";
   const switcher = nav.mode !== "short" && <MoneySwitch active="expenses" owner />;

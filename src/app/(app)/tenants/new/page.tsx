@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { PageHeader } from "@/components/ui";
 import { getBranches } from "@/lib/data";
@@ -12,7 +12,7 @@ export default async function NewTenantPage({ searchParams }: PageProps<"/tenant
   const returnTo = typeof sp.return === "string" && sp.return.startsWith("/contracts/new") ? sp.return : null;
   const branches = (await getBranches({ activeOnly: true })).map((b) => ({ id: b.id, name: b.name }));
   // เรียกผู้เช่าทุกประเภทกิจการ
-  const who = returnTo ? "ผู้เช่า" : words((await getNavContext()).mode).people;
+  const who = returnTo ? "ผู้เช่า" : wordsOf(await getNavContext()).people;
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader

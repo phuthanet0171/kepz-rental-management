@@ -1,11 +1,12 @@
 import { isoToLocal } from "@/lib/bookings";
-import { todayTH } from "@/lib/format";
+import { addDays, todayTH } from "@/lib/format";
+import { getDailyFees } from "@/lib/daily-fees";
 import { getBranchScope, pageBranch } from "@/lib/branch-scope";
 import { billDueUnitIds } from "@/lib/floor-plans";
-import { words } from "@/lib/nav";
+import { words, type NavContext } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search } from "lucide-react";
+import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,7 +15,7 @@ import { FloorPlanViewer } from "@/components/floor-plan/viewer";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/unit-grid";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { type Category, categoryInfo, hasFloorPlan, isCategory, nextItemCodes, sortCategories } from "@/lib/categories";
+import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, nextItemCodes, sortCategories } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories, getUnitTypes, type TypeCategory } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
@@ -45,8 +46,17 @@ async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddIt
 type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: words((await getNavContext()).mode).units };
+  const nav = await getNavContext();
+  return { title: words(nav.mode, nav.kinds).units };
 }
+
+/** สถานที่รายวัน (แผงตลาด): สถานะ = เก็บค่าเช่าวันนี้แล้วหรือยัง */
+const DAILY_FILTERS = [
+  { key: "all", label: "ทั้งหมด" },
+  { key: "available", label: "ว่างวันนี้" },
+  { key: "occupied", label: "เก็บแล้ววันนี้" },
+  { key: "maintenance", label: "ปิดปรับปรุง" },
+];
 
 const STATUS_FILTERS = [
   { key: "all", label: "ทั้งหมด" },
@@ -65,8 +75,9 @@ const ITEM_FILTERS = [
 
 export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const sp = await searchParams;
-  const { mode } = await getNavContext();
-  const w = words(mode);
+  const nav: NavContext = await getNavContext();
+  const { mode } = nav;
+  const w = words(mode, nav.kinds);
   // ร้านที่ให้เช่าสิ่งของ: เรียก "ชิ้น/ผู้เช่า" แทน "ห้อง/ผู้เช่า"
   const item = mode !== "month";
   const branches = await getBranches();
@@ -182,8 +193,15 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const branchId = scope && branchList.some((b) => b.id === scope) ? scope : branchList[0].id;
   const status = typeof sp.status === "string" ? sp.status : "all";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const hasShort = types.some((t) => t.rate_period !== "month") || mode !== "month";
-  const [rawUnits, overdueRows, { data: planRows }, owner, outRows] = await Promise.all([
+  // booking = สิ่งของที่จอง-ส่ง-คืน · daily = สถานที่รายวัน (เก็บค่าเช่ารายวัน)
+  const flowOfCode = (code: string) => {
+    const t = typeOf.get(code);
+    return t ? flowOf(t) : mode === "short" ? "booking" : "month";
+  };
+  const hasShort = types.some((t) => flowOf(t) === "booking") || mode !== "month";
+  const hasDaily = types.some((t) => flowOf(t) === "daily");
+  const todayStr = todayTH();
+  const [rawUnits, overdueRows, { data: planRows }, owner, outRows, feeRes] = await Promise.all([
     fetchAll<UnitView>((from, to) =>
       supabase.from("v_units").select("*").eq("branch_id", branchId).neq("status", "inactive").order("id").range(from, to),
     ),
@@ -209,11 +227,16 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             .order("id")
             .range(from, to),
         ).catch(() => []),
+    hasDaily ? getDailyFees({ from: todayStr, to: addDays(todayStr, 1), branch: branchId }) : Promise.resolve({ rows: [] }),
   ]);
+  // แผงที่เก็บค่าเช่าวันนี้แล้ว → ชื่อคนเช่า
+  const paidToday = new Map(feeRes.rows.map((f) => [f.unit_id, f.payer_name]));
 
   const catTypes = types.filter((t) => t.category === cat);
-  // หมวดนี้เช่ารายวันทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
-  const shortCat = catTypes.length ? catTypes.every((t) => t.rate_period !== "month") : mode === "short";
+  // หมวดนี้เป็นสิ่งของที่จองทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
+  const shortCat = catTypes.length ? catTypes.every((t) => flowOf(t) === "booking") : mode === "short";
+  // หมวดนี้เป็นสถานที่รายวันทั้งหมด (แผงตลาด) = สถานะมาจากค่าเช่าที่เก็บวันนี้
+  const dailyCat = catTypes.length > 0 && catTypes.every((t) => flowOf(t) === "daily");
   const info = cat ? categoryInfo(cat) : null;
   const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
 
@@ -221,19 +244,26 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const outByUnit = new Map(outRows.filter((b) => b.status === "out").map((b) => [b.unit_id, b]));
   const lateItems = new Set(outRows.filter((b) => b.status === "out" && b.is_overdue).map((b) => b.unit_id));
   // จองไว้และถึงวันรับแล้ว (ยังไม่ได้ส่งของ): ไม่ใช่ "ว่าง" ตรงๆ · สีฟ้าเหมือนปฏิทินจอง
-  const todayStr = todayTH();
   const reservedNow = new Map(
     outRows
       .filter((b) => b.status === "reserved" && isoToLocal(b.start_at).slice(0, 10) <= todayStr && !outByUnit.has(b.unit_id))
       .map((b) => [b.unit_id, b.tenant_name]),
   );
-  const isShortType = (code: string) => {
-    const t = typeOf.get(code);
-    return t ? t.rate_period !== "month" : mode === "short";
-  };
+  const isShortType = (code: string) => flowOfCode(code) === "booking";
+  const isDailyType = (code: string) => flowOfCode(code) === "daily";
   const all = rawUnits
     .filter((u) => !cat || catOf(u.unit_type_code) === cat)
     .map((u): UnitView => {
+      if (isDailyType(u.unit_type_code)) {
+        const payer = paidToday.get(u.id);
+        return {
+          ...u,
+          status: u.status === "maintenance" ? "maintenance" : payer ? "occupied" : "available",
+          tenant_name: payer ?? null,
+          is_expiring: false,
+          contract_end_date: null,
+        };
+      }
       if (!isShortType(u.unit_type_code)) return u;
       const out = outByUnit.get(u.id);
       return {
@@ -261,7 +291,9 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
   // ของเช่ารายวัน: "!" = คืนช้าเท่านั้น ไม่เอาบิลค้าง/วันวางบิลของสัญญารายเดือนมาปน
   const shortIds = new Set(all.filter((u) => isShortType(u.unit_type_code)).map((u) => u.id));
-  const monthly = (id: string) => !shortIds.has(id);
+  // ไม่มีบิล: สิ่งของที่จอง และสถานที่รายวัน
+  const noBill = new Set(all.filter((u) => isShortType(u.unit_type_code) || isDailyType(u.unit_type_code)).map((u) => u.id));
+  const monthly = (id: string) => !noBill.has(id);
   const overdue = new Set([...overdueRows.filter((r) => r.is_overdue && monthly(r.unit_id)).map((r) => r.unit_id), ...lateItems]);
   // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
   const pending = new Set(
@@ -304,7 +336,11 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         title={info ? info.label : w.units}
         actions={
           owner &&
-          (noPlan ? (
+          (dailyCat ? (
+            <Link href="/daily" className="btn btn-primary max-lg:hidden">
+              <Store className="size-4" /> เก็บค่าเช่าวันนี้
+            </Link>
+          ) : noPlan ? (
             addTypes.length > 0 && (
               <span className="max-lg:hidden">
                 <AddItemsButton branchId={branchId} branchName={branchName} types={addTypes} unitWord={unitWord} />
@@ -386,6 +422,25 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         )}
       </div>
 
+      {/* สถานที่รายวัน: ทางลัดไปเก็บค่าเช่า (สถานะในหน้านี้ = เก็บแล้ววันนี้หรือยัง) */}
+      {dailyCat && (
+        <Link
+          href="/daily"
+          className="card mb-3 flex items-center gap-3 p-3.5 transition hover:shadow-md active:scale-[0.99] lg:hidden"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand">
+            <Store className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">เก็บค่าเช่าวันนี้</span>
+            <span className="block text-xs text-muted">
+              เก็บแล้ว {counts.occupied} จาก {all.length} {unitWord}
+            </span>
+          </span>
+          <ChevronRight className="size-5 text-muted" />
+        </Link>
+      )}
+
       {view === "plan" ? (
         <PlanView branchId={branchId} planId={typeof sp.plan === "string" ? sp.plan : null} cat={cat} unitWord={unitWord} />
       ) : (
@@ -409,7 +464,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
 
           <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <div className="flex gap-1.5">
-              {(shortCat ? ITEM_FILTERS : STATUS_FILTERS).map((f) => (
+              {(dailyCat ? DAILY_FILTERS : shortCat ? ITEM_FILTERS : STATUS_FILTERS).map((f) => (
                 <Link
                   key={f.key}
                   href={link({ status: f.key })}
@@ -426,7 +481,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           </div>
 
           <div className="mb-3">
-            {shortCat ? <UnitLegend items /> : <UnitLegend withOverdue />}
+            {dailyCat ? <UnitLegend fees /> : shortCat ? <UnitLegend items /> : <UnitLegend withOverdue />}
           </div>
 
           {units.length === 0 ? (
@@ -557,25 +612,34 @@ async function CategoryPicker({
   /** แสดงปุ่มเลือกสาขา (ยังไม่ได้เลือกสาขาด้านบน) */
   pickBranch: boolean;
 }) {
-  const shortCodes = new Set(types.filter((t) => t.rate_period !== "month").map((t) => t.code));
-  // รายการเช่ารายวัน: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
+  const shortCodes = new Set(types.filter((t) => flowOf(t) === "booking").map((t) => t.code));
+  const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
+  // สิ่งของที่จอง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
   const outRows = units.some((u) => shortCodes.has(u.unit_type_code))
     ? await fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
         (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),
       ).catch(() => [])
     : [];
   const out = new Map(outRows.map((b) => [b.unit_id, b.is_overdue]));
+  // สถานที่รายวัน: ไม่ว่าง = เก็บค่าเช่าวันนี้แล้ว
+  const today = todayTH();
+  const paid = units.some((u) => dailyCodes.has(u.unit_type_code))
+    ? new Set((await getDailyFees({ from: today, to: addDays(today, 1) })).rows.map((f) => f.unit_id))
+    : new Set<string>();
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
 
   const cards = cats.map((c) => {
     const list = units.filter((u) => catOf(u.unit_type_code) === c);
     const short = list.length > 0 && list.every((u) => shortCodes.has(u.unit_type_code));
+    const daily = list.length > 0 && list.every((u) => dailyCodes.has(u.unit_type_code));
     let busy = 0;
     let fix = 0;
     let warn = 0;
     for (const u of list) {
       if (u.status === "maintenance") fix++;
-      else if (shortCodes.has(u.unit_type_code)) {
+      else if (dailyCodes.has(u.unit_type_code)) {
+        if (paid.has(u.id)) busy++;
+      } else if (shortCodes.has(u.unit_type_code)) {
         if (out.has(u.id)) {
           busy++;
           if (out.get(u.id)) warn++;
@@ -586,7 +650,7 @@ async function CategoryPicker({
       }
     }
     const inBranches = [...new Set(list.map((u) => u.branch_id))];
-    return { c, info: categoryInfo(c), total: list.length, busy, free: list.length - busy - fix, fix, warn, short, inBranches };
+    return { c, info: categoryInfo(c), total: list.length, busy, free: list.length - busy - fix, fix, warn, short, daily, inBranches };
   });
 
   const scopeName = scope ? branchName.get(scope) : null;
@@ -614,7 +678,8 @@ async function CategoryPicker({
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        {cards.map(({ c, info, total, busy, free, fix, warn, short, inBranches }) => {
+        {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches }) => {
+          const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "อยู่กับผู้เช่า" : "มีผู้เช่า";
           const Icon = CATEGORY_ICON[c];
           const pct = total ? Math.round((busy / total) * 100) : 0;
           const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });
@@ -645,7 +710,7 @@ async function CategoryPicker({
                   <div
                     className="h-1.5 overflow-hidden rounded-full bg-line/70"
                     role="img"
-                    aria-label={`${short ? "อยู่กับผู้เช่า" : "มีผู้เช่า"} ${pct}%`}
+                    aria-label={`${busyLabel} ${pct}%`}
                   >
                     <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                   </div>
@@ -654,7 +719,7 @@ async function CategoryPicker({
                       ว่าง <b className="tabular text-ink">{free}</b>
                     </span>
                     <span>
-                      {short ? "อยู่กับผู้เช่า" : "มีผู้เช่า"} <b className="tabular text-ink">{busy}</b>
+                      {busyLabel} <b className="tabular text-ink">{busy}</b>
                     </span>
                     {fix > 0 && (
                       <span>

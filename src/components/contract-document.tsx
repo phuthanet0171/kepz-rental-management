@@ -12,6 +12,8 @@ const BADGE: Record<Category, string> = {
   parking: "PARKING RENTAL AGREEMENT",
   market: "STALL RENTAL AGREEMENT",
   vehicle: "VEHICLE RENTAL AGREEMENT",
+  clothing: "COSTUME RENTAL AGREEMENT",
+  jewelry: "JEWELRY RENTAL AGREEMENT",
   equipment: "RENTAL AGREEMENT",
   other: "RENTAL AGREEMENT",
 };

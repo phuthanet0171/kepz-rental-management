@@ -113,8 +113,35 @@ export function UnitGrid({
   );
 }
 
-/** items = ร้านเช่าของรายวัน: สถานะมาจากการจอง (อยู่กับผู้เช่า / คืนช้า) ไม่มีสัญญาและบิล */
-export function UnitLegend({ withOverdue = false, items: itemMode = false }: { withOverdue?: boolean; items?: boolean }) {
+/**
+ * items = ร้านเช่าของรายวัน: สถานะมาจากการจอง (อยู่กับผู้เช่า / คืนช้า) ไม่มีสัญญาและบิล
+ * fees = สถานที่รายวัน (แผงตลาด): สถานะ = เก็บค่าเช่าวันนี้แล้วหรือยัง
+ */
+export function UnitLegend({
+  withOverdue = false,
+  items: itemMode = false,
+  fees = false,
+}: {
+  withOverdue?: boolean;
+  items?: boolean;
+  fees?: boolean;
+}) {
+  if (fees) {
+    return (
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+        {[
+          { cls: "border-ok bg-ok-soft", label: "ว่างวันนี้" },
+          { cls: "tile-taken border-ok bg-ok-soft", label: "เก็บค่าเช่าวันนี้แล้ว" },
+          { cls: "border-muted/40 bg-line", label: "ปิดปรับปรุง" },
+        ].map((i) => (
+          <span key={i.label} className="inline-flex items-center gap-1.5">
+            <span className={clsx("size-3 rounded border-2", i.cls)} />
+            {i.label}
+          </span>
+        ))}
+      </div>
+    );
+  }
   if (itemMode) {
     return (
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">

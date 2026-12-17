@@ -2,18 +2,12 @@
  * ข้อมูลตั้งต้นกิจการ (ขั้นตอนเริ่มใช้งาน)
  * ร่างเก็บไว้ในเครื่อง (localStorage แยกตามบัญชี) จนกดเสร็จ แล้วบันทึกลงฐานข้อมูลของกิจการนั้น
  */
-import { categoryInfo, categoryOf } from "./categories";
+import { type Category, categoryInfo, categoryOf, kindOf, type RentFlow, type RentKind } from "./categories";
 
 export type Period = "month" | "day";
 
-export type BusinessType =
-  | "storage"
-  | "dorm"
-  | "parking"
-  | "market"
-  | "vehicle"
-  | "equipment"
-  | "other";
+/** ประเภทกิจการที่เลือกตอนตั้งค่า = หมวดรายการเช่า */
+export type BusinessType = Category;
 
 export type RentalGroup = {
   id: string;
@@ -26,7 +20,7 @@ export type RentalGroup = {
   price: number;
   period: Period;
   size: string;
-  /** เฉพาะรายการเช่ารายวัน: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน */
+  /** เฉพาะสิ่งของรายวัน: มัดจำต่อชิ้น และค่าปรับคืนช้าต่อวัน (สถานที่รายวันไม่มี) */
   deposit?: number;
   lateFee?: number;
 };
@@ -64,13 +58,27 @@ export type Draft = {
   updatedAt: number;
 };
 
-/** กิจการนี้เช่าแบบไหน (ดูจากของที่ใส่ไว้): month / short / both · ยังไม่มีของ = month */
+/** วิธีเช่าของแบบนี้: month = ทำสัญญา · daily = สถานที่รายวัน (เก็บค่าเช่ารายวัน) · booking = สิ่งของรายวัน (จอง ส่ง คืน) */
+export function groupFlow(g: Pick<RentalGroup, "period" | "category">): RentFlow {
+  if (g.period === "month") return "month";
+  return kindOf(g.category) === "thing" ? "booking" : "daily";
+}
+
+/** มีของแต่ละวิธีเช่าไหม */
+export function draftFlows(d: Pick<Draft, "groups">): Record<RentFlow, boolean> {
+  const has = (f: RentFlow) => d.groups.some((g) => groupFlow(g) === f);
+  return { month: has("month"), daily: has("daily"), booking: has("booking") };
+}
+
+/**
+ * กิจการนี้เช่าแบบไหน (ดูจากของที่ใส่ไว้): month / short / both · ยังไม่มีของ = month
+ * short = มีสิ่งของที่จอง-ส่ง-คืน · สถานที่รายวัน (แผงตลาด) ไม่นับเป็น short (ไม่มีจอง/มัดจำ/ค่าปรับ)
+ */
 export function draftMode(
   d: Pick<Draft, "groups">,
 ): "month" | "short" | "both" {
-  const month = d.groups.some((g) => g.period === "month");
-  const short = d.groups.some((g) => g.period !== "month");
-  return month && short ? "both" : short ? "short" : "month";
+  const f = draftFlows(d);
+  return f.booking ? (f.month ? "both" : "short") : "month";
 }
 
 /** โลโก้/ลายน้ำที่เลือกตอนตั้งค่า (ไม่เก็บในร่าง เพราะรูปใหญ่เกินพื้นที่เก็บในเครื่อง) */
@@ -104,15 +112,33 @@ export const BUSINESS_TYPES: {
   key: BusinessType;
   label: string;
   hint: string;
+  /** สถานที่ / สิ่งของ (ถามก่อนเลือกหมวด) */
+  kind: RentKind;
 }[] = [
-  { key: "storage", label: "ห้องเก็บของ", hint: "มินิสโตเรจ โกดัง" },
-  { key: "dorm", label: "หอพัก ห้องเช่า", hint: "อพาร์ตเมนต์ บ้านเช่า" },
-  { key: "parking", label: "ที่จอดรถ", hint: "รายเดือน รายวัน" },
-  { key: "market", label: "แผงตลาด", hint: "พื้นที่ขายของ บูธ" },
-  { key: "vehicle", label: "รถเช่า", hint: "รถยนต์ มอเตอร์ไซค์ จักรยาน" },
-  { key: "equipment", label: "ชุดและอุปกรณ์", hint: "ชุด กล้อง เต็นท์ โต๊ะ" },
-  { key: "other", label: "อย่างอื่น", hint: "ตั้งชื่อเองได้" },
+  { key: "dorm", label: "หอพัก ห้องเช่า", hint: "อพาร์ตเมนต์ บ้านเช่า", kind: "place" },
+  { key: "storage", label: "ห้องเก็บของ", hint: "มินิสโตเรจ โกดัง", kind: "place" },
+  { key: "parking", label: "ที่จอดรถ", hint: "รายเดือน รายวัน", kind: "place" },
+  { key: "market", label: "แผงตลาด", hint: "แผง บูธ เก็บค่าเช่ารายวัน", kind: "place" },
+  { key: "other", label: "พื้นที่อื่นๆ", hint: "ตั้งชื่อเองได้", kind: "place" },
+  { key: "vehicle", label: "รถเช่า", hint: "รถยนต์ มอเตอร์ไซค์ จักรยาน", kind: "thing" },
+  { key: "clothing", label: "เสื้อผ้า / ชุด", hint: "ชุดราตรี ชุดไทย ชุดแต่งงาน", kind: "thing" },
+  { key: "jewelry", label: "เครื่องประดับ", hint: "สร้อย แหวน ต่างหู มงกุฎ", kind: "thing" },
+  { key: "equipment", label: "อุปกรณ์", hint: "กล้อง เต็นท์ โต๊ะ เครื่องมือ", kind: "thing" },
 ];
+
+/** คำอธิบายของแต่ละกลุ่ม (หน้าตั้งค่ากิจการ) */
+export const KIND_INFO: Record<RentKind, { label: string; hint: string; how: string }> = {
+  place: {
+    label: "สถานที่",
+    hint: "หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด",
+    how: "รายเดือน: ทำสัญญา ออกบิลทุกเดือน · รายวัน: เก็บค่าเช่ารายวัน ได้ใบเสร็จทันที",
+  },
+  thing: {
+    label: "สิ่งของ",
+    hint: "รถ เสื้อผ้า/ชุด เครื่องประดับ อุปกรณ์",
+    how: "จองไว้ → ส่งของให้ลูกค้า → รับคืน (มีมัดจำ ค่าปรับคืนช้า)",
+  },
+};
 
 /** รายการเช่าที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
 const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
@@ -182,6 +208,26 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
       size: "",
     },
   ],
+  clothing: [
+    {
+      name: "ชุดให้เช่า",
+      prefix: "D",
+      count: 10,
+      price: 500,
+      period: "day",
+      size: "",
+    },
+  ],
+  jewelry: [
+    {
+      name: "เครื่องประดับ",
+      prefix: "J",
+      count: 10,
+      price: 300,
+      period: "day",
+      size: "",
+    },
+  ],
   equipment: [
     {
       name: "อุปกรณ์ให้เช่า",
@@ -194,7 +240,7 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   ],
   other: [
     {
-      name: "รายการเช่า",
+      name: "พื้นที่เช่า",
       prefix: "R",
       count: 5,
       price: 1000,
@@ -208,15 +254,13 @@ export function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-/** ชุดและอุปกรณ์: ตั้งชื่อตัวอย่างตามชื่อร้าน (ร้านเช่าชุดได้ "ชุดให้เช่า" ไม่ใช่ "อุปกรณ์ให้เช่า") */
+/** อุปกรณ์: ตั้งชื่อตัวอย่างตามชื่อร้าน (ร้านเช่ากล้องได้ "กล้องให้เช่า" ไม่ใช่ "อุปกรณ์ให้เช่า") */
 function tailorPreset(
   t: BusinessType,
   g: Omit<RentalGroup, "id" | "category">,
   bizName: string,
 ): Omit<RentalGroup, "id" | "category"> {
   if (t !== "equipment") return g;
-  if (/ชุด|เดรส|ราตรี|แต่งงาน|เจ้าสาว|คอสเพลย์|cosplay|dress/i.test(bizName))
-    return { ...g, name: "ชุดให้เช่า", prefix: "D", price: 500 };
   if (/กล้อง|เลนส์|camera|lens/i.test(bizName))
     return { ...g, name: "กล้องให้เช่า", prefix: "CAM", count: 5, price: 500 };
   if (/เต็นท์|เต้นท์|โต๊ะ|เก้าอี้|จัดงาน|tent/i.test(bizName))

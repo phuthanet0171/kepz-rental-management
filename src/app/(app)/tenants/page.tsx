@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ChevronRight, FileText, Phone, Plus, Search, Users, Wallet } from "lucide-react";
-import { words } from "@/lib/nav";
+import { words, wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
 import { formatPhone } from "@/lib/thai-validate";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: words((await getNavContext()).mode).people };
+  return { title: wordsOf(await getNavContext()).people };
 }
 
 const SHOWS = [

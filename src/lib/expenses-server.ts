@@ -68,8 +68,8 @@ export async function getUsedCategories() {
 }
 
 /** รายรับหนึ่งรายการ (หักเงินประกันแล้ว) · on = วันที่นับเป็นรายรับ (YYYY-MM-DD เวลาไทย) */
-/** source: receipt = ใบเสร็จค่าเช่า (หักส่วนเงินประกันแล้ว) · booking = เงินจากการจองเช่ารายวัน */
-export type IncomeRow = { branch_id: string; unit_id: string; amount: number; on: string; source: "receipt" | "booking" };
+/** source: receipt = ใบเสร็จค่าเช่า (หักส่วนเงินประกันแล้ว) · booking = เงินจากการจองสิ่งของ · daily = ค่าเช่ารายวันของสถานที่ */
+export type IncomeRow = { branch_id: string; unit_id: string; amount: number; on: string; source: "receipt" | "booking" | "daily" };
 
 /** ยอดเงินจากการจองที่นับเป็นรายได้ ต้องมีคอลัมน์เหล่านี้ */
 export type BookingMoney = { status: string; received_amount: number; extra_received?: number | null; refund_amount?: number | null; deposit_amount: number };
@@ -88,6 +88,7 @@ export function bookingIncome(k: BookingMoney) {
  * รายรับในช่วงวันที่ ทีละรายการ (ทุกห้อง หรือเฉพาะห้องเดียวเมื่อระบุ unitId)
  * - บิลรายเดือน: เงินที่รับตามใบเสร็จ (วันที่รับเงิน) ไม่รวมเงินประกัน (ต้องคืนผู้เช่า)
  * - การจองรายวัน: นับตามวันเริ่มเช่า · ยังไม่คืนของ = รับแล้วหักมัดจำ · คืนแล้ว/ยกเลิก = รับทั้งหมดหักที่คืนลูกค้า
+ * - ค่าเช่ารายวันของสถานที่ (0032): นับตามวันที่เช่า ไม่รวมใบที่ยกเลิก
  */
 export async function getIncomeRows(from: string, to: string, unitId?: string | null): Promise<IncomeRow[]> {
   const supabase = await createClient();
@@ -114,7 +115,7 @@ export async function getIncomeRows(from: string, to: string, unitId?: string | 
     return rows.map((p) => ({ ...p, branch_id: p.invoices.contracts.units.branch_id, unit_id: p.invoices.contracts.unit_id }));
   };
   type Book = { branch_id: string; unit_id: string; start_at: string; status: string; received_amount: number; extra_received: number; refund_amount: number; deposit_amount: number };
-  const [payments, bookings] = await Promise.all([
+  const [payments, bookings, daily] = await Promise.all([
     paymentsOf(),
     loadAll<Book>((a, b) => {
       let q = supabase
@@ -122,6 +123,12 @@ export async function getIncomeRows(from: string, to: string, unitId?: string | 
         .select("branch_id, unit_id, start_at, status, received_amount, extra_received, refund_amount, deposit_amount")
         .gte("start_at", startTs)
         .lt("start_at", endTs);
+      if (unitId) q = q.eq("unit_id", unitId);
+      return q.order("id").range(a, b);
+    }),
+    // ยังไม่ได้รัน 0032 = ไม่มีตาราง (ข้าม)
+    loadAll<{ branch_id: string | null; unit_id: string; amount: number; fee_date: string }>((a, b) => {
+      let q = supabase.from("daily_fees").select("branch_id, unit_id, amount, fee_date").eq("is_void", false).gte("fee_date", from).lt("fee_date", to);
       if (unitId) q = q.eq("unit_id", unitId);
       return q.order("id").range(a, b);
     }),
@@ -139,6 +146,11 @@ export async function getIncomeRows(from: string, to: string, unitId?: string | 
   if (!bookings.error) {
     for (const k of bookings.rows) {
       out.push({ branch_id: k.branch_id, unit_id: k.unit_id, amount: bookingIncome(k), on: dateOfTH(k.start_at), source: "booking" });
+    }
+  }
+  if (!daily.error) {
+    for (const d of daily.rows) {
+      out.push({ branch_id: d.branch_id ?? "", unit_id: d.unit_id, amount: Number(d.amount), on: d.fee_date, source: "daily" });
     }
   }
   return out;

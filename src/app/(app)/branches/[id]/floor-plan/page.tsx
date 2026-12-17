@@ -1,5 +1,5 @@
 import { requireOwner } from "@/lib/auth";
-import { words } from "@/lib/nav";
+import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
 import { ChevronLeft, Map as MapIcon } from "lucide-react";
@@ -29,7 +29,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
     getUnitTypes(id),
     getTypeCategories(),
   ]);
-  const w = words((await getNavContext()).mode);
+  const w = wordsOf(await getNavContext());
 
   // หมวด: จัดผังแยกกัน (ผังหอพัก ผังลานจอด) · ผังที่เลือกบอกหมวดเอง
   const cats = sortCategories(types.map((t) => t.category));

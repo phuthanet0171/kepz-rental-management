@@ -1,9 +1,9 @@
-import { ArrowRight, Bell, CalendarDays, FileSignature, Plus, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, FileSignature, Plus, Store, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { NAV_ICON } from "@/components/shell/nav-icons";
-import { buildNav, NAV_GROUP_LABEL, words, type NavItem, type RentalMode } from "@/lib/nav";
+import { buildNav, flowsOf, NAV_GROUP_LABEL, wordsOf, type NavItem, type RentalMode } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 
 export const metadata: Metadata = { title: "วิธีใช้งาน" };
@@ -42,7 +42,29 @@ function monthSteps(mode: RentalMode): Step[] {
   ];
 }
 
-/** ขั้นตอนของเช่ารายวัน: จอง → ส่งของ → รับคืน */
+/** สถานที่รายวัน (แผงตลาด): เลือกแผง → ชื่อคนเช่า → รับเงิน → ใบเสร็จ */
+function dailySteps(): Step[] {
+  return [
+    {
+      title: "เลือกแผง/ที่ ที่ว่างวันนี้",
+      desc: "หน้าเก็บค่าเช่ารายวันแสดงทุกแผงของสาขา · สีเขียว = เก็บแล้ว",
+      href: "/daily",
+      cta: "เก็บค่าเช่า",
+    },
+    {
+      title: "ใส่ชื่อคนเช่า แล้วรับเงิน",
+      desc: "ราคาใส่ให้แล้วตามแผง · เลือกเงินสด/โอน ระบบออกใบเสร็จให้ทันที ส่งทาง LINE หรือพิมพ์ได้",
+    },
+    {
+      title: "ดูยอดรวม",
+      desc: "ยอดรายวันรวมในรายรับของสาขาและรายงาน · ย้อนดูวันก่อนๆ ได้จากปุ่มเลื่อนวัน",
+      href: "/payments",
+      cta: "ดูรับเงิน",
+    },
+  ];
+}
+
+/** ขั้นตอนของสิ่งของที่เช่า: จอง → ส่งของ → รับคืน */
 function daySteps(owner: boolean): Step[] {
   return [
     ...(owner
@@ -80,15 +102,17 @@ function daySteps(owner: boolean): Step[] {
 const MENU_DESC: Record<string, (mode: RentalMode) => string> = {
   "/": () => "งานวันนี้ ยอดเงินเดือนนี้ และห้อง/ของที่ว่าง ดูได้ในหน้าเดียว",
   "/contracts": (mode) =>
-    mode === "both" ? "แท็บ “รายเดือน” = สัญญาเช่า · แท็บ “รายวัน” = จอง ส่งของ รับคืน" : "สัญญาที่ยังเช่าอยู่ ใกล้หมด และสิ้นสุดแล้ว",
-  "/bookings": () => "จอง ส่งของ รับคืน และปฏิทินว่างของแต่ละชิ้น",
+    mode === "month" ? "สัญญาที่ยังเช่าอยู่ ใกล้หมด และสิ้นสุดแล้ว" : "แท็บ “สถานที่” = สัญญารายเดือน/เก็บค่าเช่ารายวัน · แท็บ “สิ่งของ” = จอง ส่งของ รับคืน",
+  "/bookings": () => "เช่าสิ่งของ: จอง ส่งของ รับคืน และปฏิทินว่างของแต่ละชิ้น",
+  "/daily": () => "เก็บค่าเช่าสถานที่รายวัน (แผงตลาด ฯลฯ) ออกใบเสร็จทันที",
+  "/payments": () => "เงินที่รับเข้าทั้งหมด แยกตามวิธีรับเงิน รวมค่าเช่ารายวัน",
   "/invoices": () => "ใบวางบิล ใบเสร็จ และรายจ่าย · ใครค้างเท่าไร รับเงินตรงนี้",
   "/tenants": () => "รายชื่อผู้เช่า ใครเช่าอะไรอยู่ ใครค้างชำระ",
   "/units": () => "ห้อง/ของทั้งหมด ผังห้อง ราคา และสถานะว่าง/ไม่ว่าง",
   "/branches": () => "แต่ละสาขา: ห้อง ราคา รายจ่าย และยอดของสาขานั้น",
   "/expenses": () => "เงินที่จ่ายออก เช่น ค่าซ่อม ค่าน้ำไฟส่วนกลาง เงินเดือน",
   "/reports": () => "รายรับ รายจ่าย ยอดค้าง ดูตามช่วงเวลาและสาขา พิมพ์ได้",
-  "/staff": () => "ข้อมูลพนักงาน และบัญชีที่ให้พนักงานเข้าระบบ",
+  "/staff": () => "ข้อมูลพนักงาน ตำแหน่ง และค่าจ้าง",
   "/settings": () => "ข้อมูลกิจการ เอกสาร รอบบิล ค่าปรับ การแจ้งเตือน และประวัติการแก้ไข",
 };
 
@@ -97,31 +121,48 @@ export default async function GuidePage() {
   const { mode } = ctx;
   const owner = ctx.role === "owner";
   const nav = buildNav(ctx);
+  const flows = flowsOf(ctx);
+  const count = [flows.month, flows.daily, flows.booking].filter(Boolean).length;
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title="วิธีใช้งาน"
         subtitle={
-          mode === "both"
-            ? "กิจการของคุณมีทั้งเช่ารายเดือนและเช่ารายวัน · ทำตามขั้นจากบนลงล่าง"
-            : mode === "short"
-              ? "เช่ารายวัน: จอง → ส่งของ → รับคืน · ทำตามขั้นจากบนลงล่าง"
-              : "เช่ารายเดือน: ทำสัญญา → ออกบิลทุกรอบ → รับเงิน · ทำตามขั้นจากบนลงล่าง"
+          count > 1
+            ? `กิจการของคุณมี ${count} แบบการเช่า · แต่ละแบบทำตามขั้นจากบนลงล่าง`
+            : flows.booking
+              ? "เช่าสิ่งของ: จอง → ส่งของ → รับคืน · ทำตามขั้นจากบนลงล่าง"
+              : flows.daily
+                ? "สถานที่รายวัน: เลือกแผง → ชื่อคนเช่า → รับเงิน → ใบเสร็จ"
+                : "เช่ารายเดือน: ทำสัญญา → ออกบิลทุกรอบ → รับเงิน · ทำตามขั้นจากบนลงล่าง"
         }
       />
 
       <div className="space-y-4">
-        {mode !== "short" && (
+        {flows.month && (
           <Flow
             icon={FileSignature}
-            title="เช่ารายเดือน"
-            desc={`${words(mode).units}ที่ให้เช่าเป็นเดือน มีสัญญา และบิลทุกรอบ`}
+            title="สถานที่ · เช่ารายเดือน"
+            desc={`${wordsOf(ctx).units}ที่ให้เช่าเป็นเดือน มีสัญญา และบิลทุกรอบ`}
             steps={monthSteps(mode)}
           />
         )}
-        {mode !== "month" && (
-          <Flow icon={CalendarDays} title="เช่ารายวัน" desc="ของ/ห้องที่ให้เช่าเป็นวัน จบในครั้งเดียว ไม่มีบิลรายเดือน (พิมพ์ใบสัญญาให้เซ็นได้จากหน้าการจอง)" steps={daySteps(owner)} />
+        {flows.daily && (
+          <Flow
+            icon={Store}
+            title="สถานที่ · เช่ารายวัน"
+            desc="แผงตลาด ที่จอดรายวัน ฯลฯ ไม่มีสัญญา ไม่มีส่งของ/รับคืน เก็บเงินแล้วออกใบเสร็จจบในครั้งเดียว"
+            steps={dailySteps()}
+          />
+        )}
+        {flows.booking && (
+          <Flow
+            icon={CalendarDays}
+            title="สิ่งของ · เช่ารายวัน"
+            desc="รถ ชุด เครื่องประดับ อุปกรณ์ ให้เช่าเป็นวัน มีจอง ส่งของ รับคืน (พิมพ์ใบสัญญาให้เซ็นได้จากหน้าการจอง)"
+            steps={daySteps(owner)}
+          />
         )}
 
         <Card>

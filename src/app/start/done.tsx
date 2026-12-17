@@ -6,14 +6,15 @@ import {
   CalendarPlus,
   FileSignature,
   ReceiptText,
+  Store,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { type Draft, draftMode, unitCodes, unitWord } from "@/lib/onboarding";
+import { type Draft, draftFlows, unitCodes, unitWord } from "@/lib/onboarding";
 import { BusinessTag } from "./preview";
 
 /** สิ่งที่ควรทำต่อ ตามสิ่งที่กิจการปล่อยเช่า (กดไปทำได้เลย) */
-function nextSteps(mode: ReturnType<typeof draftMode>) {
+function nextSteps(flows: ReturnType<typeof draftFlows>) {
   const book = {
     href: "/bookings/new",
     icon: CalendarPlus,
@@ -44,18 +45,25 @@ function nextSteps(mode: ReturnType<typeof draftMode>) {
     title: "ออกบิลแรก",
     desc: "ถึงรอบแล้วกดออกได้เลย",
   };
-  return mode === "short"
-    ? [book, calendar]
-    : mode === "month"
-      ? [tenant, contract, bill]
-      : [book, contract, bill];
+  const daily = {
+    href: "/daily",
+    icon: Store,
+    title: "เก็บค่าเช่ารายวัน",
+    desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ",
+  };
+  const { month, daily: hasDaily, booking } = flows;
+  // มีแบบเดียว: ทำตามขั้นของแบบนั้น · มีหลายแบบ: เริ่มอย่างละหนึ่ง (ไม่เกิน 3)
+  if (!month && !booking) return [daily];
+  if (!month && !hasDaily) return [book, calendar];
+  if (!booking && !hasDaily) return [tenant, contract, bill];
+  return [...(hasDaily ? [daily] : []), ...(booking ? [book] : []), ...(month ? [contract, bill] : [])].slice(0, 3);
 }
 
 /** ตั้งค่าเสร็จ: สรุป + บอกสิ่งที่ต้องทำต่อไปตามลำดับ */
 export function Done({ draft }: { draft: Draft }) {
   const total = draft.groups.reduce((a, g) => a + unitCodes(g).length, 0);
-  const mode = draftMode(draft);
-  const steps = nextSteps(mode);
+  const flows = draftFlows(draft);
+  const steps = nextSteps(flows);
   return (
     <div className="min-h-dvh bg-brand">
       <div className="mx-auto grid max-w-5xl items-center gap-12 px-5 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -65,10 +73,9 @@ export function Done({ draft }: { draft: Draft }) {
             {draft.business.name} พร้อมใช้งาน
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-ink/75">
-            ใส่รายการเช่า {total} {unitWord(draft)} และเตรียมสัญญาไว้ให้แล้ว{" "}
-            {steps.length === 2
-              ? "เริ่มจากตรงนี้ได้เลย"
-              : "เริ่มจาก 3 อย่างนี้ได้เลย"}
+            ใส่รายการเช่า {total} {unitWord(draft)}
+            {flows.month || flows.booking ? " และเตรียมสัญญาไว้ให้แล้ว" : " พร้อมเก็บค่าเช่าแล้ว"}{" "}
+            {steps.length <= 2 ? "เริ่มจากตรงนี้ได้เลย" : `เริ่มจาก ${steps.length} อย่างนี้ได้เลย`}
           </p>
 
           <ol className="mt-8 space-y-3">

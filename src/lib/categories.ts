@@ -2,10 +2,18 @@
  * หมวดรายการเช่า: กิจการเดียวอาจมีหลายหมวด (เช่น หอพัก + ที่จอดรถ + ชุดให้เช่า)
  * หน้า "รายการเช่า" ผังสถานที่ และแม่แบบสัญญา แยกตามหมวด ไม่ปนกัน
  * ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์
+ *
+ * หมวดแบ่งเป็น 2 กลุ่ม:
+ * - สถานที่ (place): หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด · มีผัง · รายเดือน = ทำสัญญา · รายวัน = เก็บค่าเช่ารายวัน (ไม่มีส่งของ/รับคืน)
+ * - สิ่งของ (thing): รถ เสื้อผ้า/ชุด เครื่องประดับ อุปกรณ์ · ไม่มีผัง · รายวัน = จอง → ส่งของ → รับคืน
  */
 import { toRatePeriod } from "./bookings";
 
-export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "equipment" | "other";
+export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "clothing" | "jewelry" | "equipment" | "other";
+
+/** กลุ่มของหมวด: สถานที่ / สิ่งของ */
+export type RentKind = "place" | "thing";
+export const KIND_LABEL: Record<RentKind, string> = { place: "สถานที่", thing: "สิ่งของ" };
 
 export type CategoryInfo = {
   key: Category;
@@ -15,22 +23,46 @@ export type CategoryInfo = {
   unit: string;
   /** ของ 1 ชิ้นในหมวดนี้ เรียกว่าอะไรในสัญญา */
   thing: string;
+  /** สถานที่ หรือ สิ่งของ */
+  kind: RentKind;
 };
 
 export const CATEGORIES: CategoryInfo[] = [
-  { key: "dorm", label: "หอพัก ห้องเช่า", unit: "ห้อง", thing: "ห้องพัก" },
-  { key: "storage", label: "ห้องเก็บของ", unit: "ห้อง", thing: "ห้องเก็บของ" },
-  { key: "parking", label: "ที่จอดรถ", unit: "ช่อง", thing: "ที่จอดรถ" },
-  { key: "market", label: "แผงตลาด", unit: "แผง", thing: "แผงขายของ" },
-  { key: "vehicle", label: "รถเช่า", unit: "คัน", thing: "รถ" },
-  { key: "equipment", label: "ชุดและอุปกรณ์", unit: "ชิ้น", thing: "สิ่งของ" },
-  { key: "other", label: "อื่นๆ", unit: "ชิ้น", thing: "ทรัพย์สิน" },
+  { key: "dorm", label: "หอพัก ห้องเช่า", unit: "ห้อง", thing: "ห้องพัก", kind: "place" },
+  { key: "storage", label: "ห้องเก็บของ", unit: "ห้อง", thing: "ห้องเก็บของ", kind: "place" },
+  { key: "parking", label: "ที่จอดรถ", unit: "ช่อง", thing: "ที่จอดรถ", kind: "place" },
+  { key: "market", label: "แผงตลาด", unit: "แผง", thing: "แผงขายของ", kind: "place" },
+  { key: "other", label: "พื้นที่อื่นๆ", unit: "ที่", thing: "พื้นที่เช่า", kind: "place" },
+  { key: "vehicle", label: "รถเช่า", unit: "คัน", thing: "รถ", kind: "thing" },
+  { key: "clothing", label: "เสื้อผ้า / ชุด", unit: "ชุด", thing: "ชุด", kind: "thing" },
+  { key: "jewelry", label: "เครื่องประดับ", unit: "ชิ้น", thing: "เครื่องประดับ", kind: "thing" },
+  { key: "equipment", label: "อุปกรณ์", unit: "ชิ้น", thing: "อุปกรณ์", kind: "thing" },
 ];
 
-/** หมวดที่มีผังสถานที่ (ห้อง ช่องจอด แผง) · ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่ต้องจัดผัง เพิ่มเป็นรายการ */
-export const PLAN_CATEGORIES = new Set<Category>(["dorm", "storage", "parking", "market", "other"]);
+/** หมวดใหม่ที่ต้องรัน 0032 ก่อน (ฐานข้อมูลเดิมยังไม่รับค่านี้) */
+export const NEEDS_0032 = new Set<Category>(["clothing", "jewelry"]);
+
+/** หมวดสถานที่ = มีผัง (ห้อง ช่องจอด แผง) · สิ่งของ (รถ ชุด เครื่องประดับ อุปกรณ์) ไม่ต้องจัดผัง เพิ่มเป็นรายการ */
+export const PLAN_CATEGORIES = new Set<Category>(CATEGORIES.filter((c) => c.kind === "place").map((c) => c.key));
 export function hasFloorPlan(c: Category | null | undefined): boolean {
   return !c || PLAN_CATEGORIES.has(c);
+}
+
+/** สถานที่ หรือ สิ่งของ (ไม่รู้หมวด = สถานที่ แบบเดิม) */
+export function kindOf(c: Category | string | null | undefined): RentKind {
+  return isCategory(c) && categoryInfo(c).kind === "thing" ? "thing" : "place";
+}
+
+/**
+ * วิธีเช่าของประเภทนี้:
+ * - month = สถานที่/ของรายเดือน → ทำสัญญา ออกบิล
+ * - daily = สถานที่รายวัน (แผงตลาด ที่จอดรายวัน) → เก็บค่าเช่ารายวัน ได้ใบเสร็จทันที
+ * - booking = สิ่งของรายวัน → จอง ส่งของ รับคืน
+ */
+export type RentFlow = "month" | "daily" | "booking";
+export function flowOf(t: { category?: string | null; kind?: string | null; rate_period?: string | null; name?: string | null }): RentFlow {
+  if (toRatePeriod(t.rate_period) !== "day") return "month";
+  return kindOf(categoryOf(t)) === "place" ? "daily" : "booking";
 }
 
 const BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]));
@@ -54,6 +86,8 @@ export function categoryOf(t: { category?: string | null; kind?: string | null; 
   const short = toRatePeriod(t.rate_period) === "day";
   if (short && /(รถ|มอเตอร์ไซค์|จักรยาน)/.test(name)) return "vehicle";
   if (/(แผง|บูธ|ล็อก|ล็อค)/.test(name)) return "market";
+  if (short && /(เครื่องประดับ|แหวน|สร้อย|ต่างหู|กำไล|เพชร|มงกุฎ)/.test(name)) return "jewelry";
+  if (short && /(ชุด|เสื้อ|เดรส|ราตรี|เจ้าสาว|กางเกง|กระโปรง|สูท|คอสเพลย์)/.test(name)) return "clothing";
   if (short) return "equipment";
   if (t.kind === "parking" || /จอด/.test(name)) return "parking";
   if (/(หอ|ห้องพัก|ห้องแอร์|ห้องพัดลม|อพาร์ต|คอนโด|บ้านเช่า|ห้องเช่า|แอร์|พัดลม)/.test(name)) return "dorm";

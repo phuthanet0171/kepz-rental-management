@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { STAFF_ACCOUNTS } from "@/lib/features";
+import type { Flows } from "@/lib/nav";
 
 type Tab<K extends string> = { key: K; href: string; label: string };
 
@@ -43,13 +44,41 @@ export function MoneySwitch({ active, owner }: { active: "bills" | "receipts" | 
   return <SwitchTabs items={items} active={active} />;
 }
 
-/** เมนู "การเช่า" (กิจการที่มีทั้งรายเดือนและรายวัน): สัญญารายเดือน กับ เช่ารายวัน */
-export function RentalSwitch({ active }: { active: "month" | "day" }) {
-  const items = [
-    { key: "month", href: "/contracts", label: "รายเดือน (สัญญา)" },
-    { key: "day", href: "/bookings", label: "รายวัน" },
-  ] as const;
-  return <SwitchTabs items={items} active={active} />;
+/**
+ * เมนู "การเช่า" (กิจการที่มีหลายวิธีเช่า)
+ * - แท็บบน: สถานที่ / สิ่งของ
+ * - ในสถานที่ที่มีทั้งสองแบบ: รายเดือน (สัญญา) / รายวัน (เก็บค่าเช่า)
+ * มีวิธีเช่าแบบเดียว = ไม่แสดงอะไร
+ */
+export function RentalSwitch({ active, flows }: { active: "month" | "daily" | "booking"; flows: Flows }) {
+  const place = flows.month || flows.daily;
+  const top =
+    place && flows.booking ? (
+      <SwitchTabs
+        items={[
+          { key: "place", href: flows.month ? "/contracts" : "/daily", label: "สถานที่" },
+          { key: "thing", href: "/bookings", label: "สิ่งของ" },
+        ]}
+        active={active === "booking" ? "thing" : "place"}
+      />
+    ) : null;
+  const sub =
+    active !== "booking" && flows.month && flows.daily ? (
+      <SwitchTabs
+        items={[
+          { key: "month", href: "/contracts", label: "รายเดือน (สัญญา)" },
+          { key: "daily", href: "/daily", label: "รายวัน (เก็บค่าเช่า)" },
+        ]}
+        active={active}
+      />
+    ) : null;
+  if (!top && !sub) return null;
+  return (
+    <>
+      {top}
+      {sub && <div className={top ? "-mt-2" : undefined}>{sub}</div>}
+    </>
+  );
 }
 
 /** เมนู "พนักงาน" (เฉพาะเจ้าของ): ข้อมูลพนักงาน กับบัญชีที่ใช้เข้าระบบ */

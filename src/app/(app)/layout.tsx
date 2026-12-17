@@ -98,14 +98,14 @@ async function MobileNav() {
 
 async function MobileQuickActions() {
   const ctx = await safely("ข้อมูลเมนู", getNavContext);
-  return <QuickActions mode={ctx?.mode ?? "month"} />;
+  return <QuickActions mode={ctx?.mode ?? "month"} flows={ctx?.flows} />;
 }
 
 async function SidebarMenu() {
   const [user, ctx] = await Promise.all([safely("ข้อมูลผู้ใช้", getCurrentUser), ctxOrDefault()]);
   return (
     <>
-      <SidebarQuickActions mode={ctx.mode} />
+      <SidebarQuickActions mode={ctx.mode} flows={ctx.flows} />
       <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
         <SidebarNav nav={buildNav(ctx)} />
       </div>

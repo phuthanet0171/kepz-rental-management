@@ -9,6 +9,7 @@ import { isoToLocal, isShortPeriod, toRatePeriod, type BookingView } from "@/lib
 import { pageBranch } from "@/lib/branch-scope";
 import { fetchAll, getBranches } from "@/lib/data";
 import { addDays, todayTH } from "@/lib/format";
+import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./booking-parts";
@@ -77,13 +78,15 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const out = open.filter((b) => b.status === "out");
 
   const tab = (v: View) => (v === "today" ? "/bookings" : `/bookings?view=${v}`);
-  // มีทั้งรายเดือนและรายวัน: หน้านี้เป็นแท็บที่สองของเมนู "การเช่า"
-  const both = (await getNavContext()).mode === "both";
+  // มีหลายวิธีเช่า: หน้านี้เป็นแท็บ "สิ่งของ" ของเมนู "การเช่า"
+  const nav = await getNavContext();
+  const flows = flowsOf(nav);
+  const both = flows.month || flows.daily;
   const header = (
     <>
     <PageHeader
       title={both ? "การเช่า" : "เช่ารายวัน"}
-      subtitle="เช่ารายวัน: จองไว้ → ส่งของ → รับคืน"
+      subtitle="เช่าสิ่งของ: จองไว้ → ส่งของ → รับคืน"
       actions={
         <>
           {owner && shortTypes.length > 0 && (
@@ -97,7 +100,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         </>
       }
     />
-    {both && <RentalSwitch active="day" />}
+    <RentalSwitch active="booking" flows={flows} />
     </>
   );
 

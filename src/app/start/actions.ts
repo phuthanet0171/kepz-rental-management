@@ -10,7 +10,7 @@ import {
 } from "@/lib/contract-template";
 import { createStarterFloorPlans } from "@/lib/auto-floor-plan";
 import { contractDueDay } from "@/lib/due-date";
-import type { Draft, LogoDraft } from "@/lib/onboarding";
+import { type Draft, groupFlow, type LogoDraft } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatPhone,
@@ -192,8 +192,9 @@ export async function finishOnboarding(
       ...(withCategory ? { category: categoryOfGroup(g) } : {}),
       name: g.name.trim(),
       rate_period: g.period,
-      default_deposit: g.period === "month" ? 0 : Math.max(0, g.deposit ?? 0),
-      late_fee: g.period === "month" ? 0 : Math.max(0, g.lateFee ?? 0),
+      // มัดจำ/ค่าปรับคืนช้า: เฉพาะสิ่งของที่จอง-ส่ง-คืน (สถานที่รายวันเก็บค่าเช่าอย่างเดียว)
+      default_deposit: groupFlow(g) === "booking" ? Math.max(0, g.deposit ?? 0) : 0,
+      late_fee: groupFlow(g) === "booking" ? Math.max(0, g.lateFee ?? 0) : 0,
     }));
   let { error: typeErr } = await supabase
     .from("unit_types")
@@ -212,6 +213,9 @@ export async function finishOnboarding(
       })),
     ));
   }
+  // หมวดใหม่ (เสื้อผ้า/ชุด เครื่องประดับ) ต้องรัน 0032 ก่อน
+  if (typeErr && /unit_types_category_check/.test(typeErr.message ?? ""))
+    return { error: "ฐานข้อมูลยังไม่รองรับหมวดเสื้อผ้า/ชุด และเครื่องประดับ กรุณารันไฟล์ 0032_places_things.sql ใน Supabase > SQL Editor ก่อน" };
   if (typeErr)
     return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 
@@ -248,6 +252,8 @@ export async function finishOnboarding(
     { category: Category; period: TemplatePeriod }
   >();
   for (const g of draft.groups) {
+    // สถานที่รายวันไม่มีสัญญา (เก็บค่าเช่ารายวัน ได้ใบเสร็จ)
+    if (groupFlow(g) === "daily") continue;
     const category = categoryOfGroup(g);
     const period: TemplatePeriod = g.period === "month" ? "month" : "short";
     templates.set(`${category}:${period}`, { category, period });
