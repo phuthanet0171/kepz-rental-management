@@ -2,6 +2,9 @@ import clsx from "clsx";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Help } from "./help";
+
+export { Help };
 
 export function PageHeader({
   title,
@@ -110,12 +113,18 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
 export function Field({
   label,
   hint,
+  help,
+  example,
   required,
   children,
   className,
 }: {
   label: ReactNode;
   hint?: ReactNode;
+  /** คำอธิบายยาว/เข้าใจยาก: ซ่อนไว้หลังปุ่ม (?) ข้างชื่อช่อง */
+  help?: ReactNode;
+  /** ตัวอย่างที่แสดงใต้คำอธิบายใน (?) */
+  example?: ReactNode;
   required?: boolean;
   children: ReactNode;
   className?: string;
@@ -125,6 +134,7 @@ export function Field({
       <span className="label">
         {label}
         {required && <span className="ml-0.5 text-bad">*</span>}
+        {help && <Help example={example}>{help}</Help>}
       </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}

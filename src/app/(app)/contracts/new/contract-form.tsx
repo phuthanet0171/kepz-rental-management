@@ -260,14 +260,15 @@ export function ContractForm({
             <details className="group rounded-xl border border-line px-3.5 py-2.5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm select-none">
                 <span>
-                  <span className="text-muted">ตัดรอบบิล: </span>
+                  <span className="text-muted">ออกบิล: </span>
                   <b>{aligned ? `ทุกวันที่ ${aligned}` : `ตามวันเริ่มสัญญา (วันที่ ${Number(start.slice(8, 10)) || "-"})`}</b>
                 </span>
                 <span className="text-xs font-medium underline underline-offset-2 group-open:hidden">เปลี่ยน</span>
               </summary>
               <div className="pt-3">
             <Field
-              label="ตัดรอบบิล"
+              label="ออกบิลวันไหน"
+              help="เลือกวันเดียวกับห้องอื่น จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวันให้"
               hint={
                 aligned
                   ? `ออกบิลทุกวันที่ ${aligned} พร้อมห้องอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
@@ -316,11 +317,9 @@ export function ContractForm({
             <Field
               label="เงินประกัน (บาท)"
               required
-              hint={
-                depositMonths > 0 && !depositTouched
-                  ? `คิดให้ ${depositMonths} เดือนตามที่ตั้งไว้ แก้ได้ · ระบบใส่ไว้ในใบวางบิลแรกให้`
-                  : "ไม่เก็บเงินประกัน ใส่ 0 · ระบบใส่ไว้ในใบวางบิลแรกให้"
-              }
+              hint={depositMonths > 0 && !depositTouched ? `คิดให้ ${depositMonths} เดือนตามที่ตั้งไว้ แก้ได้` : "ไม่เก็บใส่ 0"}
+              help="เงินที่เก็บไว้ก่อน คืนตอนย้ายออก (หักค่าเสียหายหรือค่าค้างได้) · Kepz ใส่ไว้ในบิลแรกให้เอง"
+              example="ค่าเช่า 3,000 เก็บ 2 เดือน = 6,000 บิลแรกจะมีค่าเช่า 3,000 + เงินประกัน 6,000"
             >
               <input
                 name="deposit_amount"

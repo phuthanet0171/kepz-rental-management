@@ -33,7 +33,7 @@ export function BusinessForm({ s, bare }: { s: Settings; bare?: boolean }) {
               className="input"
             />
           </Field>
-          <Field label="เลขประจำตัวผู้เสียภาษี" hint="13 หลัก จำเป็นเมื่อเปิดใช้ VAT">
+          <Field label="เลขประจำตัวผู้เสียภาษี" hint="ไม่บังคับ" help="เลข 13 หลักของร้านหรือเจ้าของ ใส่เฉพาะถ้าจดทะเบียนภาษีมูลค่าเพิ่ม (VAT) แล้ว จะพิมพ์บนใบเสร็จ">
             <input name="tax_id" inputMode="numeric" defaultValue={s.tax_id ?? ""} className="input tabular" />
           </Field>
         </div>
@@ -47,10 +47,10 @@ export function BusinessForm({ s, bare }: { s: Settings; bare?: boolean }) {
 
 export function DocumentsForm({ s }: { s: Settings }) {
   return (
-    <Section icon={Hash} title="เลขเอกสาร" description="เลขเอกสารรันใหม่ทุกปี เช่น INV2569-0001">
+    <Section icon={Hash} title="เลขเอกสาร" description="ตัวอักษรนำหน้าเลขเอกสาร เลขจะรันต่อให้เอง และเริ่ม 0001 ใหม่ทุกปี">
       <ActionForm action={saveDocuments} resetOnSuccess={false}>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="ใบวางบิล">
+          <Field label="ใบวางบิล" help="ตัวอักษรหน้าเลขบิล ใช้แยกเอกสารแต่ละแบบให้ดูออก" example="ใส่ INV บิลใบแรกปีนี้จะเป็น INV2569-0001">
             <input name="invoice_prefix" required defaultValue={s.invoice_prefix} className="input uppercase" />
           </Field>
           <Field label="ใบเสร็จ">
@@ -70,13 +70,21 @@ export function DocumentsForm({ s }: { s: Settings }) {
 
 export function AlertsForm({ s, bare }: { s: Settings; bare?: boolean }) {
   return (
-    <Section bare={bare} icon={BellRing} title="การแจ้งเตือน" description="ใช้ในหน้าภาพรวม และรายการถึงรอบออกใบวางบิล">
+    <Section bare={bare} icon={BellRing} title="การแจ้งเตือน" description="เตือนที่รูปกระดิ่งและหน้าภาพรวม">
       <ActionForm action={saveAlerts} resetOnSuccess={false}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="แสดงสัญญาที่ถึงเวลาออกบิลล่วงหน้า (วัน)">
+          <Field
+            label="เตือนก่อนถึงเวลาออกบิล (วัน)"
+            help="ห้องไหนใกล้ถึงวันออกบิล จะขึ้นในรายการ “ถึงเวลาออกบิล” ก่อนกี่วัน ใส่ 0 = ขึ้นวันนั้นเลย"
+            example="ใส่ 5 ห้องที่ออกบิลวันที่ 1 จะขึ้นให้เห็นตั้งแต่วันที่ 27 ของเดือนก่อน"
+          >
             <input name="due_soon_days" type="number" min={0} max={90} defaultValue={s.due_soon_days} className="input tabular" />
           </Field>
-          <Field label="แจ้งสัญญาใกล้หมดล่วงหน้า (วัน)">
+          <Field
+            label="เตือนก่อนสัญญาหมด (วัน)"
+            help="เตือนให้คุยต่อสัญญาหรือเตรียมหาคนเช่าใหม่ ก่อนสัญญาหมดกี่วัน"
+            example="ใส่ 30 สัญญาที่หมด 31 ม.ค. จะเริ่มเตือนวันที่ 1 ม.ค."
+          >
             <input
               name="expiring_soon_days"
               type="number"
@@ -142,7 +150,7 @@ export function ContractTermsFields({
       </Field>
       )}
       {!hide?.includes("rent_due_day") && (
-        <Field label="ชำระค่าเช่าภายในวันที่" hint="ของเดือนที่ถึงกำหนด">
+        <Field label="ชำระค่าเช่าภายในวันที่" help="วันสุดท้ายของเดือนที่ผู้เช่าต้องจ่าย เลยวันนี้ถือว่าจ่ายช้า" example="ใส่ 5 = ต้องจ่ายภายในวันที่ 5 ทุกเดือน">
           <input
             name="rent_due_day"
             type="number"
@@ -157,7 +165,7 @@ export function ContractTermsFields({
         </Field>
       )}
       {!hide?.includes("late_fee_per_day") && (
-        <Field label="ค่าปรับชำระล่าช้า (บาท/วัน)">
+        <Field label="ค่าปรับชำระล่าช้า (บาท/วัน)" help="จ่ายเลยกำหนดกี่วัน คิดค่าปรับวันละเท่านี้ ไม่คิดใส่ 0" example="วันละ 50 บาท จ่ายช้า 3 วัน = ปรับ 150 บาท">
           <input
             name="late_fee_per_day"
             type="number"
@@ -171,7 +179,11 @@ export function ContractTermsFields({
           />
         </Field>
       )}
-      <Field label="ไม่ชำระภายในวันที่ … มีสิทธิ์ให้ผู้อื่นเช่า">
+      <Field
+        label="ค้างจ่ายถึงวันที่ … ให้คนอื่นเช่าแทนได้"
+        help="ข้อนี้พิมพ์ในสัญญา: ถ้าผู้เช่ายังไม่จ่ายถึงวันนี้ เจ้าของมีสิทธิ์เอาห้องไปให้คนอื่นเช่า"
+        example="ใส่ 10 = ค่าเช่าเดือนไหนยังไม่จ่ายถึงวันที่ 10 ให้คนอื่นเช่าได้"
+      >
         <input
           name="reclaim_day"
           type="number"
@@ -184,7 +196,11 @@ export function ContractTermsFields({
           className="input tabular"
         />
       </Field>
-      <Field label="ค่าปรับไม่ย้ายออกหลังหมดสัญญา (บาท/วัน)">
+      <Field
+        label="ค่าปรับอยู่เกินสัญญา (บาท/วัน)"
+        help="สัญญาหมดแล้วแต่ยังไม่ย้ายของออก คิดวันละเท่านี้ (พิมพ์ในสัญญา)"
+        example="วันละ 200 บาท อยู่เกิน 2 วัน = 400 บาท"
+      >
         <input
           name="overstay_fee_per_day"
           type="number"
@@ -253,7 +269,11 @@ export function ContractSettingsForm({ s, bare }: { s: Settings; bare?: boolean 
           hide={billingPage ? ["rent_due_day", "late_fee_per_day", "bank_account"] : ["bank_account"]}
         />
         {s.deposit_months !== undefined && (
-          <Field label="เก็บเงินประกัน" hint="ระบบคิดเงินประกันให้ตอนทำสัญญาใหม่ (ค่าเช่า × จำนวนเดือน) แก้รายสัญญาได้">
+          <Field
+            label="เก็บเงินประกัน"
+            help="ตอนทำสัญญาใหม่ Kepz คิดเงินประกันให้เอง = ค่าเช่า × จำนวนเดือน แก้เป็นรายสัญญาได้ คืนผู้เช่าตอนย้ายออก"
+            example="ค่าเช่า 3,000 บาท เก็บ 2 เดือน = เงินประกัน 6,000 บาท"
+          >
             <select name="deposit_months" defaultValue={String(s.deposit_months)} className="input sm:max-w-xs">
               <option value="0">ไม่เก็บเงินประกัน</option>
               {[1, 2, 3, 4, 5, 6].map((n) => (

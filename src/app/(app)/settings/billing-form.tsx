@@ -46,8 +46,9 @@ export function BillingForm({ s }: { s: Settings }) {
   return (
     <ActionForm action={saveBilling} resetOnSuccess={false}>
       <Field
-        label="ตัดรอบบิลรายเดือน"
-        hint="สัญญาใหม่ใช้วันนี้ · รอบแรกหรือรอบสุดท้ายที่ไม่เต็มเดือน ระบบคิดค่าเช่าตามจำนวนวันให้"
+        label="ออกบิลวันไหน"
+        help="เลือกวันเดียวกันทุกห้อง จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน Kepz คิดค่าเช่าตามจำนวนวันให้"
+        example="เลือกวันที่ 1 คนที่เข้าวันที่ 20 เดือนแรกจ่ายแค่ 20–31 แล้วเดือนต่อไปออกบิลวันที่ 1 พร้อมห้องอื่น"
       >
         <select name="bill_cycle_day" value={cycle} onChange={(e) => setCycle(e.target.value)} className="input sm:max-w-xs">
           <option value="">ทุกเดือน ตรงกับวันที่เริ่มเช่าของแต่ละคน</option>
@@ -80,7 +81,7 @@ export function BillingForm({ s }: { s: Settings }) {
           {(
             [
               ["day", "ภายในวันที่ … ของเดือน"],
-              ["days", "ภายใน … วันหลังตัดรอบ"],
+              ["days", "ภายใน … วันหลังออกบิล"],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -131,7 +132,7 @@ export function BillingForm({ s }: { s: Settings }) {
                 className="input tabular w-20 text-center"
                 aria-label="ชำระภายในกี่วัน"
               />
-              วัน นับจากวันตัดรอบ
+              วัน นับจากวันออกบิล
             </>
           )}
         </div>
@@ -144,7 +145,9 @@ export function BillingForm({ s }: { s: Settings }) {
 
       <Field
         label="ค่าปรับชำระล่าช้า (บาท/วัน)"
-        hint="เลยกำหนดแล้วยังไม่จ่าย ระบบใส่ค่าปรับในบิลถัดไปให้ (ลบออกได้ก่อนออกบิล) · ไม่คิดใส่ 0"
+        hint="ไม่คิดใส่ 0"
+        help="เลยกำหนดแล้วยังไม่จ่าย Kepz ใส่ค่าปรับในบิลเดือนถัดไปให้ (ลบออกได้ก่อนออกบิล)"
+        example="วันละ 50 บาท จ่ายช้า 3 วัน = บิลเดือนหน้ามีค่าปรับ 150 บาท"
       >
         <input
           name="late_fee_per_day"
