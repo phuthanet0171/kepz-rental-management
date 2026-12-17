@@ -15,7 +15,8 @@ import {
   type ExpenseUnit,
 } from "@/lib/expenses";
 import { money, thDate, thMonthLong } from "@/lib/format";
-import { deleteExpense, deletePlan, saveExpense, savePlan } from "./actions";
+import { deleteExpense, deletePlan, saveExpense, savePlan, setPlanActive } from "./actions";
+import { InstantSwitch } from "@/components/ui/switch";
 import { DateInput, MonthInput } from "@/components/ui/date-input";
 
 type Branch = { id: string; name: string };
@@ -364,6 +365,19 @@ export function AddPlanButton({
         </ActionForm>
       )}
     </Sheet>
+  );
+}
+
+/** สวิตช์ "ยังจ่ายอยู่" ในแถวรายจ่ายประจำ: กดแล้วมีผลทันที (ปิด = หยุดเตือน ประวัติที่จ่ายยังอยู่) */
+export function PlanActiveSwitch({ plan }: { plan: ExpensePlan }) {
+  return (
+    <InstantSwitch
+      checked={plan.is_active}
+      label={`${plan.category} ยังจ่ายอยู่`}
+      onText={`เปิดเตือน${plan.category}แล้ว`}
+      offText={`หยุดเตือน${plan.category}แล้ว`}
+      save={(on) => setPlanActive(plan.id, on)}
+    />
   );
 }
 

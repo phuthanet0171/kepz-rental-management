@@ -113,6 +113,19 @@ export async function savePlan(_: ActionState, fd: FormData): Promise<ActionStat
   return { ok: true, message: id ? "แก้ไขแล้ว" : "ตั้งรายจ่ายประจำแล้ว" };
 }
 
+/** เปิด/หยุดรายจ่ายประจำจากสวิตช์ในรายการ (มีผลทันที ไม่ต้องเปิดหน้าต่างแก้ไข) */
+export async function setPlanActive(id: string, active: boolean): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  if (!UUID.test(id)) return { error: "ไม่พบรายการนี้" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("expense_plans").update({ is_active: active }).eq("id", id).select("id");
+  if (error) return { error: expenseError(error, "เปลี่ยนสถานะไม่สำเร็จ") };
+  if (!data?.length) return { error: "ไม่พบรายการนี้ อาจถูกลบไปแล้ว รีเฟรชหน้าแล้วลองใหม่" };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 /** ลบรายจ่ายประจำ (รายจ่ายที่จ่ายไปแล้วยังอยู่ครบ) */
 export async function deletePlan(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();

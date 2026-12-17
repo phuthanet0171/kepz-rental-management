@@ -6,7 +6,7 @@
  */
 
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, Check, Lock, PencilLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, GripVertical, Lock, PencilLine, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import type { Category } from "@/lib/categories";
@@ -85,6 +85,25 @@ export function ClauseEditor({
   useEffect(() => {
     latest.current = clauses;
   });
+  // ลากเรียงลำดับด้วยที่จับ ⋮⋮ (นิ้วหรือเมาส์) · ปุ่ม ↑↓ ยังใช้ได้เสมอ · ที่จับกดลูกศรขึ้น/ลงบนคีย์บอร์ดได้
+  const [dragId, setDragId] = useState<string | null>(null);
+  const moveTo = (from: number, to: number) => {
+    const now = latest.current;
+    if (from === to || from < 0 || to < 0 || to >= now.length) return;
+    const next = [...now];
+    const [it] = next.splice(from, 1);
+    next.splice(to, 0, it);
+    latest.current = next;
+    set(next);
+  };
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragId) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-clause]");
+    const now = latest.current;
+    const from = now.findIndex((c) => c.id === dragId);
+    const to = over ? now.findIndex((c) => c.id === over.dataset.clause) : -1;
+    if (to >= 0 && to !== from) moveTo(from, to);
+  };
   const remove = (id: string) => {
     const i = clauses.findIndex((c) => c.id === id);
     const gone = clauses[i];
@@ -137,7 +156,7 @@ export function ClauseEditor({
 
       <div className="flex items-baseline justify-between gap-2 pt-1">
         <p className="font-semibold">ข้อตกลง</p>
-        <p className="text-xs text-muted">ติ๊ก = ใส่ในสัญญา</p>
+        <p className="text-xs text-muted">ติ๊ก = ใส่ในสัญญา · ลาก ⋮⋮ = ย้ายข้อ</p>
       </div>
 
       <ul className="space-y-2">
@@ -148,12 +167,39 @@ export function ClauseEditor({
           return (
             <li
               key={c.id}
+              data-clause={c.id}
               className={clsx(
                 "rounded-2xl border bg-white transition",
                 open ? "border-ink shadow-sm" : c.on ? "border-line" : "border-dashed border-line bg-white/60",
+                dragId === c.id && "relative z-10 scale-[1.02] border-ink shadow-lg",
               )}
             >
-              <div className="flex items-start gap-3 p-3 sm:p-3.5">
+              <div className="flex items-start gap-2 p-3 sm:gap-3 sm:p-3.5">
+                {!open && (
+                  <button
+                    type="button"
+                    aria-label={`ลากเพื่อย้ายข้อ “${c.title || "ข้อที่เพิ่มเอง"}” (หรือกดลูกศรขึ้น/ลง)`}
+                    className="-my-1 -ml-1.5 grid h-9 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
+                    onPointerDown={(e) => {
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {}
+                      setDragId(c.id);
+                      navigator.vibrate?.(8);
+                    }}
+                    onPointerMove={onDragMove}
+                    onPointerUp={() => setDragId(null)}
+                    onPointerCancel={() => setDragId(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        move(i, e.key === "ArrowUp" ? -1 : 1);
+                      }
+                    }}
+                  >
+                    <GripVertical className="size-4" />
+                  </button>
+                )}
                 <label className="mt-0.5 flex shrink-0 cursor-pointer items-center">
                   <input
                     type="checkbox"

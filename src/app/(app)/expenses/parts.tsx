@@ -6,7 +6,7 @@ import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
 import { HideIfDeleting } from "@/components/ui/toast";
 import { byCategory, EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
 import { baht, money, thDate } from "@/lib/format";
-import { AddPlanButton, EditPlanButton, ExpenseRow, PayPlanButton, type ExpenseFormCtx } from "./expense-forms";
+import { AddPlanButton, EditPlanButton, ExpenseRow, PayPlanButton, PlanActiveSwitch, type ExpenseFormCtx } from "./expense-forms";
 
 type Names = { branch: Map<string, string>; unit: Map<string, string> };
 
@@ -204,7 +204,7 @@ export function PlanList({
         <ul className="divide-y divide-line">
           {plans.map((p) => (
             <HideIfDeleting key={p.id} id={p.id}>
-            <li className={clsx("flex items-center gap-3 px-4 py-3 sm:px-5", !p.is_active && "opacity-55")}>
+            <li className={clsx("flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5", !p.is_active && "[&>*:not([role=switch])]:opacity-55")}>
               <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-canvas leading-none">
                 <span className="text-xs text-muted">วันที่</span>
                 <span className="tabular mt-0.5 text-sm font-bold">{p.day_of_month}</span>
@@ -221,6 +221,7 @@ export function PlanList({
                 </div>
               </div>
               <span className="tabular shrink-0 font-semibold">{money(p.amount)}</span>
+              <PlanActiveSwitch plan={p} />
               <EditPlanButton ctx={ctx} plan={p} month={month} />
             </li>
             </HideIfDeleting>
