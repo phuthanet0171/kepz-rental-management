@@ -7,6 +7,7 @@ import { Logo } from "@/components/shell/logo";
 import { BellButton } from "@/components/shell/bell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
 import { GlobalSearch } from "@/components/shell/global-search";
+import { PullToRefresh } from "@/components/shell/pull-refresh";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
@@ -195,6 +196,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       )}
       <main className="pb-nav mx-auto max-w-5xl overflow-x-clip px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
+      <PullToRefresh />
       <Suspense fallback={<BottomNavView pathname="" items={null} />}>
         <MobileNav />
       </Suspense>

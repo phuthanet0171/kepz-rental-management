@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { RowMenuButton, SwipeRow, type RowAction } from "@/components/ui/swipe-row";
 import { CalendarCheck, Gauge, Phone, ReceiptText, Search, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -190,8 +191,20 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                   {list.map((i) => {
                     const voided = i.status === "void";
                     const owe = !voided && Number(i.outstanding) > 0;
+                    // ปัดซ้าย / กดค้าง / ปุ่ม ⋯ : รับเงิน · โทร · ดูบิล · พิมพ์/ส่ง
+                    const actions: RowAction[] = [
+                      ...(payable(i) ? [{ label: "รับเงิน", href: `/invoices/${i.id}?pay=1`, icon: "wallet", tone: "brand" } as const] : []),
+                      ...(i.tenant_phone ? [{ label: "โทร", href: `tel:${i.tenant_phone}`, icon: "phone", tone: "ok" } as const] : []),
+                      { label: "ดูบิล", href: `/invoices/${i.id}`, icon: "view", tone: "ink" },
+                      { label: "พิมพ์ / ส่งบิล", href: `/print/invoice/${i.id}`, icon: "print", tone: "muted" },
+                    ];
                     return (
-                      <li key={i.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 sm:py-4">
+                      <SwipeRow
+                        key={i.id}
+                        title={`${i.tenant_name} · ${i.invoice_no}`}
+                        actions={actions}
+                        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 sm:py-4"
+                      >
                         <span className="grid h-11 min-w-14 shrink-0 place-items-center rounded-xl bg-canvas px-2 text-[15px] font-bold whitespace-nowrap">
                           {i.unit_code}
                         </span>
@@ -223,9 +236,12 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                         </div>
                         <div className="relative z-10 flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:w-64 sm:justify-end">
                           <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
-                          {payable(i) && <QuickActions i={i} />}
+                          <span className="flex items-center gap-1">
+                            {payable(i) && <QuickActions i={i} />}
+                            <RowMenuButton className="-mr-2" />
+                          </span>
                         </div>
-                      </li>
+                      </SwipeRow>
                     );
                   })}
                 </ul>

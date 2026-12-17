@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { ChevronRight, FileText, Phone, Plus, Search, Users, Wallet } from "lucide-react";
+import { RowMenuButton, SwipeRow, type RowAction } from "@/components/ui/swipe-row";
+import { FileText, Phone, Plus, Search, Users, Wallet } from "lucide-react";
 import { words, wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
@@ -178,9 +179,14 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
               const owe = bills.get(t.id) ?? [];
               const payHref =
                 owe.length === 1 ? `/invoices/${owe[0]}?pay=1` : owe.length > 1 ? `/invoices?tab=unpaid&q=${encodeURIComponent(t.full_name)}` : null;
+              const actions: RowAction[] = [
+                ...(payHref ? [{ label: "รับเงิน", href: payHref, icon: "wallet", tone: "brand" } as const] : []),
+                ...(t.phone ? [{ label: "โทร", href: `tel:${t.phone}`, icon: "phone", tone: "ok" } as const] : []),
+                { label: "ดูข้อมูล", href: `/tenants/${t.id}`, icon: "user", tone: "ink" },
+              ];
               return (
-                <li key={t.id} className="flex items-center transition hover:bg-canvas/50">
-                  <Link href={`/tenants/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 sm:pl-5">
+                <SwipeRow key={t.id} title={t.full_name} actions={actions} className="flex items-center transition hover:bg-canvas/50">
+                  <Link href={`/tenants/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 sm:pl-5">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-semibold">
                       {initialOf(t.full_name)}
                     </span>
@@ -189,30 +195,35 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                         <span className="truncate font-medium">{t.full_name}</span>
                         {t.tenant_type === "company" && <Badge>นิติบุคคล</Badge>}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted">
-                        <Phone className="size-3" /> {formatPhone(t.phone)}
-                        {a && <span className="truncate">· {a.units.join(", ")}</span>}
+                      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                        <Phone className="size-3 shrink-0" />
+                        <span className="tabular shrink-0 whitespace-nowrap">{formatPhone(t.phone)}</span>
+                        {a && <span className="min-w-0 truncate">· {a.units.join(", ")}</span>}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
+                      {/* มือถือ: ค้างจ่ายสำคัญกว่า โชว์แค่ยอดค้าง (ประหยัดที่ให้ชื่อ) */}
+                      <span className={clsx(a && a.outstanding > 0 && "max-sm:hidden")}>
+                        {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
+                      </span>
                       {a && a.outstanding > 0 && (
                         <span className="tabular text-xs font-medium text-bad">ค้าง {baht(a.outstanding)}</span>
                       )}
                     </div>
-                    {!payHref && <ChevronRight className="mr-4 hidden size-4 text-muted sm:mr-5 sm:block" />}
+                    {!payHref && <span className="w-2" />}
                   </Link>
                   {payHref && (
                     <Link
                       href={payHref}
-                      className="btn btn-brand btn-sm mx-3 size-10 shrink-0 p-0 sm:mr-4 sm:w-auto sm:px-3"
+                      className="btn btn-brand btn-sm ml-2 size-10 shrink-0 p-0 sm:ml-3 sm:w-auto sm:px-3"
                       aria-label={`รับเงิน ${t.full_name}`}
                       title={owe.length > 1 ? `ค้าง ${owe.length} บิล` : "รับเงิน"}
                     >
                       <Wallet className="size-4" /> <span className="max-sm:sr-only">รับเงิน</span>
                     </Link>
                   )}
-                </li>
+                  <RowMenuButton className="mr-1 ml-0.5 sm:mr-3 sm:ml-1" />
+                </SwipeRow>
               );
             })}
           </ul>
