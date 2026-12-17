@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { signIn } from "./actions";
@@ -36,9 +37,17 @@ export function LoginForm({ next }: { next: string }) {
         </div>
       </div>
       <div>
-        <label htmlFor="login-password" className="label">
-          รหัสผ่าน
-        </label>
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="login-password" className="label">
+            รหัสผ่าน
+          </label>
+          <Link
+            href="/forgot-password"
+            className="-my-2 py-2 text-sm font-semibold text-ink-2 underline decoration-line decoration-2 underline-offset-4 hover:text-ink hover:decoration-brand"
+          >
+            ลืมรหัสผ่าน?
+          </Link>
+        </div>
         <div className="relative">
           <LockKeyhole className={ICON} />
           <input

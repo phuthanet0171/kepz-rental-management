@@ -32,7 +32,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <main className="flex flex-1 justify-center lg:items-center lg:py-8">
           <div className="intro w-full max-w-[24rem]">{children}</div>
         </main>
-        <p className="mt-6 hidden text-sm text-muted lg:block">ระบบจัดการธุรกิจให้เช่า · ห้อง ที่จอด รถ และสิ่งของ</p>
+        <p className="mt-8 flex flex-wrap items-center justify-center gap-x-3 text-sm text-muted lg:mt-6 lg:justify-between">
+          <span className="hidden lg:inline">ระบบจัดการธุรกิจให้เช่า · ห้อง ที่จอด รถ และสิ่งของ</span>
+          <Link href="/privacy" className="-my-2 py-2 underline decoration-line decoration-2 underline-offset-4 hover:text-ink">
+            นโยบายความเป็นส่วนตัว
+          </Link>
+        </p>
       </div>
 
       <aside className="hidden p-3 lg:sticky lg:top-0 lg:order-first lg:block lg:h-dvh">

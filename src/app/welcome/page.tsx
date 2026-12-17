@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { CompareStory } from "./compare-story";
 import { CycleStory } from "./cycle-story";
@@ -41,7 +42,12 @@ export default function WelcomePage() {
         <span className="text-lg font-bold text-white">
           kepz<span className="text-brand">.</span>
         </span>
-        <span>มีอะไรให้เช่า ก็จัดการได้บน Kepz</span>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          มีอะไรให้เช่า ก็จัดการได้บน Kepz
+          <Link href="/privacy" className="-my-2 py-2 text-white/75 underline decoration-white/30 underline-offset-4 hover:text-white">
+            นโยบายความเป็นส่วนตัว
+          </Link>
+        </span>
       </footer>
     </div>
   );

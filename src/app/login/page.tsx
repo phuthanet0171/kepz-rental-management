@@ -1,4 +1,4 @@
-import { KeyRound, UserRoundPlus } from "lucide-react";
+import { UserRoundPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -51,20 +51,21 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
 
       {SIGNUP_OPEN ? (
-        <p className="mt-8 text-center text-[15px] text-muted">
-          ยังไม่มีบัญชี?{" "}
-          <Link href="/signup" className="-my-2 inline-block py-2 font-semibold text-ink underline decoration-2 underline-offset-4">
-            สมัครใช้งาน
+        <div className="mt-8">
+          <div className="flex items-center gap-3 text-sm text-muted">
+            <span className="h-px flex-1 bg-line" />
+            ยังไม่มีบัญชี?
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Link href="/signup" className="btn btn-outline mt-4 h-12 w-full text-base">
+            <UserRoundPlus className="size-[18px]" /> สมัครใช้งาน Kepz
           </Link>
-        </p>
+        </div>
       ) : (
         <div className="mt-8 divide-y divide-line rounded-2xl bg-canvas text-sm ring-1 ring-line">
           <Help icon={<UserRoundPlus className="size-4" />} title="ยังไม่มีบัญชี?">
             ตอนนี้ Kepz เปิดให้ใช้เฉพาะบัญชีที่<span className="whitespace-nowrap">ผู้ดูแลระบบ</span>สร้างให้
             (1 กิจการ ใช้ 1 บัญชี)
-          </Help>
-          <Help icon={<KeyRound className="size-4" />} title="ลืมรหัสผ่าน?">
-            ติดต่อ<span className="whitespace-nowrap">ผู้ดูแลระบบ</span>เพื่อตั้งรหัสผ่านใหม่
           </Help>
         </div>
       )}

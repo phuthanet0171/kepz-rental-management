@@ -4,9 +4,9 @@ import { isDemo } from "@/lib/demo/mode";
 import { SIGNUP_OPEN } from "@/lib/features";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm"];
+const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm", "/forgot-password", "/privacy"];
 /** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) เปิดได้แม้ยังไม่ต่อ Supabase */
-const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start"];
+const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start", "/privacy", "/forgot-password"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,7 +19,10 @@ export async function proxy(request: NextRequest) {
 
   if (isDemo) {
     // โหมดทดลอง (ไม่มีฐานข้อมูลจริงให้เข้าถึง): เปิดได้ทุกหน้าด้วยข้อมูลสมมติ ไม่ต้องเข้าสู่ระบบ
-    if (pathname === "/login" || pathname === "/setup") return NextResponse.redirect(new URL("/", request.url));
+    // ?preview=1 เปิดหน้าเข้าสู่ระบบ/ลืมรหัสผ่านดูหน้าตาได้ (กดส่งแล้วไม่มีผล)
+    if ((pathname === "/login" || pathname === "/setup") && !request.nextUrl.searchParams.has("preview")) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
     return NextResponse.next();
   }
 
