@@ -143,8 +143,25 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
 
   return (
     <>
+      {home ? (
+        // หน้าแรกของสาขา: หัวกะทัดรัด ชื่อ + ปุ่มแก้ไขเล็กบรรทัดเดียว ที่อยู่/เบอร์บรรทัดเดียว (งานวันนี้ขึ้นมาเห็นเร็ว)
+        <header className="mb-4 sm:mb-5">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+              {b.name} {!b.is_active && <Badge>ปิดใช้งาน</Badge>}
+            </h1>
+            <EditBranchButton branch={b} unitTypes={unitTypes} compact />
+          </div>
+          {(b.address || b.phone) && (
+            <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted sm:text-sm">
+              <MapPin className="size-3.5 shrink-0" />
+              <span className="truncate">{[b.address, b.phone && formatPhone(b.phone)].filter(Boolean).join(" · ")}</span>
+            </p>
+          )}
+        </header>
+      ) : (
       <PageHeader
-        back={home ? undefined : { href: "/branches", label: "สาขา" }}
+        back={{ href: "/branches", label: "สาขา" }}
         title={
           <span className="flex items-center gap-2">
             {b.name} {!b.is_active && <Badge>ปิดใช้งาน</Badge>}
@@ -166,6 +183,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         }
         actions={<EditBranchButton branch={b} unitTypes={unitTypes} />}
       />
+      )}
 
       {home && <TodayWork mode={nav.mode} />}
 

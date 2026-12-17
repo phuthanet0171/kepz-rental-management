@@ -28,7 +28,7 @@ export function MoneySummary({ income, expense, className }: { income: number; e
       {items.map((it, i) => (
         <div key={it.label} className={clsx("min-w-0 rounded-xl px-2.5 py-2.5 sm:px-4 sm:py-3", i === 2 ? "bg-brand-soft" : "bg-canvas")}>
           <div className="text-xs text-muted">{it.label}</div>
-          <div className={clsx("tabular mt-0.5 truncate text-base font-bold tracking-tight sm:text-xl", it.cls)}>{it.value}</div>
+          <div className={clsx("tabular mt-0.5 text-[13px] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] min-[400px]:text-sm sm:text-xl", it.cls)}>{it.value}</div>
         </div>
       ))}
     </div>

@@ -134,7 +134,7 @@ export default async function DailyFeesPage({ searchParams }: PageProps<"/daily"
       <div className="mb-5 grid grid-cols-3 gap-2">
         <div className="rounded-2xl bg-ink p-3 text-white">
           <div className="text-xs text-white/70">เก็บแล้ว</div>
-          <div className="truncate text-lg font-bold text-brand tabular-nums sm:text-xl">{baht(total)}</div>
+          <div className="text-[15px] leading-tight font-bold text-brand tabular-nums [overflow-wrap:anywhere] sm:text-xl">{baht(total)}</div>
         </div>
         <div className="rounded-2xl border border-line bg-surface p-3">
           <div className="text-xs text-muted">มีคนเช่า</div>
