@@ -43,6 +43,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* วงโฟกัสตอนใช้คีย์บอร์ด (Tab) ให้เห็นชัดทุกที่ที่กดได้ · ไม่ขึ้นตอนกดด้วยนิ้ว/เมาส์ (:focus-visible) ห้ามลบทิ้ง
+   ปุ่ม .btn และช่อง .input มีวงของตัวเองอยู่แล้ว */
+@layer base {
+  :where(a, summary, [role="button"], [role="switch"], [role="tab"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"]):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+}
+
 /* อยู่ใน layer components เพื่อให้ utility เช่น pl-10, w-24 ใช้ทับได้ */
 @layer components {
 /* ช่องกรอกข้อมูล: ใช้ font-size 16px บนมือถือเพื่อไม่ให้ iOS ซูมอัตโนมัติ */

@@ -101,10 +101,38 @@ function limitMessage(name: string, rule: string, limit: string) {
 }
 
 /** ทำเครื่องหมายช่องที่ผิดด้วยกรอบแดงและข้อความใต้ช่อง */
+/** ข้อความผิด/ตัวนับตัวอักษรที่วางต่อท้ายช่อง (หาในพี่น้องถัดไป 2 ตัว เพราะอาจมีทั้งสองอย่าง) */
+function sibling(el: Element, attr: string): HTMLElement | null {
+  for (let n = el.nextElementSibling, i = 0; n && i < 2; n = n.nextElementSibling, i++) if (n.hasAttribute(attr)) return n as HTMLElement;
+  return null;
+}
+
+/**
+ * ตัวนับตัวอักษรของกล่องข้อความยาว (textarea ที่มี maxLength): "เหลือ N ตัว" · ใกล้เต็มเป็นสีส้ม · เต็มแล้วเป็นแดง
+ * โชว์เมื่อเริ่มพิมพ์ ไม่รกตอนช่องว่าง
+ */
+function updateCounter(el: Control) {
+  if (!(el instanceof HTMLTextAreaElement) || el.maxLength <= 0) return;
+  let c = sibling(el, "data-char-count");
+  if (!el.value.length) return c?.remove();
+  if (!c) {
+    c = document.createElement("span");
+    c.setAttribute("data-char-count", "");
+    c.setAttribute("aria-live", "polite");
+    el.insertAdjacentElement("afterend", c);
+  }
+  const left = el.maxLength - el.value.length;
+  c.className = clsx(
+    "tabular mt-1 block text-right text-xs",
+    left <= 0 ? "font-semibold text-bad" : left <= el.maxLength * 0.1 ? "font-medium text-warn" : "text-muted",
+  );
+  c.textContent = left <= 0 ? `เต็มแล้ว (${el.maxLength} ตัว)` : `เหลือ ${left.toLocaleString("th-TH")} ตัว`;
+}
+
 function markInvalid(el: Control) {
   el.setAttribute("aria-invalid", "true");
-  let msg = el.nextElementSibling as HTMLElement | null;
-  if (!msg?.hasAttribute("data-field-error")) {
+  let msg = sibling(el, "data-field-error");
+  if (!msg) {
     msg = document.createElement("span");
     msg.setAttribute("data-field-error", "");
     msg.setAttribute("role", "alert");
@@ -117,8 +145,7 @@ function markInvalid(el: Control) {
 function clearInvalid(el: Control) {
   if (el.getAttribute("aria-invalid") !== "true" || !el.checkValidity()) return;
   el.removeAttribute("aria-invalid");
-  const msg = el.nextElementSibling;
-  if (msg?.hasAttribute("data-field-error")) msg.remove();
+  sibling(el, "data-field-error")?.remove();
 }
 
 /**
@@ -153,7 +180,10 @@ export function ActionForm({
 
   useEffect(() => {
     if (state?.ok) {
-      if (resetOnSuccess) formRef.current?.reset();
+      if (resetOnSuccess) {
+        formRef.current?.reset();
+        formRef.current?.querySelectorAll("[data-char-count]").forEach((c) => c.remove());
+      }
       onSuccessRef.current?.(state);
     } else if (state?.error) {
       // ข้อความผิดพลาดอยู่บนสุดของฟอร์ม เลื่อนให้เห็นเสมอ (เช่น ในหน้าต่างที่เลื่อนลงมาถึงปุ่มบันทึก)
@@ -178,7 +208,16 @@ export function ActionForm({
         el.scrollIntoView({ behavior: "smooth", block: "center" });
         setTimeout(() => el.focus({ preventScroll: true }), 350);
       }}
-      onInputCapture={(e) => clearInvalid(e.target as unknown as Control)}
+      onInputCapture={(e) => {
+        clearInvalid(e.target as unknown as Control);
+        updateCounter(e.target as unknown as Control);
+      }}
+      // ตรวจทันทีที่กรอกช่องเสร็จ (ออกจากช่อง) ไม่ต้องรอกดบันทึก · ช่องที่ยังว่างไม่เตือน (ยังไม่ได้เริ่มกรอก)
+      onBlurCapture={(e) => {
+        const el = e.target as unknown as Control;
+        if (!("checkValidity" in el) || !el.value || (el instanceof HTMLInputElement && /^(hidden|checkbox|radio|file)$/.test(el.type))) return;
+        if (!el.checkValidity()) markInvalid(el);
+      }}
       onChangeCapture={(e) => clearInvalid(e.target as unknown as Control)}
       // ส่งผ่าน onSubmit แทน action={...} เพื่อไม่ให้ React ล้างค่าที่กรอกไว้เมื่อบันทึกไม่สำเร็จ
       onSubmit={(e) => {
