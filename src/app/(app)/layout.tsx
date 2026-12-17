@@ -6,6 +6,7 @@ import { signOut } from "@/app/actions";
 import { Logo } from "@/components/shell/logo";
 import { BellButton } from "@/components/shell/bell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
@@ -137,6 +138,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <NotificationBell />
           </Suspense>
         </div>
+        <div className="mb-3">
+          <GlobalSearch variant="bar" />
+        </div>
         <Suspense fallback={null}>
           <div className="mb-4 empty:hidden">
             <BranchPicker />
@@ -172,7 +176,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <BranchPicker compact />
             </Suspense>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
+            <GlobalSearch />
             <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>

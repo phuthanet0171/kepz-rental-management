@@ -62,6 +62,7 @@ export function BottomNavView({ pathname, items }: { pathname: string; items: Na
   if (!items || pathname.includes("/floor-plan")) return null;
   // หน้าที่ไม่อยู่ในแถบล่าง (เช่น ตั้งค่า รายงาน) = อยู่ใต้ "เมนู"
   const active = activeHref(pathname, items) ?? (pathname ? "/menu" : null);
+  const six = items.length > 5;
   return (
     <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 bg-ink lg:hidden">
       <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
@@ -73,11 +74,12 @@ export function BottomNavView({ pathname, items }: { pathname: string; items: Na
               key={href}
               href={href}
               className={clsx(
-                "flex flex-col items-center gap-1 pt-2 pb-1.5 text-xs font-medium whitespace-nowrap transition active:opacity-70",
+                "flex min-w-0 flex-col items-center gap-1 pt-2 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
+                six ? "text-[11px]" : "text-xs",
                 on ? "text-brand" : "text-white/60",
               )}
             >
-              <span className={clsx("grid h-7 w-12 place-items-center rounded-full transition", on && "bg-brand text-ink")}>
+              <span className={clsx("grid h-7 place-items-center rounded-full transition", six ? "w-11" : "w-12", on && "bg-brand text-ink")}>
                 <Icon className="size-5" strokeWidth={on ? 2.25 : 1.75} />
               </span>
               {label}
