@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
-import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
+import { type Category, categoryInfo, flowOf, sortCategories } from "@/lib/categories";
 import {
   buildBookingFields,
   buildContractFields,
-  defaultTemplateFor,
   resolveContractTerms,
   templateKey,
   type ContractTemplateInput,
   type TemplatePeriod,
 } from "@/lib/contract-template";
+import { isRetiredDefault } from "@/lib/contract-retired";
 import { getContractTemplates, getSettings, getTypeCategories } from "@/lib/data";
 import { addDays, addMonths, dateOfTH, thDateLong, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -137,7 +137,8 @@ export default async function ContractTemplatePage() {
   for (const category of sortCategories(types.map((t) => t.category))) {
     const inCat = types.filter((t) => t.category === category);
     for (const period of ["month", "short"] as const) {
-      const list = inCat.filter((t) => (period === "month" ? t.rate_period === "month" : t.rate_period !== "month"));
+      // สถานที่รายวัน (แผงตลาด) ไม่มีสัญญา: เก็บค่าเช่ารายวัน ได้ใบเสร็จ
+      const list = inCat.filter((t) => flowOf(t) === (period === "month" ? "month" : "booking"));
       if (list.length) wanted.push({ category, period, names: list.map((t) => t.name), codes: list.map((t) => t.code) });
     }
   }
@@ -155,6 +156,7 @@ export default async function ContractTemplatePage() {
       const legacy =
         w.period === "month" ? (w.category === "parking" ? s.contract_template_parking : w.category === "storage" ? s.contract_template_storage : null) : null;
       const real = w.period === "month" ? await latestContract(s, w.category, w.codes) : null;
+      const body = saved?.get(key) ?? legacy ?? null;
       return {
         key,
         label: `สัญญา${info.label}${multiPeriod(w.category) ? (w.period === "short" ? " (รายวัน)" : " (รายเดือน)") : ""}`,
@@ -164,8 +166,8 @@ export default async function ContractTemplatePage() {
             : `ใช้กับ: ${w.names.join(", ")} · พิมพ์ได้จากหน้าสัญญาเช่า`,
         category: w.category,
         period: w.period,
-        saved: saved?.get(key) ?? legacy ?? null,
-        fallback: defaultTemplateFor(w.category, w.period),
+        // สัญญาตั้งต้นรุ่นเก่าที่บันทึกไว้โดยไม่ได้แก้ = ยังไม่ได้แก้
+        saved: body && !isRetiredDefault(body) ? body : null,
         preview: real ?? (w.period === "short" ? sampleShort(s, w.category, w.names[0]) : sampleMonth(s, w.category, w.names[0])),
       };
     }),
@@ -175,7 +177,7 @@ export default async function ContractTemplatePage() {
     <>
       <PageHeader
         title="สัญญาเช่า"
-        subtitle="แก้ข้อความได้เหมือนพิมพ์เอกสาร ข้อมูลของผู้เช่าและการเช่าระบบเติมให้เองตอนพิมพ์"
+        subtitle="ติ๊กเลือกข้อตกลงที่ต้องการ แก้ข้อความทีละข้อ หรือเพิ่มข้อของคุณเอง · ชื่อผู้เช่า ค่าเช่า และวันที่ ระบบเติมให้ตอนพิมพ์"
         back={{ href: "/settings?section=documents", label: "ตั้งค่า" }}
       />
       <TemplateEditor

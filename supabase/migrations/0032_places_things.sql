@@ -21,6 +21,11 @@ alter table public.floor_plans drop constraint if exists floor_plans_category_ch
 alter table public.floor_plans add constraint floor_plans_category_check
   check (category is null or category in ('storage', 'dorm', 'parking', 'market', 'vehicle', 'clothing', 'jewelry', 'equipment', 'other'));
 
+-- สัญญาของหมวดใหม่ (เช่าชุด / เครื่องประดับ รายวัน)
+alter table public.contract_templates drop constraint if exists contract_templates_category_check;
+alter table public.contract_templates add constraint contract_templates_category_check
+  check (category in ('storage', 'dorm', 'parking', 'market', 'vehicle', 'clothing', 'jewelry', 'equipment', 'other'));
+
 update public.unit_types set category = 'jewelry'
 where category = 'equipment' and name ~ '(เครื่องประดับ|แหวน|สร้อย|ต่างหู|กำไล|เพชร|ทอง|มงกุฎ)';
 update public.unit_types set category = 'clothing'

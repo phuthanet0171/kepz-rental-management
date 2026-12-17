@@ -4,10 +4,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
 import { type Category, isCategory } from "@/lib/categories";
 import {
-  defaultTemplateFor,
   templateKey,
   type TemplatePeriod,
 } from "@/lib/contract-template";
+import { isDefaultDoc, parseDoc, serializeDoc } from "@/lib/contract-clauses";
 import { createStarterFloorPlans } from "@/lib/auto-floor-plan";
 import { contractDueDay } from "@/lib/due-date";
 import { type Draft, groupFlow, type LogoDraft } from "@/lib/onboarding";
@@ -258,19 +258,20 @@ export async function finishOnboarding(
     const period: TemplatePeriod = g.period === "month" ? "month" : "short";
     templates.set(`${category}:${period}`, { category, period });
   }
-  // ข้อความที่แก้เองตอนตั้งค่า (ถ้ามี) ไม่งั้นใช้แม่แบบตั้งต้นของหมวด
+  // บันทึกเฉพาะสัญญาที่ปรับข้อตกลงเอง · ไม่ได้แก้ = ไม่บันทึก ใช้ชุดตั้งต้น (อัปเดตตามระบบ)
   const own = (t: { category: Category; period: TemplatePeriod }) => {
     const v = draft.templates?.[templateKey(t.category, t.period)];
-    return typeof v === "string" && v.trim() && v.length <= 100000 ? v : null;
+    if (typeof v !== "string" || !v.trim() || v.length > 30000) return null;
+    const doc = parseDoc(v);
+    if (doc) return isDefaultDoc(doc, t.category, t.period) ? null : serializeDoc(doc);
+    return v;
   };
-  const { error: tplErr } = await supabase.from("contract_templates").upsert(
-    [...templates.values()].map((t) => ({
-      org_id: orgId,
-      ...t,
-      body: own(t) ?? defaultTemplateFor(t.category, t.period),
-    })),
-    { onConflict: "org_id,category,period" },
-  );
+  const rows = [...templates.values()]
+    .map((t) => ({ org_id: orgId, ...t, body: own(t) }))
+    .filter((r): r is typeof r & { body: string } => r.body !== null);
+  const { error: tplErr } = rows.length
+    ? await supabase.from("contract_templates").upsert(rows, { onConflict: "org_id,category,period" })
+    : { error: null };
   if (tplErr && missing(tplErr, /contract_templates|period/)) {
     // ยังไม่ได้รัน 0025: เก็บฉบับที่แก้เองของห้องเก็บของ/ที่จอดรถรายเดือนไว้ที่เดิมก่อน
     const legacy: Record<string, string> = {};

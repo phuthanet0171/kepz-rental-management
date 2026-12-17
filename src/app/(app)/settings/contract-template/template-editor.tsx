@@ -1,16 +1,25 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertTriangle, Eye, PencilLine, RotateCcw } from "lucide-react";
+import { Eye, FileText, PencilLine, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ClauseEditor } from "@/components/clause-editor";
 import { ContractDocument, type ContractBusiness } from "@/components/contract-document";
 import { Card } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import type { Category } from "@/lib/categories";
-import { FIELD_GROUPS, parseTemplate, SHORT_FIELD_GROUPS, type TemplatePeriod, unknownFields } from "@/lib/contract-template";
+import {
+  type ClauseDoc,
+  composeContract,
+  defaultDoc,
+  isDefaultDoc,
+  parseDoc,
+  serializeDoc,
+  withLibrary,
+} from "@/lib/contract-clauses";
+import { FIELD_GROUPS, parseTemplate, SHORT_FIELD_GROUPS, type TemplatePeriod } from "@/lib/contract-template";
 import type { UnitKind } from "@/lib/types";
 import { saveContractTemplate } from "../actions";
-import { ContractBlockEditor } from "./block-editor";
 
 export type PreviewSource = {
   label: string;
@@ -25,32 +34,44 @@ export type TemplateTab = {
   hint: string;
   category: Category;
   period: TemplatePeriod;
-  /** เนื้อหาที่กิจการนี้บันทึกไว้ (null = ยังใช้แม่แบบตั้งต้น) */
+  /** เนื้อหาที่กิจการนี้บันทึกไว้ (null = ยังใช้สัญญาตั้งต้น) */
   saved: string | null;
-  fallback: string;
   preview: PreviewSource;
 };
 
+/** สิ่งที่แก้อยู่ของแต่ละสัญญา: แบบเลือกข้อ หรือข้อความที่เขียนเองทั้งฉบับไว้แบบเดิม */
+type Editing = { doc: ClauseDoc; legacy: null } | { doc: null; legacy: string };
+
+function initial(t: TemplateTab): Editing {
+  const doc = parseDoc(t.saved);
+  if (doc) return { doc: withLibrary(doc, t.category, t.period), legacy: null };
+  if (t.saved?.trim()) return { doc: null, legacy: t.saved };
+  return { doc: defaultDoc(t.category, t.period), legacy: null };
+}
+
+const keyOf = (e: Editing) => (e.doc ? serializeDoc(e.doc) : e.legacy);
+
 export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; business: ContractBusiness }) {
-  const start = (t: TemplateTab) => (t.saved?.trim() ? t.saved : t.fallback);
   const [key, setKey] = useState(tabs[0].key);
-  const [text, setText] = useState<Record<string, string>>(() => Object.fromEntries(tabs.map((t) => [t.key, start(t)])));
-  const [saved, setSaved] = useState<Record<string, string>>(() => Object.fromEntries(tabs.map((t) => [t.key, start(t)])));
-  const [resets, setResets] = useState(0);
+  const [state, setState] = useState<Record<string, Editing>>(() => Object.fromEntries(tabs.map((t) => [t.key, initial(t)])));
+  const [saved, setSaved] = useState<Record<string, string>>(() => Object.fromEntries(tabs.map((t) => [t.key, keyOf(initial(t))])));
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
 
   const tab = tabs.find((t) => t.key === key) ?? tabs[0];
-  const value = text[tab.key];
-  const isDefault = value.trim() === tab.fallback.trim();
-  const dirty = (k: string) => text[k] !== saved[k];
-  const blocks = useMemo(() => parseTemplate(value, tab.preview.fields), [value, tab.preview.fields]);
-  const unknown = useMemo(() => unknownFields(value), [value]);
+  const cur = state[tab.key];
+  const dirty = (k: string) => keyOf(state[k]) !== saved[k];
+  const isDefault = cur.doc ? isDefaultDoc(cur.doc, tab.category, tab.period) : false;
+  const text = cur.doc ? composeContract(cur.doc, tab.category, tab.period) : cur.legacy;
+  const blocks = useMemo(() => parseTemplate(text, tab.preview.fields), [text, tab.preview.fields]);
   const kind: UnitKind = tab.category === "parking" ? "parking" : "storage";
+  const setDoc = (doc: ClauseDoc) => setState((s) => ({ ...s, [tab.key]: { doc, legacy: null } }));
 
   function resetToDefault() {
-    if (!confirm(`แทนที่เนื้อหา${tab.label}ด้วยแม่แบบตั้งต้น? (ยังไม่บันทึกจนกว่าจะกด “บันทึกสัญญา”)`)) return;
-    setText((t) => ({ ...t, [tab.key]: tab.fallback }));
-    setResets((n) => n + 1);
+    const msg = cur.doc
+      ? `ใช้ข้อตกลงตั้งต้นของ${tab.label}แทนที่แก้ไว้? (ยังไม่บันทึกจนกว่าจะกด “บันทึกสัญญา”)`
+      : `เปลี่ยน${tab.label}เป็นแบบเลือกข้อ? ข้อความที่เขียนเองทั้งฉบับไว้จะถูกแทนที่เมื่อกด “บันทึกสัญญา”`;
+    if (!confirm(msg)) return;
+    setDoc(defaultDoc(tab.category, tab.period));
   }
 
   return (
@@ -79,13 +100,13 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
       )}
       <p className="text-sm text-muted">{tab.hint}</p>
 
-      {/* มือถือ: สลับแก้ไข / ตัวอย่าง */}
+      {/* มือถือ: สลับแก้ไข / ดูสัญญา */}
       <div className="grid grid-cols-2 gap-2 lg:hidden">
         <button type="button" onClick={() => setMobileView("edit")} className={clsx("btn", mobileView === "edit" ? "btn-primary" : "btn-outline")}>
-          <PencilLine className="size-4" /> แก้ไข
+          <PencilLine className="size-4" /> เลือกข้อ
         </button>
         <button type="button" onClick={() => setMobileView("preview")} className={clsx("btn", mobileView === "preview" ? "btn-primary" : "btn-outline")}>
-          <Eye className="size-4" /> ดูตัวอย่าง
+          <Eye className="size-4" /> ดูสัญญา
         </button>
       </div>
 
@@ -95,37 +116,46 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
             <ActionForm
               action={saveContractTemplate}
               resetOnSuccess={false}
-              onSuccess={() => setSaved((s) => ({ ...s, [tab.key]: value }))}
+              onSuccess={() => setSaved((s) => ({ ...s, [tab.key]: keyOf(cur) }))}
             >
               <input type="hidden" name="category" value={tab.category} />
               <input type="hidden" name="period" value={tab.period} />
-              <input type="hidden" name="template" value={value} />
+              <input type="hidden" name="template" value={cur.doc ? serializeDoc(cur.doc) : ""} />
               <input type="hidden" name="reset" value={isDefault ? "1" : "0"} />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{tab.label}</span>
                 <span className="text-xs text-muted">
-                  {isDefault ? "ใช้แม่แบบตั้งต้น" : "แก้ไขเองแล้ว"}
+                  {cur.doc ? (isDefault ? "ใช้ข้อตกลงตั้งต้น" : "ปรับข้อตกลงแล้ว") : "เขียนเองทั้งฉบับ (แบบเดิม)"}
                   {dirty(tab.key) && <span className="ml-2 font-medium text-warn">· ยังไม่บันทึก</span>}
                 </span>
               </div>
-              <ContractBlockEditor
-                key={tab.key}
-                value={value}
-                version={`${tab.key}:${resets}`}
-                onChange={(v) => setText((t) => ({ ...t, [tab.key]: v }))}
-                samples={tab.preview.fields}
-                groups={tab.period === "short" ? SHORT_FIELD_GROUPS : FIELD_GROUPS}
-              />
-              {unknown.length > 0 && (
-                <div className="flex gap-2 rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span>ป้ายสีแดง ({unknown.join(", ")}) ระบบไม่รู้จัก ลบออกแล้วกด “ใส่ข้อมูลอัตโนมัติ” เพื่อเลือกใหม่</span>
+
+              {cur.doc ? (
+                <ClauseEditor
+                  key={tab.key}
+                  doc={cur.doc}
+                  onChange={setDoc}
+                  category={tab.category}
+                  period={tab.period}
+                  samples={tab.preview.fields}
+                  groups={tab.period === "short" ? SHORT_FIELD_GROUPS : FIELD_GROUPS}
+                />
+              ) : (
+                <div className="rounded-2xl border border-line bg-canvas/60 p-4 text-sm">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <FileText className="size-4" /> สัญญานี้เขียนเองทั้งฉบับไว้
+                  </p>
+                  <p className="mt-1 text-muted">
+                    ยังใช้พิมพ์ได้ตามเดิม (ดูได้ทางขวา) ถ้าอยากแก้ให้ง่ายขึ้น กด “เปลี่ยนเป็นแบบเลือกข้อ”
+                    แล้วติ๊กข้อตกลงที่ต้องการ หรือเพิ่มข้อของคุณเอง
+                  </p>
                 </div>
               )}
+
               <div className="flex flex-wrap gap-2">
-                <SubmitButton>บันทึกสัญญา</SubmitButton>
+                <SubmitButton disabled={!cur.doc}>บันทึกสัญญา</SubmitButton>
                 <button type="button" className="btn btn-outline" onClick={resetToDefault} disabled={isDefault}>
-                  <RotateCcw className="size-4" /> คืนค่าแม่แบบตั้งต้น
+                  <RotateCcw className="size-4" /> {cur.doc ? "ใช้ข้อตกลงตั้งต้น" : "เปลี่ยนเป็นแบบเลือกข้อ"}
                 </button>
               </div>
             </ActionForm>

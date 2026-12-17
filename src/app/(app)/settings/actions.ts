@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 import { readContractTerms, readUtilityRates } from "@/lib/contract-terms-form";
 import { isCategory } from "@/lib/categories";
+import { parseDoc, serializeDoc } from "@/lib/contract-clauses";
 import { formatPhone, thaiIdError } from "@/lib/thai-validate";
 
 async function saveSettings(patch: Record<string, unknown>): Promise<ActionState> {
@@ -146,8 +147,12 @@ export async function saveContractTemplate(_: ActionState, fd: FormData): Promis
   const period = fd.get("period") === "short" ? "short" : "month";
   if (!isCategory(category)) return { error: "ประเภทสัญญาไม่ถูกต้อง" };
   const reset = fd.get("reset") === "1";
-  const text = String(fd.get("template") ?? "").replace(/\r\n?/g, "\n").trim();
-  if (!reset && !text) return { error: "สัญญาว่างเปล่า ถ้าต้องการใช้ฉบับตั้งต้นให้กด “คืนค่าแม่แบบตั้งต้น”" };
+  // สัญญาแบบเลือกข้อ: เก็บเป็นรายการข้อ (JSON) แล้วระบบประกอบเป็นสัญญาตอนพิมพ์
+  const doc = reset ? null : parseDoc(String(fd.get("template") ?? ""));
+  if (!reset && !doc) return { error: "ข้อมูลสัญญาไม่ถูกต้อง ลองโหลดหน้านี้ใหม่" };
+  if (doc?.clauses.some((c) => c.on && !c.title.trim() && c.text.trim()))
+    return { error: "มีข้อที่เพิ่มเองยังไม่มีชื่อข้อ ใส่ชื่อข้อก่อนบันทึก" };
+  const text = doc ? serializeDoc(doc) : "";
   if (text.length > TEMPLATE_MAX) return { error: `สัญญายาวเกิน ${TEMPLATE_MAX.toLocaleString()} ตัวอักษร` };
 
   const supabase = await createClient();
@@ -161,7 +166,7 @@ export async function saveContractTemplate(_: ActionState, fd: FormData): Promis
     if (missing && period === "month" && (category === "storage" || category === "parking")) {
       const col = category === "parking" ? "contract_template_parking" : "contract_template_storage";
       const r = await saveSettings({ [col]: reset ? null : text });
-      if (r?.ok) r.message = reset ? "คืนค่าแม่แบบตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว";
+      if (r?.ok) r.message = reset ? "ใช้ข้อตกลงตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว";
       return r;
     }
     if (missing) return { error: "ฐานข้อมูลยังไม่รองรับสัญญาแยกตามหมวด กรุณารันไฟล์ 0025_categories_templates.sql ใน Supabase ก่อน" };
@@ -172,7 +177,7 @@ export async function saveContractTemplate(_: ActionState, fd: FormData): Promis
     await saveSettings({ [category === "parking" ? "contract_template_parking" : "contract_template_storage"]: null });
   }
   revalidatePath("/settings/contract-template");
-  return { ok: true, message: reset ? "คืนค่าแม่แบบตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว สัญญาที่พิมพ์ต่อจากนี้ใช้เนื้อหาใหม่ทันที" };
+  return { ok: true, message: reset ? "ใช้ข้อตกลงตั้งต้นแล้ว" : "บันทึกสัญญาแล้ว สัญญาที่พิมพ์ต่อจากนี้ใช้ข้อตกลงใหม่ทันที" };
 }
 
 const WATERMARK_RE = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;

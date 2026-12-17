@@ -2,7 +2,6 @@
 
 import clsx from "clsx";
 import {
-  AlertTriangle,
   Eye,
   PencilLine,
   RotateCcw,
@@ -25,20 +24,27 @@ import {
   useState,
 } from "react";
 import { prepareImage } from "@/app/(app)/settings/watermark-form";
-import { ContractBlockEditor } from "@/app/(app)/settings/contract-template/block-editor";
+import { ClauseEditor } from "@/components/clause-editor";
 import { ContractDocument } from "@/components/contract-document";
 import { toneStyle } from "@/components/print-kit";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
 import {
+  type ClauseDoc,
+  defaultDoc,
+  isDefaultDoc,
+  parseDoc,
+  serializeDoc,
+  withLibrary,
+} from "@/lib/contract-clauses";
+import {
   buildBookingFields,
   buildContractFields,
-  defaultTemplateFor,
+  contractText,
   FIELD_GROUPS,
   parseTemplate,
   SHORT_FIELD_GROUPS,
   templateKey,
   type TemplatePeriod,
-  unknownFields,
 } from "@/lib/contract-template";
 import { addDays, addMonths, thDateLong, todayTH } from "@/lib/format";
 import { contractDueDay } from "@/lib/due-date";
@@ -497,8 +503,23 @@ export function bodyFor(
   category: Category,
   period: TemplatePeriod,
 ) {
-  const own = draft.templates?.[templateKey(category, period)];
-  return own?.trim() ? own : defaultTemplateFor(category, period);
+  return contractText(
+    draft.templates?.[templateKey(category, period)],
+    category,
+    period,
+  );
+}
+
+/** ข้อตกลงของสัญญาที่กำลังตั้งค่า (ยังไม่แก้ = ชุดตั้งต้น) */
+function draftDoc(
+  draft: Draft,
+  category: Category,
+  period: TemplatePeriod,
+): ClauseDoc {
+  const doc = parseDoc(draft.templates?.[templateKey(category, period)]);
+  return doc
+    ? withLibrary(doc, category, period)
+    : defaultDoc(category, period);
 }
 
 /** ข้อมูลตัวอย่างของสัญญาแต่ละฉบับ จากค่าที่กรอกในขั้นตั้งค่า */
@@ -945,8 +966,6 @@ export function ReviewStep({
   const contracts = contractsFor(draft);
   const [sel, setSel] = useState(0);
   const [mode, setMode] = useState<"view" | "edit">("view");
-  // เปลี่ยนเมื่อแทนที่เนื้อหาทั้งฉบับ (คืนค่าแม่แบบ) ให้ช่องแก้ไขโหลดใหม่
-  const [resets, setResets] = useState(0);
   const cur = contracts[Math.min(sel, contracts.length - 1)];
   const many = (c: Category) =>
     contracts.filter((x) => x.category === c).length > 1;
@@ -955,22 +974,24 @@ export function ReviewStep({
   const monthly = draftMode(draft) !== "short";
   const isOwn = (c: { category: Category; period: TemplatePeriod }) => {
     const own = draft.templates?.[templateKey(c.category, c.period)];
-    return (
-      !!own?.trim() &&
-      own.trim() !== defaultTemplateFor(c.category, c.period).trim()
-    );
+    if (!own?.trim()) return false;
+    const doc = parseDoc(own);
+    return doc ? !isDefaultDoc(doc, c.category, c.period) : true;
   };
   const edited = contracts.filter(isOwn).length;
 
   const key = cur ? templateKey(cur.category, cur.period) : "";
   const body = cur ? bodyFor(draft, cur.category, cur.period) : "";
-  const unknown = cur ? unknownFields(body) : [];
-  const setBody = (v: string) =>
-    update((d) => ({ ...d, templates: { ...d.templates, [key]: v } }));
+  const doc = cur ? draftDoc(draft, cur.category, cur.period) : null;
+  const setDoc = (v: ClauseDoc) =>
+    update((d) => ({
+      ...d,
+      templates: { ...d.templates, [key]: serializeDoc(v) },
+    }));
   const resetBody = () => {
     if (
       !cur ||
-      !confirm(`ใช้ข้อความตั้งต้นของ${contractTitle(cur, false)}แทนที่แก้ไว้?`)
+      !confirm(`ใช้ข้อตกลงตั้งต้นของ${contractTitle(cur, false)}แทนที่แก้ไว้?`)
     )
       return;
     update((d) => {
@@ -978,7 +999,6 @@ export function ReviewStep({
       delete next[key];
       return { ...d, templates: next };
     });
-    setResets((n) => n + 1);
   };
 
   const ready: { icon: typeof Check; text: ReactNode }[] = [
@@ -1037,7 +1057,7 @@ export function ReviewStep({
       <Head
         headRef={headRef}
         title="ตรวจสัญญา แล้วเปิดใช้งาน"
-        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก อยากเปลี่ยนข้อความตรงไหน กด “แก้ข้อความ” ได้เลย ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
+        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก อยากเพิ่มหรือตัดข้อตกลง กด “เลือกข้อตกลง” ได้เลย ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
       />
       <ul className="mb-8 grid gap-2 sm:grid-cols-2">
         {ready.map(({ icon: Icon, text }, i) => (
@@ -1114,7 +1134,7 @@ export function ReviewStep({
               {(
                 [
                   ["view", Eye, "ดูสัญญา"],
-                  ["edit", PencilLine, "แก้ข้อความ"],
+                  ["edit", PencilLine, "เลือกข้อตกลง"],
                 ] as const
               ).map(([m, Icon, label]) => (
                 <button
@@ -1143,30 +1163,21 @@ export function ReviewStep({
           ) : (
             <div className="grid gap-5 lg:grid-cols-2">
               <div className="space-y-3 rounded-3xl border border-line bg-surface p-3 sm:p-5">
-                <p className="text-sm text-muted">
-                  คลิกที่ข้อความแล้วพิมพ์แก้ได้เลย
-                  ป้ายสีเหลืองคือข้อมูลที่ระบบเติมให้ ลบได้ หรือกด
-                  “ใส่ข้อมูลอัตโนมัติ” เพื่อเพิ่ม
-                </p>
-                <ContractBlockEditor
-                  key={key}
-                  value={body}
-                  version={`${key}:${resets}`}
-                  onChange={setBody}
-                  samples={
-                    sampleFields(draft, cur.category, cur.period, cur.name)
-                      .fields
-                  }
-                  groups={
-                    cur.period === "short" ? SHORT_FIELD_GROUPS : FIELD_GROUPS
-                  }
-                />
-                {unknown.length > 0 && (
-                  <p className="flex gap-2 rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    ป้ายสีแดง ({unknown.join(", ")}) ระบบไม่รู้จัก ลบออกแล้วกด
-                    “ใส่ข้อมูลอัตโนมัติ” เพื่อเลือกใหม่
-                  </p>
+                {doc && (
+                  <ClauseEditor
+                    key={key}
+                    doc={doc}
+                    onChange={setDoc}
+                    category={cur.category}
+                    period={cur.period}
+                    samples={
+                      sampleFields(draft, cur.category, cur.period, cur.name)
+                        .fields
+                    }
+                    groups={
+                      cur.period === "short" ? SHORT_FIELD_GROUPS : FIELD_GROUPS
+                    }
+                  />
                 )}
                 <button
                   type="button"
@@ -1174,7 +1185,7 @@ export function ReviewStep({
                   onClick={resetBody}
                   disabled={!isOwn(cur)}
                 >
-                  <RotateCcw className="size-4" /> ใช้ข้อความตั้งต้น
+                  <RotateCcw className="size-4" /> ใช้ข้อตกลงตั้งต้น
                 </button>
               </div>
               {/* คอม: เห็นผลข้างๆ ทันที · มือถือ: กด “ดูสัญญา” */}
@@ -1188,8 +1199,8 @@ export function ReviewStep({
         </>
       )}
       <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
-        แก้ข้อความสัญญาต่อได้ทุกเมื่อหลังเปิดใช้งาน ที่{" "}
-        <b>ตั้งค่า › เนื้อหาสัญญาเช่า</b>
+        เลือกข้อตกลงในสัญญาต่อได้ทุกเมื่อหลังเปิดใช้งาน ที่{" "}
+        <b>ตั้งค่า › สัญญาเช่า</b>
       </p>
     </>
   );
