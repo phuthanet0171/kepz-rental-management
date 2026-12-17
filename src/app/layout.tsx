@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan } from "next/font/google";
 import "./globals.css";
 import { UpdateBanner } from "@/components/update-banner";
+import { Toaster } from "@/components/ui/toast";
 
 /** ตัวอักษรหลักทั้งเว็บ: ตัวไทยไม่มีหัว อ่านง่ายบนมือถือ (ชื่อตัวแปรคง --font-thai ไว้ให้ token เดิมใช้ต่อได้) */
 const thai = Anuphan({
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         {children}
         <UpdateBanner />
+        <Toaster />
       </body>
     </html>
   );

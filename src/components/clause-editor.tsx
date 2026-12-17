@@ -7,7 +7,8 @@
 
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Check, Lock, PencilLine, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "@/components/ui/toast";
 import type { Category } from "@/lib/categories";
 import {
   CLAUSE_COUNT_MAX,
@@ -79,10 +80,23 @@ export function ClauseEditor({
     [next[i], next[j]] = [next[j], next[i]];
     set(next);
   };
+  // ลบข้อ: ไม่ถามยืนยัน มี "เลิกทำ" ล่างจอแทน (ข้อกลับมาที่ตำแหน่งเดิม)
+  const latest = useRef(clauses);
+  useEffect(() => {
+    latest.current = clauses;
+  });
   const remove = (id: string) => {
-    if (!confirm("ลบข้อนี้ออกจากสัญญา?")) return;
+    const i = clauses.findIndex((c) => c.id === id);
+    const gone = clauses[i];
     set(clauses.filter((c) => c.id !== id));
     setEditing(null);
+    toast(`ลบข้อ “${gone?.title || "ไม่มีชื่อ"}” แล้ว`, {
+      undo: () => {
+        const now = latest.current;
+        if (!gone || now.some((c) => c.id === id)) return;
+        set([...now.slice(0, i), gone, ...now.slice(i)]);
+      },
+    });
   };
   const add = () => {
     const id = `c-${Date.now().toString(36)}`;

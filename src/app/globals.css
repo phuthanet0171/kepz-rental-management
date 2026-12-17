@@ -185,6 +185,18 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 
+/* toast เลื่อนขึ้นจากล่าง */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in {
+  animation: toast-in 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in { animation: none; }
+}
+
 /* เลขบนกระดิ่งเด้งเมื่อมีงานเพิ่ม · ปิดเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว */
 @keyframes badge-pop {
   0% { transform: scale(1); }

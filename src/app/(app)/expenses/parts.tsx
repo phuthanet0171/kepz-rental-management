@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { CalendarClock, Receipt, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
+import { HideIfDeleting } from "@/components/ui/toast";
 import { byCategory, EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
 import { baht, money, thDate } from "@/lib/format";
 import { AddPlanButton, EditPlanButton, ExpenseRow, PayPlanButton, type ExpenseFormCtx } from "./expense-forms";
@@ -67,7 +68,8 @@ export function DueList({
         {due.map(({ plan, dueOn }) => {
           const late = dueOn < today;
           return (
-            <li key={plan.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+            <HideIfDeleting key={plan.id} id={`due:${plan.id}`}>
+            <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{plan.category}</span>
@@ -81,6 +83,7 @@ export function DueList({
               <span className="tabular shrink-0 font-semibold">{money(plan.amount)}</span>
               <PayPlanButton ctx={ctx} plan={plan} period={month} dueOn={dueOn} />
             </li>
+            </HideIfDeleting>
           );
         })}
       </ul>
@@ -142,7 +145,8 @@ export function ExpenseList({
       ) : (
         <ul className="divide-y divide-line">
           {rows.map((e) => (
-            <li key={e.id}>
+            <HideIfDeleting key={e.id} id={e.id}>
+            <li>
               <ExpenseRow ctx={ctx} expense={e}>
                 <span className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
@@ -164,6 +168,7 @@ export function ExpenseList({
                 </span>
               </ExpenseRow>
             </li>
+            </HideIfDeleting>
           ))}
         </ul>
       )}
@@ -198,7 +203,8 @@ export function PlanList({
       {plans.length > 0 && (
         <ul className="divide-y divide-line">
           {plans.map((p) => (
-            <li key={p.id} className={clsx("flex items-center gap-3 px-4 py-3 sm:px-5", !p.is_active && "opacity-55")}>
+            <HideIfDeleting key={p.id} id={p.id}>
+            <li className={clsx("flex items-center gap-3 px-4 py-3 sm:px-5", !p.is_active && "opacity-55")}>
               <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-canvas leading-none">
                 <span className="text-xs text-muted">วันที่</span>
                 <span className="tabular mt-0.5 text-sm font-bold">{p.day_of_month}</span>
@@ -217,6 +223,7 @@ export function PlanList({
               <span className="tabular shrink-0 font-semibold">{money(p.amount)}</span>
               <EditPlanButton ctx={ctx} plan={p} month={month} />
             </li>
+            </HideIfDeleting>
           ))}
         </ul>
       )}

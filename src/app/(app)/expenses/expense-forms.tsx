@@ -5,6 +5,7 @@ import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
+import { deleteWithUndo, hideRow, toast } from "@/components/ui/toast";
 import {
   CATEGORY_HINT,
   EXPENSE_METHOD_LABEL,
@@ -131,27 +132,31 @@ function NoteField({ defaultValue, placeholder }: { defaultValue?: string | null
   );
 }
 
-/** ลบแบบกดสองครั้ง (กันกดพลาด) */
-function DeleteRow({ action, id, label, onDone }: { action: typeof deleteExpense; id: string; label: string; onDone: () => void }) {
-  const [armed, setArmed] = useState(false);
+/**
+ * ลบ: กดครั้งเดียว แถวหายทันที มี "เลิกทำ" ล่างจอ 5 วินาที (แทนการถามยืนยัน) · ไม่กดเลิกทำ = ลบจริง
+ */
+function DeleteRow({ action, id, label, done, onDone }: { action: typeof deleteExpense; id: string; label: string; done: string; onDone: () => void }) {
   return (
-    <ActionForm action={action} onSuccess={onDone} className="mt-2 border-t border-line pt-4">
-      <input type="hidden" name="id" value={id} />
-      {armed ? (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-outline flex-1" onClick={() => setArmed(false)}>
-            ไม่ลบ
-          </button>
-          <SubmitButton className="btn btn-danger flex-1" pendingText="กำลังลบ…">
-            ยืนยันลบ
-          </SubmitButton>
-        </div>
-      ) : (
-        <button type="button" className="btn btn-ghost w-full text-bad" onClick={() => setArmed(true)}>
-          <Trash2 className="size-4" /> {label}
-        </button>
-      )}
-    </ActionForm>
+    <div className="mt-2 border-t border-line pt-4">
+      <button
+        type="button"
+        className="btn btn-ghost w-full text-bad"
+        onClick={() => {
+          onDone();
+          deleteWithUndo({
+            key: id,
+            message: done,
+            commit: () => {
+              const fd = new FormData();
+              fd.set("id", id);
+              return action(null, fd);
+            },
+          });
+        }}
+      >
+        <Trash2 className="size-4" /> {label}
+      </button>
+    </div>
   );
 }
 
@@ -235,7 +240,7 @@ export function AddExpenseButton({
       }
     >
       {(close) => (
-        <ActionForm action={saveExpense} onSuccess={close}>
+        <ActionForm action={saveExpense} onSuccess={() => (close(), toast("บันทึกรายจ่ายแล้ว"))}>
           <ExpenseFields ctx={ctx} branchId={branchId} unitId={unitId} />
           <SubmitButton className="btn btn-primary w-full">บันทึกรายจ่าย</SubmitButton>
         </ActionForm>
@@ -255,12 +260,12 @@ export function ExpenseRow({ ctx, expense, children }: { ctx: ExpenseFormCtx; ex
     >
       {(close) => (
         <>
-          <ActionForm action={saveExpense} onSuccess={close} resetOnSuccess={false}>
+          <ActionForm action={saveExpense} onSuccess={() => (close(), toast("แก้ไขรายจ่ายแล้ว"))} resetOnSuccess={false}>
             <input type="hidden" name="id" value={expense.id} />
             <ExpenseFields ctx={ctx} expense={expense} />
             <SubmitButton className="btn btn-primary w-full">บันทึกการแก้ไข</SubmitButton>
           </ActionForm>
-          <DeleteRow action={deleteExpense} id={expense.id} label="ลบรายการนี้" onDone={close} />
+          <DeleteRow action={deleteExpense} id={expense.id} label="ลบรายการนี้" done={`ลบ${expense.category}แล้ว`} onDone={close} />
         </>
       )}
     </Sheet>
@@ -277,7 +282,14 @@ export function PayPlanButton({ ctx, plan, period, dueOn }: { ctx: ExpenseFormCt
       trigger="จ่ายแล้ว"
     >
       {(close) => (
-        <ActionForm action={saveExpense} onSuccess={close}>
+        <ActionForm
+          action={saveExpense}
+          onSuccess={() => {
+            close();
+            hideRow(`due:${plan.id}`);
+            toast(`บันทึกว่าจ่าย${plan.category}แล้ว`);
+          }}
+        >
           <input type="hidden" name="plan_id" value={plan.id} />
           <input type="hidden" name="period" value={period} />
           <ExpenseFields ctx={ctx} branchId={plan.branch_id} unitId={plan.unit_id} amount={Number(plan.amount)} category={plan.category} note={plan.note} />
@@ -383,7 +395,7 @@ export function EditPlanButton({ ctx, plan, month }: { ctx: ExpenseFormCtx; plan
             </label>
             <SubmitButton className="btn btn-primary w-full">บันทึกการแก้ไข</SubmitButton>
           </ActionForm>
-          <DeleteRow action={deletePlan} id={plan.id} label="ลบรายจ่ายประจำนี้" onDone={close} />
+          <DeleteRow action={deletePlan} id={plan.id} label="ลบรายจ่ายประจำนี้" done={`ลบรายจ่ายประจำ${plan.category}แล้ว`} onDone={close} />
         </>
       )}
     </Sheet>
