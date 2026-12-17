@@ -102,8 +102,8 @@ export function ContractTermsFields({
   required,
   hide,
 }: {
-  /** ช่องที่ไม่แสดง (ย้ายไปตั้งในหน้าการออกบิล) */
-  hide?: ("rent_due_day" | "late_fee_per_day")[];
+  /** ช่องที่ไม่แสดง (ย้ายไปตั้งหน้าอื่น: วันชำระ/ค่าปรับ = การออกบิล · บัญชี = บัญชีรับเงิน) */
+  hide?: ("rent_due_day" | "late_fee_per_day" | "bank_account")[];
   values: {
     lessor_name: string | null;
     bank_account: string | null;
@@ -126,6 +126,7 @@ export function ContractTermsFields({
           className="input"
         />
       </Field>
+      {!hide?.includes("bank_account") && (
       <Field
         label="บัญชีธนาคารสำหรับรับชำระ"
         hint="พิมพ์ในสัญญาเช่าและใบวางบิล · ใส่ “พร้อมเพย์ 08x-xxx-xxxx” ไว้ด้วย บิลจะมี QR ให้ผู้เช่าสแกนจ่ายพร้อมยอด"
@@ -139,6 +140,7 @@ export function ContractTermsFields({
           className="input min-h-20 py-2.5"
         />
       </Field>
+      )}
       {!hide?.includes("rent_due_day") && (
         <Field label="ชำระค่าเช่าภายในวันที่" hint="ของเดือนที่ถึงกำหนด">
           <input
@@ -200,11 +202,14 @@ export function ContractTermsFields({
 }
 
 /** ร้านเช่ารายวัน: มีแค่บัญชีรับเงิน (ไม่มีเงื่อนไขสัญญารายเดือน) */
-export function PaymentAccountForm({ s }: { s: Settings }) {
+export function PaymentAccountForm({ s, bare }: { s: Settings; bare?: boolean }) {
   return (
-    <Section icon={Building2} title="บัญชีรับเงิน" description="พิมพ์บนใบจองและใบเสร็จ ให้ผู้เช่าโอนได้ถูกบัญชี">
+    <Section bare={bare} icon={Building2} title="บัญชีรับเงิน" description="ขึ้นท้ายบิล ใบจอง และใบเสร็จ ให้ผู้เช่าโอนถูกบัญชี">
       <ActionForm action={savePaymentAccount} resetOnSuccess={false}>
-        <Field label="บัญชีธนาคาร / พร้อมเพย์" hint="ใส่ “พร้อมเพย์ 08x-xxx-xxxx” ไว้ด้วย บิลจะมี QR ให้ผู้เช่าสแกนจ่ายพร้อมยอด">
+        <Field
+          label="บัญชีธนาคาร / พร้อมเพย์"
+          hint="ตัวอย่าง: กสิกรไทย 123-4-56789-0 ชื่อบัญชี สมชาย · ใส่ “พร้อมเพย์ 081-234-5678” ด้วย บิลจะมี QR ให้สแกนจ่ายพร้อมยอด"
+        >
           <textarea
             name="bank_account"
             rows={2}
@@ -214,9 +219,6 @@ export function PaymentAccountForm({ s }: { s: Settings }) {
           />
         </Field>
         <SaveBar>
-          <Link href="/settings/contract-template" className="btn btn-outline mr-auto w-full sm:w-auto">
-            <FilePen className="size-4" /> แก้ไขเนื้อหาสัญญาเช่า
-          </Link>
           <SubmitButton className={SAVE_CLASS}>บันทึกบัญชีรับเงิน</SubmitButton>
         </SaveBar>
       </ActionForm>
@@ -224,29 +226,32 @@ export function PaymentAccountForm({ s }: { s: Settings }) {
   );
 }
 
-export function ContractSettingsForm({ s }: { s: Settings }) {
+export function ContractSettingsForm({ s, bare }: { s: Settings; bare?: boolean }) {
   // รัน 0028 แล้ว: วันชำระและค่าปรับย้ายไปตั้งในหน้า "การออกบิล" (ใช้ทั้งออกบิลและพิมพ์ในสัญญา)
   const billingPage = s.bill_cycle_day !== undefined;
   return (
-    <Section
-      icon={FileSignature}
-      title="สัญญาเช่า"
-      description={
-        <>
-          ค่ากลางที่เติมลงในสัญญาทุกสาขา สาขาไหนต่างจากนี้ ตั้งเฉพาะสาขาได้ที่หน้าสาขา → แก้ไข
+    <Section bare={bare} icon={FileSignature} title="ข้อตกลงในสัญญา">
+      <ActionForm action={saveContractSettings} resetOnSuccess={false}>
+        <p className="mb-4 rounded-xl bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-2 sm:text-sm">
+          ค่าเหล่านี้เติมลงในสัญญาใหม่ทุกสาขาให้เอง · สาขาไหนต่างไป ตั้งเฉพาะสาขาได้ที่หน้าสาขา
           {billingPage && (
             <>
-              {" · "}วันชำระและค่าปรับจ่ายช้า ตั้งที่{" "}
+              {" · "}วันจ่ายและค่าปรับจ่ายช้า ตั้งที่{" "}
               <Link href="/settings?section=billing" className="font-semibold underline underline-offset-2">
                 การออกบิล
               </Link>
             </>
           )}
-        </>
-      }
-    >
-      <ActionForm action={saveContractSettings} resetOnSuccess={false}>
-        <ContractTermsFields values={s} required hide={billingPage ? ["rent_due_day", "late_fee_per_day"] : undefined} />
+          {" · "}เลขบัญชีตั้งที่{" "}
+          <Link href="/settings?section=payment" className="font-semibold underline underline-offset-2">
+            บัญชีรับเงิน
+          </Link>
+        </p>
+        <ContractTermsFields
+          values={s}
+          required
+          hide={billingPage ? ["rent_due_day", "late_fee_per_day", "bank_account"] : ["bank_account"]}
+        />
         {s.deposit_months !== undefined && (
           <Field label="เก็บเงินประกัน" hint="ระบบคิดเงินประกันให้ตอนทำสัญญาใหม่ (ค่าเช่า × จำนวนเดือน) แก้รายสัญญาได้">
             <select name="deposit_months" defaultValue={String(s.deposit_months)} className="input sm:max-w-xs">
@@ -263,7 +268,7 @@ export function ContractSettingsForm({ s }: { s: Settings }) {
           <Link href="/settings/contract-template" className="btn btn-outline mr-auto w-full sm:w-auto">
             <FilePen className="size-4" /> แก้ไขเนื้อหาสัญญา
           </Link>
-          <SubmitButton className={SAVE_CLASS}>บันทึกสัญญาเช่า</SubmitButton>
+          <SubmitButton className={SAVE_CLASS}>บันทึกข้อตกลงในสัญญา</SubmitButton>
         </SaveBar>
       </ActionForm>
     </Section>

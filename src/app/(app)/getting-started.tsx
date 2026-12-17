@@ -44,7 +44,7 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
     key: "pay",
     title: "ใส่บัญชีรับเงิน",
     desc: "เลขบัญชี/พร้อมเพย์ขึ้นบนบิลและใบเสร็จ ผู้เช่าโอนได้เลย",
-    href: "/settings?section=documents",
+    href: "/settings?section=payment",
     done: payInfo,
   };
   const customerStep: Step = {

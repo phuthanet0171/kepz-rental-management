@@ -178,7 +178,7 @@ export default async function ContractTemplatePage() {
       <PageHeader
         title="สัญญาเช่า"
         subtitle="ติ๊กเลือกข้อตกลงที่ต้องการ แก้ข้อความทีละข้อ หรือเพิ่มข้อของคุณเอง · ชื่อผู้เช่า ค่าเช่า และวันที่ ระบบเติมให้ตอนพิมพ์"
-        back={{ href: "/settings?section=documents", label: "ตั้งค่า" }}
+        back={{ href: "/settings", label: "ตั้งค่า" }}
       />
       <TemplateEditor
         tabs={tabs}

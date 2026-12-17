@@ -2,43 +2,50 @@ import { ChevronLeft, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** หัวหน้าตั้งค่าแบบแถบดำ-เหลืองของแบรนด์ */
+/** สีประจำกลุ่มตั้งค่า (สีอ่อน อ่านง่าย แยกกลุ่มได้ด้วยตา) */
+export type Tone = "blue" | "green" | "violet" | "amber";
+export const TONE: Record<Tone, { tile: string; edge: string }> = {
+  blue: { tile: "bg-sky-100 text-sky-700", edge: "border-l-sky-400" },
+  green: { tile: "bg-emerald-100 text-emerald-700", edge: "border-l-emerald-400" },
+  violet: { tile: "bg-violet-100 text-violet-700", edge: "border-l-violet-400" },
+  amber: { tile: "bg-amber-100 text-amber-700", edge: "border-l-amber-400" },
+};
+
+/** หัวหน้าตั้งค่าแต่ละหัวข้อ: ย้อนกลับ · ไอคอนสีของกลุ่ม · ชื่อ · บอกสั้นๆ ว่าตั้งแล้วใช้ตรงไหน */
 export function SettingsHero({
   icon: Icon,
   title,
   description,
   back,
+  tone = "blue",
+  group,
 }: {
   icon: LucideIcon;
   title: string;
   description?: string;
   back?: { href: string; label: string };
+  tone?: Tone;
+  /** ชื่อกลุ่ม (เช่น การเก็บเงิน) แสดงเหนือชื่อหัวข้อ */
+  group?: string;
 }) {
   return (
-    <header className="relative mb-5 overflow-hidden rounded-3xl bg-ink px-5 py-5 text-white sm:px-7 sm:py-6">
-      {/* ลายกราฟิกแบรนด์ */}
-      <span aria-hidden className="absolute -top-10 -right-10 size-40 rounded-full bg-brand" />
-      <span
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-1.5 bg-[repeating-linear-gradient(135deg,var(--color-brand)_0_12px,transparent_12px_24px)]"
-      />
-      <div className="relative">
-        {back && (
-          <Link
-            href={back.href}
-            className="-mt-2.5 -ml-2 mb-1 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-white/60 transition hover:text-brand"
-          >
-            <ChevronLeft className="size-4" /> {back.label}
-          </Link>
-        )}
-        <div className="flex items-center gap-4 pr-24">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand text-ink sm:size-14">
-            <Icon className="size-6 sm:size-7" strokeWidth={2.25} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-            {description && <p className="mt-0.5 text-sm text-white/70">{description}</p>}
-          </div>
+    <header className="mb-5">
+      {back && (
+        <Link
+          href={back.href}
+          className="-mt-2.5 -ml-2 mb-1 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-muted transition hover:text-ink"
+        >
+          <ChevronLeft className="size-4" /> {back.label}
+        </Link>
+      )}
+      <div className="flex items-start gap-3.5">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${TONE[tone].tile}`}>
+          <Icon className="size-6" />
+        </span>
+        <div className="min-w-0">
+          {group && <p className="text-xs font-medium text-muted">{group}</p>}
+          <h1 className="text-2xl leading-tight font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
+          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
         </div>
       </div>
     </header>
@@ -61,10 +68,10 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className={bare ? "card overflow-hidden border-t-4 border-t-brand" : "card overflow-hidden"}>
+    <section className="card overflow-hidden">
       {!bare && (
-        <div className="flex items-start gap-3 border-b-2 border-brand bg-brand-soft/60 px-4 py-3.5 sm:px-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand">
+        <div className="flex items-start gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-canvas text-ink-2">
             <Icon className="size-5" />
           </span>
           <div className="min-w-0 pt-0.5">
