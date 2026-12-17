@@ -129,7 +129,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               description="สัญญาจะแสดงที่นี่ล่วงหน้าก่อนวันเริ่มรอบบิลตามจำนวนวันที่ตั้งไว้ในหน้าตั้งค่า"
             />
           ) : (
-            <BulkBilling rows={due} today={todayTH()} extras={extraLines} />
+            <BulkBilling rows={due} today={todayTH()} extras={extraLines} showBranch={!branch} />
           )}
         </Card>
         {hasMeterUnits && (

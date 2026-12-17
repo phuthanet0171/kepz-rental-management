@@ -97,17 +97,10 @@ export function flowsOf(ctx: Pick<NavContext, "mode" | "flows">): Flows {
  * ระบุ kinds = เรียกตามกลุ่ม สถานที่ / สิ่งของ
  */
 export function words(mode: RentalMode, kinds?: Kinds) {
-  if (kinds)
-    return kinds.place && kinds.thing
-      ? { units: "สถานที่และสิ่งของ", unitsShort: "ห้อง/ของ", people: "ผู้เช่า" }
-      : kinds.thing
-        ? { units: "สิ่งของให้เช่า", unitsShort: "ของเช่า", people: "ผู้เช่า" }
-        : { units: "สถานที่ให้เช่า", unitsShort: "สถานที่", people: "ผู้เช่า" };
-  return mode === "month"
-    ? { units: "ห้องและที่จอด", unitsShort: "ห้อง", people: "ผู้เช่า" }
-    : mode === "short"
-      ? { units: "ของให้เช่า", unitsShort: "ของเช่า", people: "ผู้เช่า" }
-      : { units: "ห้องและของเช่า", unitsShort: "ห้อง/ของ", people: "ผู้เช่า" };
+  // ชื่อเมนูเดียวกันทั้งแถบข้างบนคอม แถบล่างบนมือถือ และหัวหน้า (สั้นพอสำหรับแถบล่าง)
+  const w = (units: string) => ({ units, unitsShort: units, people: "ผู้เช่า" });
+  if (kinds) return w(kinds.place && kinds.thing ? "ห้องและของ" : kinds.thing ? "ของให้เช่า" : "สถานที่");
+  return w(mode === "month" ? "ห้องเช่า" : mode === "short" ? "ของให้เช่า" : "ห้องและของ");
 }
 
 /** คำเรียกตามสิ่งที่กิจการนี้ปล่อยเช่า (สถานที่ / สิ่งของ) */

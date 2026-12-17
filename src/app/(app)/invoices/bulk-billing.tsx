@@ -13,10 +13,13 @@ import { createInvoicesBulk } from "./actions";
 export function BulkBilling({
   rows,
   today,
+  showBranch = true,
   extras = {},
 }: {
   rows: BillingDue[];
   today: string;
+  /** ดูทุกสาขา = บอกชื่อสาขาในแต่ละแถว · เลือกสาขาไว้แล้ว = ไม่ต้อง */
+  showBranch?: boolean;
   /** ค่าน้ำไฟ + ค่าปรับ ที่จะรวมในบิลของสัญญานั้น */
   extras?: Record<string, { amount: number; text: string }>;
 }) {
@@ -81,7 +84,8 @@ export function BulkBilling({
                   {overdue && <Badge>ถึงเวลาออกบิล</Badge>}
                 </div>
                 <div className="mt-0.5 text-xs text-muted">
-                  รอบ {thDate(r.period_start)} – {thDate(r.period_end)} · {BILLING_CYCLE_LABEL[r.billing_cycle]} · {r.branch_name}
+                  รอบ {thDate(r.period_start)} – {thDate(r.period_end)} · {BILLING_CYCLE_LABEL[r.billing_cycle]}
+                  {showBranch && ` · ${r.branch_name}`}
                 </div>
                 {line?.perDay && <div className="mt-0.5 text-xs text-muted">รอบไม่เต็มเดือน คิดค่าเช่า {line.quantity} วัน</div>}
                 {extra && <div className="mt-0.5 text-xs font-medium text-ink-2">+ {extra.text}</div>}

@@ -169,7 +169,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                       </td>
                       <td>
                         {c.unit_code}
-                        <div className="text-xs text-muted">{c.branch_name}</div>
+                        {/* เลือกสาขาไว้แล้ว ไม่ต้องบอกชื่อสาขาซ้ำทุกแถว */}
+                        {!branch && <div className="text-xs text-muted">{c.branch_name}</div>}
                       </td>
                       <td>{c.tenant_name}</td>
                       <td className="whitespace-nowrap">
