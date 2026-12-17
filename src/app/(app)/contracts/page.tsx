@@ -1,7 +1,6 @@
 import { FileSignature, FileText, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RowLink } from "@/components/ui/client";
 import { BranchChip } from "@/components/branch-chip";
 import { pageBranchInfo } from "@/lib/branch-scope";
 import { RentalSwitch } from "@/components/money-switch";
@@ -10,7 +9,7 @@ import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { fetchAll, getBranchName } from "@/lib/data";
 import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
-import { baht, BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
+import { BILLING_CYCLE_LABEL, money, thDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView } from "@/lib/types";
 import { RenewContractButton } from "./[id]/contract-actions";
@@ -38,6 +37,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   ]);
   // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
   const all = branch ? everything.filter((c) => c.branch_id === branch) : everything;
+  // บอกชื่อสาขาในแถวเฉพาะตอนดูหลายสาขารวมกัน
+  const showBranch = !branch && new Set(everything.map((c) => c.branch_id)).size > 1;
   const qs = (p: Record<string, string | null>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ tab, q: q || null, branch, ...p })) if (v) u.set(k, v);
@@ -71,7 +72,6 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
     <>
       <PageHeader
         title={both ? "การเช่า" : "สัญญาเช่า"}
-        subtitle="เช่ารายเดือน: ทำสัญญา แล้วออกบิลทุกรอบจนย้ายออก"
         actions={
           <>
             {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (เปิดจากหน้าผู้เช่าได้ด้วย) */}
@@ -117,81 +117,43 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           <EmptyState icon={<FileSignature className="size-6" />} title="ไม่มีสัญญาในรายการนี้" />
         ) : (
           <>
-            <ul className="divide-y divide-line md:hidden">
-              {list.map((c) => (
-                <li key={c.id}>
-                  <Link href={`/contracts/${c.id}`} className="block px-4 py-3 active:bg-canvas">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">
-                        {c.unit_code} <span className="font-normal text-muted">· {c.tenant_name}</span>
-                      </span>
+            {/* แถวเดียวต่อสัญญา ทั้งมือถือและคอม: ห้อง · ผู้เช่า · ระยะ · ค่าเช่า/ค้าง · สถานะ (ไม่ใช้ตาราง 8 ช่องที่ตัวหนังสือขาดบรรทัด) */}
+            <ul className="divide-y divide-line">
+              {list.map((c) => {
+                const owe = Number(c.outstanding) > 0;
+                return (
+                  <li key={c.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 sm:py-4">
+                    <span className="grid h-11 min-w-14 shrink-0 place-items-center rounded-xl bg-canvas px-2 text-[15px] font-bold whitespace-nowrap">
+                      {c.unit_code}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/contracts/${c.id}`} className="block truncate font-semibold after:absolute after:inset-0 hover:underline">
+                        {c.tenant_name}
+                      </Link>
+                      <div className="mt-0.5 text-xs text-muted sm:text-sm">
+                        <span className="whitespace-nowrap">
+                          {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
+                        </span>
+                        {c.billing_cycle !== "monthly" && <span className="whitespace-nowrap"> · {BILLING_CYCLE_LABEL[c.billing_cycle]}</span>}
+                        {showBranch && <span className="whitespace-nowrap"> · {c.branch_name}</span>}
+                        <span className="whitespace-nowrap max-sm:hidden"> · {c.contract_no}</span>
+                      </div>
+                    </div>
+                    <div className="text-right max-sm:order-last max-sm:ml-auto">
+                      <div className="tabular text-sm font-semibold whitespace-nowrap sm:text-base">
+                        {money(c.monthly_rent)}
+                        <span className="text-xs font-normal text-muted">/เดือน</span>
+                      </div>
+                      {owe && <div className="tabular text-xs font-medium whitespace-nowrap text-bad">ค้าง {money(c.outstanding)}</div>}
+                    </div>
+                    <div className="relative z-10 flex items-center gap-2 max-sm:order-last sm:w-60 sm:justify-end">
                       <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
+                      {renewable(c) && <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />}
                     </div>
-                    <div className="mt-1 flex justify-between text-xs text-muted">
-                      <span>
-                        {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
-                      </span>
-                      <span className="tabular">
-                        {baht(c.monthly_rent)}/เดือน
-                        {Number(c.outstanding) > 0 && <span className="ml-1 text-bad">ค้าง {baht(c.outstanding)}</span>}
-                      </span>
-                    </div>
-                  </Link>
-                  {renewable(c) && (
-                    <div className="px-4 pb-3">
-                      <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />
-                    </div>
-                  )}
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
-            <div className="hidden md:block">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>เลขที่สัญญา</th>
-                    <th>ห้อง</th>
-                    <th>ผู้เช่า</th>
-                    <th>ระยะสัญญา</th>
-                    <th>รอบชำระ</th>
-                    <th className="text-right">ค่าเช่า/เดือน</th>
-                    <th className="text-right">ค้างชำระ</th>
-                    <th>สถานะ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((c) => (
-                    <RowLink key={c.id} href={`/contracts/${c.id}`}>
-                      <td>
-                        <Link href={`/contracts/${c.id}`} className="font-medium hover:underline">
-                          {c.contract_no}
-                        </Link>
-                      </td>
-                      <td>
-                        {c.unit_code}
-                        {/* เลือกสาขาไว้แล้ว ไม่ต้องบอกชื่อสาขาซ้ำทุกแถว */}
-                        {!branch && <div className="text-xs text-muted">{c.branch_name}</div>}
-                      </td>
-                      <td>{c.tenant_name}</td>
-                      <td className="whitespace-nowrap">
-                        {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
-                      </td>
-                      <td>{BILLING_CYCLE_LABEL[c.billing_cycle]}</td>
-                      <td className="tabular text-right">{money(c.monthly_rent)}</td>
-                      <td className={`tabular text-right ${Number(c.outstanding) > 0 ? "text-bad" : "text-muted"}`}>
-                        {Number(c.outstanding) > 0 ? money(c.outstanding) : "-"}
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2 whitespace-nowrap">
-                          <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
-                          {renewable(c) && <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />}
-                        </div>
-                      </td>
-                    </RowLink>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </Card>
