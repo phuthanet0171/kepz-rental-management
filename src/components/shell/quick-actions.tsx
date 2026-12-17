@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, FilePlus2, FileSignature, HandCoins, Plus, Store, UserPlus } from "lucide-react";
+import { CalendarPlus, FilePlus2, FileSignature, FileText, HandCoins, Plus, Store, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sheet } from "@/components/ui/client";
@@ -17,12 +17,14 @@ function actionsFor(mode: RentalMode, flows?: Flows) {
     desc: "ผู้เช่าเข้าอยู่ ระบบออกบิลให้ทุกรอบ",
     icon: FileSignature,
   };
+  // ใบเสนอราคาค่าเช่ารายเดือน (ของรายวันใช้การจองแทน)
+  const quote = { href: "/quotations", label: "ออกใบเสนอราคา", desc: "เสนอราคาค่าเช่าให้คนที่สนใจ ก่อนทำสัญญา", icon: FileText };
   const bill = { href: "/invoices?tab=due", label: "ออกใบวางบิล", desc: "บิลของสัญญาที่ถึงรอบแล้ว", icon: FilePlus2 };
   const pay = { href: "/invoices?tab=unpaid", label: "รับเงิน", desc: "บันทึกเงินที่ผู้เช่าจ่ายบิลค้าง", icon: HandCoins };
   const person = { href: "/tenants/new", label: `เพิ่ม${words(mode).people}`, desc: "ชื่อ เบอร์โทร เลขบัตร", icon: UserPlus };
   return [
     ...(f.daily ? [daily] : []),
-    ...(f.month ? [contract] : []),
+    ...(f.month ? [contract, quote] : []),
     ...(f.booking ? [book] : []),
     ...(f.month ? [bill, pay] : []),
     person,
