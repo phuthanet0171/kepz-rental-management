@@ -471,5 +471,5 @@ export function saveLogo(l: LogoDraft, owner?: string): boolean {
 }
 
 export function money(n: number) {
-  return n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
+  return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

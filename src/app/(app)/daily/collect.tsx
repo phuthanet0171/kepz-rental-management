@@ -14,7 +14,7 @@ export type StallFee = { id: string; receipt_no: string; payer_name: string; pay
 export type Stall = { id: string; code: string; typeName: string; price: number; fees: StallFee[] };
 
 const METHOD: Record<string, string> = { transfer: "โอน", cash: "เงินสด", credit_card: "บัตร" };
-const baht = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 2 })}`;
+const baht = (n: number) => `฿${n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * ผังแผงของวันนั้น: แผงว่าง (ยังไม่เก็บ) กดแล้วเก็บเงินได้ทันที · แผงที่เก็บแล้วกดดูใบเสร็จ

@@ -113,7 +113,7 @@ function BillsScreen() {
   return (
     <>
       <div className="text-lg leading-tight font-bold">ใบวางบิล</div>
-      <div className="text-[11px] text-muted">ถึงรอบออกบิล 12 รายการ</div>
+      <div className="text-[11px] text-muted">ถึงเวลาออกบิล 12 รายการ</div>
       <Card className="mt-2.5 overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2 text-[11px]">
           <span className="flex items-center gap-2 font-medium">

@@ -73,7 +73,7 @@ export function AlertsForm({ s, bare }: { s: Settings; bare?: boolean }) {
     <Section bare={bare} icon={BellRing} title="การแจ้งเตือน" description="ใช้ในหน้าภาพรวม และรายการถึงรอบออกใบวางบิล">
       <ActionForm action={saveAlerts} resetOnSuccess={false}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="แสดงสัญญาที่ถึงรอบออกบิลล่วงหน้า (วัน)">
+          <Field label="แสดงสัญญาที่ถึงเวลาออกบิลล่วงหน้า (วัน)">
             <input name="due_soon_days" type="number" min={0} max={90} defaultValue={s.due_soon_days} className="input tabular" />
           </Field>
           <Field label="แจ้งสัญญาใกล้หมดล่วงหน้า (วัน)">

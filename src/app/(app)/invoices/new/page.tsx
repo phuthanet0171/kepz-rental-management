@@ -89,7 +89,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
         <p className="mt-3 text-xs text-muted">
           ออกบิลหลายห้องพร้อมกันได้ที่{" "}
           <Link href="/invoices?tab=due" className="font-medium text-ink underline underline-offset-2">
-            การเงิน → ถึงรอบออกบิล
+            การเงิน → ถึงเวลาออกบิล
           </Link>
         </p>
       </div>

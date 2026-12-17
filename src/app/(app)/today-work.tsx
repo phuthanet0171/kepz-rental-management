@@ -42,7 +42,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
     ...(mode !== "short"
       ? [
           { key: "overdue", label: "บิลเกินกำหนด", n: count("overdue"), href: "/invoices?tab=unpaid", icon: AlertTriangle, tone: "bad" as const },
-          { key: "due", label: "ถึงรอบออกบิล", n: count("due"), href: "/invoices?tab=due", icon: FilePlus2, tone: "brand" as const },
+          { key: "due", label: "ถึงเวลาออกบิล", n: count("due"), href: "/invoices?tab=due", icon: FilePlus2, tone: "brand" as const },
         ]
       : []),
     ...(day

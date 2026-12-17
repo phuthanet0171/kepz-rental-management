@@ -21,7 +21,7 @@ const SHOWS = [
   { key: "all", label: "ทั้งหมด" },
   { key: "renting", label: "เช่าอยู่" },
   { key: "owing", label: "ค้างชำระ" },
-  { key: "none", label: "ไม่มีสัญญา" },
+  { key: "none", label: "ยังไม่ได้เช่า" },
 ] as const;
 type Show = (typeof SHOWS)[number]["key"];
 
@@ -182,7 +182,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ไม่มีสัญญา</Badge>}
+                      {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
                       {a && a.outstanding > 0 && (
                         <span className="tabular text-xs font-medium text-bad">ค้าง {baht(a.outstanding)}</span>
                       )}

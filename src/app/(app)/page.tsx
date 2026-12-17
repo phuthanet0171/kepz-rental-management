@@ -195,6 +195,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             <div className="flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:px-4 sm:py-3.5">
               <div className="text-xs leading-tight font-semibold text-ink/80 sm:text-sm">
                 รายได้รวม{active.length > 1 ? <span className="max-sm:hidden">ทุกสาขา</span> : null}
+                <span className="block text-[11px] font-medium text-ink/65 sm:inline sm:text-xs"> (รวมเงินประกัน)</span>
               </div>
               <div className="tabular mt-0.5 text-[1.3rem] leading-tight font-bold tracking-tight sm:text-3xl lg:text-[2rem]">{baht(totalNow)}</div>
               <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />

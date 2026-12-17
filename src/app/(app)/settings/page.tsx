@@ -72,7 +72,7 @@ const SECTIONS: {
       const w = rate(s.water_rate);
       const e = rate(s.electric_rate);
       return [
-        { text: s.bill_cycle_day ? `ตัดรอบบิลทุกวันที่ ${s.bill_cycle_day}` : "ตัดรอบตามวันเริ่มสัญญาของแต่ละคน" },
+        { text: s.bill_cycle_day ? `ตัดรอบบิลทุกวันที่ ${s.bill_cycle_day}` : "ออกบิลทุกเดือน ตรงกับวันที่เริ่มเช่า" },
         {
           text:
             s.payment_due_days !== null && s.payment_due_days !== undefined

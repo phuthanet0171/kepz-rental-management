@@ -23,8 +23,13 @@ export function money(n: number | string | null | undefined) {
   return moneyFmt.format(Number(n ?? 0));
 }
 
-/** ฿1,235 */
+/** ฿1,234.50 · เงินทั้งแอปแสดงทศนิยม 2 ตำแหน่งแบบเดียวกัน (เจ้าของเลือก) */
 export function baht(n: number | string | null | undefined) {
+  return `฿${moneyFmt.format(Number(n ?? 0))}`;
+}
+
+/** ฿1,235 (ไม่มีทศนิยม) เฉพาะที่แคบมาก เช่น ตัวเลขบนแท่งกราฟ */
+export function bahtShort(n: number | string | null | undefined) {
   return `฿${moneyShortFmt.format(Number(n ?? 0))}`;
 }
 

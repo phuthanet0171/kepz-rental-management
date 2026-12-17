@@ -16,6 +16,7 @@ import {
   branchCounts,
   branchNames,
   groupFlow,
+  money,
   presetHint,
   uid,
   unitCodes,
@@ -891,7 +892,7 @@ export function ShortFeesStep({ draft, update, headRef }: StepProps) {
               <p className="font-semibold">
                 {g.name || "รายการเช่า"}
                 <span className="ml-1.5 font-normal text-muted">
-                  ฿{g.price.toLocaleString("th-TH")} {PERIOD_LABEL[g.period]}
+                  ฿{money(g.price)} {PERIOD_LABEL[g.period]}
                 </span>
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">

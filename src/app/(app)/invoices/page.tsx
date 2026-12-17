@@ -21,7 +21,7 @@ import { MonthInput } from "@/components/ui/date-input";
 export const metadata: Metadata = { title: "การเงิน" };
 
 const TABS = [
-  { key: "due", label: "ถึงรอบออกบิล" },
+  { key: "due", label: "ถึงเวลาออกบิล" },
   { key: "unpaid", label: "ค้างชำระ" },
   { key: "all", label: "ทั้งหมด" },
 ] as const;
@@ -125,7 +125,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           {due.length === 0 ? (
             <EmptyState
               icon={<CalendarCheck className="size-6" />}
-              title="ยังไม่มีสัญญาที่ถึงรอบออกบิล"
+              title="ยังไม่มีสัญญาที่ถึงเวลาออกบิล"
               description="สัญญาจะแสดงที่นี่ล่วงหน้าก่อนวันเริ่มรอบบิลตามจำนวนวันที่ตั้งไว้ในหน้าตั้งค่า"
             />
           ) : (

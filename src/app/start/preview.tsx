@@ -560,7 +560,7 @@ function AlertsPreview({ draft }: { draft: Draft }) {
           tone="bg-brand"
           title={
             <>
-              อีก <Mark on>{c.dueSoonDays} วัน</Mark> ถึงรอบออกบิล
+              อีก <Mark on>{c.dueSoonDays} วัน</Mark> ถึงเวลาออกบิล
             </>
           }
           body={`${codes.join(", ")} · กดเพื่อออกบิลทั้งหมดในครั้งเดียว`}

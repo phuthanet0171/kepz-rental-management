@@ -50,7 +50,7 @@ export function BillingForm({ s }: { s: Settings }) {
         hint="สัญญาใหม่ใช้วันนี้ · รอบแรกหรือรอบสุดท้ายที่ไม่เต็มเดือน ระบบคิดค่าเช่าตามจำนวนวันให้"
       >
         <select name="bill_cycle_day" value={cycle} onChange={(e) => setCycle(e.target.value)} className="input sm:max-w-xs">
-          <option value="">ตามวันเริ่มสัญญาของแต่ละคน</option>
+          <option value="">ทุกเดือน ตรงกับวันที่เริ่มเช่าของแต่ละคน</option>
           {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
             <option key={d} value={d}>
               ทุกวันที่ {d}
@@ -66,7 +66,7 @@ export function BillingForm({ s }: { s: Settings }) {
             <span className="block text-xs text-muted">
               {cycle
                 ? `บิลถัดไปของแต่ละห้องคิดค่าเช่าตามจำนวนวันจนถึงก่อนวันที่ ${cycle} แล้วเริ่มรอบเต็มเดือน`
-                : "กลับไปตัดรอบตามวันเริ่มสัญญาของแต่ละคน"}
+                : "กลับไปออกบิลทุกเดือน ตรงกับวันที่เริ่มเช่าของแต่ละคน"}
               {" · "}ไม่เลือก = ใช้กับสัญญาใหม่เท่านั้น
             </span>
           </span>
