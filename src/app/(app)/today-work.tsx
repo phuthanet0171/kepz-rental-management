@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarClock, FilePlus2, HandCoins, PackageCheck, PackageOpen, Store, Undo2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, PackageOpen, Store, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { RentalMode } from "@/lib/nav";
 import { getBranchScope } from "@/lib/branch-scope";
@@ -74,6 +74,10 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
       : []),
   ];
   const total = tiles.reduce((a, t) => a + (t.info ? 0 : t.n), 0);
+  // แยก "ต้องทำ" ออกจาก "เรียบร้อยแล้ว": การ์ดใหญ่เฉพาะเรื่องที่ยังค้าง · เรื่องที่เป็น 0 ย่อเหลือบรรทัดเล็กบรรทัดเดียว
+  const todo = tiles.filter((t) => (t.info ? !paidTotal : t.n > 0));
+  const clear = tiles.filter((t) => !t.info && t.n === 0);
+  const collected = tiles.find((t) => t.info && paidTotal);
 
   return (
     <section className="mb-4" aria-label="งานวันนี้">
@@ -81,32 +85,59 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
         <h2 className="text-base font-bold tracking-tight">งานวันนี้</h2>
         <span className="text-sm text-muted">{total ? `${total} เรื่องรอทำ` : "เรียบร้อยทั้งหมด"}</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
-        {tiles.map(({ key, label, n, href, icon: Icon, tone, info }) => (
-          <Link
-            key={key}
-            href={href}
-            className={clsx(
-              "card flex items-center gap-2.5 p-3 transition hover:border-ink/25",
-              n > 0 && tone === "bad" && "border-bad/40",
-              n === 0 && !info && "opacity-60",
-            )}
-          >
-            <span
-              className={clsx(
-                "grid size-9 shrink-0 place-items-center rounded-xl",
-                n > 0 && tone === "bad" ? "bg-bad-soft text-bad" : n > 0 && tone === "warn" ? "bg-warn-soft text-warn" : n > 0 || info ? "bg-brand-soft" : "bg-canvas text-muted",
-              )}
+      {todo.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
+          {todo.map(({ key, label, n, href, icon: Icon, tone, info }) => (
+            <Link
+              key={key}
+              href={href}
+              className={clsx("card flex items-center gap-2.5 p-3 transition hover:border-ink/25 active:bg-canvas", tone === "bad" && n > 0 && "border-bad/40")}
             >
-              <Icon className="size-4" />
+              <span
+                className={clsx(
+                  "grid size-9 shrink-0 place-items-center rounded-xl",
+                  info ? "bg-brand-soft" : tone === "bad" ? "bg-bad-soft text-bad" : tone === "warn" ? "bg-warn-soft text-warn" : "bg-brand-soft",
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0">
+                {info ? (
+                  <span className="block text-sm leading-tight font-bold">ยังไม่ได้เก็บ</span>
+                ) : (
+                  <span className={clsx("tabular block text-xl leading-tight font-bold", tone === "bad" && "text-bad")}>{n}</span>
+                )}
+                <span className="block text-xs leading-snug text-muted">{label}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="card flex items-center gap-3 p-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ok-soft text-ok">
+            <Check className="size-5" strokeWidth={2.5} />
+          </span>
+          <span className="text-sm">
+            <span className="font-semibold">วันนี้ไม่มีงานค้าง</span>
+            <span className="block text-xs text-muted">มีเรื่องต้องทำเมื่อไหร่ จะขึ้นตรงนี้และที่รูปกระดิ่ง</span>
+          </span>
+        </div>
+      )}
+      {(collected || (todo.length > 0 && clear.length > 0)) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-xs text-muted">
+          {collected && (
+            <Link href={collected.href} className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-1 font-semibold text-ok">
+              <Check className="size-3.5" strokeWidth={3} /> เก็บรายวันแล้ว {collected.n} แห่ง · {baht(paidTotal)}
+            </Link>
+          )}
+          {todo.length > 0 && clear.length > 0 && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <Check className="size-3.5 shrink-0 text-ok" strokeWidth={3} />
+              <span>เรียบร้อย: {clear.map((t) => t.label).join(" · ")}</span>
             </span>
-            <span className="min-w-0">
-              <span className={clsx("tabular block text-xl leading-tight font-bold", n > 0 && tone === "bad" && "text-bad")}>{n}</span>
-              <span className="block text-xs leading-snug text-muted">{label}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

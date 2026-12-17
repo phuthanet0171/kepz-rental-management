@@ -76,7 +76,8 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
     { label: "มีผู้เช่า", value: occ, cls: "" },
     { label: "ว่าง", value: count("available"), cls: "text-ok" },
     { label: "ปิดปรับปรุง", value: count("maintenance"), cls: "text-muted" },
-  ];
+    // หน้าแรกของสาขา: ไม่โชว์ช่องที่เป็น 0 (เช่น ไม่มีห้องปิดปรับปรุง) ให้ดูโล่งขึ้น
+  ].filter((st, i) => !home || i === 0 || st.value > 0);
   const rate = counted.length ? Math.round((occ / counted.length) * 100) : 0;
   const expiring = active.filter((u) => u.is_expiring).length;
   const unpaidTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
@@ -234,7 +235,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
       {expensesReady && <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={false} />}
 
       <Card className="mb-4 p-4 sm:p-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className={clsx("grid gap-3", stats.length === 4 ? "grid-cols-2 sm:grid-cols-4" : stats.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
           {stats.map((st) => (
             <div key={st.label} className="rounded-xl bg-canvas px-3 py-2.5">
               <div className={`tabular text-2xl font-bold ${st.cls}`}>{st.value}</div>
@@ -253,9 +254,11 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         </div>
       </Card>
 
-      <BranchStaffCard branchId={b.id} month={month} />
+      {/* หน้าแรกของสาขาเหลือแค่ งานวันนี้ · เงินเดือนนี้ · อัตราการเช่า · ทางลัด
+          พนักงาน รายจ่ายล่าสุด และราคา ดูที่หน้าสาขา (เมนูสาขา) หรือหน้ารายจ่าย */}
+      {!home && <BranchStaffCard branchId={b.id} month={month} />}
 
-      {expensesReady && (
+      {!home && expensesReady && (
         <ExpenseList
           ctx={ctx}
           rows={summary.expenses.slice(0, 5)}
@@ -273,6 +276,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         />
       )}
 
+      {!home && (
       <Card className="mb-4">
         <CardHeader title="ราคา" description="ของสาขานี้ · แก้ได้ที่ปุ่ม “แก้ไข” ด้านบน" />
         <ul className="divide-y divide-line">
@@ -290,6 +294,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
           ))}
         </ul>
       </Card>
+      )}
 
       {preview && !home && (
         <div className="mt-8 flex justify-end">
