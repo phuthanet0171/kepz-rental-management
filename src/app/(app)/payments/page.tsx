@@ -230,7 +230,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
 
       <Card className="overflow-hidden">
         {shown.length === 0 ? (
-          <EmptyState icon={<Wallet className="size-6" />} title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ไม่มีการรับชำระในเดือนนี้"} />
+          <EmptyState
+            icon={<Wallet className="size-6" />}
+            title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ไม่มีการรับชำระในเดือนนี้"}
+            description={filtered ? undefined : "พอกด “รับเงิน” จากบิลหรือการจอง Kepz ออกใบเสร็จให้เอง แล้วจะขึ้นที่นี่"}
+          />
         ) : (
           <ul className="divide-y divide-line">
             {shown.map((r) => (

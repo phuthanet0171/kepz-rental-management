@@ -244,7 +244,27 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
       return;
     }
     if (step < pages.length - 1) return go(step + 1);
-    // ขั้นสุดท้าย: บันทึกเข้าระบบจริง สำเร็จแล้วค่อยแสดงหน้าเสร็จ
+    finish();
+  }
+
+  /**
+   * ข้ามหน้าที่เหลือ ใช้ค่าแนะนำ แล้วเปิดใช้งานเลย (ผู้ใช้ใหม่ไม่ต้องตั้งทุกอย่างตั้งแต่แรก แก้ทีหลังในหน้าตั้งค่าได้)
+   * ตรวจทุกหน้าก่อน ถ้าหน้าไหนยังกรอกไม่ถูก พาไปหน้านั้น
+   */
+  function finishNow() {
+    for (const [i, pg] of pages.entries()) {
+      const errs = validate(pg, draft);
+      if (Object.keys(errs).length) {
+        go(i);
+        setErrors(errs);
+        return;
+      }
+    }
+    finish();
+  }
+
+  // บันทึกเข้าระบบจริง สำเร็จแล้วค่อยแสดงหน้าเสร็จ
+  function finish() {
     setFinishError(null);
     startFinish(async () => {
       let res;
@@ -265,7 +285,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
         setFinishError(res.error);
         return;
       }
-      go(step + 1);
+      go(pages.length);
       clearDraft(ownerId);
     });
   }
@@ -291,6 +311,8 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   const props = { draft, update, errors, headRef };
   const nextPage = pages[step + 1];
   const skip = !!nextPage && (page?.empty?.(draft) || (page?.key === "logo" && !logo.image));
+  // กรอกส่วนสำคัญครบแล้ว (กิจการ สาขา รายการเช่า) = หน้าที่เหลือข้ามได้ ใช้ค่าแนะนำ
+  const canFinishEarly = !!nextPage && (page?.phase ?? 0) >= 2;
   const phase = page?.phase ?? 0;
   const PhaseIcon = PHASES[phase].icon;
   const inPhase = pages.filter((p) => p.phase === phase);
@@ -351,6 +373,17 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
             {page?.key === "alerts" && <AlertsStep draft={draft} update={update} headRef={headRef} />}
             {page?.key === "logo" && <LogoStep draft={draft} headRef={headRef} logo={logo} setLogo={setLogo} />}
             {page?.key === "review" && <ReviewStep draft={draft} update={update} headRef={headRef} logo={logo} />}
+            {canFinishEarly && (
+              <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-dashed border-ink/20 bg-white/70 p-4 sm:flex-row sm:items-center">
+                <p className="min-w-0 flex-1 text-sm text-ink-2">
+                  <span className="font-semibold text-ink">ส่วนสำคัญครบแล้ว</span> · ที่เหลือ Kepz ใส่ค่าที่ร้านส่วนใหญ่ใช้ไว้ให้
+                  แก้ทีหลังได้ในหน้า “ตั้งค่า”
+                </p>
+                <button type="button" onClick={finishNow} disabled={finishing} className="btn btn-outline shrink-0">
+                  ข้ามที่เหลือ เปิดใช้งานเลย
+                </button>
+              </div>
+            )}
             {finishError && (
               <p role="alert" className="mt-6 rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
                 {finishError}

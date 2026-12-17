@@ -176,7 +176,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
           <Card className="overflow-hidden">
             {list.length === 0 ? (
-              <EmptyState icon={<ReceiptText className="size-6" />} title={tab === "unpaid" ? "ไม่มียอดค้างชำระ" : "ไม่มีใบวางบิลในเดือนนี้"} />
+              <EmptyState
+                icon={<ReceiptText className="size-6" />}
+                title={tab === "unpaid" ? "ไม่มีใครค้างจ่าย" : "ไม่มีใบวางบิลในเดือนนี้"}
+                description={
+                  q ? "ลองค้นหาด้วยคำอื่น" : tab === "unpaid" ? "บิลที่ออกแล้วแต่ยังไม่ได้รับเงิน จะขึ้นที่นี่ พร้อมปุ่มรับเงินและโทรตาม" : undefined
+                }
+              />
             ) : (
               <>
                 {/* แถวเดียวต่อบิล ทั้งมือถือและคอม: ห้อง · ผู้เช่า · เลขบิล/รอบ/ครบกำหนด · ยอด · สถานะ · ปุ่มรับเงิน */}

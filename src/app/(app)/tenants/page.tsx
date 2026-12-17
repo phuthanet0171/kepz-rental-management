@@ -156,7 +156,20 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
           <EmptyState
             icon={<Users className="size-6" />}
             title={q || show !== "all" || branch ? `ไม่พบ${who}ในรายการนี้` : `ยังไม่มี${who}`}
-            description={q ? "ลองค้นหาด้วยคำอื่น" : undefined}
+            description={
+              q
+                ? "ลองค้นหาด้วยคำอื่น"
+                : show === "all" && !branch
+                  ? `เก็บชื่อและเบอร์${who}ไว้ที่เดียว ใช้ตอนทำสัญญา ส่งบิล และโทรตาม`
+                  : undefined
+            }
+            action={
+              !q && show === "all" && !branch ? (
+                <Link href="/tenants/new" className="btn btn-primary">
+                  <Plus className="size-4" /> เพิ่ม{who}คนแรก
+                </Link>
+              ) : undefined
+            }
           />
         ) : (
           <ul className="divide-y divide-line">

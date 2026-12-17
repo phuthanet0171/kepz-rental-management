@@ -93,7 +93,13 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
   return (
     <section className="card mb-4 overflow-hidden" aria-label="เริ่มต้นใช้งาน">
       <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
-        <h2 className="font-semibold">เริ่มต้นใช้งาน</h2>
+        <div className="min-w-0">
+          <h2 className="font-semibold">เริ่มต้นใช้งาน</h2>
+          {/* บอกงานที่เหลือเป็นเวลา ไม่ใช่แค่จำนวนข้อ (ราวข้อละ 2 นาที) */}
+          <p className="text-xs text-muted">
+            เหลืออีก {steps.length - doneCount} ขั้น · ประมาณ {(steps.length - doneCount) * 2} นาที
+          </p>
+        </div>
         <span className="flex items-center gap-3 text-sm">
           <Link href="/guide" className="font-medium underline underline-offset-2">
             ดูวิธีใช้งาน
@@ -111,7 +117,10 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
           <li key={x.key}>
             <Link
               href={x.href}
-              className={clsx("flex items-center gap-3 px-4 py-3 sm:px-5", x.done ? "text-muted" : "hover:bg-canvas/60 active:bg-canvas")}
+              className={clsx(
+                "flex items-center gap-3 px-4 py-3 sm:px-5",
+                x.done ? "text-muted" : x.key === nextKey ? "bg-brand-soft/60 hover:bg-brand-soft" : "hover:bg-canvas/60 active:bg-canvas",
+              )}
             >
               <span
                 className={clsx(
@@ -125,7 +134,11 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
                 <span className={clsx("block", x.done ? "line-through" : x.key === nextKey && "font-semibold")}>{x.title}</span>
                 {!x.done && <span className="block text-xs text-muted">{x.desc}</span>}
               </span>
-              {!x.done && <ChevronRight className="size-4 text-muted" />}
+              {x.key === nextKey ? (
+                <span className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-brand">ทำเลย</span>
+              ) : (
+                !x.done && <ChevronRight className="size-4 text-muted" />
+              )}
             </Link>
           </li>
         ))}

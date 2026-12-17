@@ -114,7 +114,21 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
 
       <Card className="overflow-hidden">
         {list.length === 0 ? (
-          <EmptyState icon={<FileSignature className="size-6" />} title="ไม่มีสัญญาในรายการนี้" />
+          everything.length === 0 ? (
+            // ยังไม่เคยทำสัญญา: บอกว่าสัญญาใช้ทำอะไร พร้อมปุ่มเริ่ม
+            <EmptyState
+              icon={<FileSignature className="size-6" />}
+              title="ยังไม่มีสัญญาเช่า"
+              description="ทำสัญญาเมื่อมีคนมาเช่าเป็นรายเดือน แล้ว Kepz จะออกบิลให้ทุกเดือน และเตือนก่อนสัญญาหมด"
+              action={
+                <Link href="/contracts/new" className="btn btn-primary">
+                  <Plus className="size-4" /> ทำสัญญาแรก
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState icon={<FileSignature className="size-6" />} title={q ? "ไม่พบสัญญาที่ค้นหา" : "ไม่มีสัญญาในรายการนี้"} />
+          )
         ) : (
           <>
             {/* แถวเดียวต่อสัญญา ทั้งมือถือและคอม: ห้อง · ผู้เช่า · ระยะ · ค่าเช่า/ค้าง · สถานะ (ไม่ใช้ตาราง 8 ช่องที่ตัวหนังสือขาดบรรทัด) */}
