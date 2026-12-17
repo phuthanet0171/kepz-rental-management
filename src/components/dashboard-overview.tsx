@@ -54,10 +54,8 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 sm:gap-3">
         <h2 className="min-w-0 text-sm font-semibold sm:text-[15px]">
-          {mode === "revenue" ? "รายได้" : "อัตราการเช่า"}{" "}
-          <span className="font-normal text-muted max-sm:hidden">
-            (ย้อนหลัง 6 เดือน{mode === "revenue" ? " ไม่รวมเงินประกัน" : ""})
-          </span>
+          {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"}{" "}
+          <span className="font-normal text-muted max-sm:hidden">(ย้อนหลัง 6 เดือน)</span>
         </h2>
         <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-[13px] font-medium" role="tablist">
           {(
@@ -95,7 +93,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
               <span key={t} className="border-t border-line" />
             ))}
           </div>
-          <div className="relative grid h-full grid-cols-6 gap-2 sm:gap-4" role="img" aria-label={`${mode === "revenue" ? "รายได้" : "อัตราการเช่า"}ย้อนหลัง 6 เดือน`}>
+          <div className="relative grid h-full grid-cols-6 gap-2 sm:gap-4" role="img" aria-label={`${mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"}ย้อนหลัง 6 เดือน`}>
             {months.map((m, i) => {
               const v = values[i] ?? 0;
               const pct = v > 0 ? Math.max(3, (v / max) * 100) : 0;
