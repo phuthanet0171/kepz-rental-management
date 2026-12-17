@@ -3,6 +3,8 @@
 import { CalendarPlus, FilePlus2, FileSignature, FileText, HandCoins, Plus, Store, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import clsx from "clsx";
 import { Sheet } from "@/components/ui/client";
 import { flowsOf, words, type Flows, type RentalMode } from "@/lib/nav";
 
@@ -60,9 +62,16 @@ const SHOW = [/^\/$/, /^\/bookings$/, /^\/tenants$/, /^\/invoices$/, /^\/contrac
 /** ปุ่ม + ลอยมุมขวาล่างบนมือถือ/แท็บเล็ต สำหรับงานที่ทำบ่อย */
 export function QuickActions({ mode, flows }: { mode: RentalMode; flows?: Flows }) {
   const pathname = usePathname();
+  const hidden = useHideOnScrollDown();
   if (!SHOW.some((r) => r.test(pathname))) return null;
   return (
-    <div className="no-print fixed right-4 z-40 lg:hidden" style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}>
+    <div
+      className={clsx(
+        "no-print fixed right-4 z-40 transition-[transform,opacity] duration-200 lg:hidden",
+        hidden && "pointer-events-none translate-y-24 opacity-0",
+      )}
+      style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}
+    >
       <Sheet
         title="ทำรายการใหม่"
         triggerClassName="grid size-14 place-items-center rounded-full bg-brand text-ink shadow-lg ring-1 ring-ink/10 transition active:scale-95"
@@ -77,6 +86,26 @@ export function QuickActions({ mode, flows }: { mode: RentalMode; flows?: Flows 
       </Sheet>
     </div>
   );
+}
+
+/**
+ * ซ่อนปุ่มลอยตอนเลื่อนหน้าลง (กำลังอ่าน ไม่ให้บังตัวเลข) · เลื่อนขึ้นหรือถึงท้ายหน้าแล้วโผล่กลับ
+ */
+function useHideOnScrollDown() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
+      if (Math.abs(y - last) < 6) return;
+      setHidden(y > last && y > 80 && !atEnd);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return hidden;
 }
 
 /** ปุ่ม "ทำรายการใหม่" บนสุดของแถบซ้ายบนคอม (งานเดียวกับปุ่มลอยบนมือถือ กดได้จากทุกหน้า) */

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/ui";
 import type { Tenant } from "@/lib/types";
-import { tenantsWithPhone } from "./actions";
+import { tenantsWithName, tenantsWithPhone } from "./actions";
 
 export type BranchOption = { id: string; name: string };
 
@@ -84,13 +84,7 @@ export function TenantFields({
           required
           className="sm:col-span-2"
         >
-          <input
-            name="full_name"
-            required
-            maxLength={200}
-            defaultValue={tenant?.full_name}
-            className="input"
-          />
+          <NameInput tenant={tenant} />
         </Field>
         <Field label="เบอร์โทร" required>
           <PhoneInput tenant={tenant} />
@@ -182,6 +176,46 @@ export function TenantFields({
         </div>
       </details>
     </div>
+  );
+}
+
+/** ชื่อ: กรอกเสร็จ (ออกจากช่อง) แล้วตรวจว่ามีผู้เช่าชื่อนี้อยู่แล้วไหม ถ้ามีเตือนพร้อมเบอร์และลิงก์ (บันทึกต่อได้ ถ้าเป็นคนละคน) */
+function NameInput({ tenant }: { tenant?: Tenant }) {
+  const [same, setSame] = useState<{ id: string; full_name: string; phone: string }[]>([]);
+  const check = async (v: string) => {
+    if (tenant && v.trim() === tenant.full_name) return setSame([]);
+    setSame(await tenantsWithName(v, tenant?.id).catch(() => []));
+  };
+  return (
+    <>
+      <input
+        name="full_name"
+        required
+        maxLength={200}
+        defaultValue={tenant?.full_name}
+        className="input"
+        onBlur={(e) => check(e.target.value)}
+        aria-describedby={same.length ? "name-dup" : undefined}
+      />
+      {same.length > 0 && (
+        <p id="name-dup" className="mt-1.5 flex items-start gap-1.5 text-xs text-warn" role="status">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            มีผู้เช่าชื่อนี้อยู่แล้ว:{" "}
+            {same.map((t, i) => (
+              <span key={t.id}>
+                {i > 0 && ", "}
+                <Link href={`/tenants/${t.id}`} target="_blank" className="font-medium underline underline-offset-2">
+                  {t.full_name}
+                </Link>
+                {t.phone && ` (${t.phone})`}
+              </span>
+            ))}{" "}
+            ถ้าเป็นคนเดียวกัน เปิดข้อมูลเดิมแทนการเพิ่มใหม่ · ถ้าเป็นคนละคน บันทึกต่อได้เลย
+          </span>
+        </p>
+      )}
+    </>
   );
 }
 

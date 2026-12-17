@@ -108,3 +108,31 @@ export async function tenantsWithPhone(phone: string, exceptId?: string): Promis
   const { data } = await q;
   return (data ?? []) as { id: string; full_name: string }[];
 }
+
+/** ชื่อไม่นับคำนำหน้า และช่องว่างซ้ำ: "คุณ สมชาย  ใจดี" = "นายสมชาย ใจดี" */
+function coreName(name: string) {
+  return name
+    .trim()
+    .replace(/^(คุณ|นางสาว|นาง|นาย|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+/**
+ * ผู้เช่าที่ชื่อเดียวกัน (ไม่นับคำนำหน้า) ใช้เตือนตอนเพิ่มผู้เช่าใหม่ กันเพิ่มคนเดิมซ้ำ (บันทึกต่อได้ถ้าเป็นคนละคน)
+ */
+export async function tenantsWithName(name: string, exceptId?: string): Promise<{ id: string; full_name: string; phone: string }[]> {
+  const core = coreName(name);
+  if (core.length < 2) return [];
+  const supabase = await createClient();
+  let q = supabase
+    .from("tenants")
+    .select("id, full_name, phone")
+    .ilike("full_name", `%${core.replace(/[%_\\]/g, "")}%`)
+    .limit(10);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  return ((data ?? []) as { id: string; full_name: string; phone: string }[])
+    .filter((t) => coreName(t.full_name) === core)
+    .slice(0, 3);
+}
