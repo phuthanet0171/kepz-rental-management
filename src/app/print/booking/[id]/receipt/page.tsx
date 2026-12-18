@@ -16,7 +16,7 @@ type MoneyRow = { id: string; kind: "receive" | "extra" | "refund"; amount: numb
 const KIND_LABEL: Record<MoneyRow["kind"], string> = { receive: "รับเงิน", extra: "เก็บเพิ่มตอนรับคืน", refund: "คืนเงินมัดจำ" };
 
 /**
- * ใบเสร็จของการเช่าของรายวัน (1 ใบต่อ 1 การจอง เลขที่ = เลขการจอง)
+ * ใบเสร็จของการเช่าของรายวัน (1 ใบต่อ 1 การจอง · เลขที่ = เลขใบเสร็จชุดเดียวกับค่าเช่ารายเดือน ถ้ายังไม่มี = เลขการจอง)
  * ยอดเปลี่ยนตามขั้น: จองไว้/กำลังเช่า = ค่าเช่า + มัดจำ ที่รับแล้ว · คืนแล้ว = ค่าเช่าสุทธิ หลังหักคืนมัดจำ · ยกเลิก = เงินที่ร้านเก็บไว้
  */
 export default async function PrintBookingReceiptPage({ params }: PageProps<"/print/booking/[id]/receipt">) {
@@ -41,13 +41,15 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
   const m = bookingMoney(b);
   const lastPaid = log.filter((r) => r.kind !== "refund").at(-1)?.paid_on ?? dateOfTH(b.created_at);
   const payer = t?.full_name ?? b.tenant_name;
+  // เลขใบเสร็จเรียงต่อกัน (0035) · ยังไม่มี = ใช้เลขการจองแทน
+  const docNo = b.receipt_no || b.booking_no;
 
   return (
     <Paper
-      title={`ใบเสร็จ ${b.booking_no}`}
+      title={`ใบเสร็จ ${docNo}`}
       tone="receipt"
       share={{
-        text: `ใบเสร็จรับเงิน ${b.booking_no} ${business.name}\nเช่า ${b.unit_type_name} ${b.unit_code} ${thDateTime(b.start_at)} – ${thDateTime(b.end_at)}\n${m.totalLabel} ${money(m.total)} บาท${m.due > 0 ? ` · ค้าง ${money(m.due)} บาท` : ""} ขอบคุณครับ/ค่ะ`,
+        text: `ใบเสร็จรับเงิน ${docNo} ${business.name}\nเช่า ${b.unit_type_name} ${b.unit_code} ${thDateTime(b.start_at)} – ${thDateTime(b.end_at)}\n${m.totalLabel} ${money(m.total)} บาท${m.due > 0 ? ` · ค้าง ${money(m.due)} บาท` : ""} ขอบคุณครับ/ค่ะ`,
       }}
     >
       <BrandHeader
@@ -55,8 +57,9 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
         badge="RECEIPT"
         title="ใบเสร็จรับเงิน"
         meta={[
-          { label: "เลขที่", value: b.booking_no },
+          { label: "เลขที่", value: docNo },
           { label: "วันที่", value: thDateLong(lastPaid) },
+          ...(b.receipt_no ? [{ label: "การจอง", value: b.booking_no }] : []),
         ]}
       />
 
@@ -119,7 +122,7 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
           { role: "ผู้รับเงิน", name: terms.lessor_name },
         ]}
       />
-      <DocFooter business={business} right={`ใบเสร็จเลขที่ ${b.booking_no}`} />
+      <DocFooter business={business} right={`ใบเสร็จเลขที่ ${docNo}`} />
     </Paper>
   );
 }

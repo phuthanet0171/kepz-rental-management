@@ -42,6 +42,8 @@ export interface BookingView {
   cancel_reason: string | null;
   note: string | null;
   created_at: string;
+  /** เลขใบเสร็จ (ชุดเดียวกับใบเสร็จค่าเช่า) ฐานข้อมูลออกให้ตอนรับเงินครั้งแรก · ยังไม่ได้รัน 0035 หรือการจองเก่า = ไม่มี */
+  receipt_no?: string | null;
   unit_code: string;
   branch_id: string;
   branch_name: string;
