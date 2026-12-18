@@ -1,7 +1,7 @@
 import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
 import clsx from "clsx";
-import { CalendarCheck, FileText, Search, Store, Wallet } from "lucide-react";
+import { CalendarCheck, FileText, Printer, Search, Store, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MoneySwitch } from "@/components/money-switch";
@@ -183,25 +183,31 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         </div>
       </Card>
 
+      {/* มือถือ: ยอดแยกวิธีรับเงินเป็นแถวปัดซ้าย-ขวา ไม่ดันรายการใบเสร็จลงไปไกล */}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="col-span-2 bg-ink p-4 text-white sm:col-span-1">
+        <Card className="col-span-2 bg-ink px-4 py-3 text-white sm:col-span-1 sm:p-4">
           <div className="text-sm text-white/60">รับชำระรวม{method ? ` · ${PAYMENT_METHOD_LABEL[method]}` : ""}</div>
           <div className="tabular mt-1 text-2xl font-bold">{money(total)}</div>
           <div className="text-xs text-white/50">{active.filter((r) => !method || r.method === method).length} ใบเสร็จ</div>
         </Card>
-        {byMethod.map((b) => (
-          <Link
-            key={b.key}
-            href={href({ method: method === b.key ? null : b.key })}
-            aria-pressed={method === b.key}
-            className={clsx("card block p-4 transition hover:border-ink/30", method === b.key && "ring-2 ring-ink")}
-          >
-            <div className="text-sm text-muted">{b.label}</div>
-            <div className="tabular mt-1 text-xl font-bold">{money(b.sum)}</div>
-            {b.booking !== 0 && <div className="tabular text-xs text-muted">{b.booking > 0 ? "+" : "−"} การจอง {money(Math.abs(b.booking))}</div>}
-            {b.daily > 0 && <div className="tabular text-xs text-muted">+ รายวัน {money(b.daily)}</div>}
-          </Link>
-        ))}
+        <div className="no-scrollbar col-span-2 -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:contents">
+          {byMethod.map((b) => (
+            <Link
+              key={b.key}
+              href={href({ method: method === b.key ? null : b.key })}
+              aria-pressed={method === b.key}
+              className={clsx(
+                "card block shrink-0 px-3.5 py-2.5 transition hover:border-ink/30 max-sm:min-w-[8.5rem] sm:p-4",
+                method === b.key && "ring-2 ring-ink",
+              )}
+            >
+              <div className="text-sm whitespace-nowrap text-muted">{b.label}</div>
+              <div className="tabular mt-0.5 text-lg font-bold sm:mt-1 sm:text-xl">{money(b.sum)}</div>
+              {b.booking !== 0 && <div className="tabular text-xs whitespace-nowrap text-muted">{b.booking > 0 ? "+" : "−"} การจอง {money(Math.abs(b.booking))}</div>}
+              {b.daily > 0 && <div className="tabular text-xs whitespace-nowrap text-muted">+ รายวัน {money(b.daily)}</div>}
+            </Link>
+          ))}
+        </div>
       </div>
 
       <form className="relative mb-4" action="/payments">
@@ -240,8 +246,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             {shown.map((r) => (
               <li key={r.id} className="flex items-center gap-2 pr-3 hover:bg-canvas/50 sm:pr-4">
                 {/* แตะแถว = เปิดใบเสร็จ (พิมพ์/บันทึกรูป/ส่งต่อได้ในหน้านั้น) */}
-                <Link href={`/print/receipt/${r.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-4 sm:pl-5">
-                  <div className="min-w-0">
+                <Link href={`/print/receipt/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 sm:pl-5">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-canvas text-muted">
+                    <Printer className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`font-medium ${r.is_void ? "text-muted line-through" : ""}`}>{r.receipt_no}</span>
                       {r.is_void && <Badge tone="bad">ยกเลิก</Badge>}

@@ -1,4 +1,4 @@
-import { Paperclip, Phone, Printer, StickyNote } from "lucide-react";
+import { Paperclip, Phone, Printer, Send, StickyNote } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
@@ -51,6 +51,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
   const canPay = inv.status === "unpaid" || inv.status === "partial";
   const hasActivePayments = payments.some((p) => !p.is_void);
+  // ใบเสร็จล่าสุด: ปุ่มพิมพ์อยู่บนสุดของหน้า (เดิมต้องเลื่อนลงไปหาในประวัติการรับชำระ)
+  const lastReceipt = payments.findLast((p) => !p.is_void);
   const depositSum = items.filter((it) => it.item_type === "deposit").reduce((a, it) => a + Number(it.amount), 0);
   const itemsSum = items.reduce((a, it) => a + Number(it.amount), 0) - depositSum;
   const taxBase = Number(inv.subtotal) - depositSum;
@@ -77,6 +79,18 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </span>
         }
         subtitle={inv.unit_code}
+        actions={
+          lastReceipt && (
+            <>
+              <Link href={`/print/receipt/${lastReceipt.id}`} target="_blank" className={`btn ${canPay ? "btn-outline" : "btn-brand"}`}>
+                <Printer className="size-4" /> {payments.filter((p) => !p.is_void).length > 1 ? "ใบเสร็จล่าสุด" : "พิมพ์ใบเสร็จ"}
+              </Link>
+              <Link href={`/print/invoice/${inv.id}`} target="_blank" className="btn btn-outline">
+                <Send className="size-4" /> ใบวางบิล
+              </Link>
+            </>
+          )
+        }
       />
 
       {inv.status === "void" && (
@@ -294,6 +308,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             </>
           }
         >
+          {canPay && (
+            <Link href={`/print/invoice/${inv.id}`} target="_blank" className="btn btn-outline max-lg:flex-none!">
+              <Send className="size-4" /> ส่งบิล
+            </Link>
+          )}
           <RecordPaymentButton
             invoiceId={inv.id}
             outstanding={Number(inv.outstanding)}
