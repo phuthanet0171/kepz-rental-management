@@ -56,7 +56,7 @@ export async function GettingStarted({ mode }: { mode: RentalMode }) {
   };
   const bookingStep: Step = {
     key: "booking",
-    title: "เช่ารายวันครั้งแรก (จอง)",
+    title: "เช่าของรายวันครั้งแรก (จอง)",
     desc: "เลือกของ วันรับ-คืน แล้วรับเงินจอง",
     href: "/bookings/new",
     done: booking,

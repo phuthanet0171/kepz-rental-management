@@ -13,7 +13,7 @@ import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { StallGrid, type Stall } from "./collect";
 
-export const metadata: Metadata = { title: "เก็บค่าเช่ารายวัน" };
+export const metadata: Metadata = { title: "เก็บค่าที่รายวัน" };
 
 const METHOD: Record<string, string> = { transfer: "โอน", cash: "เงินสด", credit_card: "บัตร" };
 
@@ -50,7 +50,7 @@ export default async function DailyFeesPage({ searchParams }: PageProps<"/daily"
   const header = (
     <>
       <PageHeader
-        title={flows.month || flows.booking ? "การเช่า" : "เก็บค่าเช่ารายวัน"}
+        title={flows.month || flows.booking ? "การเช่า" : "เก็บค่าที่รายวัน"}
         subtitle="สถานที่รายวัน: กดแผงว่าง → ใส่ชื่อคนเช่า → รับเงิน → ได้ใบเสร็จ"
       />
       <RentalSwitch active="daily" flows={flows} />

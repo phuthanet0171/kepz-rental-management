@@ -121,12 +121,13 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
     // ออกจากสาขาไปดูภาพรวมทุกสาขา (ผ่าน /branch/all ที่ล้างสาขาที่เลือก)
     allBranches: { href: "/branch/all", label: "ภาพรวมทุกสาขา", icon: "branch" },
     // เช่ารายวัน: จอง → ส่งของ → รับคืน (แต่ละรายการยังเรียกว่า "การจอง")
-    today: { href: "/bookings", label: "เช่ารายวัน", icon: "today" },
+    // ชื่อไม่ซ้ำกับ "เก็บค่าที่รายวัน" (เจ้าของเลือก 18 ธ.ค. 2569)
+    today: { href: "/bookings", label: "เช่าของรายวัน", icon: "today" },
     units: { href: "/units", label: w.units, icon: "units" },
     people: { href: "/tenants", label: w.people, icon: "people" },
     contracts: { href: "/contracts", label: "สัญญาเช่า", icon: "contract" },
     // สถานที่รายวัน (แผงตลาด): เลือกแผง → ชื่อ → รับเงิน → ใบเสร็จ
-    daily: { href: "/daily", label: "เก็บค่าเช่ารายวัน", icon: "today" },
+    daily: { href: "/daily", label: "เก็บค่าที่รายวัน", icon: "today" },
     // มีหลายแบบ: เมนูเดียว แท็บ สถานที่ / สิ่งของ ในหน้า
     rentals: {
       href: f.month ? "/contracts" : f.daily ? "/daily" : "/bookings",
@@ -166,11 +167,11 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const bottom: NavItem[] = overview
     ? [homeShort, I.reports, I.settings, menu]
     : onlyBooking
-      ? [homeShort, I.today, short(I.units, w.unitsShort), I.people, menu]
+      ? [homeShort, short(I.today, "เช่าของ"), short(I.units, w.unitsShort), I.people, menu]
       : onlyMonth
         ? [homeShort, short(I.units, w.unitsShort), I.people, I.money, menu]
         : // ผู้เช่าอยู่แถบล่างเสมอ (ใช้บ่อย: โทรตาม ดูยอดค้าง) · 6 ช่องพอดีจอ 360px (ตัวหนังสือเล็กลงอัตโนมัติ)
-          [homeShort, short(rent, rent === I.daily ? "เก็บค่าเช่า" : rent.label), short(I.units, w.unitsShort), I.people, I.money, menu];
+          [homeShort, short(rent, rent === I.daily ? "เก็บค่าที่" : rent.label), short(I.units, w.unitsShort), I.people, I.money, menu];
 
   const shown = new Set([...work, ...manage].flatMap((i) => [i.href, ...(i.also ?? [])]));
   const all = overview ? [] : [I.home, ...(f.booking ? [I.today] : []), ...(f.daily ? [I.daily] : []), I.units, I.people, I.contracts, I.money];

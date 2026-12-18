@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./booking-parts";
 import { RentalTypesButton, type RentalTypeRow } from "./rental-types";
 
-export const metadata: Metadata = { title: "เช่ารายวัน" };
+export const metadata: Metadata = { title: "เช่าของรายวัน" };
 
 const VIEWS = ["today", "upcoming", "out", "done", "calendar"] as const;
 type View = (typeof VIEWS)[number];
@@ -35,7 +35,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   if (typeErr) {
     return (
       <>
-        <PageHeader title="การจอง" />
+        <PageHeader title="เช่าของรายวัน" />
         <Alert tone="warn">
           ฐานข้อมูลยังไม่รองรับการจองเช่ารายวัน กรุณารันไฟล์ 0020_short_rentals.sql ใน Supabase &gt; SQL Editor แล้วรีเฟรชหน้านี้
         </Alert>
@@ -85,7 +85,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const header = (
     <>
     <PageHeader
-      title={both ? "การเช่า" : "เช่ารายวัน"}
+      title={both ? "การเช่า" : "เช่าของรายวัน"}
       subtitle="เช่าสิ่งของ: จองไว้ → ส่งของ → รับคืน"
       actions={
         <>
@@ -111,7 +111,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         <Card>
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
-            title="ยังไม่มีรายการเช่ารายวัน"
+            title="ยังไม่มีของให้เช่ารายวัน"
             description={
               owner
                 ? "ไปที่ ตั้งค่า › รายเดือนหรือรายวัน แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นรายวัน"

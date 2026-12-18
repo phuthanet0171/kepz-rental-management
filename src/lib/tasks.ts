@@ -141,7 +141,7 @@ export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
     },
     {
       key: "bookings",
-      title: "เช่ารายวัน: คืนช้า / ส่งของ / รับคืน",
+      title: "เช่าของรายวัน: คืนช้า / ส่งของ / รับคืน",
       href: "/bookings",
       tone: bookings.some((b) => b.tone === "bad") ? "bad" : "warn",
       count: bookings.length,

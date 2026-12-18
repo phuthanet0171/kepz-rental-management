@@ -13,7 +13,7 @@ import { BookingStatusBadge } from "../booking-parts";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
 import { formatPhone } from "@/lib/thai-validate";
 
-export const metadata: Metadata = { title: "เช่ารายวัน" };
+export const metadata: Metadata = { title: "เช่าของรายวัน" };
 
 export default async function BookingPage({ params, searchParams }: PageProps<"/bookings/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -46,7 +46,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        back={{ href: "/bookings", label: "เช่ารายวัน" }}
+        back={{ href: "/bookings", label: "เช่าของรายวัน" }}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {/* รหัสชิ้น + ชื่อผู้เช่า: คนส่วนใหญ่จำการจองจากชื่อลูกค้า */}

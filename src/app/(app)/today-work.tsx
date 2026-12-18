@@ -56,7 +56,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
       ? [
           {
             key: "daily",
-            label: paidTotal ? `เก็บรายวันแล้ว · ${baht(paidTotal)}` : "เก็บค่าเช่ารายวัน",
+            label: paidTotal ? `เก็บรายวันแล้ว · ${baht(paidTotal)}` : "เก็บค่าที่รายวัน",
             n: paidStalls,
             href: "/daily",
             icon: Store,

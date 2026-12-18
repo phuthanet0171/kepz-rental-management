@@ -273,9 +273,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         <Card className="mt-4 overflow-hidden">
           <div className="border-b border-line px-4 py-3 sm:px-5">
             <h2 className="flex items-center gap-2 font-semibold">
-              <Store className="size-4" /> ค่าเช่ารายวัน (สถานที่)
+              <Store className="size-4" /> ค่าที่รายวัน
             </h2>
-            <p className="text-xs text-muted">ใบเสร็จจากหน้าเก็บค่าเช่ารายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ</p>
+            <p className="text-xs text-muted">ใบเสร็จจากหน้าเก็บค่าที่รายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ</p>
           </div>
           <ul className="divide-y divide-line">
             {dailyShown.map((d) => (
@@ -303,7 +303,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         <Card className="mt-4 overflow-hidden">
           <div className="border-b border-line px-4 py-3 sm:px-5">
             <h2 className="flex items-center gap-2 font-semibold">
-              <CalendarCheck className="size-4" /> เงินจากการจองเช่ารายวัน
+              <CalendarCheck className="size-4" /> เงินจากเช่าของรายวัน
             </h2>
             <p className="text-xs text-muted">ไม่มีใบเสร็จ · นับเข้าเดือนที่เริ่มเช่า · การจองที่ยังไม่ปิดหักมัดจำที่ต้องคืนแล้ว</p>
           </div>

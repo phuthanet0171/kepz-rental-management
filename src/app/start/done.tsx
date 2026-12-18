@@ -48,7 +48,7 @@ function nextSteps(flows: ReturnType<typeof draftFlows>) {
   const daily = {
     href: "/daily",
     icon: Store,
-    title: "เก็บค่าเช่ารายวัน",
+    title: "เก็บค่าที่รายวัน",
     desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ",
   };
   const { month, daily: hasDaily, booking } = flows;

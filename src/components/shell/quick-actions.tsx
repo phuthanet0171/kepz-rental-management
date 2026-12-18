@@ -11,7 +11,7 @@ import { flowsOf, words, type Flows, type RentalMode } from "@/lib/nav";
 /** งานที่ทำบ่อย ตามสิ่งที่กิจการปล่อยเช่า · มีคำอธิบายสั้นๆ ว่าใช้ตอนไหน (ผู้ใช้ใหม่ไม่ต้องเดา) */
 function actionsFor(mode: RentalMode, flows?: Flows) {
   const f = flowsOf({ mode, flows });
-  const daily = { href: "/daily", label: "เก็บค่าเช่ารายวัน", desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ", icon: Store };
+  const daily = { href: "/daily", label: "เก็บค่าที่รายวัน", desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ", icon: Store };
   const book = { href: "/bookings/new", label: "เช่าสิ่งของ (จองใหม่)", desc: "จองไว้ แล้วส่งของ รับคืน", icon: CalendarPlus };
   const contract = {
     href: "/contracts/new",

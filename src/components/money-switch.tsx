@@ -44,14 +44,14 @@ export function MoneySwitch({ active, owner }: { active: "bills" | "receipts"; o
 }
 
 /**
- * เมนู "การเช่า" (กิจการที่มีหลายวิธีเช่า): แท็บแถวเดียว รายเดือน · รายวัน · จองสิ่งของ (เฉพาะที่กิจการมี)
+ * เมนู "การเช่า" (กิจการที่มีหลายวิธีเช่า): แท็บแถวเดียว รายเดือน · ค่าที่รายวัน · เช่าของรายวัน (เฉพาะที่กิจการมี)
  * มีวิธีเช่าแบบเดียว = ไม่แสดงอะไร
  */
 export function RentalSwitch({ active, flows }: { active: "month" | "daily" | "booking"; flows: Flows }) {
   const items = [
     ...(flows.month ? [{ key: "month" as const, href: "/contracts", label: "รายเดือน" }] : []),
-    ...(flows.daily ? [{ key: "daily" as const, href: "/daily", label: "รายวัน" }] : []),
-    ...(flows.booking ? [{ key: "booking" as const, href: "/bookings", label: "จองสิ่งของ" }] : []),
+    ...(flows.daily ? [{ key: "daily" as const, href: "/daily", label: "ค่าที่รายวัน" }] : []),
+    ...(flows.booking ? [{ key: "booking" as const, href: "/bookings", label: "เช่าของรายวัน" }] : []),
   ];
   if (items.length < 2) return null;
   return <SwitchTabs items={items} active={active} />;
