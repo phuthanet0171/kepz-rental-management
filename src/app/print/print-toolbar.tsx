@@ -68,7 +68,7 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
           </button>
           <SaveImageButton title={title} />
           {/* บันทึก PDF ใช้หน้าต่างพิมพ์ของเครื่อง: เลือกปลายทาง "บันทึกเป็น PDF" */}
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()} title="เลือกปลายทาง บันทึกเป็น PDF">
+          <button type="button" className="btn btn-outline btn-sm whitespace-nowrap" onClick={() => window.print()} title="เลือกปลายทาง บันทึกเป็น PDF">
             <FileDown className="size-3.5" /> PDF
           </button>
           <button
@@ -103,8 +103,17 @@ function SaveImageButton({ title }: { title: string }) {
     }
   };
   return (
-    <button type="button" className="btn btn-outline btn-sm" onClick={save} disabled={busy} title={error ? "บันทึกรูปไม่สำเร็จ ลองอีกครั้ง" : undefined}>
-      <ImageDown className="size-3.5" /> {busy ? "กำลังบันทึก…" : error ? "ลองอีกครั้ง" : "รูปภาพ"}
+    <button
+      type="button"
+      className="btn btn-outline btn-sm whitespace-nowrap"
+      onClick={save}
+      disabled={busy}
+      aria-label="บันทึกเป็นรูปภาพ"
+      title={error ? "บันทึกรูปไม่สำเร็จ ลองอีกครั้ง" : undefined}
+    >
+      {/* จอแคบ (ต่ำกว่า 400px): ไอคอนอย่างเดียว ปุ่มทั้งแถวจึงไม่ตกบรรทัด */}
+      <ImageDown className="size-3.5" />{" "}
+      <span className={busy || error ? undefined : "max-[400px]:sr-only"}>{busy ? "กำลังบันทึก…" : error ? "ลองอีกครั้ง" : "รูปภาพ"}</span>
     </button>
   );
 }
@@ -174,7 +183,7 @@ function ShareButton({ title, text }: { title: string; text: string }) {
     <>
       <button
         type="button"
-        className="btn btn-primary btn-sm"
+        className="btn btn-primary btn-sm whitespace-nowrap"
         onClick={run}
         disabled={state === "busy"}
         title="ส่งรูปเอกสารพร้อมข้อความทาง LINE หรือแชทอื่น"

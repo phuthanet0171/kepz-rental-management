@@ -7,6 +7,8 @@ import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
 import { buildReport, parseYear, REPORT_KINDS, YEAR_KINDS, type Cell, type ReportColumn } from "@/lib/report-tables";
+import { FIT_BOX, FIT_PAPER, FIT_SCRIPT } from "../../fit-classes";
+import { PaperFit } from "../../paper-fit";
 import { PrintToolbar } from "../../print-toolbar";
 
 const TITLES: Record<string, string> = {
@@ -58,8 +60,14 @@ export default async function PrintReportPage({ params, searchParams }: PageProp
       {/* รายงานเป็นตารางกว้าง พิมพ์แนวนอน */}
       <style>{`@media print { @page { size: A4 landscape; margin: 0; } }`}</style>
       <PrintToolbar title={report.title} />
+      {/* มือถือย่อกระดาษแนวนอนให้พอดีจอ (PaperFit) · id doc-paper = ปุ่มรูปภาพถ่ายจากกระดาษนี้ */}
       <div className="overflow-x-auto px-2 py-4 print:p-0">
-        <article className="mx-auto w-[297mm] min-w-[297mm] bg-white px-[12mm] py-[10mm] text-[10.5px] leading-snug text-ink shadow-sm [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:w-auto print:min-w-0 print:py-0 print:shadow-none">
+        <div className={FIT_BOX} suppressHydrationWarning>
+        <article
+          id="doc-paper"
+          suppressHydrationWarning
+          className={`mx-auto w-[297mm] min-w-[297mm] bg-white px-[12mm] py-[10mm] ${FIT_PAPER} text-[10.5px] leading-snug text-ink shadow-sm [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:w-auto print:min-w-0 print:py-0 print:shadow-none`}
+        >
           {/* ขอบกระดาษ 0 (ไม่ให้เบราว์เซอร์พิมพ์วันที่/ลิงก์) ใช้ thead/tfoot ซ้ำทุกหน้าเป็นระยะขอบบน-ล่าง */}
           <table className="w-full border-collapse">
             <thead className="hidden print:table-header-group">
@@ -153,6 +161,9 @@ export default async function PrintReportPage({ params, searchParams }: PageProp
             </tfoot>
           </table>
         </article>
+        </div>
+        <script dangerouslySetInnerHTML={{ __html: FIT_SCRIPT }} />
+        <PaperFit />
       </div>
     </div>
   );

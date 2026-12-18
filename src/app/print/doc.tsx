@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { toneStyle, type DocTone } from "@/components/print-kit";
 import { getWatermark } from "@/lib/data";
 import type { DocWatermark } from "@/lib/types";
+import { FIT_BOX, FIT_PAPER, FIT_SCRIPT } from "./fit-classes";
 import { PaperFit } from "./paper-fit";
 import { PrintToolbar } from "./print-toolbar";
 
@@ -45,10 +46,13 @@ export async function Paper({
     <div className="min-h-dvh bg-canvas print:bg-white">
       <PrintToolbar title={title} shareText={share?.text ?? title} />
       <div className="overflow-x-auto px-2 py-4 print:p-0">
+        {/* ขนาดกล่อง/--fit ถูกตั้งจากสคริปต์ก่อน React โหลด จึงไม่เตือนว่า style ไม่ตรงกับ server */}
+        <div className={FIT_BOX} suppressHydrationWarning>
         <article
           id="doc-paper"
+          suppressHydrationWarning
           style={toneStyle(tone)}
-          className="relative mx-auto w-[210mm] min-w-[210mm] bg-white p-[14mm] [zoom:var(--fit,1)] print:[zoom:1] text-[14.5px] leading-relaxed text-ink shadow-sm [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:w-auto print:min-w-0 print:px-[14mm] print:py-0 print:shadow-none"
+          className={`relative mx-auto w-[210mm] min-w-[210mm] bg-white p-[14mm] ${FIT_PAPER} text-[14.5px] leading-relaxed text-ink shadow-sm [print-color-adjust:exact] [-webkit-print-color-adjust:exact] print:w-auto print:min-w-0 print:px-[14mm] print:py-0 print:shadow-none`}
         >
           {/*
             ตอนพิมพ์ตั้งขอบกระดาษเป็น 0 (globals.css) เบราว์เซอร์จึงไม่พิมพ์วันที่ ชื่อหน้า และลิงก์ที่หัว/ท้ายกระดาษ
@@ -77,6 +81,8 @@ export async function Paper({
             </tfoot>
           </table>
         </article>
+        </div>
+        <script dangerouslySetInnerHTML={{ __html: FIT_SCRIPT }} />
         <PaperFit />
       </div>
     </div>
