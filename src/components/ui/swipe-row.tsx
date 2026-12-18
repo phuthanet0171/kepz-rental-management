@@ -1,13 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { Eye, FileText, MoreHorizontal, Phone, Printer, UserRound, Wallet, X, type LucideIcon } from "lucide-react";
+import { Eye, FileText, MoreHorizontal, Phone, Printer, ReceiptText, UserRound, Wallet, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** ไอคอนส่งเป็นชื่อ (ส่ง component จาก Server Component ไม่ได้) */
-const ICONS = { wallet: Wallet, phone: Phone, view: Eye, file: FileText, print: Printer, user: UserRound } satisfies Record<string, LucideIcon>;
+const ICONS = { wallet: Wallet, phone: Phone, view: Eye, file: FileText, print: Printer, receipt: ReceiptText, user: UserRound } satisfies Record<string, LucideIcon>;
 export type RowAction = { label: string; href: string; icon: keyof typeof ICONS; tone?: "brand" | "ink" | "ok" | "muted" };
 
 const TONE = {

@@ -79,6 +79,20 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   }
   const outstandingTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
 
+  // ใบเสร็จล่าสุดของบิลที่รับเงินแล้ว: ปุ่ม "ใบเสร็จ" ในเมนูของแถว (ไม่ต้องเปิดบิลก่อน)
+  const lastReceipt = new Map<string, string>();
+  const paidIds = list.filter((i) => Number(i.paid_amount) > 0).map((i) => i.id);
+  for (let k = 0; k < paidIds.length; k += 150) {
+    const { data } = await supabase
+      .from("payments")
+      .select("id, invoice_id")
+      .in("invoice_id", paidIds.slice(k, k + 150))
+      .eq("is_void", false)
+      .order("paid_on")
+      .order("created_at");
+    for (const p of (data ?? []) as { id: string; invoice_id: string }[]) lastReceipt.set(p.invoice_id, p.id);
+  }
+
   // ค่าน้ำไฟจากมิเตอร์ + ค่าปรับจ่ายช้า ที่จะรวมในบิลของแต่ละสัญญา (ต้องรัน 0028 · ยังไม่รัน = ไม่มี unit_id)
   const extraLines: Record<string, { amount: number; text: string }> = {};
   if (tab === "due" && due.length && due.every((d) => d.unit_id)) {
@@ -192,11 +206,14 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                     const voided = i.status === "void";
                     const owe = !voided && Number(i.outstanding) > 0;
                     // ปัดซ้าย / กดค้าง / ปุ่ม ⋯ : รับเงิน · โทร · ดูบิล · พิมพ์/ส่ง
+                    const receipt = !voided ? lastReceipt.get(i.id) : undefined;
                     const actions: RowAction[] = [
                       ...(payable(i) ? [{ label: "รับเงิน", href: `/invoices/${i.id}?pay=1`, icon: "wallet", tone: "brand" } as const] : []),
+                      // จ่ายครบแล้ว: ใบเสร็จขึ้นก่อน (สิ่งที่ผู้เช่าขอบ่อยที่สุดหลังจ่าย)
+                      ...(receipt ? [{ label: "ใบเสร็จ", href: `/print/receipt/${receipt}`, icon: "receipt", tone: payable(i) ? "ok" : "brand" } as const] : []),
                       ...(i.tenant_phone ? [{ label: "โทร", href: `tel:${i.tenant_phone}`, icon: "phone", tone: "ok" } as const] : []),
                       { label: "ดูบิล", href: `/invoices/${i.id}`, icon: "view", tone: "ink" },
-                      { label: "พิมพ์ / ส่งบิล", href: `/print/invoice/${i.id}`, icon: "print", tone: "muted" },
+                      { label: receipt ? "ใบวางบิล" : "พิมพ์ / ส่งบิล", href: `/print/invoice/${i.id}`, icon: "print", tone: "muted" },
                     ];
                     return (
                       <SwipeRow

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLocal, billablePeriods, busyUntil, isLocalDateTime, isOverdueOut, isoToLocal, isShortPeriod, latePeriods, localToIso, periodSuffix, settle, toRatePeriod } from "./bookings";
+import { addLocal, billablePeriods, bookingMoney, busyUntil, isLocalDateTime, isOverdueOut, isoToLocal, isShortPeriod, latePeriods, localToIso, periodSuffix, settle, toRatePeriod } from "./bookings";
 
 const t = (v: string) => localToIso(v);
 
@@ -101,5 +101,33 @@ describe("toRatePeriod (ตัดรายชั่วโมงแล้ว)", (
     expect(periodSuffix("month")).toBe("/เดือน");
     expect(isShortPeriod("hour")).toBe(true);
     expect(isShortPeriod("month")).toBe(false);
+  });
+});
+
+describe("bookingMoney (ยอดบนใบเสร็จเช่าของรายวัน)", () => {
+  const base = { rent_amount: 1600, deposit_amount: 5000, received_amount: 0, late_fee: 0, damage_fee: 0, extra_received: 0, refund_amount: 0 };
+  it("จองไว้ รับบางส่วน: ยอดรวม = ค่าเช่า + มัดจำ · ค้างส่วนที่เหลือ", () => {
+    const m = bookingMoney({ ...base, status: "reserved", received_amount: 2000 });
+    expect(m.total).toBe(6600);
+    expect(m.paid).toBe(2000);
+    expect(m.due).toBe(4600);
+    expect(m.after.at(-1)).toEqual({ label: "คงค้าง", value: 4600, strong: true });
+  });
+  it("คืนแล้ว คืนมัดจำบางส่วน: ค่าเช่าสุทธิรวมค่าปรับ · ไม่ค้าง", () => {
+    const m = bookingMoney({ ...base, status: "returned", received_amount: 6600, late_fee: 800, refund_amount: 4200 });
+    expect(m.total).toBe(2400);
+    expect(m.paid).toBe(2400);
+    expect(m.due).toBe(0);
+    expect(m.rows.map((r) => r.label)).toEqual(["ค่าเช่า", "ค่าปรับคืนช้า"]);
+  });
+  it("คืนแล้ว มัดจำไม่พอ เก็บเพิ่ม: รวมเงินที่เก็บเพิ่มด้วย", () => {
+    const m = bookingMoney({ ...base, deposit_amount: 0, status: "returned", received_amount: 1600, damage_fee: 500, extra_received: 500 });
+    expect(m.total).toBe(2100);
+    expect(m.paid).toBe(2100);
+  });
+  it("ยกเลิก: เงินที่ร้านเก็บไว้ = รับไว้ − คืน", () => {
+    const m = bookingMoney({ ...base, status: "cancelled", received_amount: 1000, refund_amount: 700 });
+    expect(m.total).toBe(300);
+    expect(m.paid).toBe(300);
   });
 });

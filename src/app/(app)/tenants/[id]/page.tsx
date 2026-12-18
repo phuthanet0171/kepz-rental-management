@@ -104,11 +104,6 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
               </div>
             </div>
           </Card>
-          {preview && (
-            <div className="flex justify-end">
-              <PurgeButton kind="tenant" id={t.id} name={t.full_name} preview={preview} />
-            </div>
-          )}
         </div>
 
         <div className="space-y-4 lg:col-span-2">
@@ -167,6 +162,13 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
           </Card>
         </div>
       </div>
+
+      {/* ปุ่มลบอยู่ล่างสุดของหน้า (แบบหน้าสาขา) ไม่คั่นกลางระหว่างข้อมูลติดต่อกับสัญญา กันกดพลาด */}
+      {preview && (
+        <div className="mt-8 flex justify-end">
+          <PurgeButton kind="tenant" id={t.id} name={t.full_name} preview={preview} />
+        </div>
+      )}
     </>
   );
 }

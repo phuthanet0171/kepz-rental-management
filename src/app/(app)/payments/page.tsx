@@ -307,14 +307,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         </Card>
       )}
 
-      {/* เงินจากการจองยังไม่มีใบเสร็จและไม่แยกวิธีรับเงิน: แสดงแยก เพื่อให้รวมแล้วตรงกับรายได้ด้านบน */}
+      {/* เงินจากการจองไม่แยกวิธีรับเงิน: แสดงแยก เพื่อให้รวมแล้วตรงกับรายได้ด้านบน · ใบเสร็จพิมพ์จากหน้าการจอง */}
       {!method && bookings.length > 0 && (
         <Card className="mt-4 overflow-hidden">
           <div className="border-b border-line px-4 py-3 sm:px-5">
             <h2 className="flex items-center gap-2 font-semibold">
               <CalendarCheck className="size-4" /> เงินจากเช่าของรายวัน
             </h2>
-            <p className="text-xs text-muted">ไม่มีใบเสร็จ · นับเข้าเดือนที่เริ่มเช่า · การจองที่ยังไม่ปิดหักมัดจำที่ต้องคืนแล้ว</p>
+            <p className="text-xs text-muted">แตะรายการเพื่อพิมพ์ใบเสร็จ · นับเข้าเดือนที่เริ่มเช่า · การจองที่ยังไม่ปิดหักมัดจำที่ต้องคืนแล้ว</p>
           </div>
           <ul className="divide-y divide-line">
             {bookings.map((k) => (

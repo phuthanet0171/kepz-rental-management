@@ -131,6 +131,78 @@ export function settle({ received, rent, lateFee, damageFee }: { received: numbe
   return { owed, refund: Math.max(diff, 0), collect: Math.max(-diff, 0) };
 }
 
+type MoneyLine = { label: string; value: number; strong?: boolean };
+/**
+ * ยอดบนใบเสร็จของการจอง 1 ครั้ง (เปลี่ยนตามขั้น)
+ * - จองไว้/กำลังเช่า: ค่าเช่า + มัดจำ = ยอดรวม · รับแล้ว · ค้าง
+ * - คืนแล้ว: ค่าเช่า + ค่าปรับ + ค่าเสียหาย = ค่าเช่าสุทธิ · รับไว้ · เก็บเพิ่ม · คืนมัดจำ (มัดจำหักกลบแล้ว จึงไม่อยู่ในยอด)
+ * - ยกเลิก: เงินที่ร้านเก็บไว้ = รับไว้ − คืน
+ * paid = เงินที่ร้านได้รับสุทธิ (0 = ไม่มีอะไรให้ออกใบเสร็จ)
+ */
+export function bookingMoney(b: {
+  status: BookingStatus;
+  rent_amount: number;
+  deposit_amount: number;
+  received_amount: number;
+  late_fee: number;
+  damage_fee: number;
+  extra_received: number;
+  refund_amount: number;
+}) {
+  const rent = Number(b.rent_amount);
+  const deposit = Number(b.deposit_amount);
+  const received = Number(b.received_amount);
+  const extra = Number(b.extra_received);
+  const refund = Number(b.refund_amount);
+  if (b.status === "cancelled") {
+    const kept = round2(received - refund);
+    return {
+      rows: [] as MoneyLine[],
+      totalLabel: "เงินที่ร้านเก็บไว้",
+      total: kept,
+      after: [{ label: "รับไว้", value: received }, ...(refund > 0 ? [{ label: "คืนให้ผู้เช่า", value: -refund }] : [])] as MoneyLine[],
+      paid: kept,
+      due: 0,
+      note: "ยกเลิกการจองแล้ว",
+    };
+  }
+  if (b.status === "returned") {
+    const late = Number(b.late_fee);
+    const damage = Number(b.damage_fee);
+    const total = round2(rent + late + damage);
+    const paid = round2(received + extra - refund);
+    return {
+      rows: [
+        { label: "ค่าเช่า", value: rent },
+        ...(late > 0 ? [{ label: "ค่าปรับคืนช้า", value: late }] : []),
+        ...(damage > 0 ? [{ label: "ค่าเสียหาย", value: damage }] : []),
+      ] as MoneyLine[],
+      totalLabel: "ค่าเช่าสุทธิ",
+      total,
+      after: [
+        { label: deposit > 0 ? "รับค่าเช่าและมัดจำ" : "รับค่าเช่า", value: received },
+        ...(extra > 0 ? [{ label: "เก็บเพิ่มตอนรับคืน", value: extra }] : []),
+        ...(refund > 0 ? [{ label: "คืนเงินมัดจำ", value: -refund }] : []),
+        ...(round2(total - paid) > 0 ? [{ label: "คงค้าง", value: round2(total - paid), strong: true }] : []),
+      ] as MoneyLine[],
+      paid,
+      due: Math.max(round2(total - paid), 0),
+      note: "คืนของแล้ว",
+    };
+  }
+  const total = round2(rent + deposit);
+  const due = Math.max(round2(total - received), 0);
+  return {
+    rows: [{ label: "ค่าเช่า", value: rent }, ...(deposit > 0 ? [{ label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: deposit }] : [])] as MoneyLine[],
+    totalLabel: "ยอดรวม",
+    total,
+    after: [{ label: "รับแล้ว", value: received }, ...(due > 0 ? [{ label: "คงค้าง", value: due, strong: true }] : [])] as MoneyLine[],
+    paid: received,
+    due,
+    note: deposit > 0 ? "เงินมัดจำคืนให้เมื่อคืนของครบและสภาพปกติ" : "",
+  };
+}
+
 /* ===== เวลา: ช่องกรอก datetime-local ถือเป็นเวลาประเทศไทยเสมอ ===== */
 
 const TH_OFFSET = "+07:00";

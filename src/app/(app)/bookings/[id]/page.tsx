@@ -1,11 +1,11 @@
 import clsx from "clsx";
-import { Check, Phone, Printer } from "lucide-react";
+import { Check, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
-import { BOOKING_RATE_LABEL, durationText, isoToLocal, latePeriods, PERIOD_UNIT, round2, thRange, type BookingView } from "@/lib/bookings";
+import { BOOKING_RATE_LABEL, bookingMoney, durationText, isoToLocal, latePeriods, PERIOD_UNIT, round2, thRange, type BookingView } from "@/lib/bookings";
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +39,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const open = b.status === "reserved" || b.status === "out";
   const due = Number(b.due_amount);
+  // ใบเสร็จ: มีเงินที่ร้านได้รับแล้ว (ยกเลิกแล้วคืนเต็ม = ไม่มี)
+  const hasReceipt = bookingMoney(b).paid > 0;
+  const receiptHref = `/print/booking/${b.id}/receipt`;
   // คืนช้า: บอกจำนวนวันและค่าปรับ ณ ตอนนี้ (คิดแบบเดียวกับกล่องรับคืน)
   const lateUnits = b.is_overdue ? latePeriods(b.end_at, new Date().toISOString(), b.rate_period) : 0;
   const lateFeeNow = round2(lateUnits * Number(b.late_fee_rate));
@@ -89,16 +92,28 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </div>
           {due > 0 && <ReceiveButton b={b} />}
           <ExtendButton b={b} />
+          {hasReceipt && (
+            <Link href={receiptHref} target="_blank" className="btn btn-outline">
+              <ReceiptText className="size-4" /> ใบเสร็จ
+            </Link>
+          )}
           <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
             <Printer className="size-4" /> พิมพ์ใบสัญญา
           </Link>
         </div>
       )}
-      {!open && b.status !== "cancelled" && (
-        <div className="mb-4">
-          <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline w-full sm:w-auto">
-            <Printer className="size-4" /> พิมพ์ใบสัญญาเช่า
-          </Link>
+      {!open && (hasReceipt || b.status !== "cancelled") && (
+        <div className="mb-4 flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap sm:*:flex-none">
+          {hasReceipt && (
+            <Link href={receiptHref} target="_blank" className="btn btn-brand">
+              <ReceiptText className="size-4" /> พิมพ์ใบเสร็จ
+            </Link>
+          )}
+          {b.status !== "cancelled" && (
+            <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
+              <Printer className="size-4" /> พิมพ์ใบสัญญาเช่า
+            </Link>
+          )}
         </div>
       )}
 
