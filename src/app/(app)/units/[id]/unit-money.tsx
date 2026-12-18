@@ -54,13 +54,14 @@ export async function UnitMoneyCard({
           </AddExpenseButton>
         }
       />
-      <table className="w-full text-sm">
+      {/* จอแคบ (320px): ชื่อเดือนขึ้นบรรทัดใหม่ได้ และช่องแคบลง ไม่ให้ช่องคงเหลือถูกตัด */}
+      <table className="w-full text-[13px] sm:text-sm">
         <thead>
           <tr className="text-xs text-muted">
-            <th className="px-4 py-2 text-left font-medium sm:px-5" />
-            <th className="px-2 py-2 text-right font-medium">รายรับ</th>
-            <th className="px-2 py-2 text-right font-medium">รายจ่าย</th>
-            <th className="px-4 py-2 text-right font-medium sm:px-5">คงเหลือ</th>
+            <th className="px-3 py-2 text-left font-medium sm:px-5" />
+            <th className="px-1.5 py-2 text-right font-medium sm:px-2">รายรับ</th>
+            <th className="px-1.5 py-2 text-right font-medium sm:px-2">รายจ่าย</th>
+            <th className="px-3 py-2 text-right font-medium sm:px-5">คงเหลือ</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line border-t border-line">
@@ -68,10 +69,10 @@ export async function UnitMoneyCard({
             const net = r.income - r.expense;
             return (
               <tr key={r.label}>
-                <td className="px-4 py-2.5 font-medium whitespace-nowrap sm:px-5">{r.label}</td>
-                <td className="tabular px-2 py-2.5 text-right text-ok">{money(r.income)}</td>
-                <td className="tabular px-2 py-2.5 text-right text-bad">{money(r.expense)}</td>
-                <td className={clsx("tabular px-4 py-2.5 text-right font-bold sm:px-5", net < 0 && "text-bad")}>
+                <td className="px-3 py-2.5 font-medium sm:px-5 sm:whitespace-nowrap">{r.label}</td>
+                <td className="tabular px-1.5 py-2.5 text-right text-ok sm:px-2">{money(r.income)}</td>
+                <td className="tabular px-1.5 py-2.5 text-right text-bad sm:px-2">{money(r.expense)}</td>
+                <td className={clsx("tabular px-3 py-2.5 text-right font-bold sm:px-5", net < 0 && "text-bad")}>
                   {net < 0 ? "−" : ""}
                   {money(Math.abs(net))}
                 </td>

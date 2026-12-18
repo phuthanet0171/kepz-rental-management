@@ -303,7 +303,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         {expenseRes.missing ? (
           <p className="border-t border-line px-4 py-4 text-sm text-muted sm:px-5">ยังไม่มีตารางรายจ่าย กรุณารันไฟล์ 0027_expenses.sql ใน Supabase ก่อน</p>
         ) : (
-          <div className="table-wrap border-t border-line">
+          <div className="table-wrap mx-0 border-t border-line">
             <table className="table">
               <thead>
                 <tr>
@@ -347,7 +347,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         title="รับชำระรายเดือน"
         action={<ExportLinks kind="payments" year={year} />}
       >
-        <div className="table-wrap">
+        <div className="table-wrap mx-0">
           <table className="table">
             <thead>
               <tr>
@@ -465,7 +465,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         title={`รายรับ–รายจ่ายแยก${unitWord} (ปี ${be})`}
         action={<ExportLinks kind="profit" year={year} />}
       >
-        <div className="table-wrap max-h-[26rem] overflow-y-auto print:max-h-none print:overflow-visible">
+        <div className="table-wrap mx-0 max-h-[26rem] overflow-y-auto print:max-h-none print:overflow-visible">
           <table className="table">
             <thead className="sticky top-0 z-[1] bg-surface">
               <tr>

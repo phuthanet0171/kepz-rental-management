@@ -123,7 +123,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
 
   return (
     <div ref={rowRef} className="tag-row py-2.5">
-      <div ref={trackRef} className="tag-track">
+      <div ref={trackRef} className="tag-track" data-overflow-ok>
         {[...tags, ...tags].map((t, i) => (
           <RentTag key={i} tag={t} tilt={((i * 37) % 7) - 3} hidden={i >= tags.length} />
         ))}

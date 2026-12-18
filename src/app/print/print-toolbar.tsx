@@ -55,9 +55,10 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
 
   return (
     <div className="no-print sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[210mm] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+      {/* จอ 320px: ช่องไฟแคบลง และปุ่มส่งหดได้ (ข้อความตัดเป็น …) ปุ่มปิดจึงไม่ถูกดันตกขอบจอ */}
+      <div className="mx-auto flex max-w-[210mm] items-center justify-between gap-2 px-3 py-2.5 max-[360px]:px-2 sm:gap-3 sm:px-4">
         <span className="min-w-0 truncate text-sm font-medium max-sm:hidden">{title}</span>
-        <div className="flex w-full justify-end gap-1.5 sm:w-auto sm:gap-2">
+        <div className="flex w-full min-w-0 justify-end gap-1.5 max-[360px]:gap-1 sm:w-auto sm:gap-2">
           <button
             type="button"
             className="btn btn-outline btn-sm mr-auto sm:mr-0"
@@ -183,13 +184,13 @@ function ShareButton({ title, text }: { title: string; text: string }) {
     <>
       <button
         type="button"
-        className="btn btn-primary btn-sm whitespace-nowrap"
+        className="btn btn-primary btn-sm min-w-0 whitespace-nowrap"
         onClick={run}
         disabled={state === "busy"}
         title="ส่งรูปเอกสารพร้อมข้อความทาง LINE หรือแชทอื่น"
       >
         {state === "done" || state === "copied" ? <Check className="size-3.5" /> : <Send className="size-3.5" />}
-        <span className={state === "copied" ? "max-sm:sr-only" : undefined}>{label}</span>
+        <span className={state === "copied" ? "max-sm:sr-only" : "truncate"}>{label}</span>
       </button>
       <span role="status" className="sr-only">
         {state === "copied" ? "บันทึกรูปเอกสารและคัดลอกข้อความแล้ว นำไปวางในแชทได้เลย" : ""}

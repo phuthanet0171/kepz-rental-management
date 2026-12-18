@@ -362,7 +362,7 @@ export function StaffApp({
         </nav>
       )}
       {shown.length > 0 && <PayrollHero list={shown} month={m} onMonth={setMonth} />}
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((e) => {
           const p = payroll(e, m);
           const c = attendanceCount(e, m);
