@@ -99,8 +99,9 @@ export function flowsOf(ctx: Pick<NavContext, "mode" | "flows">): Flows {
 export function words(mode: RentalMode, kinds?: Kinds) {
   // ชื่อเมนูเดียวกันทั้งแถบข้างบนคอม แถบล่างบนมือถือ และหัวหน้า (สั้นพอสำหรับแถบล่าง)
   const w = (units: string) => ({ units, unitsShort: units, people: "ผู้เช่า" });
-  if (kinds) return w(kinds.place && kinds.thing ? "ห้องและของ" : kinds.thing ? "ของให้เช่า" : "สถานที่");
-  return w(mode === "month" ? "ห้องเช่า" : mode === "short" ? "ของให้เช่า" : "ห้องและของ");
+  // มีทั้งสถานที่และสิ่งของ = "ของให้เช่า" (เจ้าของเลือก 18 ธ.ค. 2569 แทน "ห้องและของ")
+  if (kinds) return w(kinds.thing ? "ของให้เช่า" : "สถานที่");
+  return w(mode === "month" ? "ห้องเช่า" : "ของให้เช่า");
 }
 
 /** คำเรียกตามสิ่งที่กิจการนี้ปล่อยเช่า (สถานที่ / สิ่งของ) */
