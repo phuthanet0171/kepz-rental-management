@@ -73,7 +73,9 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: `/print/invoice/${id("i0000001", 92)}`, scope: "none" },
   { path: `/print/contract/${id("c0000001", 18)}`, scope: "none" },
   { path: `/print/booking/${id("k0000001", 1)}`, scope: "none" },
-  { path: `/print/booking/${id("k0000001", 6)}/receipt`, scope: "none" },
+  { path: `/print/booking/${id("k0000001", 6)}/summary`, scope: "none" },
+  // ใบเสร็จรายครั้ง: q…1 = รับเงินครั้งแรกของการจองที่ 1
+  { path: `/print/booking/${id("k0000001", 1)}/receipt/${id("q0000001", 1)}`, scope: "none" },
   { path: `/print/daily/${id("d0000001", 1)}`, scope: "none" },
   { path: "/print/quotation", scope: "none" },
   { path: "/print/report/receipts", scope: "none" },
@@ -99,8 +101,9 @@ test("มีทุกหน้าในรายการตรวจ", () => {
     relative(app, dir)
       .split(sep)
       .filter((s) => s && !/^\(.*\)$/.test(s))
+      .map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s))
       .join("/");
-  const pattern = (path: string) => path.split("?")[0].replace(/[a-z]\d{7}-0000-4000-8000-\d{12}/g, "[id]").replace(/\/print\/report\/[a-z]+/, "/print/report/[kind]");
+  const pattern = (path: string) => path.split("?")[0].replace(/[a-z]\d{7}-0000-4000-8000-\d{12}/g, "[id]").replace(/\/print\/report\/[a-z]+/, "/print/report/[id]");
   const covered = new Set(ROUTES.map((r) => pattern(r.path)));
   const missing = pages.map(toRoute).filter((r) => !covered.has(r) && !SKIP.has(r));
   expect(missing, "หน้าใหม่ที่ยังไม่อยู่ใน ROUTES ของ e2e/mobile-overflow.pw.ts").toEqual([]);

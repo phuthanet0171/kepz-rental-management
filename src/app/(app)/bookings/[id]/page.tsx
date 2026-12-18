@@ -1,13 +1,24 @@
 import clsx from "clsx";
-import { Check, Phone, Printer, ReceiptText } from "lucide-react";
+import { Check, FileText, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
-import { BOOKING_RATE_LABEL, bookingMoney, durationText, isoToLocal, latePeriods, PERIOD_UNIT, round2, thRange, type BookingView } from "@/lib/bookings";
+import {
+  BOOKING_MONEY_LABEL,
+  BOOKING_RATE_LABEL,
+  bookingMoney,
+  durationText,
+  isoToLocal,
+  latePeriods,
+  PERIOD_UNIT,
+  round2,
+  thRange,
+  type BookingMoneyRow,
+  type BookingView,
+} from "@/lib/bookings";
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
-import type { PaymentMethod } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 import { BookingStatusBadge } from "../booking-parts";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
@@ -29,19 +40,21 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
   }
 
-  // ประวัติการรับ/คืนเงินทีละครั้ง (ยังไม่ได้รัน 0030 หรือการจองก่อนหน้านั้น = ไม่มี)
-  const { data: moneyRows } = await supabase
-    .from("booking_payments")
-    .select("id, kind, amount, method, paid_on")
-    .eq("booking_id", id)
-    .order("created_at");
-  const moneyLog = (moneyRows ?? []) as { id: string; kind: "receive" | "extra" | "refund"; amount: number; method: PaymentMethod; paid_on: string }[];
+  // ประวัติการรับ/คืนเงินทีละครั้ง (ยังไม่ได้รัน 0030 หรือการจองก่อนหน้านั้น = ไม่มี) · * = มีเลขใบเสร็จถ้ารัน 0035 แล้ว
+  const { data: moneyRows } = await supabase.from("booking_payments").select("*").eq("booking_id", id).order("created_at");
+  const moneyLog = (moneyRows ?? []) as BookingMoneyRow[];
 
   const open = b.status === "reserved" || b.status === "out";
   const due = Number(b.due_amount);
-  // ใบเสร็จ: มีเงินที่ร้านได้รับแล้ว (ยกเลิกแล้วคืนเต็ม = ไม่มี)
-  const hasReceipt = bookingMoney(b).paid > 0;
-  const receiptHref = `/print/booking/${b.id}/receipt`;
+  // ใบเสร็จ 1 ใบต่อการรับเงิน 1 ครั้ง (คืนเงินไม่มีใบเสร็จ) · ปุ่มด้านบนเปิดใบล่าสุด ใบอื่นแตะในประวัติรับเงิน
+  // การจองก่อน 0030 ไม่มีประวัติรายครั้ง: ใช้ใบสรุปการเช่าแทน
+  const receipts = moneyLog.filter((m) => m.kind !== "refund");
+  const receiptOf = (m: BookingMoneyRow) => `/print/booking/${b.id}/receipt/${m.id}`;
+  const summaryHref = `/print/booking/${b.id}/summary`;
+  const lastReceipt = receipts.at(-1);
+  const receiptHref = lastReceipt ? receiptOf(lastReceipt) : bookingMoney(b).paid > 0 ? summaryHref : null;
+  const receiptLabel = receipts.length > 1 ? "ใบเสร็จล่าสุด" : "ใบเสร็จ";
+  const hasSummary = moneyLog.length > 0 || Number(b.received_amount) > 0;
   // คืนช้า: บอกจำนวนวันและค่าปรับ ณ ตอนนี้ (คิดแบบเดียวกับกล่องรับคืน)
   const lateUnits = b.is_overdue ? latePeriods(b.end_at, new Date().toISOString(), b.rate_period) : 0;
   const lateFeeNow = round2(lateUnits * Number(b.late_fee_rate));
@@ -92,9 +105,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </div>
           {due > 0 && <ReceiveButton b={b} />}
           <ExtendButton b={b} />
-          {hasReceipt && (
+          {receiptHref && (
             <Link href={receiptHref} target="_blank" className="btn btn-outline">
-              <ReceiptText className="size-4" /> ใบเสร็จ
+              <ReceiptText className="size-4" /> {receiptLabel}
             </Link>
           )}
           <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
@@ -102,11 +115,17 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </Link>
         </div>
       )}
-      {!open && (hasReceipt || b.status !== "cancelled") && (
+      {!open && (receiptHref || hasSummary || b.status !== "cancelled") && (
         <div className="mb-4 flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap sm:*:flex-none">
-          {hasReceipt && (
+          {receiptHref && (
             <Link href={receiptHref} target="_blank" className="btn btn-brand">
-              <ReceiptText className="size-4" /> พิมพ์ใบเสร็จ
+              <ReceiptText className="size-4" /> {receipts.length > 1 ? "ใบเสร็จล่าสุด" : "พิมพ์ใบเสร็จ"}
+            </Link>
+          )}
+          {/* ใบสรุปการเช่า: ยอดทั้งหมด รับ เก็บเพิ่ม คืนมัดจำ ส่งให้ลูกค้าตอนจบงาน */}
+          {hasSummary && receiptHref !== summaryHref && (
+            <Link href={summaryHref} target="_blank" className="btn btn-outline">
+              <FileText className="size-4" /> ใบสรุปการเช่า
             </Link>
           )}
           {b.status !== "cancelled" && (
@@ -185,20 +204,46 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             )}
             {moneyLog.length > 0 && (
               <div className="mt-3 border-t border-line pt-3">
-                <div className="mb-1 text-xs font-semibold text-muted">ประวัติรับ/คืนเงิน</div>
-                <ul className="space-y-1 text-xs">
-                  {moneyLog.map((m) => (
-                    <li key={m.id} className="flex justify-between gap-3">
-                      <span className="text-muted">
-                        {thDate(m.paid_on)} · {m.kind === "refund" ? "คืนเงิน" : m.kind === "extra" ? "เก็บเพิ่ม" : "รับเงิน"} ·{" "}
-                        {PAYMENT_METHOD_LABEL[m.method]}
+                <div className="mb-1 text-xs font-semibold text-muted">
+                  ประวัติรับ/คืนเงิน{receipts.length > 0 && " · แตะเพื่อพิมพ์ใบเสร็จ"}
+                </div>
+                {/* รับเงินแต่ละครั้ง = ใบเสร็จ 1 ใบ แตะแล้วเปิดใบนั้น · คืนเงินไม่มีใบเสร็จ */}
+                <ul className="-mx-2 text-xs">
+                  {moneyLog.map((m) => {
+                    const head = (
+                      <span className="min-w-0 text-muted">
+                        <span className="block">
+                          {thDate(m.paid_on)} · {BOOKING_MONEY_LABEL[m.kind]} · {PAYMENT_METHOD_LABEL[m.method]}
+                        </span>
+                        {m.kind !== "refund" && (
+                          <span className="mt-0.5 flex items-center gap-1 font-medium text-ink underline underline-offset-2">
+                            <ReceiptText className="size-3.5 shrink-0" /> ใบเสร็จ {m.receipt_no ?? `ครั้งที่ ${receipts.indexOf(m) + 1}`}
+                          </span>
+                        )}
                       </span>
-                      <span className={`tabular ${m.kind === "refund" ? "text-ok" : ""}`}>
+                    );
+                    const amount = (
+                      <span className={`tabular shrink-0 ${m.kind === "refund" ? "text-ok" : ""}`}>
                         {m.kind === "refund" ? "− " : ""}
                         {baht(m.amount)}
                       </span>
-                    </li>
-                  ))}
+                    );
+                    return (
+                      <li key={m.id}>
+                        {m.kind === "refund" ? (
+                          <div className="flex justify-between gap-3 px-2 py-1.5">
+                            {head}
+                            {amount}
+                          </div>
+                        ) : (
+                          <Link href={receiptOf(m)} target="_blank" className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-canvas">
+                            {head}
+                            {amount}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PaidStamp, PaymentInfoBox, TotalsBox } from "@/components/bill-parts";
 import { BrandHeader, businessOf, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
-import { bookingMoney, durationText, type BookingView } from "@/lib/bookings";
+import { bookingMoney, durationText, type BookingMoneyRow, type BookingView } from "@/lib/bookings";
 import { resolveContractTerms } from "@/lib/contract-template";
 import { getSettings } from "@/lib/data";
 import { dateOfTH, money, PAYMENT_METHOD_LABEL, thDate, thDateLong, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Branch, PaymentMethod, Tenant } from "@/lib/types";
+import type { Branch, Tenant } from "@/lib/types";
 import { Paper } from "../../../doc";
 
-export const metadata: Metadata = { title: "ใบเสร็จเช่าของรายวัน" };
+export const metadata: Metadata = { title: "ใบสรุปการเช่า" };
 
-type MoneyRow = { id: string; kind: "receive" | "extra" | "refund"; amount: number; method: PaymentMethod; paid_on: string };
-const KIND_LABEL: Record<MoneyRow["kind"], string> = { receive: "รับเงิน", extra: "เก็บเพิ่มตอนรับคืน", refund: "คืนเงินมัดจำ" };
+const KIND_LABEL: Record<BookingMoneyRow["kind"], string> = { receive: "รับเงิน", extra: "เก็บเพิ่มตอนรับคืน", refund: "คืนเงินมัดจำ" };
 
 /**
- * ใบเสร็จของการเช่าของรายวัน (1 ใบต่อ 1 การจอง · เลขที่ = เลขใบเสร็จชุดเดียวกับค่าเช่ารายเดือน ถ้ายังไม่มี = เลขการจอง)
+ * ใบสรุปการเช่าของรายวัน (1 ใบต่อ 1 การจอง · ไม่ใช่ใบเสร็จ ไม่มีเลขใบเสร็จ) ใช้ส่งให้ลูกค้าดูยอดทั้งหมด
+ * ใบเสร็จออกแยกทีละครั้งที่รับเงิน: /print/booking/[id]/receipt/[paymentId] (เลขอยู่ในรายการชำระเงินด้านล่าง)
  * ยอดเปลี่ยนตามขั้น: จองไว้/กำลังเช่า = ค่าเช่า + มัดจำ ที่รับแล้ว · คืนแล้ว = ค่าเช่าสุทธิ หลังหักคืนมัดจำ · ยกเลิก = เงินที่ร้านเก็บไว้
  */
-export default async function PrintBookingReceiptPage({ params }: PageProps<"/print/booking/[id]/receipt">) {
+export default async function PrintBookingSummaryPage({ params }: PageProps<"/print/booking/[id]/summary">) {
   const { id } = await params;
   const supabase = await createClient();
   const { data } = await supabase.from("v_bookings").select("*").eq("id", id).maybeSingle();
@@ -30,41 +30,39 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
     supabase.from("tenants").select("*").eq("id", b.tenant_id).maybeSingle(),
     supabase.from("branches").select("*").eq("id", b.branch_id).maybeSingle(),
     // ยังไม่ได้รัน 0030 = ไม่มีประวัติทีละครั้ง (ยอดรวมในการจองยังครบ)
-    supabase.from("booking_payments").select("id, kind, amount, method, paid_on").eq("booking_id", id).order("created_at"),
+    // * = มีเลขใบเสร็จด้วยถ้ารัน 0035 แล้ว
+    supabase.from("booking_payments").select("*").eq("booking_id", id).order("created_at"),
     getSettings(),
   ]);
   const t = tenantData as Tenant | null;
   const branch = branchData as Branch | null;
-  const log = (moneyRows ?? []) as MoneyRow[];
+  const log = (moneyRows ?? []) as BookingMoneyRow[];
   const terms = resolveContractTerms(settings, branch);
   const business = businessOf(settings);
   const m = bookingMoney(b);
   const lastPaid = log.filter((r) => r.kind !== "refund").at(-1)?.paid_on ?? dateOfTH(b.created_at);
   const payer = t?.full_name ?? b.tenant_name;
-  // เลขใบเสร็จเรียงต่อกัน (0035) · ยังไม่มี = ใช้เลขการจองแทน
-  const docNo = b.receipt_no || b.booking_no;
 
   return (
     <Paper
-      title={`ใบเสร็จ ${docNo}`}
+      title={`สรุปการเช่า ${b.booking_no}`}
       tone="receipt"
       share={{
-        text: `ใบเสร็จรับเงิน ${docNo} ${business.name}\nเช่า ${b.unit_type_name} ${b.unit_code} ${thDateTime(b.start_at)} – ${thDateTime(b.end_at)}\n${m.totalLabel} ${money(m.total)} บาท${m.due > 0 ? ` · ค้าง ${money(m.due)} บาท` : ""} ขอบคุณครับ/ค่ะ`,
+        text: `สรุปการเช่า ${b.booking_no} ${business.name}\nเช่า ${b.unit_type_name} ${b.unit_code} ${thDateTime(b.start_at)} – ${thDateTime(b.end_at)}\n${m.totalLabel} ${money(m.total)} บาท${m.due > 0 ? ` · ค้าง ${money(m.due)} บาท` : ""} ขอบคุณครับ/ค่ะ`,
       }}
     >
       <BrandHeader
         business={business}
-        badge="RECEIPT"
-        title="ใบเสร็จรับเงิน"
+        badge="SUMMARY"
+        title="ใบสรุปการเช่า"
         meta={[
-          { label: "เลขที่", value: docNo },
+          { label: "เลขที่การจอง", value: b.booking_no },
           { label: "วันที่", value: thDateLong(lastPaid) },
-          ...(b.receipt_no ? [{ label: "การจอง", value: b.booking_no }] : []),
         ]}
       />
 
       <div className="mt-6 grid grid-cols-2 gap-4">
-        <InfoBox title="ได้รับเงินจาก">
+        <InfoBox title="ผู้เช่า">
           <InfoGrid
             labelWidth="w-20"
             rows={[
@@ -100,6 +98,7 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
                   <li key={r.id} className="flex justify-between gap-4">
                     <span>
                       {thDate(r.paid_on)} · {KIND_LABEL[r.kind]} · {PAYMENT_METHOD_LABEL[r.method]}
+                      {r.receipt_no && <span className="block text-muted">ใบเสร็จเลขที่ {r.receipt_no}</span>}
                     </span>
                     <span className="tabular">
                       {r.kind === "refund" ? "− " : ""}
@@ -122,7 +121,7 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
           { role: "ผู้รับเงิน", name: terms.lessor_name },
         ]}
       />
-      <DocFooter business={business} right={`ใบเสร็จเลขที่ ${docNo}`} />
+      <DocFooter business={business} right={`สรุปการเช่า ${b.booking_no}`} />
     </Paper>
   );
 }

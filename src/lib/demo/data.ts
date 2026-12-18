@@ -607,8 +607,12 @@ export function nextBillingPeriod(db: DemoDb, contractId: string, t = today()) {
 function demoBookingPayments(bookings: Row[]): Row[] {
   const day = (iso: unknown) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(iso as string));
   const out: Row[] = [];
+  let receipt = 0;
   const add = (k: Row, kind: string, amount: number, method: string, at: unknown) => {
-    if (amount > 0) out.push({ id: uid("q0000001", out.length + 1), booking_id: k.id, kind, amount, method, paid_on: day(at), created_at: at });
+    if (!(amount > 0)) return;
+    // เลขใบเสร็จชุดเดียวกับใบเสร็จค่าเช่า (0035) · คืนเงินไม่มีใบเสร็จ
+    const receipt_no = kind === "refund" ? null : `RC2569-${String(9000 + ++receipt).padStart(4, "0")}`;
+    out.push({ id: uid("q0000001", out.length + 1), booking_id: k.id, kind, amount, method, paid_on: day(at), created_at: at, receipt_no });
   };
   bookings.forEach((k, i) => {
     add(k, "receive", Number(k.received_amount), i % 2 ? "cash" : "transfer", k.created_at);
@@ -668,8 +672,6 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       deposit_amount: isCam ? 3000 : 1500,
       late_fee_rate: isCam ? 200 : 300,
       received_amount: received,
-      // เลขใบเสร็จชุดเดียวกับใบเสร็จค่าเช่า (ฐานข้อมูลออกให้ตอนรับเงินครั้งแรก · 0035)
-      receipt_no: received > 0 ? `RC2569-${String(9000 + i + 1).padStart(4, "0")}` : null,
       status,
       created_at: at(Math.min(s, 0) - 24),
       updated_at: at(-1),

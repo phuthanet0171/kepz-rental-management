@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLocal, billablePeriods, bookingMoney, busyUntil, isLocalDateTime, isOverdueOut, isoToLocal, isShortPeriod, latePeriods, localToIso, periodSuffix, settle, toRatePeriod } from "./bookings";
+import { addLocal, billablePeriods, bookingMoney, bookingReceipt, busyUntil, isLocalDateTime, isOverdueOut, isoToLocal, isShortPeriod, latePeriods, localToIso, periodSuffix, settle, toRatePeriod } from "./bookings";
 
 const t = (v: string) => localToIso(v);
 
@@ -129,5 +129,46 @@ describe("bookingMoney (ยอดบนใบเสร็จเช่าขอ�
     const m = bookingMoney({ ...base, status: "cancelled", received_amount: 1000, refund_amount: 700 });
     expect(m.total).toBe(300);
     expect(m.paid).toBe(300);
+  });
+});
+
+describe("bookingReceipt (ใบเสร็จ 1 ใบต่อการรับเงิน 1 ครั้ง)", () => {
+  const b = { rent_amount: 1600, deposit_amount: 1500, received_amount: 3100, late_fee: 300, damage_fee: 500 };
+  const row = (id: string, kind: "receive" | "extra" | "refund", amount: number) => ({ id, kind, amount, method: "cash" as const, paid_on: "2026-12-01" });
+
+  it("รับครบครั้งเดียว: แยกค่าเช่ากับมัดจำ ไม่มีคงค้าง", () => {
+    const r = bookingReceipt(b, [row("a", "receive", 3100)], "a")!;
+    expect(r.rows).toEqual([
+      { label: "ค่าเช่า", value: 1600 },
+      { label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: 1500 },
+    ]);
+    expect(r.total).toBe(3100);
+    expect(r.totalLabel).toBe("รับชำระ");
+    expect(r.after).toEqual([]);
+  });
+
+  it("รับสองครั้ง: ครั้งแรกเข้าค่าเช่าก่อน ครั้งที่สองที่เหลือเป็นมัดจำ", () => {
+    const log = [row("a", "receive", 1000), row("b", "receive", 2100)];
+    const first = bookingReceipt(b, log, "a")!;
+    expect(first.rows).toEqual([{ label: "ค่าเช่า", value: 1000 }]);
+    expect(first.remaining).toBe(2100);
+    const second = bookingReceipt(b, log, "b")!;
+    expect(second.rows).toEqual([
+      { label: "ค่าเช่า", value: 600 },
+      { label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: 1500 },
+    ]);
+    expect(second.after.find((x) => x.label === "รับก่อนหน้า")?.value).toBe(1000);
+    expect(second.remaining).toBe(0);
+  });
+
+  it("เก็บเพิ่มตอนรับคืน: ค่าเช่า + ค่าปรับ + ค่าเสียหาย − รับไว้แล้ว", () => {
+    const big = { ...b, damage_fee: 2000 };
+    const r = bookingReceipt(big, [row("a", "receive", 3100), row("x", "extra", 800)], "x")!;
+    expect(r.rows.reduce((a, x) => a + x.value, 0)).toBe(800);
+    expect(r.total).toBe(800);
+  });
+
+  it("คืนเงิน ไม่มีใบเสร็จ", () => {
+    expect(bookingReceipt(b, [row("a", "receive", 3100), row("r", "refund", 700)], "r")).toBeNull();
   });
 });

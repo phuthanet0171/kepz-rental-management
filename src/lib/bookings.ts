@@ -42,8 +42,6 @@ export interface BookingView {
   cancel_reason: string | null;
   note: string | null;
   created_at: string;
-  /** เลขใบเสร็จ (ชุดเดียวกับใบเสร็จค่าเช่า) ฐานข้อมูลออกให้ตอนรับเงินครั้งแรก · ยังไม่ได้รัน 0035 หรือการจองเก่า = ไม่มี */
-  receipt_no?: string | null;
   unit_code: string;
   branch_id: string;
   branch_name: string;
@@ -202,6 +200,80 @@ export function bookingMoney(b: {
     paid: received,
     due,
     note: deposit > 0 ? "เงินมัดจำคืนให้เมื่อคืนของครบและสภาพปกติ" : "",
+  };
+}
+
+/** การรับ/คืนเงินของการจอง 1 ครั้ง (ตาราง booking_payments จาก 0030) */
+export type BookingMoneyKind = "receive" | "extra" | "refund";
+export type BookingMoneyRow = {
+  id: string;
+  kind: BookingMoneyKind;
+  amount: number;
+  method: "transfer" | "cash" | "credit_card";
+  paid_on: string;
+  created_at?: string;
+  /** เลขใบเสร็จ (0035) · คืนเงิน หรือยังไม่ได้รัน 0035 = ไม่มี */
+  receipt_no?: string | null;
+};
+export const BOOKING_MONEY_LABEL: Record<BookingMoneyKind, string> = { receive: "รับเงิน", extra: "เก็บเพิ่มตอนรับคืน", refund: "คืนเงิน" };
+
+/**
+ * ยอดบนใบเสร็จของการรับเงิน 1 ครั้ง (1 ใบต่อการรับเงิน 1 ครั้ง)
+ * - รับเงิน (receive): แบ่งเข้าค่าเช่าก่อน ที่เหลือเป็นมัดจำ (มัดจำคืนได้ ไม่ใช่รายได้ จึงแยกบรรทัด)
+ *   ยังรับไม่ครบ = บอกยอดทั้งหมด รับก่อนหน้า และคงค้าง
+ * - เก็บเพิ่มตอนรับคืน (extra): ค่าเช่า + ค่าปรับ + ค่าเสียหาย − เงินที่รับไว้แล้ว = ยอดที่เก็บเพิ่ม
+ * log = รายการทั้งหมดของการจองนี้ เรียงตามเวลาบันทึก
+ */
+export function bookingReceipt(
+  b: { rent_amount: number; deposit_amount: number; received_amount: number; late_fee: number; damage_fee: number },
+  log: BookingMoneyRow[],
+  paymentId: string,
+) {
+  const idx = log.findIndex((r) => r.id === paymentId);
+  const p = log[idx];
+  if (!p || p.kind === "refund") return null;
+  const amount = Number(p.amount);
+  const rent = Number(b.rent_amount);
+  const deposit = Number(b.deposit_amount);
+  if (p.kind === "extra") {
+    const late = Number(b.late_fee);
+    const damage = Number(b.damage_fee);
+    return {
+      payment: p,
+      rows: [
+        { label: "ค่าเช่า", value: rent },
+        ...(late > 0 ? [{ label: "ค่าปรับคืนช้า", value: late }] : []),
+        ...(damage > 0 ? [{ label: "ค่าเสียหาย", value: damage }] : []),
+        { label: "หักเงินที่รับไว้แล้ว", value: -Number(b.received_amount) },
+      ] as MoneyLine[],
+      totalLabel: "เก็บเพิ่มตอนรับคืน",
+      total: amount,
+      after: [] as MoneyLine[],
+      remaining: 0,
+    };
+  }
+  const before = round2(log.slice(0, idx).reduce((a, r) => a + (r.kind === "receive" ? Number(r.amount) : 0), 0));
+  const rentPart = Math.min(amount, Math.max(round2(rent - before), 0));
+  const depositPart = round2(amount - rentPart);
+  const full = round2(rent + deposit);
+  const remaining = Math.max(round2(full - before - amount), 0);
+  const whole = before === 0 && remaining === 0;
+  return {
+    payment: p,
+    rows: [
+      ...(rentPart > 0 ? [{ label: "ค่าเช่า", value: rentPart }] : []),
+      ...(depositPart > 0 ? [{ label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: depositPart }] : []),
+    ] as MoneyLine[],
+    totalLabel: whole ? "รับชำระ" : "รับชำระครั้งนี้",
+    total: amount,
+    after: whole
+      ? ([] as MoneyLine[])
+      : ([
+          { label: deposit > 0 ? "ค่าเช่าและมัดจำทั้งหมด" : "ค่าเช่าทั้งหมด", value: full },
+          ...(before > 0 ? [{ label: "รับก่อนหน้า", value: before }] : []),
+          { label: remaining > 0 ? "คงค้าง" : "คงค้าง (ชำระครบแล้ว)", value: remaining, strong: remaining > 0 },
+        ] as MoneyLine[]),
+    remaining,
   };
 }
 
