@@ -114,6 +114,34 @@ export function payroll(e: Employee, month: string) {
   };
 }
 
+/** เริ่มงานแล้วในเดือนนั้น (ยังไม่เริ่มงาน = ยังไม่มีค่าจ้างของเดือนนั้น) */
+export const employedIn = (e: Pick<Employee, "startDate">, month: string) => !e.startDate || e.startDate.slice(0, 7) <= month;
+
+/** บันทึก/ยกเลิกว่าจ่ายค่าจ้างเดือนนั้นแล้ว */
+export function withPaid(e: Employee, month: string, paid: boolean): Employee {
+  const rest = e.paidMonths.filter((m) => m !== month);
+  return { ...e, paidMonths: paid ? [...rest, month] : rest };
+}
+
+/**
+ * ค่าจ้างทั้งทีมของเดือน: ใครได้เท่าไหร่ จ่ายแล้วหรือยัง
+ * cost = ยอดที่ลงเป็นรายจ่าย (เงินเดือน + OT) · net = ยอดที่ต้องจ่ายจริงหลังหักเบิกล่วงหน้า
+ */
+export function teamPayroll(list: Employee[], month: string) {
+  const rows = list.filter((e) => employedIn(e, month)).map((e) => ({ e, p: payroll(e, month) }));
+  const paid = rows.filter((r) => r.p.paid);
+  const sum = (xs: typeof rows, k: "cost" | "net") => roundMoney(xs.reduce((a, r) => a + r.p[k], 0));
+  return {
+    rows,
+    cost: sum(rows, "cost"),
+    paidCost: sum(paid, "cost"),
+    /** ยังต้องจ่ายจริง (หักเบิกแล้ว) */
+    dueNet: sum(rows.filter((r) => !r.p.paid), "net"),
+    paidN: paid.length,
+    n: rows.length,
+  };
+}
+
 export function attendanceCount(e: Employee, month?: string) {
   const list = month ? e.attendance.filter((a) => monthOf(a.date) === month) : e.attendance;
   const c: Record<AttendanceType, number> = { absent: 0, sick: 0, personal: 0, vacation: 0, late: 0 };

@@ -1,14 +1,15 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Plus, Printer, Trash2 } from "lucide-react";
+import { Check, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Alert, Card, CardHeader, Field } from "@/components/ui";
-import { baht, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { Alert, Badge, Card, CardHeader, Field } from "@/components/ui";
+import { baht, money, thDate, thMonth, thMonthLong, todayTH } from "@/lib/format";
 import {
   ATTENDANCE_LABEL,
   attendanceCount,
   defaultOtRate,
+  employedIn,
   EVAL_CRITERIA,
   fullName,
   monthOf,
@@ -19,6 +20,7 @@ import {
   type Employee,
 } from "@/lib/staff";
 import { DateInput, MonthInput } from "@/components/ui/date-input";
+import { shiftMonth } from "@/lib/expenses";
 
 type TabProps = { e: Employee; onChange: (e: Employee) => void };
 
@@ -26,74 +28,86 @@ type TabProps = { e: Employee; onChange: (e: Employee) => void };
 const today = () => todayTH();
 const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 
-/** เดือนที่มีรายการ (OT/เบิก) + เดือนนี้ เรียงใหม่ไปเก่า */
+/** เดือนที่มีรายการ (OT/เบิก/จ่ายแล้ว) + เดือนนี้และเดือนก่อน (มักจ่ายต้นเดือนถัดไป) เรียงใหม่ไปเก่า */
 function monthsOf(e: Employee) {
-  const s = new Set([today().slice(0, 7), ...e.ot.map((o) => monthOf(o.date)), ...e.advances.map((a) => a.deductMonth)]);
+  const now = today().slice(0, 7);
+  const s = new Set([
+    now,
+    shiftMonth(now, -1),
+    ...e.ot.map((o) => monthOf(o.date)),
+    ...e.advances.map((a) => a.deductMonth),
+    ...e.paidMonths,
+  ]);
   return [...s].sort().reverse();
 }
 
-/* ===== เงินเดือน: สรุปทุกเดือนอัตโนมัติ เงินเดือน + OT − เบิกล่วงหน้า ===== */
+/* ===== ค่าจ้าง: สรุปทุกเดือนอัตโนมัติ เงินเดือน + OT − เบิกล่วงหน้า ===== */
 
-export function SalaryTab({ e, onChange, branchName }: TabProps & { branchName?: string | null }) {
-  const toggle = (m: string) =>
-    onChange({ ...e, paidMonths: e.paidMonths.includes(m) ? e.paidMonths.filter((x) => x !== m) : [...e.paidMonths, m] });
+export function SalaryTab({
+  e,
+  onPaid,
+  branchName,
+}: TabProps & {
+  /** บันทึก/ยกเลิกว่าจ่ายแล้ว (มีปุ่มเลิกทำ) */
+  onPaid: (month: string, paid: boolean) => void;
+  branchName?: string | null;
+}) {
+  const months = monthsOf(e).filter((m) => employedIn(e, m));
   return (
-    <Card className="overflow-hidden">
-      <CardHeader
-        title="สรุปเงินเดือน"
-        description={
-          <>
-            คำนวณจาก OT และการเบิกล่วงหน้าให้อัตโนมัติ กดปุ่มเมื่อจ่ายแล้ว
-            <span className={clsx("mt-1 block", !branchName && "text-warn")}>
-              {branchName
-                ? `จ่ายแล้ว = ลงเป็นรายจ่าย "ค่าจ้าง" (เงินเดือน + OT) ของ${branchName}`
-                : "ยังไม่ระบุสาขา: ระบุสาขาที่แท็บประวัติ เงินเดือนที่จ่ายจึงจะนับเป็นรายจ่ายของสาขา"}
-            </span>
-          </>
-        }
-      />
-      <ul className="divide-y divide-line">
-        {monthsOf(e).map((m) => {
-          const p = payroll(e, m);
-          return (
-            <li key={m} className="grid gap-3 px-4 py-4 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center sm:px-5">
-              <b>{thMonth(m)}</b>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-4">
-                <Num label="เงินเดือน" v={p.base} />
-                <Num label={`OT ${p.otHours} ชม.`} v={p.otPay} plus />
-                <Num label="เบิกล่วงหน้า" v={-p.advances} />
-                <Num label="รับสุทธิ" v={p.net} strong />
+    <div className="space-y-3">
+      <p className={clsx("rounded-xl px-3.5 py-2.5 text-sm", branchName === null ? "bg-warn-soft text-warn" : "bg-canvas text-ink-2")}>
+        {branchName === null
+          ? "ยังไม่ระบุสาขา: ระบุที่แท็บข้อมูลส่วนตัว ค่าจ้างที่จ่ายจึงจะลงเป็นรายจ่ายของสาขา"
+          : `คำนวณจาก OT และเงินเบิกให้อัตโนมัติ · กดจ่ายแล้ว ระบบลงรายจ่าย "ค่าจ้าง"${branchName ? ` ของ${branchName}` : ""} ให้`}
+      </p>
+      {months.map((m) => {
+        const p = payroll(e, m);
+        return (
+          <Card key={m} className={clsx("p-4 sm:p-5", p.paid && "border-ok/30")}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-semibold">{thMonthLong(m)}</h3>
+              {p.paid ? (
+                <Badge tone="ok">
+                  <Check className="size-3.5" strokeWidth={3} /> จ่ายแล้ว
+                </Badge>
+              ) : (
+                <Badge tone="warn">ยังไม่จ่าย</Badge>
+              )}
+            </div>
+            <dl className="mt-3 space-y-1.5 text-sm">
+              <Line label="เงินเดือน" value={money(p.base)} />
+              <Line label={`OT ${p.otHours} ชม.`} value={`+${money(p.otPay)}`} dim={!p.otPay} />
+              <Line label="หักเบิกล่วงหน้า" value={p.advances ? `−${money(p.advances)}` : money(0)} bad={p.advances > 0} dim={!p.advances} />
+              <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+                <dt className="font-semibold">รับสุทธิ</dt>
+                <dd className="tabular text-xl font-bold">{baht(p.net)}</dd>
               </div>
-              <button
-                type="button"
-                onClick={() => toggle(m)}
-                className={clsx("btn btn-sm", p.paid ? "bg-ok-soft text-ok" : "btn-outline")}
-              >
-                {p.paid ? (
-                  <>
-                    <Check className="size-3.5" /> จ่ายแล้ว
-                  </>
-                ) : (
-                  "บันทึกว่าจ่ายแล้ว"
-                )}
+            </dl>
+            {p.paid ? (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-ok-soft px-3 py-2 text-sm text-ok">
+                <span className="tabular">ลงรายจ่ายค่าจ้าง {money(p.cost)} บาทแล้ว</span>
+                <button type="button" onClick={() => onPaid(m, false)} className="shrink-0 text-xs font-semibold underline underline-offset-2">
+                  ยกเลิก
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => onPaid(m, true)} className="btn btn-brand mt-3 w-full">
+                <Wallet className="size-4" /> จ่ายแล้ว {baht(p.net)}
               </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+            )}
+          </Card>
+        );
+      })}
+    </div>
   );
 }
 
-function Num({ label, v, plus, strong }: { label: string; v: number; plus?: boolean; strong?: boolean }) {
+function Line({ label, value, bad, dim }: { label: string; value: string; bad?: boolean; dim?: boolean }) {
   return (
-    <span>
-      <span className="block text-xs text-muted">{label}</span>
-      <span className={clsx("tabular", strong ? "text-base font-bold" : "font-medium", v < 0 && "text-bad")}>
-        {plus && v > 0 ? "+" : ""}
-        {money(v)}
-      </span>
-    </span>
+    <div className={clsx("flex items-baseline justify-between gap-3", dim && "text-muted")}>
+      <dt>{label}</dt>
+      <dd className={clsx("tabular font-medium", bad && "text-bad")}>{value}</dd>
+    </div>
   );
 }
 
@@ -213,15 +227,27 @@ export function AttendanceTab({ e, onChange }: TabProps) {
         <Field label="วันที่">
           <DateInput className="input" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
         </Field>
-        <Field label="ประเภท">
-          <select className="input" value={f.type} onChange={(x) => setF({ ...f, type: x.target.value as AttendanceType })}>
+        {/* ไม่ใช้ Field (เป็น <label>) เพราะข้างในเป็นปุ่มหลายปุ่ม */}
+        <div className="sm:col-span-2 lg:col-span-4">
+          <span className="label">ประเภท</span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="ประเภท">
             {(Object.keys(ATTENDANCE_LABEL) as AttendanceType[]).map((t) => (
-              <option key={t} value={t}>
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={f.type === t}
+                onClick={() => setF({ ...f, type: t })}
+                className={clsx(
+                  "min-h-10 rounded-full border px-3.5 text-sm font-medium transition",
+                  f.type === t ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                )}
+              >
                 {ATTENDANCE_LABEL[t]}
-              </option>
+              </button>
             ))}
-          </select>
-        </Field>
+          </div>
+        </div>
         {f.type === "late" && (
           <Field label="สายกี่นาที">
             <input className="input tabular" inputMode="numeric" value={f.minutes} onChange={(x) => setF({ ...f, minutes: x.target.value })} />
@@ -379,7 +405,7 @@ function AddCard({ title, children, onAdd, err }: { title: string; children: Rea
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
         {err && <Alert tone="bad">{err}</Alert>}
-        <button type="submit" className="btn btn-primary">
+        <button type="submit" className="btn btn-primary max-sm:w-full">
           <Plus className="size-4" /> เพิ่มรายการ
         </button>
       </form>

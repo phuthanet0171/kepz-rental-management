@@ -10,11 +10,23 @@ import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod 
 import { thMonthLong, todayTH } from "@/lib/format";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
+import { isDemo } from "@/lib/demo/mode";
+import type { Employee } from "@/lib/staff";
+import { createClient } from "@/lib/supabase/server";
+import { PayrollCard } from "./payroll-card";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
 import { UnitFilter } from "./unit-filter";
 import { CategoryBreakdown, DueList, ExpenseList, MoneySummary, PlanList, type Names } from "./parts";
 
 export const metadata: Metadata = { title: "รายจ่าย" };
+
+/** พนักงานของกิจการ (โหมดทดลอง = null ให้หน้าเว็บอ่านจากเครื่อง) · ยังไม่มีตาราง/โหลดไม่ได้ = ไม่แสดงส่วนค่าจ้าง */
+async function getStaff(): Promise<Employee[] | null> {
+  if (isDemo) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("staff_members").select("data").order("created_at");
+  return error ? [] : (data ?? []).map((r) => r.data as Employee);
+}
 
 /** รายจ่าย (เงินออก) รายเดือน แยกสาขา: สรุปรายรับ-รายจ่าย ถึงกำหนดจ่าย แยกหมวด รายการ และรายจ่ายประจำ */
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
@@ -31,10 +43,11 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // ไม่ระบุ = สาขาที่เลือกไว้ด้านบน
   const [picked, { id: scopeId }] = await Promise.all([pageBranch(sp.branch), getBranchScope()]);
   const branchId = unit ? unit.branch_id : picked && form.branches.some((b) => b.id === picked) ? picked : null;
-  const [summary, allPlans, paid] = await Promise.all([
+  const [summary, allPlans, paid, staff] = await Promise.all([
     getMonthSummary(month, branchId, unitId),
     getExpensePlans(branchId),
     getPaidForPeriod(month),
+    getStaff(),
   ]);
   const plans = { ...allPlans, rows: unitId ? allPlans.rows.filter((p) => p.unit_id === unitId) : allPlans.rows };
 
@@ -145,6 +158,16 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
       </Card>
 
       <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={showBranch} />
+      {/* ค่าจ้างเป็นของทั้งสาขา: ดูเฉพาะห้อง/ของชิ้นเดียว = ไม่แสดง */}
+      {!unitId && (
+        <PayrollCard
+          key={`${month}:${branchId ?? "all"}`}
+          initial={staff}
+          month={month}
+          branchId={branchId}
+          branches={form.branches.map((b) => ({ id: b.id, name: b.name }))}
+        />
+      )}
       <CategoryBreakdown rows={summary.expenses} />
       <ExpenseList
         ctx={ctx}
