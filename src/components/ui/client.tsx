@@ -253,6 +253,7 @@ export function Sheet({
   description,
   children,
   autoOpen = false,
+  onClose,
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
@@ -261,6 +262,8 @@ export function Sheet({
   children: (close: () => void) => ReactNode;
   /** เปิดหน้าต่างให้ทันทีครั้งแรกที่เข้าหน้า (เช่น กด "รับเงิน" จากรายการบิลค้าง) */
   autoOpen?: boolean;
+  /** เรียกทุกครั้งที่หน้าต่างปิด (ปิดเอง กดนอกหน้าต่าง หรือบันทึกเสร็จ) */
+  onClose?: () => void;
 }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const [open, setOpen] = useState(autoOpen);
@@ -291,7 +294,10 @@ export function Sheet({
         createPortal(
           <dialog
             ref={setDialog}
-            onClose={() => setOpen(false)}
+            onClose={() => {
+              setOpen(false);
+              onClose?.();
+            }}
             onClick={(e) => {
               if (e.target === e.currentTarget) close();
             }}

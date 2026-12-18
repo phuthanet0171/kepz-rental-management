@@ -31,7 +31,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
   const open = () => {
     const rent = Number(f.monthlyRent);
     if (!f.customerName.trim()) return setErr("กรุณาใส่ชื่อผู้เช่า");
-    if (!unitId) return setErr("กรุณาเลือกห้องหรือที่จอด");
+    if (!unitId) return setErr("กรุณาเลือกที่ว่าง");
     if (!(rent > 0)) return setErr("กรุณาใส่ค่าเช่าต่อเดือน");
     setErr(null);
     const u = units.find((x) => x.id === unitId)!;
@@ -90,7 +90,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
               ))}
             </select>
           </Field>
-          <Field label="ห้อง / ที่จอดที่ว่าง" required hint={branchUnits.length === 0 ? "สาขานี้ไม่มีห้องว่าง" : undefined}>
+          <Field label="เลือกที่ว่าง" required hint={branchUnits.length === 0 ? "สาขานี้ไม่มีที่ว่าง" : undefined}>
             <select
               className="input"
               value={unitId}
@@ -100,7 +100,7 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
                 if (u) set({ monthlyRent: String(u.effective_price), deposit: f.deposit || String(u.effective_price) });
               }}
             >
-              <option value="">เลือกห้อง</option>
+              <option value="">แตะเพื่อเลือก</option>
               {branchUnits.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.code} · {u.unit_type_name} · {money(u.effective_price)}/เดือน

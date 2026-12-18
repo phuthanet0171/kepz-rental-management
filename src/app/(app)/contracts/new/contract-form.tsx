@@ -101,7 +101,7 @@ export function ContractForm({
   return (
     <ActionForm action={createContract} className="space-y-5">
       <Card>
-        <CardHeader title="1. ห้องที่เช่า" />
+        <CardHeader title="1. เช่าที่ไหน" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
           {branches.length > 1 && (
             <Field label="สาขา">
@@ -121,7 +121,7 @@ export function ContractForm({
               </select>
             </Field>
           )}
-          <Field label="ห้อง / ที่จอดที่ว่าง" required hint={branchUnits.length === 0 ? "สาขานี้ไม่มีห้องว่าง" : undefined}>
+          <Field label="เลือกที่ว่าง" required hint={branchUnits.length === 0 ? "สาขานี้ไม่มีที่ว่าง" : undefined}>
             <select
               name="unit_id"
               required
@@ -137,7 +137,7 @@ export function ContractForm({
               }}
             >
               <option value="" disabled>
-                เลือกห้อง
+                แตะเพื่อเลือก
               </option>
               {branchUnits.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -268,10 +268,10 @@ export function ContractForm({
               <div className="pt-3">
             <Field
               label="ออกบิลวันไหน"
-              help="เลือกวันเดียวกับห้องอื่น จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวันให้"
+              help="เลือกวันเดียวกับสัญญาอื่น จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวันให้"
               hint={
                 aligned
-                  ? `ออกบิลทุกวันที่ ${aligned} พร้อมห้องอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
+                  ? `ออกบิลทุกวันที่ ${aligned} พร้อมสัญญาอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
                   : "ออกบิลทุกเดือนตรงกับวันเริ่มสัญญา"
               }
             >
@@ -297,7 +297,7 @@ export function ContractForm({
             <Field
               label="ค่าเช่าต่อเดือน (บาท)"
               required
-              hint={unit ? `ราคาตั้งต้นของห้อง ${baht(unit.effective_price)} ปรับเฉพาะสัญญานี้ได้` : undefined}
+              hint={unit ? `ราคาตั้งต้นของ ${unit.code} ${baht(unit.effective_price)} ปรับเฉพาะสัญญานี้ได้` : undefined}
             >
               <input
                 name="monthly_rent"

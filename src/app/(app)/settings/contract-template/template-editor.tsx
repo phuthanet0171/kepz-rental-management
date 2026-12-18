@@ -7,6 +7,7 @@ import { ClauseEditor } from "@/components/clause-editor";
 import { ContractDocument, type ContractBusiness } from "@/components/contract-document";
 import { Card } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
+import { toast } from "@/components/ui/toast";
 import type { Category } from "@/lib/categories";
 import {
   type ClauseDoc,
@@ -66,12 +67,14 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
   const kind: UnitKind = tab.category === "parking" ? "parking" : "storage";
   const setDoc = (doc: ClauseDoc) => setState((s) => ({ ...s, [tab.key]: { doc, legacy: null } }));
 
+  /** เปลี่ยนทันที กด "เลิกทำ" คืนของเดิมได้ (ยังไม่บันทึกจนกว่าจะกด “บันทึกสัญญา”) แทนกล่อง confirm */
   function resetToDefault() {
-    const msg = cur.doc
-      ? `ใช้ข้อตกลงตั้งต้นของ${tab.label}แทนที่แก้ไว้? (ยังไม่บันทึกจนกว่าจะกด “บันทึกสัญญา”)`
-      : `เปลี่ยน${tab.label}เป็นแบบเลือกข้อ? ข้อความที่เขียนเองทั้งฉบับไว้จะถูกแทนที่เมื่อกด “บันทึกสัญญา”`;
-    if (!confirm(msg)) return;
+    const k = tab.key;
+    const before = state[k];
     setDoc(defaultDoc(tab.category, tab.period));
+    toast(before.doc ? `ใช้ข้อตกลงตั้งต้นของ${tab.label}แล้ว` : `เปลี่ยน${tab.label}เป็นแบบเลือกข้อแล้ว`, {
+      undo: () => setState((s) => ({ ...s, [k]: before })),
+    });
   }
 
   return (

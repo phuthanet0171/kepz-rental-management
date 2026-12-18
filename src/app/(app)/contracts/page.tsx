@@ -153,14 +153,15 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                         <span className="whitespace-nowrap max-sm:hidden"> · {c.contract_no}</span>
                       </div>
                     </div>
-                    <div className="text-right max-sm:order-last max-sm:ml-auto">
+                    <div className="text-right max-sm:ml-auto">
                       <div className="tabular text-sm font-semibold whitespace-nowrap sm:text-base">
                         {money(c.monthly_rent)}
                         <span className="text-xs font-normal text-muted">/เดือน</span>
                       </div>
                       {owe && <div className="tabular text-xs font-medium whitespace-nowrap text-bad">ค้าง {money(c.outstanding)}</div>}
                     </div>
-                    <div className="relative z-10 flex items-center gap-2 max-sm:order-last sm:w-60 sm:justify-end">
+                    {/* มือถือ: สถานะ (และปุ่มต่อสัญญา) อยู่บรรทัดล่างเสมอ ชื่อผู้เช่าไม่ถูกตัด และทุกแถวหน้าตาเหมือนกัน */}
+                    <div className="relative z-10 flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:w-60 sm:justify-end">
                       <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
                       {renewable(c) && <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />}
                     </div>

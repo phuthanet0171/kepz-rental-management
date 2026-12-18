@@ -26,6 +26,7 @@ import {
 import { prepareImage } from "@/app/(app)/settings/watermark-form";
 import { ClauseEditor } from "@/components/clause-editor";
 import { ContractDocument } from "@/components/contract-document";
+import { toast } from "@/components/ui/toast";
 import { toneStyle } from "@/components/print-kit";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
 import {
@@ -988,16 +989,17 @@ export function ReviewStep({
       ...d,
       templates: { ...d.templates, [key]: serializeDoc(v) },
     }));
+  // ใช้ข้อตกลงตั้งต้นทันที กด "เลิกทำ" คืนที่แก้ไว้ได้ (แทนกล่อง confirm ของเบราว์เซอร์)
   const resetBody = () => {
-    if (
-      !cur ||
-      !confirm(`ใช้ข้อตกลงตั้งต้นของ${contractTitle(cur, false)}แทนที่แก้ไว้?`)
-    )
-      return;
+    if (!cur) return;
+    const before = draft.templates?.[key];
     update((d) => {
       const next = { ...d.templates };
       delete next[key];
       return { ...d, templates: next };
+    });
+    toast(`ใช้ข้อตกลงตั้งต้นของ${contractTitle(cur, false)}แล้ว`, {
+      undo: before === undefined ? undefined : () => update((d) => ({ ...d, templates: { ...d.templates, [key]: before } })),
     });
   };
 

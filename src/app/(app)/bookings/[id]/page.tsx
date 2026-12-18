@@ -119,7 +119,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 {
                   label: "เบอร์โทร",
                   value: (
-                    <a href={`tel:${b.tenant_phone}`} className="inline-flex items-center gap-1 underline underline-offset-2">
+                    <a href={`tel:${b.tenant_phone}`} className="tabular inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-2">
                       <Phone className="size-3.5" /> {formatPhone(b.tenant_phone)}
                     </a>
                   ),

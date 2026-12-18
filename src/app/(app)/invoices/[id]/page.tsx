@@ -118,8 +118,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <Link href={`/tenants/${inv.tenant_id}`} className="block truncate text-[15px] underline-offset-2 hover:underline">
               {inv.tenant_name}
             </Link>
-            <span className="flex items-center gap-0.5">
-              <a href={`tel:${inv.tenant_phone}`} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-ink-2 underline-offset-2 hover:underline">
+            <span className="flex flex-wrap items-center gap-0.5">
+              <a href={`tel:${inv.tenant_phone}`} className="tabular inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-ink-2 underline-offset-2 hover:underline">
                 <Phone className="size-3.5 shrink-0" /> {formatPhone(inv.tenant_phone)}
               </a>
               <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />

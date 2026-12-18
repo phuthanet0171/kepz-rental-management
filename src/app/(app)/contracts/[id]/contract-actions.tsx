@@ -356,7 +356,7 @@ function EditContractForm({
               ))}
             </select>
           </Field>
-          <Field label="ห้อง / ที่จอด" required hint="แสดงเฉพาะห้องว่างและห้องปัจจุบัน">
+          <Field label="ที่เช่า" required hint="แสดงเฉพาะที่ว่าง และที่เช่าอยู่ตอนนี้">
             <select
               name="unit_id"
               required
@@ -375,7 +375,7 @@ function EditContractForm({
                     .map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.code} · {u.unit_type_name}
-                        {u.id === c.unit_id ? " (ห้องปัจจุบัน)" : ` · ${money(u.effective_price)}/เดือน`}
+                        {u.id === c.unit_id ? " (ที่เช่าอยู่ตอนนี้)" : ` · ${money(u.effective_price)}/เดือน`}
                       </option>
                     ))}
                 </optgroup>

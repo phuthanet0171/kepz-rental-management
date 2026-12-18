@@ -3,13 +3,14 @@
 import { Ban, Camera, CheckCircle2, Loader2, Wallet, X } from "lucide-react";
 import { signalNavigation } from "@/components/shell/nav-pending";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { recordPayment, voidInvoice, voidPayment } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
+import { MoneyInput } from "@/components/ui/money-input";
 
 /** ย่อรูปสลิปให้กว้างไม่เกิน 1600px เพื่ออัปโหลดเร็วบนมือถือ (ถ้าย่อไม่ได้จะส่งไฟล์เดิม) */
 async function shrinkImage(file: File): Promise<Blob> {
@@ -116,9 +117,20 @@ export function RecordPaymentButton({
   hidden?: boolean;
 }) {
   const router = useRouter();
+  // บันทึกสำเร็จ = กำลังไปหน้าใบเสร็จ ห้ามเปลี่ยนลิงก์ทับ
+  const leaving = useRef(false);
   return (
     <Sheet
       autoOpen={autoOpen}
+      // เปิดจากปุ่ม "รับเงิน" (?pay=1): ปิดหน้าต่างแล้วลบ ?pay=1 ออกจากลิงก์ รีเฟรช/ย้อนกลับมาจะไม่เด้งหน้าต่างซ้ำ
+      // (ลบตอนปิด ไม่ใช่ตอนเปิด: เปลี่ยนลิงก์ระหว่างเปิด Next จะโหลดหน้าใหม่และหน้าต่างหายไป)
+      onClose={() => {
+        if (!autoOpen || leaving.current) return;
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has("pay")) return;
+        url.searchParams.delete("pay");
+        router.replace(url.pathname + url.search, { scroll: false });
+      }}
       title="บันทึกรับชำระ"
       description={`ยอดค้าง ${money(outstanding)} บาท · บันทึกแล้วจะเปิดใบเสร็จให้พิมพ์ทันที`}
       triggerClassName={hidden ? "hidden" : triggerClassName}
@@ -132,6 +144,7 @@ export function RecordPaymentButton({
         <ActionForm
           action={recordPayment}
           onSuccess={(s) => {
+            if (s.id) leaving.current = true;
             close();
             // เปิดหน้าใบเสร็จ พร้อมเด้งหน้าต่างพิมพ์/บันทึก PDF ให้อัตโนมัติ
             if (s.id) {
@@ -143,15 +156,12 @@ export function RecordPaymentButton({
           <input type="hidden" name="invoice_id" value={invoiceId} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="ยอดที่ได้รับ (บาท)" required hint="รับบางส่วนได้ ไม่เกินยอดค้าง">
-              <input
+              <MoneyInput
                 name="amount"
-                type="number"
-                inputMode="decimal"
                 min={0.01}
                 max={outstanding}
-                step="0.01"
                 required
-                defaultValue={outstanding.toFixed(2)}
+                defaultValue={outstanding}
                 className="input tabular text-lg font-semibold"
               />
             </Field>

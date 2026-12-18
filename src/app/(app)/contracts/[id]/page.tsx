@@ -209,8 +209,9 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                   {
                     label: "เบอร์โทร",
                     value: (
-                      <span className="inline-flex items-center gap-1">
-                        <a href={`tel:${c.tenant_phone}`} className="inline-flex items-center gap-1 underline">
+                      // ช่องแคบบนมือถือ: เบอร์ไม่ขาดกลางบรรทัด ปุ่มคัดลอกลงบรรทัดใหม่แทนถ้าไม่พอ
+                      <span className="inline-flex flex-wrap items-center gap-x-1">
+                        <a href={`tel:${c.tenant_phone}`} className="tabular inline-flex items-center gap-1 whitespace-nowrap underline">
                           <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
                         </a>
                         <CopyButton text={c.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />

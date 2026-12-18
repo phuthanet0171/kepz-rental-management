@@ -24,6 +24,7 @@ import {
 import { deleteStaffMember, importStaff, saveStaffMember } from "./actions";
 import { AdvanceTab, AttendanceTab, EvaluationTab, OtTab, SalaryTab } from "./staff-records";
 import { DateInput } from "@/components/ui/date-input";
+import { deleteWithUndo, HideIfDeleting } from "@/components/ui/toast";
 
 const saveRemote = safeAction(saveStaffMember, "บันทึกข้อมูลพนักงานไม่สำเร็จ");
 const deleteRemote = safeAction(deleteStaffMember, "ลบพนักงานไม่สำเร็จ");
@@ -97,6 +98,27 @@ export function StaffApp({
       setSaveErr(res.error);
     } else if (res?.message) setNotice(res.message);
   };
+  /** ลบพนักงาน: ซ่อนทันที กด "เลิกทำ" ได้ 5 วินาที แล้วจึงลบจริง (แทนกล่อง confirm ของเบราว์เซอร์) */
+  const remove = (e: Employee) => {
+    setOpenId(null);
+    deleteWithUndo({
+      key: `staff:${e.id}`,
+      message: `ลบ ${fullName(e) || "พนักงาน"} แล้ว`,
+      commit: async () => {
+        if (local) {
+          setList((l) => {
+            const next = (l ?? []).filter((x) => x.id !== e.id);
+            setFull(!saveStaff(next));
+            return next;
+          });
+          return;
+        }
+        const res = await deleteRemote(e.id);
+        if (!res?.error) setList((l) => l && l.filter((x) => x.id !== e.id));
+        return res;
+      },
+    });
+  };
   const commitOne = (e: Employee, next: Employee[]) => persist(next, () => saveRemote(e));
   const update = (e: Employee) => list && commitOne(e, list.map((x) => (x.id === e.id ? e : x)));
   const errBox = (saveErr || notice) && (
@@ -164,14 +186,7 @@ export function StaffApp({
             branches={branches}
             submitLabel="บันทึกการแก้ไข"
             onSave={update}
-            onDelete={() => {
-              if (!confirm(`ลบข้อมูลของ ${fullName(open)} ทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
-              void persist(
-                list.filter((x) => x.id !== open.id),
-                () => deleteRemote(open.id),
-              );
-              setOpenId(null);
-            }}
+            onDelete={() => remove(open)}
           />
         )}
         {tab === "salary" && <SalaryTab e={open} onChange={update} branchName={branches.length ? branchName(open.branchId) : undefined} />}
@@ -233,9 +248,14 @@ export function StaffApp({
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => {
-                if (!confirm(`ลบข้อมูลพนักงาน ${legacy.length} คน ออกจากเครื่องนี้? (ไม่กระทบข้อมูลในระบบ)`)) return;
-                clearLegacyStaff();
+                // ซ่อนทันที กดเลิกทำได้ · ลบจากเครื่องจริงเมื่อหมดเวลา
+                const kept = legacy;
                 setLegacy([]);
+                deleteWithUndo({
+                  message: `ลบข้อมูลพนักงาน ${kept.length} คน ออกจากเครื่องนี้แล้ว`,
+                  commit: async () => clearLegacyStaff(),
+                  restore: () => setLegacy(kept),
+                });
               }}
             >
               ลบออกจากเครื่อง
@@ -277,7 +297,8 @@ export function StaffApp({
           const p = payroll(e, m);
           const c = attendanceCount(e, m);
           return (
-            <li key={e.id}>
+            <HideIfDeleting key={e.id} id={`staff:${e.id}`}>
+            <li>
               <button
                 type="button"
                 onClick={() => {
@@ -303,6 +324,7 @@ export function StaffApp({
                 <ChevronRight className="size-4 shrink-0 text-muted" />
               </button>
             </li>
+            </HideIfDeleting>
           );
         })}
       </ul>
