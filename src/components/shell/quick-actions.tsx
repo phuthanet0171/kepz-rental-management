@@ -12,7 +12,7 @@ import { flowsOf, words, type Flows, type RentalMode } from "@/lib/nav";
 function actionsFor(mode: RentalMode, flows?: Flows) {
   const f = flowsOf({ mode, flows });
   const daily = { href: "/daily", label: "เก็บค่าที่รายวัน", desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ", icon: Store };
-  const book = { href: "/bookings/new", label: "เช่าสิ่งของ (จองใหม่)", desc: "จองไว้ แล้วส่งของ รับคืน", icon: CalendarPlus };
+  const book = { href: "/bookings/new", label: "เช่าของรายวัน (จองใหม่)", desc: "จองไว้ แล้วส่งของ รับคืน", icon: CalendarPlus };
   const contract = {
     href: "/contracts/new",
     label: f.daily || f.booking ? "เช่ารายเดือน (ทำสัญญา)" : "ทำสัญญาเช่า",

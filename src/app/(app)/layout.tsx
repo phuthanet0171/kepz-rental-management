@@ -170,7 +170,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       >
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Link href="/" aria-label="หน้าภาพรวม">
+            <Link href="/" aria-label="หน้าภาพรวม" className="shrink-0">
               <Logo dark className="text-2xl" />
             </Link>
             <Suspense fallback={null}>

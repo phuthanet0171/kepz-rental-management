@@ -195,7 +195,7 @@ export function CycleStory() {
           >
             <span
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-1/2 size-[22rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/25 blur-[90px]"
+              className="pointer-events-none absolute top-1/2 left-1/2 size-[min(22rem,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/25 blur-[90px]"
             />
             <div className="h-[452px] sm:h-[620px]">
               <div className="mx-auto grid w-[300px] origin-top max-sm:scale-[0.74] [&>*]:[grid-area:1/1]">
