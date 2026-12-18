@@ -7,7 +7,7 @@ import { Alert, Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { duePlans, isMonth, shiftMonth } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
-import { thMonthLong, todayTH } from "@/lib/format";
+import { baht, thMonthLong, todayTH } from "@/lib/format";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { isDemo } from "@/lib/demo/mode";
@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PayrollCard } from "./payroll-card";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
 import { UnitFilter } from "./unit-filter";
-import { CategoryBreakdown, DueList, ExpenseList, MoneySummary, PlanList, type Names } from "./parts";
+import { CategoryBreakdown, DueList, ExpenseList, PlanList, type Names } from "./parts";
 
 export const metadata: Metadata = { title: "รายจ่าย" };
 
@@ -150,11 +150,21 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         )}
       </div>
 
-      <Card className="mb-4 p-3 sm:p-4">
-        <MoneySummary income={summary.income} expense={summary.expense} />
-        <p className="mt-2 px-1 text-xs text-muted">
-          รายรับ = เงินค่าเช่าที่รับแล้วของ{unit ? `${w.unitsShort} ${unit.code}` : branchName ? branchName : "ทุกสาขา"} (ไม่รวมเงินประกันที่ต้องคืน)
-        </p>
+      {/* หน้านี้แสดงเฉพาะรายจ่าย · รายรับหักรายจ่ายดูที่หน้าภาพรวม / หน้าสาขา */}
+      <Card className="mb-4 p-4">
+        <div className="text-xs text-muted">
+          รายจ่าย{thMonthLong(month)} · {unit ? `${w.unitsShort} ${unit.code}` : (branchName ?? "ทุกสาขา")}
+        </div>
+        <div className="tabular mt-0.5 text-3xl font-bold tracking-tight text-bad">{baht(summary.expense)}</div>
+        <div className="mt-1 text-xs text-muted">
+          จ่ายแล้ว {summary.expenses.length} รายการ
+          {due.length > 0 && (
+            <>
+              {" · "}
+              <span className="font-semibold text-warn">ถึงกำหนดอีก {baht(due.reduce((a, d) => a + Number(d.plan.amount), 0))}</span>
+            </>
+          )}
+        </div>
       </Card>
 
       <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={showBranch} />

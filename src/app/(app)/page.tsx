@@ -24,6 +24,7 @@ import { BookingDashboard } from "./booking-overview";
 import { BranchHome } from "./branches/[id]/branch-home";
 import { getBranchScope } from "@/lib/branch-scope";
 import { GettingStarted } from "./getting-started";
+import { ProfitStrip } from "./profit-strip";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes, getSettings } from "@/lib/data";
 import { getIncomeRows, type IncomeRow } from "@/lib/expenses-server";
 import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
@@ -213,6 +214,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               title="เงินประกันที่รับเดือนนี้ (ต้องคืนผู้เช่าเมื่อย้ายออก)"
             />
           </section>
+
+          {/* รายจ่าย และรายรับหักรายจ่าย (คงเหลือ) ของเดือนเดียวกัน */}
+          <ProfitStrip month={month} />
 
           <Card className="card-dark mb-3 p-4">
             <TrendChart months={months} revenue={months.map(income)} occupancy={occupancy} />

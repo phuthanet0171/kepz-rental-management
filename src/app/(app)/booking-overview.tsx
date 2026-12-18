@@ -10,6 +10,7 @@ import { addMonths, baht, thMonth, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./bookings/booking-parts";
 import { GettingStarted } from "./getting-started";
+import { ProfitStrip } from "./profit-strip";
 
 const OPEN = ["reserved", "out"];
 const monthStartIso = (m: string) => `${m}-01T00:00:00+07:00`;
@@ -126,6 +127,8 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
           <Dark icon={<Wallet className="size-4" />} label="มัดจำที่ถือไว้" value={baht(depositHeld)} />
         </section>
       )}
+
+      {owner && <ProfitStrip month={month} />}
 
       <div className="mb-3">
         <TodayTasks t={t} />
