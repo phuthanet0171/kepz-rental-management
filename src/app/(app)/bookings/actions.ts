@@ -90,13 +90,25 @@ function missingLedger(err: { code?: string; message?: string }) {
 
 /**
  * บันทึกการรับ/คืนเงิน 1 ครั้ง หลังอัปเดตยอดรวมในการจองสำเร็จแล้ว
- * คืนข้อความเตือนถ้าบันทึกไม่สำเร็จ (ยอดรวมในการจองบันทึกแล้ว จึงไม่ย้อนกลับ)
+ * warn = ข้อความเตือนถ้าบันทึกไม่สำเร็จ (ยอดรวมในการจองบันทึกแล้ว จึงไม่ย้อนกลับ)
+ * receipt = id ของรายการรับเงิน ใช้เปิดใบเสร็จทันที (คืนเงินไม่มีใบเสร็จ)
  */
-async function logMoney(supabase: Supabase, bookingId: string, kind: MoneyKind, amount: number, method: MoneyMethod | null) {
-  if (!(amount > 0) || !method) return "";
-  const { error } = await supabase.from("booking_payments").insert({ booking_id: bookingId, kind, amount: round2(amount), method });
-  if (!error || missingLedger(error)) return "";
-  return " (แต่บันทึกวิธีรับเงินไม่สำเร็จ)";
+async function logMoney(
+  supabase: Supabase,
+  bookingId: string,
+  kind: MoneyKind,
+  amount: number,
+  method: MoneyMethod | null,
+): Promise<{ warn: string; receipt?: string }> {
+  if (!(amount > 0) || !method) return { warn: "" };
+  const { data, error } = await supabase
+    .from("booking_payments")
+    .insert({ booking_id: bookingId, kind, amount: round2(amount), method })
+    .select("id")
+    .single();
+  if (!error) return { warn: "", receipt: kind === "refund" ? undefined : (data?.id as string | undefined) };
+  if (missingLedger(error)) return { warn: "" };
+  return { warn: " (แต่บันทึกวิธีรับเงินไม่สำเร็จ)" };
 }
 
 /* ===== จองใหม่ ===== */
@@ -176,10 +188,11 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("id")
     .single();
   if (error || !data) return { error: bookingError(error, "บันทึกการจองไม่สำเร็จ") };
-  await logMoney(supabase, data.id as string, "receive", received, method);
+  const { receipt } = await logMoney(supabase, data.id as string, "receive", received, method);
 
   revalidatePath("/bookings");
-  redirect(`/bookings/${data.id}?created=1`);
+  // รับเงินตอนจอง = เปิดใบเสร็จต่อทันที (หน้าการจองเปิดให้ ย้อนกลับจากใบเสร็จจึงกลับมาหน้าการจอง ไม่ใช่ฟอร์มจอง)
+  redirect(`/bookings/${data.id}?created=1${receipt ? `&receipt=${receipt}` : ""}`);
 }
 
 async function loadBooking(supabase: Supabase, id: string) {
@@ -209,10 +222,11 @@ async function loadBooking(supabase: Supabase, id: string) {
 
 const RACE = "การจองนี้เพิ่งถูกแก้ไขจากอีกเครื่อง กรุณารีเฟรชหน้าแล้วลองใหม่";
 
-function done(id: string, message: string): ActionState {
+/** receipt = id รายการรับเงิน (มี = หน้าจอเปิดใบเสร็จต่อทันที) */
+function done(id: string, message: string, receipt?: string): ActionState {
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${id}`);
-  return { ok: true, message };
+  return { ok: true, message, id: receipt };
 }
 
 /* ===== ส่งของให้ผู้เช่า ===== */
@@ -245,8 +259,8 @@ export async function handOver(_: ActionState, fd: FormData): Promise<ActionStat
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการส่งของไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  const warn = await logMoney(supabase, id, "receive", more, method);
-  return done(id, `บันทึกการส่งของแล้ว${warn}`);
+  const { warn, receipt } = await logMoney(supabase, id, "receive", more, method);
+  return done(id, `บันทึกการส่งของแล้ว${warn}`, receipt);
 }
 
 /* ===== รับของคืน ตรวจสภาพ คิดค่าปรับ และคืนมัดจำ ===== */
@@ -290,8 +304,9 @@ export async function returnItem(_: ActionState, fd: FormData): Promise<ActionSt
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการรับคืนไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  const warn = s.collect > 0 ? await logMoney(supabase, id, "extra", s.collect, method) : await logMoney(supabase, id, "refund", s.refund, method);
-  return done(id, `รับคืนเรียบร้อย ปิดการจองแล้ว${warn}`);
+  const { warn, receipt } =
+    s.collect > 0 ? await logMoney(supabase, id, "extra", s.collect, method) : await logMoney(supabase, id, "refund", s.refund, method);
+  return done(id, `รับคืนเรียบร้อย ปิดการจองแล้ว${warn}`, receipt);
 }
 
 /* ===== รับเงินเพิ่ม (ก่อนส่งของ หรือระหว่างเช่า) ===== */
@@ -318,8 +333,8 @@ export async function receivePayment(_: ActionState, fd: FormData): Promise<Acti
     .select("id");
   if (error) return { error: bookingError(error, "บันทึกการรับเงินไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  const warn = await logMoney(supabase, id, "receive", amount, method);
-  return done(id, `บันทึกการรับเงินแล้ว${warn}`);
+  const { warn, receipt } = await logMoney(supabase, id, "receive", amount, method);
+  return done(id, `บันทึกการรับเงินแล้ว${warn}`, receipt);
 }
 
 /* ===== ขยายเวลาคืน (เช่าต่อ) ===== */
@@ -376,7 +391,7 @@ export async function cancelBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("id");
   if (error) return { error: bookingError(error, "ยกเลิกการจองไม่สำเร็จ") };
   if (!rows?.length) return { error: RACE };
-  const warn = await logMoney(supabase, id, "refund", refund, method);
+  const { warn } = await logMoney(supabase, id, "refund", refund, method);
   return done(id, `ยกเลิกการจองแล้ว${warn}`);
 }
 

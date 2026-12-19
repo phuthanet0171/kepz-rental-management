@@ -1,7 +1,9 @@
 "use client";
 
 import { Camera, CalendarClock, Loader2, PackageCheck, PackageOpen, Wallet, X, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { signalNavigation } from "@/components/shell/nav-pending";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
@@ -22,6 +24,40 @@ import { baht } from "@/lib/format";
 import { shrinkImage } from "@/lib/image";
 import { createClient } from "@/lib/supabase/client";
 import { cancelBooking, extendBooking, handOver, receivePayment, returnItem } from "../actions";
+import type { ActionState } from "@/lib/types";
+
+const receiptUrl = (bookingId: string, paymentId: string) => `/print/booking/${bookingId}/receipt/${paymentId}?print=1`;
+
+/**
+ * บันทึกแล้วมีการรับเงิน (action คืน id รายการรับเงิน) = ปิดหน้าต่างแล้วเปิดใบเสร็จของครั้งนั้นทันที
+ * พร้อมเด้งหน้าต่างพิมพ์/บันทึก PDF (เหมือนรับชำระบิลรายเดือน) · ไม่มีการรับเงิน = ปิดหน้าต่างอย่างเดียว
+ */
+function useOpenReceipt(bookingId: string) {
+  const router = useRouter();
+  return (close: () => void) => (s: NonNullable<ActionState>) => {
+    close();
+    if (!s.id) return;
+    signalNavigation();
+    router.push(receiptUrl(bookingId, s.id));
+  };
+}
+
+/** จองใหม่พร้อมรับเงิน (?receipt=…): เปิดใบเสร็จต่อทันที ย้อนกลับจากใบเสร็จจะกลับมาหน้าการจองนี้ */
+export function OpenReceiptOnLoad({ bookingId, paymentId }: { bookingId: string; paymentId: string }) {
+  const router = useRouter();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    // ลบ ?receipt= ออกก่อน: ย้อนกลับมาหน้านี้จะไม่เด้งไปใบเสร็จซ้ำ
+    const url = new URL(window.location.href);
+    url.searchParams.delete("receipt");
+    window.history.replaceState(window.history.state, "", url);
+    signalNavigation();
+    router.push(receiptUrl(bookingId, paymentId));
+  }, [bookingId, paymentId, router]);
+  return null;
+}
 
 /** ถ่ายรูป/เลือกรูปสภาพของ อัปโหลดตรงไปที่ storage แล้วส่งเฉพาะ path ไปกับฟอร์ม */
 function PhotoPicker({ bookingId, label }: { bookingId: string; label: string }) {
@@ -116,6 +152,7 @@ function MoneyInput({ name, defaultValue, label, hint }: { name: string; default
 
 export function HandOverButton({ b }: { b: BookingView }) {
   const due = Number(b.due_amount);
+  const openReceipt = useOpenReceipt(b.id);
   return (
     <Sheet
       trigger={
@@ -125,10 +162,10 @@ export function HandOverButton({ b }: { b: BookingView }) {
       }
       triggerClassName="btn btn-primary"
       title={`ส่ง ${b.unit_code} ให้ ${b.tenant_name}`}
-      description="บันทึกสภาพของก่อนส่ง ใช้เทียบตอนรับคืน"
+      description={due > 0 ? "บันทึกสภาพของก่อนส่ง · รับเงินแล้วจะเปิดใบเสร็จให้ทันที" : "บันทึกสภาพของก่อนส่ง ใช้เทียบตอนรับคืน"}
     >
       {(close) => (
-        <ActionForm action={handOver} onSuccess={close}>
+        <ActionForm action={handOver} onSuccess={openReceipt(close)}>
           <input type="hidden" name="id" value={b.id} />
           {due > 0 && (
             <Alert tone="warn">
@@ -166,6 +203,7 @@ export function ReturnButton({ b, nowLocal }: { b: BookingView; nowLocal: string
 }
 
 function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string; onDone: () => void }) {
+  const openReceipt = useOpenReceipt(b.id);
   const [at, setAt] = useState(nowLocal);
   const lateUnits = isLocalDateTime(at) ? latePeriods(b.end_at, localToIso(at), b.rate_period) : 0;
   const suggested = round2(lateUnits * Number(b.late_fee_rate));
@@ -180,7 +218,7 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
   });
 
   return (
-    <ActionForm action={returnItem} onSuccess={onDone}>
+    <ActionForm action={returnItem} onSuccess={openReceipt(onDone)}>
       <input type="hidden" name="id" value={b.id} />
       <Field label="รับคืนเมื่อ" required>
         <DateTimeInput
@@ -267,6 +305,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export function ReceiveButton({ b }: { b: BookingView }) {
   const due = Number(b.due_amount);
+  const openReceipt = useOpenReceipt(b.id);
   return (
     <Sheet
       trigger={
@@ -275,10 +314,10 @@ export function ReceiveButton({ b }: { b: BookingView }) {
         </>
       }
       title="รับเงินจากผู้เช่า"
-      description={`ค้างรับ ${baht(due)}`}
+      description={`ค้างรับ ${baht(due)} · บันทึกแล้วจะเปิดใบเสร็จให้ทันที`}
     >
       {(close) => (
-        <ActionForm action={receivePayment} onSuccess={close}>
+        <ActionForm action={receivePayment} onSuccess={openReceipt(close)}>
           <input type="hidden" name="id" value={b.id} />
           <MoneyInput name="amount" label="จำนวนเงิน" defaultValue={due} />
           <PayMethodField />
