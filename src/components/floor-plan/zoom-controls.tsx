@@ -74,9 +74,12 @@ export function ZoomBar({
   onOut,
   onFit,
   hint,
+  fitLabel = "พอดีจอ",
   className,
 }: {
   zoom: number;
+  /** ข้อความปุ่มขวาสุด */
+  fitLabel?: string;
   onIn: () => void;
   onOut: () => void;
   onFit: () => void;
@@ -99,7 +102,7 @@ export function ZoomBar({
           className="flex h-9 items-center gap-1 border-l border-line px-3 text-xs font-medium active:bg-canvas"
           onClick={onFit}
         >
-          <Maximize2 className="size-3.5" /> พอดีจอ
+          <Maximize2 className="size-3.5" /> {fitLabel}
         </button>
       </div>
     </div>

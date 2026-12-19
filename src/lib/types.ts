@@ -343,4 +343,8 @@ export interface PlanUnit {
   /** ค่าเช่าและวันสิ้นสุดของสัญญาที่ใช้งานอยู่ (แสดงในแผงข้อมูลห้องบนผัง) */
   contract_rent?: number | null;
   contract_end_date?: string | null;
+  /** เบอร์ผู้เช่า (ปุ่มโทรในแผงข้อมูลห้อง) */
+  tenant_phone?: string | null;
+  /** month = ทำสัญญารายเดือน · daily = สถานที่รายวัน (แผงตลาด: สถานะ = เก็บค่าเช่าวันนี้แล้วหรือยัง) */
+  flow?: "month" | "daily";
 }

@@ -99,9 +99,9 @@ export function flowsOf(ctx: Pick<NavContext, "mode" | "flows">): Flows {
 export function words(mode: RentalMode, kinds?: Kinds) {
   // ชื่อเมนูเดียวกันทั้งแถบข้างบนคอม แถบล่างบนมือถือ และหัวหน้า (สั้นพอสำหรับแถบล่าง)
   const w = (units: string) => ({ units, unitsShort: units, people: "ผู้เช่า" });
-  // มีทั้งสถานที่และสิ่งของ = "ของให้เช่า" (เจ้าของเลือก 18 ธ.ค. 2569 แทน "ห้องและของ")
-  if (kinds) return w(kinds.thing ? "ของให้เช่า" : "สถานที่");
-  return w(mode === "month" ? "ห้องเช่า" : "ของให้เช่า");
+  // เจ้าของเลือก 20 ธ.ค. 2569: สถานที่อย่างเดียว = "ผังสถานที่" · สิ่งของอย่างเดียว = "คลังของเช่า" · มีทั้งสองแบบ = "ผังและของ"
+  if (kinds) return w(kinds.place && kinds.thing ? "ผังและของ" : kinds.thing ? "คลังของเช่า" : "ผังสถานที่");
+  return w(mode === "month" ? "ผังสถานที่" : mode === "short" ? "คลังของเช่า" : "ผังและของ");
 }
 
 /** คำเรียกตามสิ่งที่กิจการนี้ปล่อยเช่า (สถานที่ / สิ่งของ) */

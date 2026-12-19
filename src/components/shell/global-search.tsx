@@ -11,7 +11,7 @@ const noopSubscribe = () => () => {};
 
 const GROUPS: { key: keyof SearchResult; label: string; icon: LucideIcon }[] = [
   { key: "tenants", label: "ผู้เช่า", icon: Users },
-  { key: "units", label: "ของให้เช่า", icon: LayoutGrid },
+  { key: "units", label: "ผังและของ", icon: LayoutGrid },
   { key: "invoices", label: "บิล", icon: ReceiptText },
   { key: "contracts", label: "สัญญา", icon: FileSignature },
 ];

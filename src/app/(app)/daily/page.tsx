@@ -149,7 +149,14 @@ export default async function DailyFeesPage({ searchParams }: PageProps<"/daily"
       {groups.map((g) => (
         <section key={g.id} className="mb-6">
           {groups.length > 1 && <h2 className="mb-2 font-bold">{g.name}</h2>}
-          <StallGrid stalls={stalls(g.units)} date={date} isToday={isToday} owner={owner} names={names} />
+          <StallGrid
+            stalls={stalls(g.units)}
+            date={date}
+            isToday={isToday}
+            owner={owner}
+            names={names}
+            openId={typeof sp.stall === "string" ? sp.stall : undefined}
+          />
         </section>
       ))}
 

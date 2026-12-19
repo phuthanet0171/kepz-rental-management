@@ -520,6 +520,28 @@ async function PlanView({
   const [data, owner, types] = await Promise.all([getBranchPlanData(branchId), isOwner(), getTypeCategories()]);
   const { placements, objects } = data;
   const catCodes = new Set(types.filter((t) => t.category === cat).map((t) => t.code));
+  // สถานที่รายวัน (แผงตลาด): สถานะบนผัง = เก็บค่าเช่าวันนี้แล้วหรือยัง (ไม่ใช่สัญญา) · แตะแล้วไปเก็บเงินได้เลย
+  const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
+  const today = todayTH();
+  const paidToday = data.units.some((u) => dailyCodes.has(u.unit_type_code))
+    ? new Map((await getDailyFees({ from: today, to: addDays(today, 1), branch: branchId })).rows.map((f) => [f.unit_id, f.payer_name]))
+    : new Map<string, string>();
+  data.units = data.units.map((u) => {
+    if (!dailyCodes.has(u.unit_type_code)) return { ...u, flow: "month" as const };
+    const payer = paidToday.get(u.id);
+    return {
+      ...u,
+      flow: "daily" as const,
+      status: u.status === "maintenance" || u.status === "inactive" ? u.status : payer ? "occupied" : "available",
+      tenant_name: payer ?? null,
+      tenant_phone: null,
+      is_expiring: false,
+      has_overdue: false,
+      has_unpaid: false,
+      contract_rent: null,
+      contract_end_date: null,
+    };
+  });
   const plans = data.plans.filter((p) => !cat || !p.category || p.category === cat);
   const units = cat ? data.units.filter((u) => catCodes.has(u.unit_type_code)) : data.units;
   const plan = plans.find((p) => p.id === planId) ?? plans[0];
@@ -546,6 +568,7 @@ async function PlanView({
   }
 
   const unitMap = new Map(data.units.map((u) => [u.id, u]));
+  const allDaily = units.length > 0 && units.every((u) => dailyCodes.has(u.unit_type_code));
   const placedIds = new Set(placements.map((p) => p.unit_id));
   const unplacedCount = units.filter((u) => u.status !== "inactive" && !placedIds.has(u.id)).length;
 
@@ -568,14 +591,15 @@ async function PlanView({
           <RealtimeRefresh />
         </span>
       </div>
-      <Card className="p-2 sm:p-3">
-        <FloorPlanViewer
-          plan={plan}
-          placements={placements.filter((p) => p.floor_plan_id === plan.id)}
-          objects={objects.filter((o) => o.floor_plan_id === plan.id)}
-          units={unitMap}
-        />
-      </Card>
+      <FloorPlanViewer
+        plan={plan}
+        placements={placements.filter((p) => p.floor_plan_id === plan.id)}
+        objects={objects.filter((o) => o.floor_plan_id === plan.id)}
+        units={unitMap}
+        unitWord={unitWord}
+        branchId={branchId}
+        busyLabel={allDaily ? "เก็บแล้ววันนี้" : "มีผู้เช่า"}
+      />
       {owner && unplacedCount > 0 && (
         <p className="mt-2 text-xs text-muted">
           ยังมี {unplacedCount} {unitWord}ที่ยังไม่ได้วางบนผังใด ๆ{" "}

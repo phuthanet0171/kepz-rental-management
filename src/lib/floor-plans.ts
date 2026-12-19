@@ -67,6 +67,7 @@ export async function getBranchPlanData(branchId: string) {
     has_unpaid: unpaidUnits.has(u.id),
     contract_rent: u.contract_rent,
     contract_end_date: u.contract_end_date,
+    tenant_phone: u.tenant_phone,
   }));
 
   return { plans, placements, objects, units: planUnits };

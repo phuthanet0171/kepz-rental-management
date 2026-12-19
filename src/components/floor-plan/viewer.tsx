@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { BadgeCheck, ChevronRight, FileSignature, Maximize2, Minus, Palette, Plus, X } from "lucide-react";
+import { ChevronRight, FileSignature, Hand, Palette, Phone, ReceiptText, Store, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ExpLegend, ExpTag } from "@/components/exp-tag";
@@ -17,6 +17,7 @@ import {
   labelStyle,
   TILE_LABEL,
   TILE_LEGEND,
+  type TileState,
   tileState,
 } from "./shared";
 
@@ -131,43 +132,114 @@ export function PlanObjectBox({
   );
 }
 
-/** ผังสถานที่แบบดูอย่างเดียว แตะห้องเพื่อเปิดรายละเอียด */
+/** ตัวกรองบนผัง: สถานะ หรือ "฿ วันวางบิล" (ห้องที่ไม่ตรงจะจางลง) */
+type Filter = TileState | "pending";
+
+/** ห้องนี้ถึงวันวางบิล/รอจ่าย (ยังไม่เลยกำหนด) */
+const isPending = (u: PlanUnit) => tileState(u) !== "overdue" && !!u.has_unpaid && u.status === "occupied";
+
+/** ขนาดช่องที่อ่านรหัสได้และแตะด้วยนิ้วได้ (px) · คอมใช้เมาส์ ช่องเล็กกว่าได้ เห็นผังมากขึ้น */
+const TAP = 44;
+const CLICK = 30;
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 1.25;
+
+/**
+ * ผังสถานที่แบบดูอย่างเดียว: เห็นหน้างานจริง แตะห้องแล้วทำงานต่อได้ทันที
+ * - เปิดมาช่องใหญ่พอแตะได้ (ผังกว้างกว่าจอ = เลื่อนดู มีเงาบอกว่ายังมีต่อ) · "ทั้งผัง" ย่อให้เห็นครบ
+ * - ชิปสถานะ (นับจากผังนี้) แตะเพื่อเน้นเฉพาะห้องสถานะนั้น เช่น หาห้องว่างเร็วๆ
+ * - แตะห้อง: มือถือ = แผ่นข้อมูลจากด้านล่าง · คอม = แผงด้านขวา พร้อมปุ่มตามประเภทการเช่า
+ *   (ว่าง: ทำสัญญา / เก็บค่าที่วันนี้ · มีผู้เช่า: โทร รับชำระ ดูรายละเอียด)
+ */
 export function FloorPlanViewer({
   plan,
   placements,
   objects = [],
   units,
+  unitWord = "ห้อง",
+  branchId,
+  busyLabel = "มีผู้เช่า",
 }: {
   plan: FloorPlan;
   placements: Placement[];
   objects?: PlanObject[];
   units: Map<string, PlanUnit>;
+  /** คำเรียกช่องบนผังนี้ (ห้อง / ช่อง / แผง) */
+  unitWord?: string;
+  /** สาขาของผัง (ลิงก์ไปหน้าเก็บค่าที่รายวัน) */
+  branchId?: string;
+  /** คำเรียกสถานะไม่ว่าง (แผงตลาด = "เก็บแล้ววันนี้") */
+  busyLabel?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  // แบบที่เลือกล่าสุดถูกจำไว้ในเครื่องนี้ (ครั้งแรก = ผังปกติ)
   const mode = useSyncExternalStore(subscribeMode, readMode, () => "status" as ViewMode);
   const [zoom, setZoom] = useState(1);
   const fitted = useRef<string | null>(null);
-  // มือถือ: แตะห้องแล้วแสดงข้อมูลย่อจากด้านล่าง (ไม่ต้องออกจากผัง)
   const [picked, setPicked] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
+  // ยังมีผังต่อด้านไหน (แสดงเงาที่ขอบ บอกให้เลื่อนดู)
+  const [edge, setEdge] = useState({ l: false, r: false, t: false, b: false });
+  // ซูมที่พอดีความกว้างกรอบ (ใช้บอกว่าตอนนี้ย่อดูทั้งผังอยู่ไหม)
+  const [widthFit, setWidthFit] = useState(0);
   const pickedUnit = picked ? units.get(picked) : undefined;
 
-  // แสดงเฉพาะส่วนที่มีห้อง/สัญลักษณ์ (ตัดพื้นที่ว่างรอบนอก) เผื่อขอบ 1 ช่อง ห้องจะใหญ่ อ่านง่ายบนมือถือ
+  // แสดงเฉพาะส่วนที่มีห้อง/สัญลักษณ์ (ตัดพื้นที่ว่างรอบนอก) เผื่อขอบ 1 ช่อง
   const boxes = [...placements, ...objects];
   const offX = boxes.length ? Math.max(0, Math.min(...boxes.map((b) => b.x)) - 1) : 0;
   const offY = boxes.length ? Math.max(0, Math.min(...boxes.map((b) => b.y)) - 1) : 0;
   const viewCols = boxes.length ? Math.min(plan.cols, Math.max(...boxes.map((b) => b.x + b.w)) + 1) - offX : plan.cols;
   const viewRows = boxes.length ? Math.min(plan.rows, Math.max(...boxes.map((b) => b.y + b.h)) + 1) - offY : plan.rows;
 
+  // ห้องบนผังนี้ + จำนวนแต่ละสถานะ (ชิปแสดงเฉพาะสถานะที่มีจริง)
+  const placed = placements.map((p) => units.get(p.unit_id)).filter((u): u is PlanUnit => !!u);
+  const counts = new Map<Filter, number>();
+  for (const u of placed) {
+    const s = tileState(u);
+    counts.set(s, (counts.get(s) ?? 0) + 1);
+    if (isPending(u)) counts.set("pending", (counts.get("pending") ?? 0) + 1);
+  }
+  const label = (s: Filter) => (s === "pending" ? "วันวางบิล" : s === "occupied" ? busyLabel : (TILE_LEGEND.find((l) => l.state === s)?.label ?? TILE_LABEL[s]));
+  const chips: Filter[] = (["available", "occupied", "expiring", "pending", "overdue", "maintenance"] as Filter[]).filter((s) => counts.get(s));
+  const matches = (u: PlanUnit) => !filter || (filter === "pending" ? isPending(u) : tileState(u) === filter);
+  const hasExp = placed.some((u) => u.status === "occupied" && u.contract_end_date);
+
+  const clamp = (z: number) => Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) * 100) / 100;
+  const widthZoom = (el: HTMLElement) => (el.clientWidth - 2) / (viewCols * BASE_CELL);
+
+  const measure = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    setWidthFit(clamp(widthZoom(el)));
+    setEdge({
+      l: el.scrollLeft > 4,
+      r: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+      t: el.scrollTop > 4,
+      b: el.scrollTop + el.clientHeight < el.scrollHeight - 4,
+    });
+  };
+
+  /** เริ่มต้น: พอดีความกว้าง ถ้าทำแล้วช่องเล็กเกินแตะ ให้ขยายจนแตะได้แล้วเลื่อนดูแทน */
   const fit = () => {
     const el = wrapRef.current;
     if (!el) return;
-    // ซูมพอดีจอแต่ไม่เกิน 125% (จอใหญ่ห้องไม่ใหญ่เกินไป)
-    const z = Math.min(1.25, Math.max(0.3, (el.clientWidth - 2) / (viewCols * BASE_CELL)));
-    setZoom(Math.round(z * 100) / 100);
+    const sizes = placements.map((p) => Math.min(p.w, p.h)).sort((a, b) => a - b);
+    // ใช้ขนาดช่องเล็กกลุ่มล่าง (ไม่ยึดช่องเล็กสุดช่องเดียว ซึ่งอาจเป็นช่องพิเศษ)
+    const small = sizes.length ? sizes[Math.floor(sizes.length * 0.25)] : 2;
+    const target = window.matchMedia("(pointer: fine)").matches ? CLICK : TAP;
+    setZoom(clamp(Math.max(widthZoom(el), target / (small * BASE_CELL))));
+    el.scrollTo({ left: 0, top: 0 });
   };
+  /** ทั้งผัง: ย่อให้เห็นครบในกรอบ (ภาพรวม) */
+  const fitAll = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    // ความสูงที่ผังใช้ได้โดยไม่ต้องเลื่อนหน้า (มือถือ = กรอบสูงสุดของผัง)
+    const maxH = Math.max(240, window.innerHeight - (window.innerWidth < 1024 ? 272 : 220));
+    setZoom(clamp(Math.min(widthZoom(el), (maxH - 2) / (viewRows * BASE_CELL))));
+  };
+  const zoomedOut = widthFit > 0 && zoom <= widthFit + 0.01;
 
-  // ครั้งแรกที่เปิดผังแต่ละแผ่น ให้ย่อ/ขยายพอดีความกว้างจอ
+  // ครั้งแรกที่เปิดผังแต่ละแผ่น
   useLayoutEffect(() => {
     if (fitted.current === plan.id) return;
     fitted.current = plan.id;
@@ -182,244 +254,376 @@ export function FloorPlanViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.cols]);
 
-  usePinchZoom(wrapRef, zoom, setZoom, { min: 0.3, max: 3 });
+  // กรอบเปลี่ยนขนาด (แผงข้าง/หมุนจอ/ย่อหน้าต่าง) → วัดใหม่
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measure อ่านจากกรอบจริง
+  }, [viewCols, viewRows]);
+
+  // ขนาดผังเปลี่ยน (ซูม/หมุนจอ) → ดูใหม่ว่ายังมีส่วนที่ต้องเลื่อนไหม
+  useEffect(() => {
+    const id = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measure อ่านจากกรอบจริง ไม่ขึ้นกับ state อื่น
+  }, [zoom, viewCols, viewRows]);
+
+  // ปิดแผ่นข้อมูลด้วยปุ่ม Esc
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked]);
+
+  usePinchZoom(wrapRef, zoom, setZoom, { min: MIN_ZOOM, max: 3 });
 
   const cell = BASE_CELL * zoom;
+  const zoomIn = () => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)));
+  const zoomOut = () => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.15).toFixed(2)));
+  const colorToggle = (
+    <button
+      type="button"
+      onClick={() => writeMode(mode === "plan" ? "status" : "plan")}
+      aria-pressed={mode === "plan"}
+      title={mode === "plan" ? "กลับไปสีตามสถานะเช่า" : "แสดงสีตามที่จัดผังไว้"}
+      className={clsx(
+        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition",
+        mode === "plan" ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+      )}
+    >
+      <Palette className="size-3.5" /> สีผัง
+    </button>
+  );
 
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div
-          className="grid grid-cols-2 rounded-xl bg-line/50 p-1 max-sm:w-full sm:inline-grid"
-          role="tablist"
-          aria-label="แบบการแสดงผัง"
-        >
-          {(
-            [
-              ["plan", "ผังปกติ", Palette],
-              ["status", "ดูสถานะเช่า", BadgeCheck],
-            ] as const
-          ).map(([m, label, Icon]) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => writeMode(m)}
-              className={clsx(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition",
-                mode === m ? "bg-ink text-white shadow-sm" : "text-muted hover:text-ink",
-              )}
-            >
-              <Icon className="size-4" /> {label}
-            </button>
-          ))}
-        </div>
-        <div className="ml-auto flex items-center gap-1 max-lg:hidden">
-          <button
-            type="button"
-            className="btn btn-outline btn-sm size-9 p-0"
-            aria-label="ย่อ"
-            onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
-          >
-            <Minus className="size-4" />
-          </button>
-          <span className="tabular w-12 text-center text-xs text-muted">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm size-9 p-0"
-            aria-label="ขยาย"
-            onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}
-          >
-            <Plus className="size-4" />
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={fit}>
-            <Maximize2 className="size-3.5" /> พอดีจอ
-          </button>
-        </div>
-      </div>
-      <div className="no-scrollbar mb-2 max-lg:-mx-2 max-lg:overflow-x-auto max-lg:px-2">
-        {mode === "status" ? (
-          <FloorPlanLegend className="max-lg:flex-nowrap max-lg:whitespace-nowrap" />
-        ) : (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted max-lg:flex-nowrap">
-            <span className="max-lg:hidden">แสดงสีตามที่จัดผังไว้ · แตะห้องเพื่อดูรายละเอียด</span>
-            <span className="inline-flex items-center gap-1.5">
-              <PendingBadge size={14} /> วันวางบิล
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <OverdueBadge size={14} /> ค้างชำระเกินกำหนด
-            </span>
-            <ExpLegend />
-          </p>
-        )}
-      </div>
-      <div className="relative">
-        <div
-          ref={wrapRef}
-          className="overflow-auto rounded-xl border border-line bg-surface max-lg:max-h-[calc(100dvh-17rem)]"
-          style={{ touchAction: "pan-x pan-y" }}
-        >
-          <div className="relative" style={{ width: viewCols * cell, height: viewRows * cell, ...gridBackground(cell) }}>
-            {objects.map((o) => (
-              <PlanObjectBox key={o.id} o={{ ...o, x: o.x - offX, y: o.y - offY }} cell={cell} />
-            ))}
-            {placements.map((p) => {
-              const u = units.get(p.unit_id);
-              if (!u) return null;
-              const state = tileState(u);
-              const small = Math.min(p.w, p.h) * cell < 44;
-              const codeFont = Math.max(9, Math.min(16, cell * 0.55));
-              const nameFont = Math.max(8, Math.min(12, cell * 0.4));
-              const showName = !small && !!u.tenant_name;
-              // Exp วันสิ้นสุดสัญญา: ขึ้นเมื่อช่องสูงพอ (ช่องเล็กดูได้ในแผงข้อมูลห้อง)
-              const showExp =
-                !small &&
-                u.status === "occupied" &&
-                !!u.contract_end_date &&
-                p.h * cell - 2 >= codeFont * 1.2 + nameFont * 1.5 * (showName ? 2 : 1) + 6;
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="card min-w-0 p-2 sm:p-3">
+        {/* ชิปสถานะ: นับจากผังนี้ แตะเพื่อเน้น (แตะซ้ำ = ดูทั้งหมด) · ไม่ตัดคำ ขึ้นบรรทัดใหม่ได้ */}
+        <div className="mb-2 flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="เน้นตามสถานะ">
+            {chips.map((s) => {
+              const on = filter === s;
               return (
-                <Link
-                  key={p.unit_id}
-                  href={`/units/${u.id}`}
-                  onClick={(e) => {
-                    // มือถือ: แสดงข้อมูลย่อก่อน กดปุ่มในแผงเพื่อไปหน้าห้อง
-                    if (window.innerWidth >= 1024) return;
-                    e.preventDefault();
-                    setPicked(u.id);
-                  }}
-                  title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · วันวางบิล" : ""}`}
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFilter(on ? null : s)}
                   className={clsx(
-                    "absolute flex flex-col items-center justify-center border-2 text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
-                    p.shape === "circle" ? "rounded-full" : "rounded-md",
-                    mode === "status" && TILE_CLASS[state],
+                    "inline-flex h-8 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-xs font-medium whitespace-nowrap transition",
+                    on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                    filter && !on && "opacity-60",
                   )}
-                  style={{
-                    left: (p.x - offX) * cell + 1,
-                    top: (p.y - offY) * cell + 1,
-                    width: p.w * cell - 2,
-                    height: p.h * cell - 2,
-                    ...(mode === "plan" ? colorStyle(p.color ?? defaultUnitColor(u.unit_type_code)) : {}),
-                  }}
                 >
-                  <span
-                    className="max-w-full px-0.5 font-bold"
-                    style={labelStyle(codeFont, p.h * cell - 2, (showName ? nameFont * 1.4 : 0) + (showExp ? nameFont * 1.5 : 0))}
-                  >
-                    {u.code}
-                  </span>
-                  {showName && (
-                    <span className="w-full truncate px-1" style={{ fontSize: nameFont }}>
-                      {u.tenant_name}
+                  {s === "pending" ? (
+                    <PendingBadge size={14} className="ring-0" />
+                  ) : (
+                    <span
+                      className={clsx(
+                        "flex size-3.5 items-center justify-center rounded border-2 text-[10px] leading-none font-black",
+                        TILE_CLASS[s],
+                      )}
+                    >
+                      {s === "overdue" && "!"}
                     </span>
                   )}
-                  {showExp && <ExpTag end={u.contract_end_date!} expiring={u.is_expiring} className="mt-px" style={{ fontSize: nameFont * 0.9 }} />}
-                  {state !== "overdue" && u.has_unpaid && u.status === "occupied" && (
-                    <PendingBadge
-                      size={Math.max(14, Math.min(22, cell * 0.8))}
-                      className={clsx("absolute", p.shape === "circle" ? "top-[8%] right-[8%]" : "-top-1.5 -right-1.5")}
-                    />
-                  )}
-                  {state === "overdue" && (
-                    <OverdueBadge
-                      size={Math.max(14, Math.min(22, cell * 0.8))}
-                      className={clsx("absolute", p.shape === "circle" ? "top-[8%] right-[8%]" : "-top-1.5 -right-1.5")}
-                    />
-                  )}
-                </Link>
+                  {label(s)}
+                  <span className="tabular font-semibold">{counts.get(s)}</span>
+                </button>
               );
             })}
           </div>
         </div>
-      </div>
-      {/* มือถือ: ซูมอยู่ใต้ผัง ไม่ลอยทับห้อง · ใช้สองนิ้วซูมได้ */}
-      <ZoomBar
-        className="mt-2 lg:hidden"
-        zoom={zoom}
-        hint="แตะห้องดูข้อมูล · 2 นิ้วซูม"
-        onIn={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}
-        onOut={() => setZoom((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
-        onFit={fit}
-      />
 
-      {pickedUnit && <UnitQuickSheet unit={pickedUnit} onClose={() => setPicked(null)} />}
+        <div className="relative">
+          <div
+            ref={wrapRef}
+            onScroll={measure}
+            className="overflow-auto overscroll-contain rounded-xl border border-line bg-surface max-lg:max-h-[calc(100dvh-17rem)]"
+            style={{ touchAction: "pan-x pan-y" }}
+          >
+            <div className="relative" style={{ width: viewCols * cell, height: viewRows * cell, ...gridBackground(cell) }}>
+              {objects.map((o) => (
+                <PlanObjectBox key={o.id} o={{ ...o, x: o.x - offX, y: o.y - offY }} cell={cell} />
+              ))}
+              {placements.map((p) => {
+                const u = units.get(p.unit_id);
+                if (!u) return null;
+                const state = tileState(u);
+                const small = Math.min(p.w, p.h) * cell < 44;
+                const codeFont = Math.max(9, Math.min(16, cell * 0.55));
+                const nameFont = Math.max(8, Math.min(12, cell * 0.4));
+                const showName = !small && !!u.tenant_name;
+                // Exp วันสิ้นสุดสัญญา: ขึ้นเมื่อช่องสูงพอ (ช่องเล็กดูได้ในแผงข้อมูลห้อง)
+                const showExp =
+                  !small &&
+                  u.status === "occupied" &&
+                  !!u.contract_end_date &&
+                  p.h * cell - 2 >= codeFont * 1.2 + nameFont * 1.5 * (showName ? 2 : 1) + 6;
+                const dim = !matches(u);
+                const sel = picked === u.id;
+                const badge = Math.max(14, Math.min(22, cell * 0.8));
+                return (
+                  <Link
+                    key={p.unit_id}
+                    href={`/units/${u.id}`}
+                    onClick={(e) => {
+                      // แตะ = เปิดข้อมูลในหน้าเดิม (กดค้าง/คลิกกลาง ยังเปิดหน้าห้องได้)
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      e.preventDefault();
+                      setPicked(sel ? null : u.id);
+                    }}
+                    aria-current={sel ? "true" : undefined}
+                    title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · วันวางบิล" : ""}`}
+                    className={clsx(
+                      "absolute flex flex-col items-center justify-center border-2 text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
+                      p.shape === "circle" ? "rounded-full" : "rounded-md",
+                      mode === "status" && TILE_CLASS[state],
+                      dim && "opacity-20 saturate-50",
+                      sel && "z-20 ring-4 ring-ink ring-offset-1",
+                    )}
+                    style={{
+                      left: (p.x - offX) * cell + 1,
+                      top: (p.y - offY) * cell + 1,
+                      width: p.w * cell - 2,
+                      height: p.h * cell - 2,
+                      ...(mode === "plan" ? colorStyle(p.color ?? defaultUnitColor(u.unit_type_code)) : {}),
+                    }}
+                  >
+                    <span
+                      className="max-w-full px-0.5 font-bold"
+                      style={labelStyle(codeFont, p.h * cell - 2, (showName ? nameFont * 1.4 : 0) + (showExp ? nameFont * 1.5 : 0))}
+                    >
+                      {u.code}
+                    </span>
+                    {showName && (
+                      <span className="w-full truncate px-1" style={{ fontSize: nameFont }}>
+                        {u.tenant_name}
+                      </span>
+                    )}
+                    {showExp && <ExpTag end={u.contract_end_date!} expiring={u.is_expiring} className="mt-px" style={{ fontSize: nameFont * 0.9 }} />}
+                    {isPending(u) && (
+                      <PendingBadge
+                        size={badge}
+                        className={clsx("absolute", p.shape === "circle" ? "top-[8%] right-[8%]" : "-top-1.5 -right-1.5")}
+                      />
+                    )}
+                    {state === "overdue" && (
+                      <OverdueBadge
+                        size={badge}
+                        className={clsx("absolute", p.shape === "circle" ? "top-[8%] right-[8%]" : "-top-1.5 -right-1.5")}
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+          {/* เงาที่ขอบ: ยังมีผังต่อด้านนั้น เลื่อนดูได้ */}
+          <span aria-hidden className={clsx("pointer-events-none absolute inset-y-px left-px w-6 rounded-l-xl bg-linear-to-r from-ink/12 to-transparent transition-opacity", edge.l ? "opacity-100" : "opacity-0")} />
+          <span aria-hidden className={clsx("pointer-events-none absolute inset-y-px right-px w-6 rounded-r-xl bg-linear-to-l from-ink/12 to-transparent transition-opacity", edge.r ? "opacity-100" : "opacity-0")} />
+          <span aria-hidden className={clsx("pointer-events-none absolute inset-x-px bottom-px h-6 rounded-b-xl bg-linear-to-t from-ink/12 to-transparent transition-opacity", edge.b ? "opacity-100" : "opacity-0")} />
+        </div>
+
+        {/* ซูมอยู่ใต้ผัง ไม่ลอยทับห้อง (ทุกจอ) · มือถือใช้สองนิ้วซูมได้ */}
+        <div className="mt-2 flex items-center gap-2">
+          {colorToggle}
+          <ZoomBar
+            className="min-w-0 flex-1"
+            zoom={zoom}
+            hint={edge.r || edge.b ? "เลื่อนดูต่อ" : `แตะ${unitWord}ดูข้อมูล`}
+            fitLabel={zoomedOut ? "ขยาย" : "ทั้งผัง"}
+            onIn={zoomIn}
+            onOut={zoomOut}
+            onFit={zoomedOut ? fit : fitAll}
+          />
+        </div>
+        {hasExp && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted">
+            <ExpLegend />
+          </p>
+        )}
+      </div>
+
+      {/* คอม: แผงด้านขวา (ยังไม่เลือก = ภาพรวมผังนี้) */}
+      <aside className="max-lg:hidden lg:sticky lg:top-20">
+        <div className="card overflow-hidden">
+          {pickedUnit ? (
+            <UnitPanel u={pickedUnit} unitWord={unitWord} branchId={branchId} busyLabel={busyLabel} onClose={() => setPicked(null)} />
+          ) : (
+            <PlanSummary name={plan.name} units={placed} counts={counts} unitWord={unitWord} busyLabel={busyLabel} />
+          )}
+        </div>
+      </aside>
+
+      {/* มือถือ/แท็บเล็ต: แผ่นข้อมูลจากด้านล่าง ไม่ต้องออกจากผัง */}
+      {pickedUnit && (
+        <>
+          <div aria-hidden className="fixed inset-0 z-50 bg-ink/30 lg:hidden" onClick={() => setPicked(null)} />
+          <div
+            role="dialog"
+            aria-label={`${unitWord} ${pickedUnit.code}`}
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t-2 border-brand bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgb(0_0_0/0.25)] sm:mx-auto sm:max-w-lg lg:hidden"
+          >
+            <span aria-hidden className="mx-auto mt-2 block h-1 w-10 rounded-full bg-line" />
+            <UnitPanel u={pickedUnit} unitWord={unitWord} branchId={branchId} busyLabel={busyLabel} onClose={() => setPicked(null)} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-/** มือถือ: ข้อมูลย่อของห้องที่แตะบนผัง */
-function UnitQuickSheet({ unit: u, onClose }: { unit: PlanUnit; onClose: () => void }) {
-  const state = tileState(u);
-  const pending = state !== "overdue" && u.has_unpaid && u.status === "occupied";
+/** คอม: ยังไม่ได้แตะห้อง = ภาพรวมผังนี้ (ว่างกี่ห้อง ต้องตามกี่ห้อง) */
+function PlanSummary({
+  name,
+  units,
+  counts,
+  unitWord,
+  busyLabel,
+}: {
+  name: string;
+  units: PlanUnit[];
+  counts: Map<Filter, number>;
+  unitWord: string;
+  busyLabel: string;
+}) {
+  const free = counts.get("available") ?? 0;
+  const busy = (counts.get("occupied") ?? 0) + (counts.get("expiring") ?? 0) + (counts.get("overdue") ?? 0);
+  const late = counts.get("overdue") ?? 0;
+  const pct = units.length ? Math.round((busy / units.length) * 100) : 0;
   return (
-    <>
-      <div aria-hidden className="fixed inset-0 z-50 bg-ink/30 lg:hidden" onClick={onClose} />
-      <div
-        role="dialog"
-        aria-label={`ห้อง ${u.code}`}
-        className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border-t-2 border-brand bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgb(0_0_0/0.25)] lg:hidden"
-      >
-        <span aria-hidden className="mx-auto mt-2 block h-1 w-10 rounded-full bg-line" />
-        <div className="flex items-start justify-between gap-3 px-5 pt-3">
-          <div className="min-w-0">
-            <div className="text-2xl font-bold tracking-tight">{u.code}</div>
-            <div className="text-sm text-muted">{u.unit_type_name}</div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn btn-ghost -mr-2 size-10 min-h-0 rounded-full p-0"
-            aria-label="ปิด"
-          >
-            <X className="size-5" />
-          </button>
+    <div className="p-5">
+      <p className="text-xs font-medium text-muted">ภาพรวม</p>
+      <p className="mt-0.5 truncate text-lg font-bold">{name}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="rounded-2xl bg-ok-soft p-3">
+          <p className="text-xs text-ok">ว่าง</p>
+          <p className="tabular text-2xl font-bold text-ok">{free}</p>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 px-5">
-          <span
-            className={clsx(
-              "inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold",
-              TILE_CLASS[state],
-            )}
-          >
-            {TILE_LABEL[state]}
-          </span>
-          {pending && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#ffedd5] px-2.5 py-0.5 text-xs font-semibold text-[#c2410c]">
-              <PendingBadge size={14} /> วันวางบิล
-            </span>
-          )}
-        </div>
-        {u.tenant_name && (
-          <dl className="mx-5 mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl bg-canvas px-3.5 py-3">
-            <div className="col-span-2">
-              <dt className="text-xs text-muted">ผู้เช่า</dt>
-              <dd className="font-semibold">{u.tenant_name}</dd>
-            </div>
-            {u.contract_rent != null && (
-              <div>
-                <dt className="text-xs text-muted">ค่าเช่า/เดือน</dt>
-                <dd className="tabular font-semibold">{baht(u.contract_rent)}</dd>
-              </div>
-            )}
-            {u.contract_end_date && (
-              <div>
-                <dt className="text-xs text-muted">สัญญาสิ้นสุด</dt>
-                <dd className={clsx("font-semibold", u.is_expiring && "text-warn")}>{thDate(u.contract_end_date)}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-        <div className="grid gap-2 p-5">
-          {u.status === "available" && (
-            <Link href={`/contracts/new?unit=${u.id}`} className="btn btn-brand w-full">
-              <FileSignature className="size-4" /> ทำสัญญาเช่าห้องนี้
-            </Link>
-          )}
-          <Link href={`/units/${u.id}`} className={clsx("btn w-full", u.status === "available" ? "btn-outline" : "btn-primary")}>
-            {state === "overdue" || pending ? "ดูห้องและรับชำระ" : "ดูรายละเอียดห้อง"} <ChevronRight className="size-4" />
-          </Link>
+        <div className="rounded-2xl bg-canvas p-3">
+          <p className="truncate text-xs text-muted">{busyLabel}</p>
+          <p className="tabular text-2xl font-bold">{busy}</p>
         </div>
       </div>
-    </>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-line/70" role="img" aria-label={`${busyLabel} ${pct}%`}>
+        <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs text-muted">
+        {busyLabel} {pct}% จาก {units.length} {unitWord}
+      </p>
+      {late > 0 && (
+        <p className="mt-3 rounded-xl bg-bad-soft px-3 py-2 text-sm font-medium text-bad">ค้างชำระเกินกำหนด {late} {unitWord}</p>
+      )}
+      <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm text-muted">
+        <Hand className="mt-0.5 size-4 shrink-0" />
+        แตะ{unitWord}บนผังเพื่อดูข้อมูล ทำสัญญา หรือรับเงินได้ทันที
+      </p>
+    </div>
+  );
+}
+
+/** ข้อมูลห้องที่แตะบนผัง + ปุ่มทำงานต่อตามประเภทการเช่า (ใช้ทั้งแผ่นล่างบนมือถือและแผงขวาบนคอม) */
+function UnitPanel({
+  u,
+  unitWord,
+  branchId,
+  busyLabel,
+  onClose,
+}: {
+  u: PlanUnit;
+  unitWord: string;
+  branchId?: string;
+  busyLabel: string;
+  onClose: () => void;
+}) {
+  const state = tileState(u);
+  const pending = isPending(u);
+  const daily = u.flow === "daily";
+  const stallHref = `/daily?${new URLSearchParams({ ...(branchId ? { branch: branchId } : {}), stall: u.id })}`;
+  const stateLabel = state === "occupied" ? busyLabel : TILE_LABEL[state];
+  const main =
+    u.status === "maintenance"
+      ? null
+      : daily
+        ? u.status === "available"
+          ? { href: stallHref, icon: Store, label: "เก็บค่าเช่าวันนี้" }
+          : { href: stallHref, icon: ReceiptText, label: "ดูใบเสร็จวันนี้" }
+        : u.status === "available"
+          ? { href: `/contracts/new?unit=${u.id}`, icon: FileSignature, label: `ทำสัญญาเช่า${unitWord}นี้` }
+          : state === "overdue" || pending
+            ? { href: `/units/${u.id}`, icon: ReceiptText, label: "รับชำระ" }
+            : null;
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3 px-5 pt-4">
+        <div className="min-w-0">
+          <div className="truncate text-2xl font-bold tracking-tight">{u.code}</div>
+          <div className="truncate text-sm text-muted">{u.unit_type_name}</div>
+        </div>
+        <button type="button" onClick={onClose} className="btn btn-ghost -mr-2 size-10 min-h-0 shrink-0 rounded-full p-0" aria-label="ปิด">
+          <X className="size-5" />
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2 px-5">
+        <span className={clsx("inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold", TILE_CLASS[state])}>
+          {stateLabel}
+        </span>
+        {pending && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ffedd5] px-2.5 py-0.5 text-xs font-semibold text-[#c2410c]">
+            <PendingBadge size={14} /> วันวางบิล
+          </span>
+        )}
+      </div>
+      {u.tenant_name && (
+        <div className="mx-5 mt-3 rounded-xl bg-canvas px-3.5 py-3">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted">{daily ? "คนเช่าวันนี้" : "ผู้เช่า"}</p>
+              <p className="truncate font-semibold">{u.tenant_name}</p>
+            </div>
+            {u.tenant_phone && (
+              <a
+                href={`tel:${u.tenant_phone.replace(/[^\d+]/g, "")}`}
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-ink ring-1 ring-line hover:ring-ink/30"
+                aria-label={`โทรหา ${u.tenant_name}`}
+              >
+                <Phone className="size-4" />
+              </a>
+            )}
+          </div>
+          {(u.contract_rent != null || u.contract_end_date) && (
+            <dl className="mt-2.5 grid grid-cols-2 gap-x-4 border-t border-line pt-2.5">
+              {u.contract_rent != null && (
+                <div>
+                  <dt className="text-xs text-muted">ค่าเช่า/เดือน</dt>
+                  <dd className="tabular font-semibold">{baht(u.contract_rent)}</dd>
+                </div>
+              )}
+              {u.contract_end_date && (
+                <div>
+                  <dt className="text-xs text-muted">สัญญาสิ้นสุด</dt>
+                  <dd className={clsx("font-semibold", u.is_expiring && "text-warn")}>{thDate(u.contract_end_date)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      )}
+      <div className="grid gap-2 p-5">
+        {main && (
+          <Link href={main.href} className="btn btn-brand w-full">
+            <main.icon className="size-4" /> {main.label}
+          </Link>
+        )}
+        <Link href={`/units/${u.id}`} className={clsx("btn w-full", main ? "btn-outline" : "btn-primary")}>
+          ดูรายละเอียด{unitWord} <ChevronRight className="size-4" />
+        </Link>
+      </div>
+    </div>
   );
 }

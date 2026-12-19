@@ -26,6 +26,7 @@ export function StallGrid({
   isToday,
   owner,
   names,
+  openId,
 }: {
   stalls: Stall[];
   date: string;
@@ -33,6 +34,8 @@ export function StallGrid({
   owner: boolean;
   /** ชื่อคนเช่าที่เคยมา (ให้เลือกเร็ว) */
   names: string[];
+  /** แผงที่เปิดหน้าต่างให้ทันที (แตะแผงบนผังแล้วมาที่นี่ ?stall=) */
+  openId?: string;
 }) {
   return (
     <>
@@ -67,6 +70,17 @@ export function StallGrid({
                       <span className="text-xs text-muted tabular-nums">ว่าง · {baht(s.price)}</span>
                     )}
                   </>
+                }
+                autoOpen={s.id === openId}
+                onClose={
+                  s.id === openId
+                    ? () => {
+                        // ปิดแล้วเอา ?stall ออก รีเฟรชหน้าจะไม่เปิดซ้ำ
+                        const url = new URL(window.location.href);
+                        url.searchParams.delete("stall");
+                        window.history.replaceState(window.history.state, "", url);
+                      }
+                    : undefined
                 }
                 title={`แผง ${s.code}`}
                 description={`${s.typeName} · ${isToday ? "วันนี้" : thaiDate(date)}`}
