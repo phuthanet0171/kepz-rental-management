@@ -17,13 +17,14 @@ import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/u
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, nextItemCodes, sortCategories } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories, getUnitTypes, type TypeCategory } from "@/lib/data";
-import { getBranchPlanData } from "@/lib/floor-plans";
+import { getBranchPlanData, getPlansForBranches } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
 import { type AddItemType, AddItemsButton } from "./add-items";
 import { type ItemInfo, ItemCards } from "./item-cards";
-import { getUnitPhotos } from "@/lib/unit-photos";
+import { getCoverPhotos, getUnitPhotos } from "@/lib/unit-photos";
+import { MINI_FILL, type MiniState, type MiniTile, MiniPlan, PhotoCollage, StateGrid } from "./category-thumbs";
 
 /** ประเภทของในหมวดที่ไม่มีผัง (ชุด อุปกรณ์ รถ) พร้อมรหัสถัดไปของสาขานี้ สำหรับฟอร์มเพิ่มรายการ */
 async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddItemType[]> {
@@ -688,29 +689,70 @@ async function CategoryPicker({
     : new Set<string>();
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
 
+  // สถานะย่อของแต่ละชิ้น (ใช้ทั้งตัวเลขและสีบนภาพย่อ)
+  const stateOf = (u: PickerUnit): MiniState => {
+    if (u.status === "maintenance") return "fix";
+    if (dailyCodes.has(u.unit_type_code)) return paid.has(u.id) ? "busy" : "free";
+    if (shortCodes.has(u.unit_type_code)) return out.has(u.id) ? (out.get(u.id) ? "late" : "busy") : "free";
+    if (u.status === "occupied") return u.is_expiring ? "warn" : "busy";
+    return "free";
+  };
+  const stateById = new Map(units.map((u) => [u.id, stateOf(u)]));
+
+  // ภาพย่อ: สถานที่ = ผังจริงที่มีชิ้นในหมวดนี้มากที่สุด · สิ่งของ = รูปจริงของชิ้นในหมวด
+  const placeCats = cats.filter((c) => hasFloorPlan(c));
+  const thingCats = cats.filter((c) => !hasFloorPlan(c));
+  const [planData, covers] = await Promise.all([
+    placeCats.length
+      ? getPlansForBranches([...new Set(units.filter((u) => placeCats.includes(catOf(u.unit_type_code)!)).map((u) => u.branch_id))])
+      : Promise.resolve(null),
+    Promise.all(
+      thingCats.map(async (c) => [c, await getCoverPhotos(types.filter((t) => t.category === c).map((t) => t.code), scope)] as const),
+    ),
+  ]);
+  const coverOf = new Map(covers);
+  const miniPlanFor = (c: Category, ids: Set<string>) => {
+    if (!planData) return null;
+    let best: { plan: FloorPlan; tiles: MiniTile[] } | null = null;
+    for (const plan of planData.plans) {
+      if (plan.category && plan.category !== c) continue;
+      const tiles = planData.placements
+        .filter((p) => p.floor_plan_id === plan.id && ids.has(p.unit_id))
+        .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, shape: p.shape, state: stateById.get(p.unit_id) }));
+      if (tiles.length && (!best || tiles.length > best.tiles.length)) best = { plan, tiles };
+    }
+    if (!best) return null;
+    const objects = planData.objects.filter((o) => o.floor_plan_id === best.plan.id);
+    return { tiles: best.tiles, objects };
+  };
+
   const cards = cats.map((c) => {
     const list = units.filter((u) => catOf(u.unit_type_code) === c);
     const short = list.length > 0 && list.every((u) => shortCodes.has(u.unit_type_code));
     const daily = list.length > 0 && list.every((u) => dailyCodes.has(u.unit_type_code));
-    let busy = 0;
-    let fix = 0;
-    let warn = 0;
-    for (const u of list) {
-      if (u.status === "maintenance") fix++;
-      else if (dailyCodes.has(u.unit_type_code)) {
-        if (paid.has(u.id)) busy++;
-      } else if (shortCodes.has(u.unit_type_code)) {
-        if (out.has(u.id)) {
-          busy++;
-          if (out.get(u.id)) warn++;
-        }
-      } else if (u.status === "occupied") {
-        busy++;
-        if (u.is_expiring) warn++;
-      }
-    }
+    const states = list.map((u) => stateById.get(u.id) ?? "free");
+    const n = (s: MiniState) => states.filter((x) => x === s).length;
+    const fix = n("fix");
+    const warn = n("warn") + n("late");
+    const busy = n("busy") + warn;
     const inBranches = [...new Set(list.map((u) => u.branch_id))];
-    return { c, info: categoryInfo(c), total: list.length, busy, free: list.length - busy - fix, fix, warn, short, daily, inBranches };
+    const place = hasFloorPlan(c);
+    return {
+      c,
+      info: categoryInfo(c),
+      total: list.length,
+      busy,
+      free: list.length - busy - fix,
+      fix,
+      warn,
+      short,
+      daily,
+      inBranches,
+      place,
+      states,
+      mini: place ? miniPlanFor(c, new Set(list.map((u) => u.id))) : null,
+      photos: coverOf.get(c) ?? [],
+    };
   });
 
   const scopeName = scope ? branchName.get(scope) : null;
@@ -738,7 +780,7 @@ async function CategoryPicker({
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches }) => {
+        {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches, place, states, mini, photos }) => {
           const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "อยู่กับผู้เช่า" : "มีผู้เช่า";
           const Icon = CATEGORY_ICON[c];
           const pct = total ? Math.round((busy / total) * 100) : 0;
@@ -747,16 +789,27 @@ async function CategoryPicker({
             <li key={c}>
               <Link
                 href={`/units?${params}`}
-                className="card group flex h-full flex-col gap-3 p-4 transition hover:shadow-md active:scale-[0.99] sm:p-5"
+                className="card group flex h-full flex-col overflow-hidden transition hover:shadow-md active:scale-[0.99]"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="grid size-11 place-items-center rounded-2xl bg-brand/20 text-ink sm:size-12">
-                    <Icon className="size-5 sm:size-6" />
-                  </span>
-                  <ChevronRight className="mt-1 size-5 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink" />
+                {/* ภาพย่อ: ผังจริง / ช่องสถานะ (ยังไม่จัดผัง) / รูปของจริง */}
+                <div className={clsx("relative aspect-[16/10] overflow-hidden border-b border-line", place && "bg-canvas p-2.5 sm:p-3")}>
+                  {place ? (
+                    mini ? (
+                      <MiniPlan tiles={mini.tiles} objects={mini.objects} />
+                    ) : (
+                      <StateGrid states={states} />
+                    )
+                  ) : (
+                    <PhotoCollage urls={photos} icon={Icon} alt={info.label} />
+                  )}
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-bold sm:text-base">{info.label}</p>
+                <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="min-w-0">
+                  <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold sm:text-base">
+                    <Icon className="size-4 shrink-0 text-ink-2" />
+                    <span className="truncate">{info.label}</span>
+                  </p>
                   <p className="mt-0.5 text-sm text-muted">
                     <span className="tabular text-xl font-bold text-ink sm:text-2xl">{total}</span> {info.unit}
                     {!scope && branches.length > 1 && (
@@ -765,33 +818,38 @@ async function CategoryPicker({
                       </span>
                     )}
                   </p>
+                  </div>
+                  <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted transition max-[359px]:hidden group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>
                 <div className="mt-auto space-y-1.5">
-                  <div
-                    className="h-1.5 overflow-hidden rounded-full bg-line/70"
-                    role="img"
-                    aria-label={`${busyLabel} ${pct}%`}
-                  >
-                    <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                  {/* แถบสัดส่วนสถานะ สีเดียวกับภาพย่อ */}
+                  <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-line/70" role="img" aria-label={`${busyLabel} ${pct}%`}>
+                    {(["free", "busy", "warn", "late", "fix"] as MiniState[]).map((s) => {
+                      const k = states.filter((x) => x === s).length;
+                      return k ? <span key={s} style={{ flex: k, background: MINI_FILL[s], opacity: s === "busy" ? 0.78 : 1 }} /> : null;
+                    })}
                   </div>
-                  <p className="flex flex-wrap gap-x-2 text-xs text-muted">
-                    <span>
-                      ว่าง <b className="tabular text-ink">{free}</b>
+                  {/* จุดสีตรงกับภาพย่อด้านบน */}
+                  <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1">
+                      <Dot s="free" /> ว่าง <b className="tabular text-ink">{free}</b>
                     </span>
-                    <span>
-                      {busyLabel} <b className="tabular text-ink">{busy}</b>
+                    <span className="inline-flex items-center gap-1">
+                      <Dot s="busy" /> {busyLabel} <b className="tabular text-ink">{busy}</b>
                     </span>
                     {fix > 0 && (
-                      <span>
-                        ปิดปรับปรุง <b className="tabular text-ink">{fix}</b>
+                      <span className="inline-flex items-center gap-1">
+                        <Dot s="fix" /> ปิดปรับปรุง <b className="tabular text-ink">{fix}</b>
                       </span>
                     )}
                   </p>
                   {warn > 0 && (
-                    <p className={clsx("text-xs font-medium", short ? "text-bad" : "text-warn")}>
+                    <p className={clsx("inline-flex items-center gap-1 text-xs font-medium", short ? "text-bad" : "text-warn")}>
+                      <Dot s={short ? "late" : "warn"} />
                       {short ? `คืนช้า ${warn} ${info.unit}` : `ใกล้หมดสัญญา ${warn} ${info.unit}`}
                     </p>
                   )}
+                </div>
                 </div>
               </Link>
             </li>
@@ -800,4 +858,9 @@ async function CategoryPicker({
       </ul>
     </>
   );
+}
+
+/** จุดสีสถานะ (สีเดียวกับภาพย่อ) */
+function Dot({ s }: { s: MiniState }) {
+  return <span className="inline-block size-2 shrink-0 rounded-[3px]" style={{ background: MINI_FILL[s], opacity: s === "busy" ? 0.78 : 1 }} />;
 }

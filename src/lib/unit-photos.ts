@@ -30,3 +30,17 @@ export async function getUnitPhotos(by: { branchId: string } | { ids: string[] }
   }
   return out;
 }
+
+/** รูปหลักของสิ่งของในประเภทที่ระบุ (ไม่เกิน limit ชิ้น) สำหรับภาพปกหมวด · ไม่มี/ยังไม่รัน 0036 = [] */
+export async function getCoverPhotos(typeCodes: string[], branchId: string | null, limit = 3): Promise<string[]> {
+  if (!typeCodes.length) return [];
+  const supabase = await createClient();
+  let q = supabase.from("units").select("id, photos").in("unit_type_code", typeCodes).neq("photos", "{}");
+  if (branchId) q = q.eq("branch_id", branchId);
+  const { data, error } = await q.order("code").limit(limit);
+  if (error || !data) return [];
+  const paths = (data as { photos?: string[] | null }[]).flatMap((r) => (r.photos?.[0] ? [r.photos[0]] : []));
+  if (!paths.length) return [];
+  const { data: signed } = await supabase.storage.from(UNIT_PHOTO_BUCKET).createSignedUrls(paths, 60 * 60);
+  return (signed ?? []).flatMap((s) => (s.signedUrl ? [s.signedUrl] : []));
+}
