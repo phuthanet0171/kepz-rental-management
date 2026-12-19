@@ -6,7 +6,7 @@ import { billDueUnitIds } from "@/lib/floor-plans";
 import { words, type NavContext } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search, Store } from "lucide-react";
+import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Package, Pencil, Plus, Search, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -47,6 +47,9 @@ async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddIt
 }
 
 type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
+/** หมวดหลักของหน้านี้: สถานที่ (อยู่บนผัง) / สิ่งของ (การ์ดมีรูป) */
+type Group = "place" | "thing";
+const GROUPS: Group[] = ["place", "thing"];
 
 export async function generateMetadata(): Promise<Metadata> {
   const nav = await getNavContext();
@@ -162,16 +165,24 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     );
   }
 
+  // เจ้าของเลือก 20 ธ.ค. 2569: หน้านี้มีแค่ 2 หมวด = สถานที่ (อยู่บนผัง) / สิ่งของ (การ์ดมีรูป)
+  // หมวดย่อย (ห้องเก็บของ ที่จอดรถ แผงตลาด ชุด อุปกรณ์ ...) เป็นตัวกรองข้างใน · ?cat=place|thing · ?sub=<หมวดย่อย>
+  // ลิงก์เก่า ?cat=storage = สถานที่ กรองห้องเก็บของ
+  const groupOf = (c: Category | null): Group | null => (c ? (hasFloorPlan(c) ? "place" : "thing") : null);
+  const groups = GROUPS.filter((g) => cats.some((c) => groupOf(c) === g));
+  const askedGroup: Group | null = sp.cat === "place" || sp.cat === "thing" ? sp.cat : isCategory(sp.cat) ? groupOf(sp.cat) : null;
+
   // ยังไม่ได้เลือกหมวด: เปิดหน้าเลือกหมวดก่อน (หมวดเดียว = เข้าหมวดนั้นเลย)
-  if (!(isCategory(sp.cat) && cats.includes(sp.cat)) && cats.length > 0) {
+  if (!(askedGroup && groups.includes(askedGroup)) && groups.length > 0) {
     const scoped = scope ? everyUnit.filter((u) => u.branch_id === scope) : everyUnit;
-    const scopedCats = sortCategories(scoped.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
-    if (scopedCats.length <= 1) {
+    const scopedGroups = GROUPS.filter((g) => scoped.some((u) => groupOf(catOf(u.unit_type_code)) === g));
+    if (scopedGroups.length <= 1) {
       const keep = Object.fromEntries(
         Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "cat"),
       );
-      redirect(`/units?${new URLSearchParams({ ...keep, cat: scopedCats[0] ?? cats[0] })}`);
+      redirect(`/units?${new URLSearchParams({ ...keep, cat: scopedGroups[0] ?? groups[0] })}`);
     }
+    const scopedCats = sortCategories(scoped.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
     return (
       <CategoryPicker
         title={w.units}
@@ -186,11 +197,10 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     );
   }
 
-  const cat: Category | null = isCategory(sp.cat) && cats.includes(sp.cat) ? sp.cat : null;
-  // สาขาที่มีรายการเช่าหมวดนี้ (หมวดรถอาจมีแค่บางสาขา)
-  const catBranches = cat
-    ? branches.filter((b) => everyUnit.some((u) => u.branch_id === b.id && catOf(u.unit_type_code) === cat))
-    : branches;
+  const group: Group | null = askedGroup && groups.includes(askedGroup) ? askedGroup : null;
+  const inGroup = (code: string) => !group || groupOf(catOf(code)) === group;
+  // สาขาที่มีรายการเช่าหมวดนี้ (สิ่งของอาจมีแค่บางสาขา)
+  const catBranches = group ? branches.filter((b) => everyUnit.some((u) => u.branch_id === b.id && inGroup(u.unit_type_code))) : branches;
   // เลือกสาขาไว้ด้านบน = ดูสาขานั้นเสมอ (หมวดนี้ไม่มีในสาขานั้นก็แสดงว่างๆ ไม่กระโดดไปสาขาอื่น)
   const branchList = fixed ? branches.filter((b) => b.id === scope) : catBranches.length ? catBranches : branches;
   const branchId = scope && branchList.some((b) => b.id === scope) ? scope : branchList[0].id;
@@ -235,13 +245,20 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   // แผงที่เก็บค่าเช่าวันนี้แล้ว → ชื่อคนเช่า
   const paidToday = new Map(feeRes.rows.map((f) => [f.unit_id, f.payer_name]));
 
-  const catTypes = types.filter((t) => t.category === cat);
+  // หมวดย่อยในหมวดนี้ของสาขานี้ (ชิปกรอง) · cat = หมวดย่อยที่กรองอยู่ (มีหมวดย่อยเดียว = หมวดนั้น)
+  const subCats = sortCategories(
+    rawUnits.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c && groupOf(c) === group),
+  );
+  const askedSub = isCategory(sp.sub) ? sp.sub : isCategory(sp.cat) ? sp.cat : null;
+  const cat: Category | null = askedSub && subCats.includes(askedSub) ? askedSub : subCats.length === 1 ? subCats[0] : null;
+  const catTypes = types.filter((t) => (cat ? t.category === cat : groupOf(t.category) === group));
   // หมวดนี้เป็นสิ่งของที่จองทั้งหมด = สถานะมาจากการจอง ไม่มีสัญญาและบิล
   const shortCat = catTypes.length ? catTypes.every((t) => flowOf(t) === "booking") : mode === "short";
   // หมวดนี้เป็นสถานที่รายวันทั้งหมด (แผงตลาด) = สถานะมาจากค่าเช่าที่เก็บวันนี้
   const dailyCat = catTypes.length > 0 && catTypes.every((t) => flowOf(t) === "daily");
   const info = cat ? categoryInfo(cat) : null;
-  const unitWord = info?.unit ?? (item ? "ชิ้น" : "ห้อง");
+  const unitWord = info?.unit ?? (group === "thing" ? "ชิ้น" : group === "place" ? "รายการ" : item ? "ชิ้น" : "ห้อง");
+  const groupLabel = group === "thing" ? "สิ่งของ" : "สถานที่";
 
   // รายการเช่ารายวัน: สถานะมาจากการจอง (ของอยู่กับผู้เช่าไหม) ไม่ใช่สัญญารายเดือน
   const outByUnit = new Map(outRows.filter((b) => b.status === "out").map((b) => [b.unit_id, b]));
@@ -255,7 +272,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const isShortType = (code: string) => flowOfCode(code) === "booking";
   const isDailyType = (code: string) => flowOfCode(code) === "daily";
   const all = rawUnits
-    .filter((u) => !cat || catOf(u.unit_type_code) === cat)
+    .filter((u) => (cat ? catOf(u.unit_type_code) === cat : inGroup(u.unit_type_code)))
     .map((u): UnitView => {
       if (isDailyType(u.unit_type_code)) {
         const payer = paidToday.get(u.id);
@@ -280,7 +297,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   // ผังเป็นของสาขา (ไม่แยกหมวด) · เปิดเป็นผังก่อนเมื่อมีชิ้นในหมวดนี้วางบนผังแล้ว
   const plans = (planRows ?? []) as FloorPlan[];
   const catPlaced =
-    plans.length > 0 && hasFloorPlan(cat) && all.length > 0
+    plans.length > 0 && group === "place" && all.length > 0
       ? await fetchAll<{ unit_id: string }>((a, b) =>
           supabase.from("unit_placements").select("unit_id").in("floor_plan_id", plans.map((p) => p.id)).order("unit_id").range(a, b),
         )
@@ -294,7 +311,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
   // รายการเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
   // ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: แสดงเป็นรายการเสมอ และเพิ่มของด้วยฟอร์มแทนการจัดผัง
-  const noPlan = !hasFloorPlan(cat);
+  const noPlan = group === "thing";
   const view = noPlan
     ? "list"
     : sp.view === "plan" || sp.view === "list"
@@ -364,7 +381,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       : [],
   );
 
-  const catParam = cat ? { cat } : ({} as Record<string, string>);
+  const catParam: Record<string, string> = { ...(group ? { cat: group } : {}), ...(cat && subCats.length > 1 ? { sub: cat } : {}) };
   const link = (patch: Record<string, string>) => {
     const params = new URLSearchParams({ branch: branchId, ...catParam, view: "list", status, ...(q ? { q } : {}), ...patch });
     if (params.get("status") === "all") params.delete("status");
@@ -377,8 +394,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   return (
     <>
       <PageHeader
-        back={cats.length > 1 ? { href: "/units", label: w.units } : undefined}
-        title={info ? info.label : w.units}
+        back={groups.length > 1 ? { href: "/units", label: w.units } : undefined}
+        title={group ? groupLabel : w.units}
         actions={
           owner &&
           (dailyCat ? (
@@ -475,13 +492,48 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       )}
 
       {view === "plan" ? (
-        <PlanView branchId={branchId} planId={typeof sp.plan === "string" ? sp.plan : null} cat={cat} unitWord={unitWord} />
+        <PlanView
+          branchId={branchId}
+          planId={typeof sp.plan === "string" ? sp.plan : null}
+          cat={subCats.length > 1 ? cat : null}
+          unitWord={unitWord}
+        />
       ) : (
         <>
+          {/* หมวดย่อย (ห้องเก็บของ / ที่จอดรถ · ชุด / อุปกรณ์): กรองดูทีละแบบ · ขึ้นบรรทัดใหม่ได้ ไม่มีชิปซ่อนนอกจอ */}
+          {subCats.length > 1 && (
+            <div className="mb-3">
+              <div className="flex flex-wrap gap-1.5" role="navigation" aria-label="ประเภทย่อย">
+                {[null, ...subCats].map((c) => {
+                  const Icon = c ? CATEGORY_ICON[c] : null;
+                  const n = c ? rawUnits.filter((u) => catOf(u.unit_type_code) === c).length : rawUnits.filter((u) => inGroup(u.unit_type_code)).length;
+                  const on = cat === c;
+                  const params = new URLSearchParams({ branch: branchId, cat: group ?? "place", view: "list", ...(c ? { sub: c } : {}) });
+                  return (
+                    <Link
+                      key={c ?? "all"}
+                      href={`/units?${params}`}
+                      aria-current={on ? "page" : undefined}
+                      className={clsx(
+                        "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold whitespace-nowrap transition",
+                        on ? "border-ink bg-ink text-white shadow-sm" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                      )}
+                    >
+                      {Icon && <Icon className="size-4 max-sm:hidden" />}
+                      {c ? categoryInfo(c).label : "ทั้งหมด"}
+                      <span className={clsx("tabular text-xs", on ? "text-white/70" : "text-muted")}>{n}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <form className="relative mb-3" action="/units">
             <input type="hidden" name="branch" value={branchId} />
             <input type="hidden" name="view" value="list" />
-            {cat && <input type="hidden" name="cat" value={cat} />}
+            {Object.entries(catParam).map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
             {status !== "all" && <input type="hidden" name="status" value={status} />}
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
             <input
@@ -533,7 +585,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                       {g.name} <span className="text-sm font-normal text-muted">{g.units.length} {unitWord}</span>
                     </h2>
                   )}
-                  <ItemCards units={g.units} info={itemInfo} photos={photos} category={cat} periodOf={(c) => typeOf.get(c)?.rate_period} />
+                  <ItemCards units={g.units} info={itemInfo} photos={photos} categoryOf={catOf} periodOf={(c) => typeOf.get(c)?.rate_period} />
                 </section>
               ))}
             </div>
@@ -596,7 +648,9 @@ async function PlanView({
   });
   // ผังเป็นของสาขา (ทุกชั้น/โซน ทุกหมวด) · เปิดผังที่มีชิ้นในหมวดนี้มากที่สุดก่อน
   const plans = data.plans;
-  const units = cat ? data.units.filter((u) => catCodes.has(u.unit_type_code)) : data.units;
+  // cat = หมวดย่อยที่กรอง · ไม่กรอง = ทุกชิ้นที่เป็นสถานที่ (สิ่งของไม่อยู่บนผัง)
+  const placeCodes = new Set(types.filter((t) => hasFloorPlan(t.category)).map((t) => t.code));
+  const units = data.units.filter((u) => (cat ? catCodes.has(u.unit_type_code) : placeCodes.has(u.unit_type_code)));
   const catIds = new Set(units.map((u) => u.id));
   const catOnPlan = (id: string) => placements.filter((p) => p.floor_plan_id === id && catIds.has(p.unit_id)).length;
   const plan =
@@ -641,7 +695,7 @@ async function PlanView({
             )}
           >
             {p.name}
-            {cat && plans.length > 1 && <span className="tabular ml-1 text-xs opacity-60">{catOnPlan(p.id)}</span>}
+            {plans.length > 1 && <span className="tabular ml-1 text-xs opacity-60">{catOnPlan(p.id)}</span>}
           </Link>
         ))}
         <span className="ml-auto shrink-0">
@@ -720,21 +774,20 @@ async function CategoryPicker({
   };
   const stateById = new Map(units.map((u) => [u.id, stateOf(u)]));
 
-  // ภาพย่อ: สถานที่ = ผังจริงที่มีชิ้นในหมวดนี้มากที่สุด · สิ่งของ = รูปจริงของชิ้นในหมวด
+  // 2 หมวด: สถานที่ (ห้อง ช่องจอด แผง ... อยู่บนผัง) / สิ่งของ (ชุด อุปกรณ์ รถ ... การ์ดมีรูป)
   const placeCats = cats.filter((c) => hasFloorPlan(c));
   const thingCats = cats.filter((c) => !hasFloorPlan(c));
+  const isPlace = (u: PickerUnit) => hasFloorPlan(catOf(u.unit_type_code));
+  // ภาพย่อ: สถานที่ = ผังของสาขาที่มีชิ้นมากที่สุด · สิ่งของ = รูปจริง 1–3 รูป
   const [planData, covers] = await Promise.all([
-    placeCats.length
-      ? getPlansForBranches([...new Set(units.filter((u) => placeCats.includes(catOf(u.unit_type_code)!)).map((u) => u.branch_id))])
-      : Promise.resolve(null),
-    Promise.all(
-      thingCats.map(async (c) => [c, await getCoverPhotos(types.filter((t) => t.category === c).map((t) => t.code), scope)] as const),
-    ),
+    placeCats.length ? getPlansForBranches([...new Set(units.filter(isPlace).map((u) => u.branch_id))]) : Promise.resolve(null),
+    thingCats.length
+      ? getCoverPhotos(types.filter((t) => thingCats.includes(t.category)).map((t) => t.code), scope)
+      : Promise.resolve([] as string[]),
   ]);
-  const coverOf = new Map(covers);
-  const miniPlanFor = (c: Category, ids: Set<string>) => {
+  const miniPlanFor = (ids: Set<string>) => {
     if (!planData) return null;
-    // ผังของสาขา (ไม่แยกหมวด): เลือกผังที่มีชิ้นในหมวดนี้มากที่สุด · ชิ้นหมวดอื่นบนผังเดียวกันแสดงจางๆ
+    // เลือกผังที่มีชิ้นในหมวดนี้มากที่สุด · ชิ้นอื่นบนผังเดียวกันแสดงจางๆ
     let best: { plan: FloorPlan; tiles: MiniTile[] } | null = null;
     for (const plan of planData.plans) {
       const tiles = planData.placements
@@ -750,8 +803,11 @@ async function CategoryPicker({
     return { tiles: best.tiles, objects, others };
   };
 
-  const cards = cats.map((c) => {
-    const list = units.filter((u) => catOf(u.unit_type_code) === c);
+  const cards = (["place", "thing"] as const)
+    .map((g) => ({ g, subs: g === "place" ? placeCats : thingCats }))
+    .filter(({ subs }) => subs.length > 0)
+    .map(({ g, subs }) => {
+    const list = units.filter((u) => (g === "place") === isPlace(u));
     const short = list.length > 0 && list.every((u) => shortCodes.has(u.unit_type_code));
     const daily = list.length > 0 && list.every((u) => dailyCodes.has(u.unit_type_code));
     const states = list.map((u) => stateById.get(u.id) ?? "free");
@@ -760,10 +816,14 @@ async function CategoryPicker({
     const warn = n("warn") + n("late");
     const busy = n("busy") + warn;
     const inBranches = [...new Set(list.map((u) => u.branch_id))];
-    const place = hasFloorPlan(c);
+    const place = g === "place";
     return {
-      c,
-      info: categoryInfo(c),
+      c: g,
+      info: {
+        label: place ? "สถานที่" : "สิ่งของ",
+        unit: subs.length === 1 ? categoryInfo(subs[0]).unit : place ? "รายการ" : "ชิ้น",
+        subs: subs.map((s) => categoryInfo(s).label).join(" · "),
+      },
       total: list.length,
       busy,
       free: list.length - busy - fix,
@@ -774,8 +834,8 @@ async function CategoryPicker({
       inBranches,
       place,
       states,
-      mini: place ? miniPlanFor(c, new Set(list.map((u) => u.id))) : null,
-      photos: coverOf.get(c) ?? [],
+      mini: place ? miniPlanFor(new Set(list.map((u) => u.id))) : null,
+      photos: place ? [] : covers,
     };
   });
 
@@ -803,10 +863,10 @@ async function CategoryPicker({
         </div>
       )}
 
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <ul className="grid max-w-4xl grid-cols-2 gap-3 sm:gap-4">
         {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches, place, states, mini, photos }) => {
           const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "อยู่กับผู้เช่า" : "มีผู้เช่า";
-          const Icon = CATEGORY_ICON[c];
+          const Icon = c === "place" ? MapIcon : Package;
           const pct = total ? Math.round((busy / total) * 100) : 0;
           const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });
           return (
@@ -834,6 +894,8 @@ async function CategoryPicker({
                     <Icon className="size-4 shrink-0 text-ink-2" />
                     <span className="truncate">{info.label}</span>
                   </p>
+                  {/* หมวดย่อยในหมวดนี้ เช่น ห้องเก็บของ · ที่จอดรถ */}
+                  <p className="truncate text-xs text-muted">{info.subs}</p>
                   <p className="mt-0.5 text-sm text-muted">
                     <span className="tabular text-xl font-bold text-ink sm:text-2xl">{total}</span> {info.unit}
                     {!scope && branches.length > 1 && (

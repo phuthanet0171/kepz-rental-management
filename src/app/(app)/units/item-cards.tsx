@@ -58,17 +58,17 @@ export function ItemCards({
   units,
   info,
   photos,
-  category,
+  categoryOf,
   periodOf,
 }: {
   units: UnitView[];
   info: Map<string, ItemInfo>;
   photos: Map<string, UnitPhoto[]>;
-  category: Category | null;
+  /** หมวดย่อยของแต่ละประเภท (ไอคอนแทนรูปของชิ้นที่ยังไม่มีรูป) */
+  categoryOf: (typeCode: string) => Category | null;
   /** รอบราคาของแต่ละประเภท (วัน/เดือน) */
   periodOf: (typeCode: string) => string | null | undefined;
 }) {
-  const Icon = category ? CATEGORY_ICON[category] : Images;
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
       {units.map((u) => {
@@ -76,6 +76,8 @@ export function ItemCards({
         const pics = photos.get(u.id) ?? [];
         const d = detail(i);
         const pill = PILL[i.state];
+        const c = categoryOf(u.unit_type_code);
+        const Icon = c ? CATEGORY_ICON[c] : Images;
         return (
           <li key={u.id} className="card group relative flex min-w-0 flex-col overflow-hidden transition hover:shadow-md">
             <div className="relative aspect-[4/3] overflow-hidden bg-canvas">
