@@ -22,6 +22,8 @@ import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
 import { type AddItemType, AddItemsButton } from "./add-items";
+import { type ItemInfo, ItemCards } from "./item-cards";
+import { getUnitPhotos } from "@/lib/unit-photos";
 
 /** ประเภทของในหมวดที่ไม่มีผัง (ชุด อุปกรณ์ รถ) พร้อมรหัสถัดไปของสาขานี้ สำหรับฟอร์มเพิ่มรายการ */
 async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddItemType[]> {
@@ -218,10 +220,10 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     isOwner(),
     !hasShort
       ? Promise.resolve([])
-      : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean; status: string; start_at: string }>((from, to) =>
+      : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean; status: string; start_at: string; end_at: string }>((from, to) =>
           supabase
             .from("v_bookings")
-            .select("unit_id, tenant_name, is_overdue, status, start_at")
+            .select("unit_id, tenant_name, is_overdue, status, start_at, end_at")
             .eq("branch_id", branchId)
             .in("status", ["out", "reserved"])
             .order("id")
@@ -287,7 +289,11 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       : sp.status || sp.q || !plans.length || shortCat
         ? "list"
         : "plan";
-  const addTypes = owner && noPlan ? await itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : [];
+  const [addTypes, photos] = await Promise.all([
+    owner && noPlan ? itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : Promise.resolve([] as AddItemType[]),
+    // สิ่งของ: การ์ดมีรูป (ยังไม่รัน 0036 = ไม่มีรูป แสดงไอคอนแทน)
+    noPlan ? getUnitPhotos({ branchId }) : Promise.resolve(new Map()),
+  ]);
   const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
   // ของเช่ารายวัน: "!" = คืนช้าเท่านั้น ไม่เอาบิลค้าง/วันวางบิลของสัญญารายเดือนมาปน
   const shortIds = new Set(all.filter((u) => isShortType(u.unit_type_code)).map((u) => u.id));
@@ -319,6 +325,32 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     return true;
   });
 
+  // สิ่งของ (การ์ดมีรูป): สถานะตอนนี้ ใครเช่าอยู่ คืนวันไหน จองครั้งถัดไป และปุ่มบนการ์ด
+  // จองถัดไป = จองไว้ที่วันรับยังไม่ถึง (ถึงวันรับแล้วนับเป็น "จองไว้ รอส่ง")
+  const nextByUnit = new Map<string, string>();
+  for (const b of outRows) {
+    if (b.status !== "reserved" || isoToLocal(b.start_at).slice(0, 10) <= todayStr) continue;
+    const prev = nextByUnit.get(b.unit_id);
+    if (!prev || Date.parse(b.start_at) < Date.parse(prev)) nextByUnit.set(b.unit_id, b.start_at);
+  }
+  const itemInfo = new Map<string, ItemInfo>(
+    noPlan
+      ? all.map((u): [string, ItemInfo] => {
+          if (u.status === "maintenance") return [u.id, { state: "maintenance" }];
+          if (isShortType(u.unit_type_code)) {
+            const out = outByUnit.get(u.id);
+            if (out) return [u.id, { state: lateItems.has(u.id) ? "late" : "out", who: out.tenant_name, dueAt: out.end_at }];
+            const who = reservedNow.get(u.id);
+            if (who) return [u.id, { state: "reserved", who }];
+            return [u.id, { state: "available", nextAt: nextByUnit.get(u.id), cta: { href: `/bookings/new?unit=${u.id}`, label: "จอง" } }];
+          }
+          // ของที่เช่ารายเดือน (ทำสัญญา)
+          if (u.status === "occupied") return [u.id, { state: "out", who: u.tenant_name }];
+          return [u.id, { state: "available", cta: { href: `/contracts/new?unit=${u.id}`, label: "ทำสัญญา" } }];
+        })
+      : [],
+  );
+
   const catParam = cat ? { cat } : ({} as Record<string, string>);
   const link = (patch: Record<string, string>) => {
     const params = new URLSearchParams({ branch: branchId, ...catParam, view: "list", status, ...(q ? { q } : {}), ...patch });
@@ -341,11 +373,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               <Store className="size-4" /> เก็บค่าเช่าวันนี้
             </Link>
           ) : noPlan ? (
-            addTypes.length > 0 && (
-              <span className="max-lg:hidden">
-                <AddItemsButton branchId={branchId} branchName={branchName} types={addTypes} unitWord={unitWord} />
-              </span>
-            )
+            // สิ่งของ: ปุ่มเพิ่มอยู่หัวหน้าทุกขนาดจอ (ไม่ต้องมีแถวปุ่มแยกบนมือถือ)
+            addTypes.length > 0 && <AddItemsButton branchId={branchId} branchName={branchName} types={addTypes} unitWord={unitWord} />
           ) : (
             <Link href={editHref} className="btn btn-brand max-lg:hidden">
               <Pencil className="size-4" /> เพิ่ม{unitWord} / จัดผัง
@@ -354,7 +383,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         }
       />
 
-      {/* สาขา + แบบการดู (ผัง/รายการ) + ปุ่มจัดผังบนมือถือ รวมเป็นแถวเดียว */}
+      {/* สาขา + แบบการดู (ผัง/รายการ) + ปุ่มจัดผังบนมือถือ รวมเป็นแถวเดียว · สิ่งของ = แสดงเมื่อมีหลายสาขา */}
+      {(!noPlan || (branchList.length > 1 && !fixed)) && (
       <div className="mb-3 flex items-center gap-2">
         {branchList.length > 1 && !fixed ? (
           <div className="no-scrollbar -ml-4 min-w-0 flex-1 overflow-x-auto pl-4 sm:ml-0 sm:pl-0">
@@ -399,17 +429,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           ))}
         </div>
         )}
-        {owner && noPlan && addTypes.length > 0 && (
-          <span className="lg:hidden">
-            <AddItemsButton
-              branchId={branchId}
-              branchName={branchName}
-              types={addTypes}
-              unitWord={unitWord}
-              iconOnly={branchList.length > 1}
-            />
-          </span>
-        )}
         {owner && !noPlan && (
           <Link
             href={editHref}
@@ -421,6 +440,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           </Link>
         )}
       </div>
+      )}
 
       {/* สถานที่รายวัน: ทางลัดไปเก็บค่าเช่า (สถานะในหน้านี้ = เก็บแล้ววันนี้หรือยัง) */}
       {dailyCat && (
@@ -480,14 +500,30 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             </div>
           </div>
 
-          <div className="mb-3">
-            {dailyCat ? <UnitLegend fees /> : shortCat ? <UnitLegend items /> : <UnitLegend withOverdue />}
-          </div>
+          {/* สิ่งของ: สถานะเขียนบนการ์ดแล้ว ไม่ต้องมีคำอธิบายสี */}
+          {!noPlan && (
+            <div className="mb-3">
+              {dailyCat ? <UnitLegend fees /> : shortCat ? <UnitLegend items /> : <UnitLegend withOverdue />}
+            </div>
+          )}
 
           {units.length === 0 ? (
             <Card>
               <EmptyState title="ไม่พบตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
             </Card>
+          ) : noPlan ? (
+            <div className="space-y-6">
+              {groupByType(units).map((g, _, arr) => (
+                <section key={g.code}>
+                  {arr.length > 1 && (
+                    <h2 className="mb-2.5 flex items-baseline gap-2 font-bold">
+                      {g.name} <span className="text-sm font-normal text-muted">{g.units.length} {unitWord}</span>
+                    </h2>
+                  )}
+                  <ItemCards units={g.units} info={itemInfo} photos={photos} category={cat} periodOf={(c) => typeOf.get(c)?.rate_period} />
+                </section>
+              ))}
+            </div>
           ) : (
             <div className="space-y-4">
               {groupByType(units).map((g) => (

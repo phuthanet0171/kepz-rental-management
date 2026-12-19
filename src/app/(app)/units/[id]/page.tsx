@@ -16,6 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { ContractView, UnitView } from "@/lib/types";
 import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
 import { UnitMoneyCard } from "./unit-money";
+import { UnitPhotos } from "./unit-photos";
+import { getUnitPhotos } from "@/lib/unit-photos";
 import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "รายละเอียด" };
@@ -95,6 +97,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
     ? await getDailyFees({ from: addDays(today, -30), to: addDays(today, 1), unitId: id })
     : { rows: [], missing: false };
   const paidToday = fees.rows.filter((f) => f.fee_date === today);
+  const photos = (await getUnitPhotos({ ids: [id] })).get(id) ?? [];
 
   return (
     <>
@@ -110,8 +113,14 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* มือถือ: ข้อมูลห้องขึ้นก่อน แล้วค่อยผู้เช่า/ทำสัญญา และประวัติ */}
+        {/* มือถือ: รูป → ข้อมูลห้อง → ผู้เช่า/ทำสัญญา → ประวัติ */}
         <div className="space-y-4 max-lg:contents lg:col-span-2">
+          {/* รูปของชิ้นนี้ (สิ่งของเสมอ · ห้อง/ช่องแสดงเมื่อมีรูปหรือเป็นเจ้าของ) */}
+          {(shortTerm || photos.length > 0 || owner) && (
+            <div className="max-lg:order-0">
+              <UnitPhotos unitId={unit.id} code={unit.code} photos={photos} category={cat} canEdit={owner} />
+            </div>
+          )}
           {dailyPlace ? (
             <Card className="max-lg:order-2">
               <CardHeader
