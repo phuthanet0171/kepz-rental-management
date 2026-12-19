@@ -277,7 +277,19 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         contract_end_date: null,
       };
     });
-  const plans = ((planRows ?? []) as FloorPlan[]).filter((p) => !cat || !p.category || p.category === cat);
+  // ผังเป็นของสาขา (ไม่แยกหมวด) · เปิดเป็นผังก่อนเมื่อมีชิ้นในหมวดนี้วางบนผังแล้ว
+  const plans = (planRows ?? []) as FloorPlan[];
+  const catPlaced =
+    plans.length > 0 && hasFloorPlan(cat) && all.length > 0
+      ? await fetchAll<{ unit_id: string }>((a, b) =>
+          supabase.from("unit_placements").select("unit_id").in("floor_plan_id", plans.map((p) => p.id)).order("unit_id").range(a, b),
+        )
+          .then((rows) => {
+            const ids = new Set(rows.map((r) => r.unit_id));
+            return all.some((u) => ids.has(u.id));
+          })
+          .catch(() => false)
+      : false;
 
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
   // รายการเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
@@ -287,7 +299,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     ? "list"
     : sp.view === "plan" || sp.view === "list"
       ? sp.view
-      : sp.status || sp.q || !plans.length || shortCat
+      : sp.status || sp.q || !catPlaced || shortCat
         ? "list"
         : "plan";
   const [addTypes, photos] = await Promise.all([
@@ -557,6 +569,7 @@ async function PlanView({
   const [data, owner, types] = await Promise.all([getBranchPlanData(branchId), isOwner(), getTypeCategories()]);
   const { placements, objects } = data;
   const catCodes = new Set(types.filter((t) => t.category === cat).map((t) => t.code));
+  const catByCode = new Map(types.map((t) => [t.code, t.category]));
   // สถานที่รายวัน (แผงตลาด): สถานะบนผัง = เก็บค่าเช่าวันนี้แล้วหรือยัง (ไม่ใช่สัญญา) · แตะแล้วไปเก็บเงินได้เลย
   const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
   const today = todayTH();
@@ -564,10 +577,12 @@ async function PlanView({
     ? new Map((await getDailyFees({ from: today, to: addDays(today, 1), branch: branchId })).rows.map((f) => [f.unit_id, f.payer_name]))
     : new Map<string, string>();
   data.units = data.units.map((u) => {
-    if (!dailyCodes.has(u.unit_type_code)) return { ...u, flow: "month" as const };
+    const category = catByCode.get(u.unit_type_code) ?? null;
+    if (!dailyCodes.has(u.unit_type_code)) return { ...u, flow: "month" as const, category };
     const payer = paidToday.get(u.id);
     return {
       ...u,
+      category,
       flow: "daily" as const,
       status: u.status === "maintenance" || u.status === "inactive" ? u.status : payer ? "occupied" : "available",
       tenant_name: payer ?? null,
@@ -579,9 +594,14 @@ async function PlanView({
       contract_end_date: null,
     };
   });
-  const plans = data.plans.filter((p) => !cat || !p.category || p.category === cat);
+  // ผังเป็นของสาขา (ทุกชั้น/โซน ทุกหมวด) · เปิดผังที่มีชิ้นในหมวดนี้มากที่สุดก่อน
+  const plans = data.plans;
   const units = cat ? data.units.filter((u) => catCodes.has(u.unit_type_code)) : data.units;
-  const plan = plans.find((p) => p.id === planId) ?? plans[0];
+  const catIds = new Set(units.map((u) => u.id));
+  const catOnPlan = (id: string) => placements.filter((p) => p.floor_plan_id === id && catIds.has(p.unit_id)).length;
+  const plan =
+    plans.find((p) => p.id === planId) ??
+    [...plans].sort((a, b) => catOnPlan(b.id) - catOnPlan(a.id))[0];
   const q = (patch: Record<string, string>) =>
     new URLSearchParams({ branch: branchId, ...(cat ? { cat } : {}), ...patch }).toString();
 
@@ -590,7 +610,7 @@ async function PlanView({
       <Card>
         <EmptyState
           icon={<MapIcon className="size-6" />}
-          title={cat ? `ยังไม่ได้จัดผัง${categoryInfo(cat).label}` : "ยังไม่ได้จัดผังสถานที่ของสาขานี้"}
+          title="ยังไม่ได้จัดผังสถานที่ของสาขานี้"
           description={`สร้างผังแต่ละชั้นหรือโซน แล้วลาก${unitWord}ไปวางตามตำแหน่งจริง ผังจะแสดงสถานะแบบเรียลไทม์`}
           action={
             owner && (
@@ -605,7 +625,6 @@ async function PlanView({
   }
 
   const unitMap = new Map(data.units.map((u) => [u.id, u]));
-  const allDaily = units.length > 0 && units.every((u) => dailyCodes.has(u.unit_type_code));
   const placedIds = new Set(placements.map((p) => p.unit_id));
   const unplacedCount = units.filter((u) => u.status !== "inactive" && !placedIds.has(u.id)).length;
 
@@ -622,6 +641,7 @@ async function PlanView({
             )}
           >
             {p.name}
+            {cat && plans.length > 1 && <span className="tabular ml-1 text-xs opacity-60">{catOnPlan(p.id)}</span>}
           </Link>
         ))}
         <span className="ml-auto shrink-0">
@@ -629,13 +649,14 @@ async function PlanView({
         </span>
       </div>
       <FloorPlanViewer
+        key={plan.id}
+        focusCat={cat}
         plan={plan}
         placements={placements.filter((p) => p.floor_plan_id === plan.id)}
         objects={objects.filter((o) => o.floor_plan_id === plan.id)}
         units={unitMap}
         unitWord={unitWord}
         branchId={branchId}
-        busyLabel={allDaily ? "เก็บแล้ววันนี้" : "มีผู้เช่า"}
       />
       {owner && unplacedCount > 0 && (
         <p className="mt-2 text-xs text-muted">
@@ -713,9 +734,9 @@ async function CategoryPicker({
   const coverOf = new Map(covers);
   const miniPlanFor = (c: Category, ids: Set<string>) => {
     if (!planData) return null;
+    // ผังของสาขา (ไม่แยกหมวด): เลือกผังที่มีชิ้นในหมวดนี้มากที่สุด · ชิ้นหมวดอื่นบนผังเดียวกันแสดงจางๆ
     let best: { plan: FloorPlan; tiles: MiniTile[] } | null = null;
     for (const plan of planData.plans) {
-      if (plan.category && plan.category !== c) continue;
       const tiles = planData.placements
         .filter((p) => p.floor_plan_id === plan.id && ids.has(p.unit_id))
         .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, shape: p.shape, state: stateById.get(p.unit_id) }));
@@ -723,7 +744,10 @@ async function CategoryPicker({
     }
     if (!best) return null;
     const objects = planData.objects.filter((o) => o.floor_plan_id === best.plan.id);
-    return { tiles: best.tiles, objects };
+    const others = planData.placements
+      .filter((p) => p.floor_plan_id === best.plan.id && !ids.has(p.unit_id))
+      .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, shape: p.shape }));
+    return { tiles: best.tiles, objects, others };
   };
 
   const cards = cats.map((c) => {
@@ -795,7 +819,7 @@ async function CategoryPicker({
                 <div className={clsx("relative aspect-[16/10] overflow-hidden border-b border-line", place && "bg-canvas p-2.5 sm:p-3")}>
                   {place ? (
                     mini ? (
-                      <MiniPlan tiles={mini.tiles} objects={mini.objects} />
+                      <MiniPlan tiles={mini.tiles} objects={mini.objects} others={mini.others} />
                     ) : (
                       <StateGrid states={states} />
                     )

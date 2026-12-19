@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
-import { type Category, categoryInfo, isCategory, sortCategories } from "@/lib/categories";
+import { type Category, categoryInfo, hasFloorPlan, isCategory, sortCategories } from "@/lib/categories";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { createClient } from "@/lib/supabase/server";
@@ -31,44 +31,23 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
   ]);
   const w = wordsOf(await getNavContext());
 
-  // หมวด: จัดผังแยกกัน (ผังหอพัก ผังลานจอด) · ผังที่เลือกบอกหมวดเอง
-  const cats = sortCategories(types.map((t) => t.category));
-  const picked = allPlans.find((p) => p.id === sp.plan);
-  const cat: Category | null = isCategory(picked?.category)
-    ? picked.category
-    : isCategory(sp.cat) && cats.includes(sp.cat)
-      ? sp.cat
-      : (cats[0] ?? null);
-  const plans = allPlans.filter((p) => !cat || !p.category || p.category === cat);
+  // เจ้าของเลือก 20 ธ.ค. 2569: ผังเป็นของสาขา (ชุดเดียว ทุกชั้น/โซน) หมวดเป็นแค่ตัวกรอง
+  // ผังเดียววางได้ทุกหมวดที่เป็นสถานที่ (ห้องเก็บของ + ที่จอดรถ ในอาคารเดียวกัน) · สิ่งของไม่อยู่บนผัง
+  // ?cat= ใช้แค่ลิงก์ย้อนกลับ และเลือกหมวดเริ่มต้นของรายการ "ยังไม่ได้วาง"
+  const placeCats = sortCategories(types.map((t) => t.category)).filter((c) => hasFloorPlan(c));
+  const backCat: Category | null = isCategory(sp.cat) ? sp.cat : null;
+  const plans = allPlans;
   const plan = plans.find((p) => p.id === sp.plan) ?? plans[0];
-  const catCodes = cat ? types.filter((t) => t.category === cat).map((t) => t.code) : null;
-  const unitWord = cat ? categoryInfo(cat).unit : "ห้อง";
-  const catQ = cat ? `&cat=${cat}` : "";
+  const groups = placeCats.map((c) => ({ key: c, label: categoryInfo(c).label, codes: types.filter((t) => t.category === c).map((t) => t.code) }));
+  const catCodes = groups.length ? groups.flatMap((g) => g.codes) : null;
+  const unitWord = placeCats.length === 1 ? categoryInfo(placeCats[0]).unit : "ห้อง/ช่อง";
+  const catQ = backCat ? `&cat=${backCat}` : "";
   const backHref = `/units?branch=${id}${catQ}`;
-  const catTabs = cats.length > 1 && (
-    <nav aria-label="หมวด" className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <div className="inline-flex gap-1 rounded-2xl bg-line/50 p-1">
-        {cats.map((c) => (
-          <Link
-            key={c}
-            href={`/branches/${id}/floor-plan?cat=${c}`}
-            aria-current={c === cat ? "page" : undefined}
-            className={clsx(
-              "flex min-h-10 items-center rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition",
-              c === cat ? "bg-ink text-white shadow-sm" : "text-ink-2 hover:bg-surface",
-            )}
-          >
-            ผัง{categoryInfo(c).label}
-          </Link>
-        ))}
-      </div>
-    </nav>
-  );
 
   const header = (
     <PageHeader
       back={{ href: backHref, label: `${w.units} · ${branch.name}` }}
-      title={cat && cats.length > 1 ? `จัดผัง${categoryInfo(cat).label}` : "จัดผังสถานที่"}
+      title="จัดผังสถานที่"
       subtitle={`วาด${unitWord}และสัญลักษณ์ให้เหมือนสถานที่จริง ${unitWord}ที่วาดใหม่พร้อมใช้งานทันทีหลังบันทึก`}
     />
   );
@@ -77,13 +56,12 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
     return (
       <>
         {header}
-        {catTabs}
         <Card>
           <EmptyState
             icon={<MapIcon className="size-6" />}
-            title={cat && cats.length > 1 ? `ยังไม่มีผัง${categoryInfo(cat).label}ของสาขานี้` : "ยังไม่มีผังของสาขานี้"}
-            description={`สร้างผังสำหรับแต่ละชั้นหรือโซน แล้ววาด${unitWord}และสัญลักษณ์ลงไปตามตำแหน่งจริง`}
-            action={<FirstPlanForm branchId={id} category={cat} />}
+            title="ยังไม่มีผังของสาขานี้"
+            description={`สร้างผังสำหรับแต่ละชั้นหรือโซน แล้ววาด${unitWord}และสัญลักษณ์ลงไปตามตำแหน่งจริง ${placeCats.length > 1 ? "ผังเดียววางได้ทุกหมวด" : ""}`}
+            action={<FirstPlanForm branchId={id} />}
           />
         </Card>
       </>
@@ -97,7 +75,6 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
   return (
     <>
       <div className="max-lg:hidden">{header}</div>
-      {catTabs}
 
       {/* มือถือ: หัวแถวเดียว (ย้อนกลับ · ชั้น/โซน · ⋯) ให้ผังได้พื้นที่มากที่สุด */}
       <div className="-mt-2 mb-2 flex items-center gap-2 lg:hidden">
@@ -122,7 +99,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
             </Link>
           ))}
         </div>
-        <PlanMenuButton branchId={id} planId={plan.id} planName={plan.name} nextIndex={plans.length + 1} category={cat} />
+        <PlanMenuButton branchId={id} planId={plan.id} planName={plan.name} nextIndex={plans.length + 1} category={backCat} />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 max-lg:hidden">
@@ -139,9 +116,9 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
             <span className="tabular ml-1.5 text-xs opacity-60">{placements.filter((x) => x.floor_plan_id === p.id).length}</span>
           </Link>
         ))}
-        <AddPlanButton branchId={id} nextIndex={plans.length + 1} category={cat} />
+        <AddPlanButton branchId={id} nextIndex={plans.length + 1} />
         <span className="ml-auto">
-          <DeletePlanButton planId={plan.id} branchId={id} name={plan.name} category={cat} />
+          <DeletePlanButton planId={plan.id} branchId={id} name={plan.name} category={backCat} />
         </span>
       </div>
 
@@ -155,6 +132,8 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
         unitTypes={unitTypes}
         placedElsewhere={placedElsewhere}
         catCodes={catCodes}
+        groups={groups.length > 1 ? groups : undefined}
+        initialGroup={backCat && groups.some((g) => g.key === backCat) ? backCat : null}
       />
     </>
   );

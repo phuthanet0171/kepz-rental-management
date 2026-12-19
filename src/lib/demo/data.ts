@@ -349,18 +349,23 @@ function build(t: string): DemoDb {
     });
   }
 
-  // ผังสถานที่: แต่ละสาขา 1 ชั้น ห้องเรียงสองแถวข้างทางเดิน ที่จอดอยู่อีกฝั่ง
+  // ผังสถานที่ (ผังเป็นของสาขา หมวดเป็นตัวกรอง): สาขาแรก = ห้องเก็บของ + ที่จอดรถ อยู่ในผัง "ชั้น 1" เดียวกัน
+  // สาขาอื่น = ที่จอดอยู่ผัง "ลานจอดรถ" แยก (ผังเดิมที่เคยแยกตามหมวดก็ยังใช้ได้ เป็นอีกโซนของสาขา)
   const floor_plans: Row[] = [];
   const unit_placements: Row[] = [];
   const plan_objects: Row[] = [];
   branches.forEach((b, bi) => {
-    const fp = { id: uid("f0000001", bi + 1), branch_id: b.id, name: "ชั้น 1", cols: 30, rows: 14, sort_order: 0, category: "storage", created_at: ts(addMonths(t, -12)) };
-    // ที่จอดรถ: ผังแยกของหมวดที่จอด (ไม่ปนกับผังห้องเก็บของ)
+    const mixed = bi === 0;
+    const fp = { id: uid("f0000001", bi + 1), branch_id: b.id, name: "ชั้น 1", cols: 30, rows: 14, sort_order: 0, category: mixed ? null : "storage", created_at: ts(addMonths(t, -12)) };
     const pk = { id: uid("f0000002", bi + 1), branch_id: b.id, name: "ลานจอดรถ", cols: 12, rows: 14, sort_order: 1, category: "parking", created_at: ts(addMonths(t, -12)) };
-    floor_plans.push(fp, pk);
+    floor_plans.push(...(mixed ? [fp] : [fp, pk]));
     const bu = units.filter((u) => u.branch_id === b.id);
-    const place = (u: Row, x: number, y: number, w: number, h: number) =>
-      unit_placements.push({ unit_id: u.id, floor_plan_id: u.unit_type_code === "PARKING" ? pk.id : fp.id, x, y, w, h, shape: "rect", color: null });
+    let maxX = 0;
+    const place = (u: Row, x: number, y: number, w: number, h: number) => {
+      const parking = u.unit_type_code === "PARKING";
+      if (!parking) maxX = Math.max(maxX, x + w);
+      unit_placements.push({ unit_id: u.id, floor_plan_id: parking && !mixed ? pk.id : fp.id, x, y, w, h, shape: "rect", color: null });
+    };
     let x = 1;
     for (const u of bu.filter((u) => u.unit_type_code === "S")) {
       place(u, x, 1, 3, 3);
@@ -375,9 +380,12 @@ function build(t: string): DemoDb {
       place(u, x, 7, 5, 4);
       x += 5;
     }
+    // ที่จอด: ผังรวม = แถวช่องจอดถัดจากห้อง (เว้นทางรถ 2 ช่อง) · ผังแยก = เรียงจากซ้าย
+    const px = mixed ? maxX + 2 : 1;
+    if (mixed) fp.cols = Math.max(fp.cols, px + 4);
     let y = 1;
     for (const u of bu.filter((u) => u.unit_type_code === "PARKING")) {
-      place(u, 1, y, 3, 2);
+      place(u, px, y, 3, 2);
       y += 2;
     }
     plan_objects.push(

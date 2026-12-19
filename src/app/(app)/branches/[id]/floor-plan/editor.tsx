@@ -125,6 +125,8 @@ export function FloorPlanEditor({
   unitTypes,
   placedElsewhere,
   catCodes = null,
+  groups,
+  initialGroup = null,
 }: {
   plan: FloorPlan;
   placements: Placement[];
@@ -135,8 +137,13 @@ export function FloorPlanEditor({
   placedElsewhere: Record<string, string>;
   /** ประเภทของหมวดที่กำลังจัดผัง (null = ทุกประเภท): รายการ "ยังไม่ได้วาง" และ "ใช้เป็น" แสดงเฉพาะหมวดนี้ */
   catCodes?: string[] | null;
+  /** หมวดสถานที่ของสาขา (มีมากกว่า 1 หมวด): ชิปกรองรายการ "ยังไม่ได้วาง" เช่น ห้องเก็บของ / ที่จอดรถ */
+  groups?: { key: string; label: string; codes: string[] }[];
+  /** หมวดที่กรองไว้ตอนเปิด (มาจากหมวดที่กดจัดผัง) */
+  initialGroup?: string | null;
 }) {
   const inCat = (code: string) => !catCodes || catCodes.includes(code);
+  const [group, setGroup] = useState<string | null>(initialGroup);
   const router = useRouter();
   const unitById = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
   const typeByCode = useMemo(() => new Map(unitTypes.map((t) => [t.code, t])), [unitTypes]);
@@ -400,7 +407,7 @@ export function FloorPlanEditor({
   );
 
   const collator = useMemo(() => new Intl.Collator("th", { numeric: true }), []);
-  const unplaced = useMemo(
+  const unplacedAll = useMemo(
     () =>
       units
         .filter((u) => !items[u.id] && !placedElsewhere[u.id] && u.status !== "inactive" && inCat(u.unit_type_code))
@@ -408,6 +415,11 @@ export function FloorPlanEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inCat ขึ้นกับ catCodes เท่านั้น
     [units, items, placedElsewhere, collator, catCodes],
   );
+  // กรองตามหมวดที่เลือก (ชิปด้านบนรายการ)
+  const groupCodes = groups?.find((g) => g.key === group)?.codes;
+  const unplaced = groupCodes ? unplacedAll.filter((u) => groupCodes.includes(u.unit_type_code)) : unplacedAll;
+  // จำนวนที่ยังไม่ได้วางของแต่ละหมวด (ชิปกรอง)
+  const trayCount = (codes?: string[]) => (codes ? unplacedAll.filter((u) => codes.includes(u.unit_type_code)).length : unplacedAll.length);
   const elsewhereCount = units.filter((u) => !items[u.id] && placedElsewhere[u.id] && inCat(u.unit_type_code)).length;
 
   const cellFromClient = useCallback(
@@ -1004,6 +1016,29 @@ export function FloorPlanEditor({
                 </ol>
               </div>
 
+              {groups && trayCount() > 0 && (
+                <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="กรองตามหมวด">
+                  {[{ key: null as string | null, label: "ทุกหมวด", codes: undefined as string[] | undefined }, ...groups].map((g) => {
+                    const n = trayCount(g.codes);
+                    if (g.key && !n) return null;
+                    const on = group === g.key;
+                    return (
+                      <button
+                        key={g.key ?? "all"}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setGroup(g.key)}
+                        className={clsx(
+                          "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition",
+                          on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                        )}
+                      >
+                        {g.label} <span className="tabular font-semibold">{n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {unplaced.length > 0 && (
                 <div className="mt-4">
                   <div className="text-sm font-semibold">ห้องในระบบที่ยังไม่อยู่บนผัง ({unplaced.length})</div>

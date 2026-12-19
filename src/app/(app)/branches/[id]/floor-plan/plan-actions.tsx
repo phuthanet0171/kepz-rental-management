@@ -133,7 +133,8 @@ function PlanMenuBody({
   if (view === "add") {
     return (
       <ActionForm action={createFloorPlan}>
-        <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} category={category} />
+        {/* ผังเป็นของสาขา ไม่ผูกหมวด (category ใช้แค่พากลับหมวดเดิมหลังลบผัง) */}
+        <NewPlanFields branchId={branchId} defaultName={`ชั้น ${nextIndex}`} />
         <SubmitButton className="btn btn-primary w-full">สร้างชั้น / โซนใหม่</SubmitButton>
       </ActionForm>
     );

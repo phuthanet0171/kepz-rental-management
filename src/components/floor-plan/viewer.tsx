@@ -7,6 +7,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { ExpLegend, ExpTag } from "@/components/exp-tag";
 import { baht, thDate } from "@/lib/format";
 import type { FloorPlan, Placement, PlanObject, PlanUnit } from "@/lib/types";
+import { CATEGORY_ICON } from "@/components/category-icon";
+import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
 import { usePinchZoom, ZoomBar } from "./zoom-controls";
 import {
   BASE_CELL,
@@ -148,6 +150,7 @@ const MAX_ZOOM = 1.25;
  * ผังสถานที่แบบดูอย่างเดียว: เห็นหน้างานจริง แตะห้องแล้วทำงานต่อได้ทันที
  * - เปิดมาช่องใหญ่พอแตะได้ (ผังกว้างกว่าจอ = เลื่อนดู มีเงาบอกว่ายังมีต่อ) · "ทั้งผัง" ย่อให้เห็นครบ
  * - ชิปสถานะ (นับจากผังนี้) แตะเพื่อเน้นเฉพาะห้องสถานะนั้น เช่น หาห้องว่างเร็วๆ
+ * - ผังเป็นของสาขา มีได้หลายหมวด (ห้องเก็บของ + ที่จอดรถ): ชิปหมวดกรองดู หมวดอื่นจางแต่ยังแตะได้
  * - แตะห้อง: มือถือ = แผ่นข้อมูลจากด้านล่าง · คอม = แผงด้านขวา พร้อมปุ่มตามประเภทการเช่า
  *   (ว่าง: ทำสัญญา / เก็บค่าที่วันนี้ · มีผู้เช่า: โทร รับชำระ ดูรายละเอียด)
  */
@@ -158,7 +161,7 @@ export function FloorPlanViewer({
   units,
   unitWord = "ห้อง",
   branchId,
-  busyLabel = "มีผู้เช่า",
+  focusCat = null,
 }: {
   plan: FloorPlan;
   placements: Placement[];
@@ -168,8 +171,8 @@ export function FloorPlanViewer({
   unitWord?: string;
   /** สาขาของผัง (ลิงก์ไปหน้าเก็บค่าที่รายวัน) */
   branchId?: string;
-  /** คำเรียกสถานะไม่ว่าง (แผงตลาด = "เก็บแล้ววันนี้") */
-  busyLabel?: string;
+  /** หมวดที่เข้ามาดู: เน้นหมวดนี้ตอนเปิด (ผังที่มีหลายหมวด) */
+  focusCat?: Category | null;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mode = useSyncExternalStore(subscribeMode, readMode, () => "status" as ViewMode);
@@ -190,8 +193,21 @@ export function FloorPlanViewer({
   const viewCols = boxes.length ? Math.min(plan.cols, Math.max(...boxes.map((b) => b.x + b.w)) + 1) - offX : plan.cols;
   const viewRows = boxes.length ? Math.min(plan.rows, Math.max(...boxes.map((b) => b.y + b.h)) + 1) - offY : plan.rows;
 
-  // ห้องบนผังนี้ + จำนวนแต่ละสถานะ (ชิปแสดงเฉพาะสถานะที่มีจริง)
-  const placed = placements.map((p) => units.get(p.unit_id)).filter((u): u is PlanUnit => !!u);
+  // หมวดบนผังนี้: มีมากกว่า 1 หมวด = แสดงชิปหมวด · เปิดมาเน้นหมวดที่เข้ามาดู
+  const placedAll = placements.map((p) => units.get(p.unit_id)).filter((u): u is PlanUnit => !!u);
+  const catsOnPlan = sortCategories(placedAll.flatMap((u) => (u.category ? [u.category] : [])));
+  const multi = catsOnPlan.length > 1;
+  const [catFilter, setCatFilter] = useState<Category | null>(focusCat && catsOnPlan.includes(focusCat) ? focusCat : null);
+  const activeCat = multi ? catFilter : null;
+  const inCat = (u: PlanUnit) => !activeCat || u.category === activeCat;
+  const word = activeCat ? categoryInfo(activeCat).unit : catsOnPlan.length === 1 ? categoryInfo(catsOnPlan[0]).unit : unitWord;
+  // คำเรียกของชิ้นที่แตะ (ห้อง / ช่อง / แผง) ตามหมวดของชิ้นนั้น
+  const wordOf = (u: PlanUnit) => (u.category ? categoryInfo(u.category).unit : word);
+
+  // ห้องบนผังนี้ (ในหมวดที่ดูอยู่) + จำนวนแต่ละสถานะ (ชิปแสดงเฉพาะสถานะที่มีจริง)
+  const placed = placedAll.filter(inCat);
+  // แผงตลาดทั้งหมด = "เก็บแล้ววันนี้" · อื่นๆ = "มีผู้เช่า"
+  const busyLabel = placed.length > 0 && placed.every((u) => u.flow === "daily") ? "เก็บแล้ววันนี้" : "มีผู้เช่า";
   const counts = new Map<Filter, number>();
   for (const u of placed) {
     const s = tileState(u);
@@ -228,7 +244,18 @@ export function FloorPlanViewer({
     const target = window.matchMedia("(pointer: fine)").matches ? CLICK : TAP;
     setZoom(clamp(Math.max(widthZoom(el), target / (small * BASE_CELL))));
     el.scrollTo({ left: 0, top: 0 });
+    if (activeCat) revealCat(activeCat, false);
   };
+  /** เลื่อนผังไปที่ชิ้นของหมวดนั้น (ผังรวมหลายหมวด ชิ้นอาจอยู่นอกจอ) · วัดจากกล่องจริงหลังซูมเสร็จ */
+  const revealCat = (c: Category, smooth = true) =>
+    requestAnimationFrame(() => {
+      const el = wrapRef.current;
+      const tiles = el ? [...el.querySelectorAll<HTMLElement>(`[data-cat="${c}"]`)] : [];
+      if (!el || !tiles.length) return;
+      const left = Math.min(...tiles.map((t) => t.offsetLeft));
+      const top = Math.min(...tiles.map((t) => t.offsetTop));
+      el.scrollTo({ left: Math.max(0, left - 12), top: Math.max(0, top - 12), behavior: smooth ? "smooth" : "auto" });
+    });
   /** ทั้งผัง: ย่อให้เห็นครบในกรอบ (ภาพรวม) */
   const fitAll = () => {
     const el = wrapRef.current;
@@ -302,6 +329,38 @@ export function FloorPlanViewer({
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="card min-w-0 p-2 sm:p-3">
+        {/* ชิปหมวด (ผังที่มีหลายหมวด): เลือกหมวดแล้วหมวดอื่นจาง ตัวเลขด้านล่างนับเฉพาะหมวดนั้น */}
+        {multi && (
+          <div className="no-scrollbar -mx-2 mb-2 flex gap-1.5 overflow-x-auto px-2 sm:-mx-3 sm:px-3" role="group" aria-label="กรองตามหมวด">
+            {[null, ...catsOnPlan].map((c) => {
+              const on = activeCat === c;
+              const Icon = c ? CATEGORY_ICON[c] : null;
+              const n = c ? placedAll.filter((u) => u.category === c).length : placedAll.length;
+              return (
+                <button
+                  key={c ?? "all"}
+                  type="button"
+                  aria-pressed={on}
+                  // จอแคบ: เลื่อนแถวชิปให้เห็นหมวดที่เลือกอยู่
+                  ref={on ? (el) => el?.scrollIntoView({ inline: "nearest", block: "nearest" }) : undefined}
+                  onClick={() => {
+                    setCatFilter(c);
+                    setFilter(null);
+                    if (c) revealCat(c);
+                  }}
+                  className={clsx(
+                    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold whitespace-nowrap transition sm:px-3",
+                    on ? "bg-ink text-white shadow-sm" : "bg-canvas text-ink-2 hover:bg-line/60",
+                  )}
+                >
+                  {Icon && <Icon className="size-4 max-sm:hidden" />}
+                  {c ? categoryInfo(c).label : "ทุกหมวด"}
+                  <span className={clsx("tabular text-xs", on ? "text-white/70" : "text-muted")}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {/* ชิปสถานะ: นับจากผังนี้ แตะเพื่อเน้น (แตะซ้ำ = ดูทั้งหมด) · ไม่ตัดคำ ขึ้นบรรทัดใหม่ได้ */}
         <div className="mb-2 flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="เน้นตามสถานะ">
@@ -365,6 +424,7 @@ export function FloorPlanViewer({
                   !!u.contract_end_date &&
                   p.h * cell - 2 >= codeFont * 1.2 + nameFont * 1.5 * (showName ? 2 : 1) + 6;
                 const dim = !matches(u);
+                const other = !inCat(u);
                 const sel = picked === u.id;
                 const badge = Math.max(14, Math.min(22, cell * 0.8));
                 return (
@@ -378,12 +438,13 @@ export function FloorPlanViewer({
                       setPicked(sel ? null : u.id);
                     }}
                     aria-current={sel ? "true" : undefined}
+                    data-cat={u.category ?? undefined}
                     title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · วันวางบิล" : ""}`}
                     className={clsx(
                       "absolute flex flex-col items-center justify-center border-2 text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
                       p.shape === "circle" ? "rounded-full" : "rounded-md",
                       mode === "status" && TILE_CLASS[state],
-                      dim && "opacity-20 saturate-50",
+                      other ? "opacity-25 grayscale" : dim && "opacity-20 saturate-50",
                       sel && "z-20 ring-4 ring-ink ring-offset-1",
                     )}
                     style={{
@@ -435,7 +496,7 @@ export function FloorPlanViewer({
           <ZoomBar
             className="min-w-0 flex-1"
             zoom={zoom}
-            hint={edge.r || edge.b ? "เลื่อนดูต่อ" : `แตะ${unitWord}ดูข้อมูล`}
+            hint={edge.r || edge.b ? "เลื่อนดูต่อ" : `แตะ${word}ดูข้อมูล`}
             fitLabel={zoomedOut ? "ขยาย" : "ทั้งผัง"}
             onIn={zoomIn}
             onOut={zoomOut}
@@ -453,9 +514,9 @@ export function FloorPlanViewer({
       <aside className="max-lg:hidden lg:sticky lg:top-20">
         <div className="card overflow-hidden">
           {pickedUnit ? (
-            <UnitPanel u={pickedUnit} unitWord={unitWord} branchId={branchId} busyLabel={busyLabel} onClose={() => setPicked(null)} />
+            <UnitPanel u={pickedUnit} unitWord={wordOf(pickedUnit)} branchId={branchId} busyLabel={pickedUnit.flow === "daily" ? "เก็บแล้ววันนี้" : "มีผู้เช่า"} onClose={() => setPicked(null)} />
           ) : (
-            <PlanSummary name={plan.name} units={placed} counts={counts} unitWord={unitWord} busyLabel={busyLabel} />
+            <PlanSummary name={plan.name} units={placed} counts={counts} unitWord={word} busyLabel={busyLabel} />
           )}
         </div>
       </aside>
@@ -466,11 +527,11 @@ export function FloorPlanViewer({
           <div aria-hidden className="fixed inset-0 z-50 bg-ink/30 lg:hidden" onClick={() => setPicked(null)} />
           <div
             role="dialog"
-            aria-label={`${unitWord} ${pickedUnit.code}`}
+            aria-label={`${wordOf(pickedUnit)} ${pickedUnit.code}`}
             className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t-2 border-brand bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgb(0_0_0/0.25)] sm:mx-auto sm:max-w-lg lg:hidden"
           >
             <span aria-hidden className="mx-auto mt-2 block h-1 w-10 rounded-full bg-line" />
-            <UnitPanel u={pickedUnit} unitWord={unitWord} branchId={branchId} busyLabel={busyLabel} onClose={() => setPicked(null)} />
+            <UnitPanel u={pickedUnit} unitWord={wordOf(pickedUnit)} branchId={branchId} busyLabel={pickedUnit.flow === "daily" ? "เก็บแล้ววันนี้" : "มีผู้เช่า"} onClose={() => setPicked(null)} />
           </div>
         </>
       )}

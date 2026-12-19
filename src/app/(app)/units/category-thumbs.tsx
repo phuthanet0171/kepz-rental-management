@@ -15,9 +15,9 @@ export const MINI_FILL: Record<MiniState, string> = {
 
 export type MiniTile = { x: number; y: number; w: number; h: number; shape?: PlanShape; state?: MiniState };
 
-/** ผังย่อ: ห้อง/ช่องตามตำแหน่งจริงบนผัง สีตามสถานะ · ตัดขอบว่างออกให้เต็มกรอบ */
-export function MiniPlan({ tiles, objects }: { tiles: MiniTile[]; objects: MiniTile[] }) {
-  const all = [...tiles, ...objects];
+/** ผังย่อ: ห้อง/ช่องตามตำแหน่งจริงบนผัง สีตามสถานะ · ชิ้นหมวดอื่นบนผังเดียวกัน = เส้นจาง · ตัดขอบว่างออกให้เต็มกรอบ */
+export function MiniPlan({ tiles, objects, others = [] }: { tiles: MiniTile[]; objects: MiniTile[]; others?: MiniTile[] }) {
+  const all = [...tiles, ...objects, ...others];
   const x0 = Math.min(...all.map((t) => t.x)) - 1;
   const y0 = Math.min(...all.map((t) => t.y)) - 1;
   const x1 = Math.max(...all.map((t) => t.x + t.w)) + 1;
@@ -31,6 +31,7 @@ export function MiniPlan({ tiles, objects }: { tiles: MiniTile[]; objects: MiniT
   return (
     <svg viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} preserveAspectRatio="xMidYMid meet" className="size-full" aria-hidden>
       {objects.map((o, i) => shape(o, "var(--color-muted)", 0.18, `o${i}`))}
+      {others.map((o, i) => shape(o, "var(--color-muted)", 0.3, `x${i}`))}
       {tiles.map((t, i) => shape(t, MINI_FILL[t.state ?? "free"], t.state === "busy" ? 0.78 : 0.9, `t${i}`))}
     </svg>
   );

@@ -1,3 +1,5 @@
+import type { Category } from "./categories";
+
 export type UnitKind = "storage" | "parking";
 export type UnitStatus = "available" | "occupied" | "maintenance" | "inactive";
 export type BillingCycle = "monthly" | "semiannual" | "annual";
@@ -347,4 +349,6 @@ export interface PlanUnit {
   tenant_phone?: string | null;
   /** month = ทำสัญญารายเดือน · daily = สถานที่รายวัน (แผงตลาด: สถานะ = เก็บค่าเช่าวันนี้แล้วหรือยัง) */
   flow?: "month" | "daily";
+  /** หมวดของชิ้นนี้ (ผังเดียวมีได้หลายหมวด เช่น ห้องเก็บของ + ที่จอดรถ) ใช้กรองบนผัง */
+  category?: Category | null;
 }
