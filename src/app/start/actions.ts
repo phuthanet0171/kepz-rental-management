@@ -8,7 +8,6 @@ import {
   type TemplatePeriod,
 } from "@/lib/contract-template";
 import { isDefaultDoc, parseDoc, serializeDoc } from "@/lib/contract-clauses";
-import { createStarterFloorPlans } from "@/lib/auto-floor-plan";
 import { contractDueDay } from "@/lib/due-date";
 import { type Draft, branchCounts, groupFlow, type LogoDraft } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
@@ -231,6 +230,8 @@ export async function finishOnboarding(
     return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 
   // ทุกสาขา พร้อมช่องเช่าตามจำนวนของสาขานั้น (สาขาแรก = count, สาขาอื่น = split)
+  // ไม่สร้างผังให้อัตโนมัติ: ผู้ใช้เลือกในขั้น "ผังสถานที่" แล้วจัดเองในหน้าจัดผัง (หน้าเสร็จพาไปสาขาแรก)
+  let firstBranchId: string | undefined;
   for (const [i, br] of branches.entries()) {
     const countOf = (g: Draft["groups"][number]) => branchCounts(g, draft)[i] ?? 0;
     const { data: branchId, error: brErr } = await supabase.rpc("create_branch", {
@@ -248,24 +249,7 @@ export async function finishOnboarding(
             : `${thaiError(brErr, `สร้าง${br.name}ไม่สำเร็จ`)} · สาขาก่อนหน้าสร้างแล้ว เพิ่มสาขาที่เหลือได้ในหน้าสาขา`,
       };
 
-    // ผังเริ่มต้น: ห้อง/ช่องเรียงเป็นแถวตามประเภท เปิดหน้าผังแล้วเห็นทันที (ไม่สำเร็จก็ข้าม)
-    if (typeof branchId === "string") {
-      try {
-        await createStarterFloorPlans(
-          supabase,
-          branchId,
-          draft.groups
-            .filter((g) => countOf(g) > 0)
-            .map((g) => ({
-              code: g.prefix,
-              category: categoryOfGroup(g),
-              monthly: g.period === "month",
-            })),
-        );
-      } catch (e) {
-        console.error("onboarding floor plan", e);
-      }
-    }
+    if (i === 0 && typeof branchId === "string") firstBranchId = branchId;
   }
 
   // สัญญาของกิจการนี้: 1 ฉบับต่อหมวดและชนิดการเช่า เก็บเป็นของบัญชีนี้เอง แก้ได้ในหน้าตั้งค่า > สัญญาเช่า
@@ -334,5 +318,6 @@ export async function finishOnboarding(
 
   // ไม่สั่ง revalidatePath ตรงนี้: จะทำให้หน้า /start โหลดใหม่ เห็นว่ามีสาขาแล้ว และพาไปหน้าภาพรวมทันที
   // จนหน้า "เรียบร้อย" ขึ้นแวบเดียวแล้วหาย (หน้าในระบบอ่านข้อมูลสดทุกครั้งอยู่แล้ว)
-  return { ok: true };
+  // id = สาขาแรก (หน้าเสร็จใช้ลิงก์ไปหน้าจัดผัง)
+  return { ok: true, id: firstBranchId };
 }

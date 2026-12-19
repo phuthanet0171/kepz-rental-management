@@ -30,6 +30,7 @@ import {
   saveDraft,
   saveLogo,
 } from "@/lib/onboarding";
+import { hasFloorPlan } from "@/lib/categories";
 import { promptpayError, thaiIdError } from "@/lib/thai-validate";
 import { actionErrorText } from "@/lib/client-errors";
 import { finishOnboarding } from "./actions";
@@ -37,6 +38,7 @@ import { AlertsStep, LogoStep, ReviewStep, TermsStep } from "./contract-step";
 import { Done } from "./done";
 import { Intro } from "./intro";
 import { PHASES } from "./phases";
+import { FloorPlanStep } from "./plan-step";
 import { PreviewPanel, previewTitle } from "./preview";
 import {
   BillingStep,
@@ -100,6 +102,8 @@ function buildPages(d: Draft): Page[] {
       title: cats.length > 1 ? (BUSINESS_TYPES.find((t) => t.key === c)?.label ?? "อื่นๆ") : "รายการเช่า",
     })),
   ];
+  // มีสถานที่ (หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด): ถามว่าจะจัดผังเองไหม (ระบบไม่จัดให้อัตโนมัติ) · ตัวอย่างอยู่ในหน้าเอง
+  if (d.groups.some((g) => hasFloorPlan(g.category))) pages.push({ key: "floor-plan", phase: 1, title: "ผังสถานที่", wide: true });
   if (flows.month) pages.push({ key: "billing", phase: 2, title: "รอบบิล" });
   if (flows.booking) pages.push({ key: "short-fees", phase: 2, title: "มัดจำและค่าปรับ" });
   pages.push(
@@ -134,6 +138,7 @@ function validate(page: Page | undefined, d: Draft): Errors {
     check("branch.name", d.branch.name);
     for (const b of d.branches ?? []) check(`b.${b.id}.name`, b.name);
   }
+  if (page?.key === "floor-plan" && !d.floorPlan) e.floorPlan = "เลือก 1 แบบ (เปลี่ยนใจได้ภายหลัง)";
   if (page?.key === "payment") {
     const pp = promptpayError(d.billing.promptpay);
     if (pp) e["billing.promptpay"] = pp;
@@ -169,6 +174,8 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   const [saved, setSaved] = useState(false);
   const [finishing, startFinish] = useTransition();
   const [finishError, setFinishError] = useState<string | null>(null);
+  // สาขาแรกที่บันทึกแล้ว: หน้าเสร็จลิงก์ไปหน้าจัดผังของสาขานี้
+  const [firstBranch, setFirstBranch] = useState<string>();
   // โลโก้เก็บแยกจากร่าง (รูปใหญ่) ส่งไปพร้อมตอนกดเสร็จ
   const [logo, setLogo] = useState<LogoDraft>(EMPTY_LOGO);
   const headRef = useRef<HTMLHeadingElement>(null);
@@ -235,9 +242,9 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
     const errs = validate(page, draft);
     setErrors(errs);
     if (Object.keys(errs).length) {
-      // พาไปที่ช่องแรกที่ต้องแก้
+      // พาไปที่ช่องแรกที่ต้องแก้ (หรือข้อความแจ้งของหน้าที่เป็นตัวเลือกใหญ่ data-step-error)
       requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>("[aria-invalid='true']");
+        const el = document.querySelector<HTMLElement>("[data-step-error], [aria-invalid='true']");
         el?.scrollIntoView({ block: "center", behavior: "smooth" });
         el?.focus({ preventScroll: true });
       });
@@ -285,12 +292,13 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
         setFinishError(res.error);
         return;
       }
+      setFirstBranch(res?.id);
       go(pages.length);
       clearDraft(ownerId);
     });
   }
 
-  if (step >= pages.length) return <Done draft={draft} />;
+  if (step >= pages.length) return <Done draft={draft} branchId={firstBranch} />;
 
   // ชื่อเจ้าของ (ถ้าผู้ดูแลระบบใส่ไว้ ไม่ใช่อีเมล) ใช้ทักทาย
   const first = ownerName && !ownerName.includes("@") ? ownerName.trim().split(/\s+/)[0] : "";
@@ -366,6 +374,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
             {page?.key === "contact" && <ContactStep {...props} />}
             {page?.key === "branches" && <BranchesStep {...props} />}
             {page?.category && <UnitsStep {...props} category={page.category} />}
+            {page?.key === "floor-plan" && <FloorPlanStep draft={draft} update={update} error={errors.floorPlan} headRef={headRef} />}
             {page?.key === "billing" && <BillingStep {...props} />}
             {page?.key === "short-fees" && <ShortFeesStep {...props} />}
             {page?.key === "payment" && <PaymentStep {...props} />}

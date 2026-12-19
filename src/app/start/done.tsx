@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarPlus,
   FileSignature,
+  LayoutGrid,
   ReceiptText,
   Store,
   UserPlus,
@@ -60,10 +61,22 @@ function nextSteps(flows: ReturnType<typeof draftFlows>) {
 }
 
 /** ตั้งค่าเสร็จ: สรุป + บอกสิ่งที่ต้องทำต่อไปตามลำดับ */
-export function Done({ draft }: { draft: Draft }) {
+export function Done({ draft, branchId }: { draft: Draft; branchId?: string }) {
   const total = draft.groups.reduce((a, g) => a + unitCodes(g).length, 0);
   const flows = draftFlows(draft);
-  const steps = nextSteps(flows);
+  // เลือก "จัดผังเอง" ในขั้นผังสถานที่: จัดผังเป็นอย่างแรก (ระบบไม่จัดให้อัตโนมัติ)
+  const plan =
+    draft.floorPlan === "plan"
+      ? [
+          {
+            href: branchId ? `/branches/${branchId}/floor-plan` : "/branches",
+            icon: LayoutGrid,
+            title: "จัดผังสถานที่",
+            desc: (draft.branches ?? []).length > 0 ? `เริ่มที่${draft.branch.name} · สาขาอื่นจัดได้ในหน้าสาขา` : `ลาก${unitWord(draft)}ไปวางตามตำแหน่งจริง`,
+          },
+        ]
+      : [];
+  const steps = [...plan, ...nextSteps(flows)].slice(0, 3);
   return (
     <div className="min-h-dvh bg-brand">
       <div className="mx-auto grid max-w-5xl items-center gap-12 px-5 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_360px]">
