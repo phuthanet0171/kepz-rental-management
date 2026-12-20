@@ -3,6 +3,7 @@ import { Check, ImageUp, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { gridBackground, TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { OverdueBadge, PendingBadge } from "@/components/floor-plan/viewer";
+import { PAY_LINK_OPEN } from "@/lib/features";
 import { Phrases } from "./phrases";
 
 /**
@@ -23,11 +24,10 @@ const ROWS: { title: string; body: string; visual: ReactNode }[] = [
     body: "ส่งให้ผู้เช่าทาง LINE",
     visual: <BillsVisual />,
   },
-  {
-    title: "ผู้เช่าสแกนจ่าย แนบสลิปเอง",
-    body: "กดยืนยัน ได้ใบเสร็จทันที",
-    visual: <PayVisual />,
-  },
+  // ลิงก์บิลปิดอยู่ (PAY_LINK_OPEN) = ไม่พูดถึงการแนบสลิป · บิลที่ส่งเป็นรูปยังมี QR พร้อมเพย์
+  PAY_LINK_OPEN
+    ? { title: "ผู้เช่าสแกนจ่าย แนบสลิปเอง", body: "กดยืนยัน ได้ใบเสร็จทันที", visual: <PayVisual slip /> }
+    : { title: "ผู้เช่าสแกน QR บนบิล จ่ายได้เลย", body: "กดรับเงิน ได้ใบเสร็จทันที", visual: <PayVisual slip={false} /> },
   {
     title: "สิ้นเดือน รู้ยอดในหน้าเดียว",
     body: "รายรับ ยอดค้าง ทุกสาขา",
@@ -161,8 +161,8 @@ function BillsVisual() {
   );
 }
 
-/** หน้าบิลที่ผู้เช่าเปิดจากลิงก์: ยอด · QR พร้อมเพย์ · แนบสลิป + สลิปที่ส่งถึงเจ้าของ */
-function PayVisual() {
+/** หน้าบิลของผู้เช่า: ยอด · QR พร้อมเพย์ · (slip) ปุ่มแนบสลิป + สลิปที่ส่งถึงเจ้าของ · ไม่มี slip = รับเงินแล้วได้ใบเสร็จ */
+function PayVisual({ slip }: { slip: boolean }) {
   return (
     <div>
       <div className="overflow-hidden rounded-3xl border-[5px] border-ink bg-canvas shadow-[0_30px_60px_-34px_rgb(0_0_0/0.55)]">
@@ -179,9 +179,11 @@ function PayVisual() {
             <p className="text-xs text-muted">ยอดที่ต้องชำระ</p>
             <p className="tabular text-2xl font-bold">฿1,845</p>
             <p className="text-[11px] text-muted">สแกนจ่ายด้วยแอปธนาคาร</p>
-            <p className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-brand py-2 text-sm font-bold">
-              <ImageUp className="size-4" /> แนบสลิป
-            </p>
+            {slip && (
+              <p className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-brand py-2 text-sm font-bold">
+                <ImageUp className="size-4" /> แนบสลิป
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -191,8 +193,8 @@ function PayVisual() {
           <Check className="size-4" strokeWidth={3} />
         </span>
         <span className="min-w-0 flex-1 text-sm leading-tight">
-          <b className="block">ได้สลิปจากห้อง A1</b>
-          <span className="text-xs text-muted">ยืนยันแล้ว ออกใบเสร็จให้อัตโนมัติ</span>
+          <b className="block">{slip ? "ได้สลิปจากห้อง A1" : "รับเงินห้อง A1 แล้ว"}</b>
+          <span className="text-xs text-muted">{slip ? "ยืนยันแล้ว ออกใบเสร็จให้อัตโนมัติ" : "ออกใบเสร็จให้อัตโนมัติ"}</span>
         </span>
       </div>
     </div>

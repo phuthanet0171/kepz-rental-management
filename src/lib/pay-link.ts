@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isDemo } from "./demo/mode";
+import { PAY_LINK_OPEN } from "./features";
 import { siteOrigin } from "./site-url";
 
 /**
@@ -13,8 +14,8 @@ function secret(): string {
   return process.env.KEPZ_LINK_SECRET || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || (isDemo ? "kepz-demo" : "");
 }
 
-/** มีความลับให้เซ็นลิงก์ไหม (ไม่มี = ซ่อนปุ่มส่งลิงก์) */
-export const payLinkReady = () => Boolean(secret());
+/** เปิดใช้ลิงก์บิลอยู่ และมีความลับให้เซ็นลิงก์ไหม (ไม่ = ซ่อนปุ่มส่งลิงก์ · ดู PAY_LINK_OPEN) */
+export const payLinkReady = () => PAY_LINK_OPEN && Boolean(secret());
 
 // รูปแบบเลขบิล (UUID · โหมดทดลองใช้ตัวอักษรอื่นนำหน้า) ความปลอดภัยอยู่ที่ลายเซ็น ไม่ใช่รูปแบบนี้
 const UUID = /^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/i;

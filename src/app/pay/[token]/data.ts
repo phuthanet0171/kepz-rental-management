@@ -1,6 +1,7 @@
 import "server-only";
 import { resolveContractTerms } from "@/lib/contract-template";
 import { isDemo } from "@/lib/demo/mode";
+import { PAY_LINK_OPEN } from "@/lib/features";
 import { invoiceIdFromToken } from "@/lib/pay-link";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import type { Branch, InvoiceItem, InvoiceView, Settings } from "@/lib/types";
@@ -22,6 +23,8 @@ export type PublicBill = {
  * ตรวจลายเซ็นลิงก์ก่อน แล้วอ่านด้วย secret key เฉพาะบิลนั้นใบเดียว · ลิงก์ผิด/ไม่มีบิล = null
  */
 export async function loadPublicBill(token: string): Promise<PublicBill | null> {
+  // ปิดลิงก์บิลอยู่ (PAY_LINK_OPEN): ลิงก์เก่าเปิดไม่ได้ และส่งสลิปไม่ได้ (actions ใช้ฟังก์ชันนี้ด้วย)
+  if (!PAY_LINK_OPEN) return null;
   const invoiceId = invoiceIdFromToken(token);
   if (!invoiceId || !isAdminConfigured) return null;
   const db = createAdminClient();
