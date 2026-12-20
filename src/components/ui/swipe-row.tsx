@@ -88,11 +88,12 @@ export function SwipeRow({
             );
           })}
         </div>
+        {/* ชั้นนอกพื้นขาวทึบเสมอ (ปิดปุ่มที่ซ่อนอยู่) · หน้าตาแถวและสีตอนชี้เมาส์อยู่ชั้นใน
+            เดิมรวมเป็นชั้นเดียว: hover:bg-canvas/60 ของหน้าที่เรียกใช้มาแทนพื้นทึบ เลยเห็นปุ่มปัดทะลุบนคอม (แก้ 21 ธ.ค. 2569) */}
         <div
           className={clsx(
             "relative bg-surface select-none [-webkit-touch-callout:none] [touch-action:pan-y]",
             !drag && "transition-transform duration-200 ease-out",
-            className,
           )}
           style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
           onPointerDown={(e) => {
@@ -150,7 +151,7 @@ export function SwipeRow({
             openMenu();
           }}
         >
-          {children}
+          <div className={className}>{children}</div>
         </div>
       </li>
       {menu && <ActionMenu title={title} actions={actions} onClose={() => setMenu(false)} />}
