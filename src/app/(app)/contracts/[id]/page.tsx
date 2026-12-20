@@ -302,12 +302,14 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     category={category}
                   />
                   {!askRenew && <RenewContractButton contract={c} />}
-                  {/* ย้ายออกทำได้เฉพาะเจ้าของกิจการ */}
+                  {/* ย้ายออกทำได้เฉพาะเจ้าของกิจการ · ใกล้หมดสัญญา = ปุ่มอยู่ในกล่องแจ้งเตือนด้านบนแล้ว ไม่ซ้ำ */}
                   {isOwner &&
                     (has0028 ? (
+                      !askRenew && (
                       <Link href={`/contracts/${c.id}/move-out`} className="btn btn-danger">
                         <LogOut className="size-4" /> ย้ายออก / สิ้นสุดสัญญา
                       </Link>
+                      )
                     ) : (
                       <EndContractButton contract={c} today={today} />
                     ))}

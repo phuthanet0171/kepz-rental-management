@@ -11,8 +11,7 @@ import { QuotationForm } from "./quotation-form";
 export const metadata: Metadata = { title: "ใบเสนอราคา" };
 
 /** ทำใบเสนอราคาค่าเช่าให้ผู้เช่าใหม่ (ยังไม่ทำสัญญา) */
-export default async function QuotationsPage({ searchParams }: PageProps<"/quotations">) {
-  const fromContracts = (await searchParams).from === "contracts";
+export default async function QuotationsPage() {
   const supabase = await createClient();
   const [me, branches, allUnits, monthly] = await Promise.all([
     getCurrentUser(),
@@ -33,7 +32,7 @@ export default async function QuotationsPage({ searchParams }: PageProps<"/quota
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        back={fromContracts ? { href: "/contracts", label: contractsLabel } : { href: "/tenants", label: "ผู้เช่า" }}
+        back={{ href: "/contracts", label: contractsLabel }}
         title="ใบเสนอราคา"
         subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
       />

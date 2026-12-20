@@ -189,9 +189,9 @@ export function activeHref(pathname: string, items: NavItem[]): string | null {
   if ((path.startsWith("/invoices") || path.startsWith("/expenses")) && has("/payments") && !has("/expenses")) path = "/payments";
   // รายจ่ายอยู่ใต้ "การเงิน" เมื่อไม่มีเมนูรายจ่ายแยก
   if (path.startsWith("/expenses") && !has("/expenses") && has("/invoices")) path = "/invoices";
-  // บัญชีผู้ใช้อยู่ใต้ "พนักงาน" · ใบเสนอราคาเปิดจากหน้าผู้เช่า
+  // บัญชีผู้ใช้อยู่ใต้ "พนักงาน" · ใบเสนอราคาเปิดจากหน้าการเช่า/สัญญา
   if (path.startsWith("/users") && has("/staff")) path = "/staff";
-  if (path.startsWith("/quotations") && has("/tenants")) path = "/tenants";
+  if (path.startsWith("/quotations")) path = "/contracts";
   let best: { href: string; len: number } | null = null;
   const under = (base: string) => (base === "/" ? path === "/" : path === base || path.startsWith(`${base}/`));
   for (const { href, also } of items) {

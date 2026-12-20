@@ -74,8 +74,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         title={both ? "การเช่า" : "สัญญาเช่า"}
         actions={
           <>
-            {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (เปิดจากหน้าผู้เช่าได้ด้วย) */}
-            <Link href="/quotations?from=contracts" className="btn btn-outline">
+            {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (ที่เดียวนอกจากปุ่ม "ทำรายการใหม่") */}
+            <Link href="/quotations" className="btn btn-outline">
               <FileText className="size-4" /> ใบเสนอราคา
             </Link>
             <Link href="/contracts/new" className="btn btn-primary">

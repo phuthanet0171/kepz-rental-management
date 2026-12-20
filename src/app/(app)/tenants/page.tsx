@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { RowMenuButton, SwipeRow, type RowAction } from "@/components/ui/swipe-row";
-import { FileText, Phone, Plus, Search, Users, Wallet } from "lucide-react";
+import { Phone, Plus, Search, Users, Wallet } from "lucide-react";
 import { words, wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
@@ -97,12 +97,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
         subtitle={`${tenants.length} ราย${q ? ` ที่ตรงกับ “${q}”` : ""}`}
         actions={
           <>
-            {/* ใบเสนอราคาค่าเช่ารายเดือนให้ผู้เช่าใหม่ (ไม่มีเมนูของตัวเอง ใช้ไม่บ่อย) */}
-            {mode !== "short" && (
-              <Link href="/quotations" className="btn btn-outline">
-                <FileText className="size-4" /> ใบเสนอราคา
-              </Link>
-            )}
+            {/* ใบเสนอราคาอยู่ที่หน้าการเช่า (ขั้นก่อนทำสัญญา) และปุ่ม "ทำรายการใหม่" ที่เดียว */}
             <Link href="/tenants/new" className="btn btn-primary">
               <Plus className="size-4" /> เพิ่ม{who}
             </Link>
@@ -198,14 +193,20 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                       <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
                         <Phone className="size-3 shrink-0" />
                         <span className="tabular shrink-0 whitespace-nowrap">{formatPhone(t.phone)}</span>
-                        {a && <span className="min-w-0 truncate">· {a.units.join(", ")}</span>}
+                        {a ? (
+                          <span className="min-w-0 truncate">· {a.units.join(", ")}</span>
+                        ) : (
+                          <span className="min-w-0 truncate sm:hidden">· ยังไม่ได้เช่า</span>
+                        )}
                       </div>
+                      {/* มือถือ: ยอดค้างเป็นบรรทัดที่ 3 ใต้เบอร์ ชื่อจะได้ไม่ถูกตัด */}
+                      {a && a.outstanding > 0 && (
+                        <div className="tabular text-xs font-medium text-bad sm:hidden">ค้าง {baht(a.outstanding)}</div>
+                      )}
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {/* มือถือ: ค้างจ่ายสำคัญกว่า โชว์แค่ยอดค้าง (ประหยัดที่ให้ชื่อ) */}
-                      <span className={clsx(a && a.outstanding > 0 && "max-sm:hidden")}>
-                        {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
-                      </span>
+                    {/* มือถือ: ไม่มีป้าย (บรรทัดล่างบอกห้องที่เช่า / ยังไม่ได้เช่า แล้ว) เหลือที่ให้ชื่อเต็ม */}
+                    <div className="flex shrink-0 flex-col items-end gap-1 max-sm:hidden">
+                      {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
                       {a && a.outstanding > 0 && (
                         <span className="tabular text-xs font-medium text-bad">ค้าง {baht(a.outstanding)}</span>
                       )}

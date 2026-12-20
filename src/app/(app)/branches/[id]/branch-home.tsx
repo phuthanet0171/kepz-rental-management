@@ -24,7 +24,7 @@ import { formatPhone } from "@/lib/thai-validate";
 import { TodayWork } from "../../today-work";
 
 /**
- * ทุกอย่างของสาขาเดียวในที่เดียว: งานวันนี้ · เงินเดือนนี้ (รับ-จ่าย-คงเหลือ) · ทางลัดไปห้อง ผัง สัญญา บิล รายจ่าย
+ * ทุกอย่างของสาขาเดียวในที่เดียว: งานวันนี้ · เงินเดือนนี้ (รับ-จ่าย-คงเหลือ) · ทางลัดไปห้อง ผัง สัญญา บิล รายจ่าย (เฉพาะหน้าจัดการสาขา)
  * · รายจ่ายถึงกำหนด · ห้องว่าง/มีผู้เช่า · พนักงาน · ราคา
  * - home: หน้าแรกเมื่อเลือกสาขานี้ไว้ด้านบน (ไม่มีปุ่มย้อนกลับ ไม่มีปุ่มลบสาขา มี "งานวันนี้" บนสุด)
  * - ไม่ใช่ home: หน้าจัดการสาขาจากหน้ารายชื่อสาขา
@@ -96,7 +96,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
   };
   const due = expensesReady ? duePlans(plans.rows, paid, month) : [];
 
-  // ร้านที่มีแต่ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ไม่แสดงทางลัดผังสาขา (เพิ่มของที่หน้ารายการเช่าแทน)
+  // ร้านที่มีแต่ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ไม่แสดงทางลัดจัดผัง (เพิ่มของที่หน้ารายการเช่าแทน)
   const hasPlan = (await getTypeCategories()).some((t) => hasFloorPlan(t.category));
   const tiles: { href: string; icon: LucideIcon; label: string; detail: ReactNode; tone?: "bad" | "warn" }[] = [
     {
@@ -110,7 +110,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
           {
             href: `/branches/${b.id}/floor-plan`,
             icon: MapIcon,
-            label: "ผังสาขา",
+            label: "จัดผังสถานที่",
             detail: "จัดผัง / เพิ่มห้อง",
           },
         ]
@@ -206,8 +206,10 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         )}
       </Card>
 
-      {/* ทางลัดจัดการสาขา */}
-      <h2 className="mb-2 px-1 text-xs font-semibold text-muted">{home ? "ทางลัด" : "จัดการสาขา"}</h2>
+      {/* ทางลัดจัดการสาขา: เฉพาะหน้าจัดการสาขา · หน้าแรกไม่มี เพราะซ้ำกับเมนูล่าง/เมนูข้าง และงานวันนี้บอกยอดค้าง/ใกล้หมดแล้ว */}
+      {!home && (
+      <>
+      <h2 className="mb-2 px-1 text-xs font-semibold text-muted">จัดการสาขา</h2>
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((t) => (
           <Link key={t.label} href={t.href} className="card group flex min-w-0 flex-col gap-2.5 p-3.5 transition hover:border-ink/25 active:bg-canvas max-sm:odd:last:col-span-2">
@@ -231,6 +233,8 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
           </Link>
         ))}
       </div>
+      </>
+      )}
 
       {expensesReady && <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={false} />}
 
@@ -254,7 +258,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         </div>
       </Card>
 
-      {/* หน้าแรกของสาขาเหลือแค่ งานวันนี้ · เงินเดือนนี้ · อัตราการเช่า · ทางลัด
+      {/* หน้าแรกของสาขาเหลือแค่ งานวันนี้ · เงินเดือนนี้ · รายจ่ายถึงกำหนด · อัตราการเช่า
           พนักงาน รายจ่ายล่าสุด และราคา ดูที่หน้าสาขา (เมนูสาขา) หรือหน้ารายจ่าย */}
       {!home && <BranchStaffCard branchId={b.id} month={month} />}
 

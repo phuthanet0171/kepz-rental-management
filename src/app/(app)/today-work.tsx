@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, PackageOpen, Store, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { RentalMode } from "@/lib/nav";
 import { getBranchScope } from "@/lib/branch-scope";
 import { getDailyFees } from "@/lib/daily-fees";
@@ -78,6 +79,10 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
   const todo = tiles.filter((t) => (t.info ? !paidTotal : t.n > 0));
   const clear = tiles.filter((t) => !t.info && t.n === 0);
   const collected = tiles.find((t) => t.info && paidTotal);
+  // จำนวนคอลัมน์ให้แต่ละแถวเต็มพอดี ไม่มีการ์ดใบเดียวตกไปแถวใหม่ (เช่น 7 ใบบนคอม = 4 + 3)
+  const n = todo.length;
+  const half = Math.ceil(n / 2);
+  const cols = { "--cs": n <= 4 ? n : Math.min(half, 4), "--cl": n <= 6 ? n : half } as CSSProperties;
 
   return (
     <section className="mb-4" aria-label="งานวันนี้">
@@ -86,12 +91,18 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
         <span className="text-sm text-muted">{total ? `${total} เรื่องรอทำ` : "เรียบร้อยทั้งหมด"}</span>
       </div>
       {todo.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
+        <div
+          style={cols}
+          className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(var(--cs),minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(var(--cl),minmax(0,1fr))]"
+        >
           {todo.map(({ key, label, n, href, icon: Icon, tone, info }) => (
             <Link
               key={key}
               href={href}
-              className={clsx("card flex items-center gap-2.5 p-3 transition hover:border-ink/25 active:bg-canvas", tone === "bad" && n > 0 && "border-bad/40")}
+              className={clsx(
+                "card flex items-center gap-2.5 p-3 transition hover:border-ink/25 active:bg-canvas max-[479px]:odd:last:col-span-2",
+                tone === "bad" && n > 0 && "border-bad/40",
+              )}
             >
               <span
                 className={clsx(
