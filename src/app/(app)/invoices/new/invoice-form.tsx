@@ -1,13 +1,14 @@
 "use client";
 
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import clsx from "clsx";
+import { ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
 import { dueDateFor, type DueRule, type RentLine } from "@/lib/due-date";
-import { computeTax, type TaxChoice } from "@/lib/tax";
+import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
 import { createInvoice } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
@@ -363,7 +364,7 @@ export function InvoiceForm({
         <TaxSummary t={t} choice={tax} className="rounded-b-card border-t border-line bg-canvas/60 px-4 py-4 sm:px-5" />
       </Card>
 
-      <Card>
+      <Card id="invoice-tax" className="scroll-mt-24">
         <CardHeader title="ภาษี" description="เลือกให้ตรงกับผู้เช่ารายนี้ ใบถัดไปของสัญญานี้จะใช้ค่าเดียวกันให้อัตโนมัติ" />
         <div className="space-y-3 p-4 sm:p-5">
           <TaxPicker value={tax} onChange={setTax} />
@@ -377,7 +378,27 @@ export function InvoiceForm({
         <textarea name="note" rows={2} className="input min-h-0" />
       </Field>
 
-      <FormActions>
+      <FormActions
+        summary={
+          // มือถือ: การ์ดภาษีอยู่ท้ายฟอร์ม แต่ปุ่มออกบิลติดล่างจอตั้งแต่แรก จึงบอกภาษีที่เลือกไว้ตรงนี้ แตะเพื่อเลื่อนไปแก้
+          <button
+            type="button"
+            onClick={() => document.getElementById("invoice-tax")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            className="-my-1 flex min-h-9 w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="text-muted">ภาษี</span>
+            <span className="flex min-w-0 items-center gap-1">
+              <b className={clsx("truncate", !tax.vat && !tax.wht && "font-medium text-muted")}>
+                {[
+                  tax.vat ? `VAT ${VAT_RATE}%${tax.inclusive ? " รวมในราคา" : ""}` : "ไม่มี VAT",
+                  tax.wht ? `หัก ณ ที่จ่าย ${WHT_RATE}%` : "ไม่หัก ณ ที่จ่าย",
+                ].join(" · ")}
+              </b>
+              <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
+            </span>
+          </button>
+        }
+      >
         <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังออกใบวางบิล…">
           ออกใบวางบิล {money(total)} บาท
         </SubmitButton>

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Card, CardHeader, Field, FormActions } from "@/components/ui";
@@ -350,7 +350,7 @@ export function BookingForm({
             </Field>
           </div>
 
-          <fieldset>
+          <fieldset id="booking-pay-now" className="scroll-mt-24">
             <legend className="label">รับเงินตอนนี้</legend>
             <div className="flex flex-wrap gap-2">
               {(
@@ -417,11 +417,22 @@ export function BookingForm({
 
       <FormActions
         summary={
+          // มือถือ: ช่อง "รับเงินตอนนี้" อยู่ท้ายฟอร์ม (ตั้งไว้ "ทั้งหมด") แต่ปุ่มบันทึกติดล่างจอตั้งแต่แรก
+          // จึงบอกยอดที่จะบันทึกว่ารับแล้วไว้ตรงนี้ แตะเพื่อเลื่อนไปแก้
           chosen && (
-            <>
-              <span className="text-muted">รวมค่าเช่าและมัดจำ</span>
-              <b className="tabular">{baht(total)}</b>
-            </>
+            <button
+              type="button"
+              onClick={() => document.getElementById("booking-pay-now")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              className="-my-1 flex min-h-9 w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="min-w-0 text-muted">
+                รับเงินตอนนี้ <span className="text-xs">(รวม {baht(total)})</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                <b className={clsx("tabular", received === 0 && "text-muted")}>{received > 0 ? baht(received) : "ยังไม่รับ"}</b>
+                <ChevronDown className="size-4 text-muted" aria-hidden />
+              </span>
+            </button>
           )
         }
       >
