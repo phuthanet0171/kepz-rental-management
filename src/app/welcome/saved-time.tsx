@@ -24,7 +24,7 @@ export function SavedTime() {
           <Phrases text="งานที่เคยใช้เป็นชั่วโมง เหลือไม่กี่นาที" />
         </h2>
         <p className="mt-3 text-base text-white/60 sm:text-lg">
-          <Phrases text="ประมาณจากหอพัก 12 ห้อง เทียบจดสมุดเองกับใช้ Kepz" />
+          <Phrases text="ประมาณจากหอพัก 12 ห้อง" />
         </p>
 
         <table className="mt-8 w-full text-left sm:mt-10">

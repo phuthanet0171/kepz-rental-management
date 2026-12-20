@@ -125,7 +125,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
     <div ref={rowRef} className="tag-row py-2.5">
       <div ref={trackRef} className="tag-track" data-overflow-ok>
         {[...tags, ...tags].map((t, i) => (
-          <RentTag key={i} tag={t} tilt={((i * 37) % 7) - 3} hidden={i >= tags.length} />
+          <RentTag key={i} tag={t} hidden={i >= tags.length} />
         ))}
       </div>
     </div>
@@ -133,16 +133,14 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
 }
 
 /**
- * การ์ดรายการเช่า: แบบเดียวกับการ์ดขั้นตอนท้ายหน้า (ขอบดำ เงาทึบเยื้อง มุมโค้ง)
- * รูปจริงทางซ้าย · ชื่อ · ป้ายสถานะสีเดียวกับผังในแอป + ราคา/เวลา
+ * การ์ดรายการเช่า (แบบ ก เจ้าของเลือก 21 ธ.ค. 2569): การ์ดขาว ขอบบาง เงานุ่มอมเหลือง ไม่เอียง
+ * (เดิมขอบดำหนา + เงาทึบเยื้อง + เอียง พอโค้งสามมิติแล้วขอบดูเบี้ยว)
+ * รูปจริงทางซ้าย · ชื่อ · จุดสีสถานะ (สีเดียวกับผังในแอป) + ราคา/เวลา
  */
-function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolean }) {
+function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="tag-item shrink-0">
-      <div
-        className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-white py-1.5 pr-4 pl-1.5 text-ink shadow-[3px_3px_0_0_#1b1a17]"
-        style={{ rotate: `${tilt * 0.4}deg` }}
-      >
+      <div className="flex items-center gap-3 rounded-[1.125rem] border border-ink/[0.08] bg-white py-1.5 pr-4 pl-1.5 text-ink shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)] sm:pr-5">
         <Image
           src={`/rentals/${tag.art}.webp`}
           alt=""
@@ -155,9 +153,10 @@ function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolea
         />
         <div className="whitespace-nowrap">
           <div className="text-[13px] leading-tight font-bold sm:text-sm">{tag.title}</div>
-          <div className="mt-1 flex items-center gap-1.5">
-            <span className={clsx("rounded-full px-2 py-px text-[11px] leading-4 font-bold", BADGE[tag.tone])}>{tag.badge}</span>
-            <span className="tabular text-[11px] text-ink/60 sm:text-xs">{tag.detail}</span>
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] sm:text-xs">
+            <span aria-hidden className={clsx("size-[7px] shrink-0 rounded-full", DOT[tag.tone])} />
+            <span className={clsx("font-semibold", WORD[tag.tone])}>{tag.badge}</span>
+            <span className="tabular text-ink/55">· {tag.detail}</span>
           </div>
         </div>
       </div>
@@ -165,10 +164,16 @@ function RentTag({ tag, tilt, hidden }: { tag: Tag; tilt: number; hidden: boolea
   );
 }
 
-/** สีป้าย (ชุดเดียวกับผังในแอป): ว่าง = เขียว, เช่าอยู่/จองแล้ว = ดำ, ค้างจ่าย = แดง, รอบเช่า = เหลืองอ่อน */
-const BADGE: Record<Tag["tone"], string> = {
-  free: "bg-ok-soft text-ok",
-  busy: "bg-ink text-white",
-  late: "bg-bad text-white",
-  info: "bg-brand-soft text-ink ring-1 ring-brand-strong/50",
+/** สีสถานะ (ชุดเดียวกับผังในแอป): ว่าง = เขียว, เช่าอยู่/จองแล้ว = ดำ, ค้างจ่าย = แดง, รอบเช่า = ดำ */
+const DOT: Record<Tag["tone"], string> = {
+  free: "bg-ok",
+  busy: "bg-ink",
+  late: "bg-bad",
+  info: "bg-ink",
+};
+const WORD: Record<Tag["tone"], string> = {
+  free: "text-ok",
+  busy: "text-ink",
+  late: "text-bad",
+  info: "text-ink",
 };

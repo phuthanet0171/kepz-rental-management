@@ -15,22 +15,22 @@ import { Phrases } from "./phrases";
 const ROWS: { title: string; body: string; visual: ReactNode }[] = [
   {
     title: "ห้องไหนว่าง ดูจากผังได้ทันที",
-    body: "สีบอกว่าว่าง มีคนเช่า ใกล้หมดสัญญา หรือค้างจ่าย ไม่ต้องเปิดสมุดไล่ทีละห้อง",
+    body: "สีบอกสถานะทุกห้อง",
     visual: <MapVisual />,
   },
   {
-    title: "ถึงรอบ ออกบิลครบทุกห้องในครั้งเดียว",
-    body: "Kepz คิดค่าเช่า ค่าน้ำไฟ และค่าปรับให้ แล้วส่งบิลให้ผู้เช่าเป็นลิงก์ทาง LINE",
+    title: "ออกบิลครบทุกห้อง ในครั้งเดียว",
+    body: "ส่งให้ผู้เช่าทาง LINE",
     visual: <BillsVisual />,
   },
   {
-    title: "ผู้เช่าสแกนจ่าย แล้วแนบสลิปเอง",
-    body: "สลิปส่งมาให้คุณตรวจ กดยืนยันแล้วได้ใบเสร็จทันที ไม่ต้องไล่หาสลิปในแชท",
+    title: "ผู้เช่าสแกนจ่าย แนบสลิปเอง",
+    body: "กดยืนยัน ได้ใบเสร็จทันที",
     visual: <PayVisual />,
   },
   {
-    title: "สิ้นเดือน รู้ยอดทั้งหมดในหน้าเดียว",
-    body: "รายรับ เงินประกัน ยอดค้าง และห้องที่มีคนเช่าของทุกสาขา สรุปไว้ให้แล้ว",
+    title: "สิ้นเดือน รู้ยอดในหน้าเดียว",
+    body: "รายรับ ยอดค้าง ทุกสาขา",
     visual: <TotalsVisual />,
   },
 ];
@@ -47,9 +47,6 @@ export function Features() {
           <h2 id="how-title" className="text-[clamp(1.75rem,7vw,2.75rem)] leading-[1.2] font-bold tracking-tight">
             <Phrases text="งานทั้งเดือน จบในแอปเดียว" />
           </h2>
-          <p className="mt-3 text-base leading-relaxed text-ink/65 sm:text-lg">
-            <Phrases text="ตั้งแต่หาห้องว่าง ออกบิล รับเงิน จนถึงสรุปรายได้ ทำได้จากมือถือ" />
-          </p>
         </div>
 
         <ul className="mt-10 space-y-12 sm:mt-16 sm:space-y-16 lg:space-y-24">
@@ -59,7 +56,7 @@ export function Features() {
                 <h3 className="text-[1.375rem] leading-snug font-bold sm:text-[1.75rem]">
                   <Phrases text={r.title} />
                 </h3>
-                <p className="mt-2 text-base leading-relaxed text-ink/65 sm:text-lg">{r.body}</p>
+                <p className="mt-1.5 text-base text-ink/60 sm:text-lg">{r.body}</p>
               </div>
               <div aria-hidden className={clsx("w-full max-w-md", i % 2 === 1 ? "lg:order-1" : "lg:justify-self-end")}>
                 {r.visual}
