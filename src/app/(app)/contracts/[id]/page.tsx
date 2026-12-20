@@ -132,7 +132,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
             {/* บิลที่ออกแล้ว: ค้างจ่าย = รับชำระ/พิมพ์ · ไม่มีค้าง = ดูบิลล่าสุด (คนละปุ่มกับออกบิลใหม่) */}
             {billTarget && (
               <Link href={`/invoices/${billTarget.id}`} className={openBills.length ? "btn btn-primary" : "btn btn-outline"}>
-                <ReceiptText className="size-4" /> {openBills.length ? "รับชำระบิลค้าง" : "ดูบิลล่าสุด"}
+                <ReceiptText className="size-4" /> {openBills.length ? "รับเงินบิลค้าง" : "ดูบิลล่าสุด"}
               </Link>
             )}
             {active && nextBill && (

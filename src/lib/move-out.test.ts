@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unbilledRent } from "./move-out";
+import { rentCredit, splitRentCredit, unbilledRent } from "./move-out";
 
 const base = { monthlyRent: 5000, anchorDay: 1, unitCode: "A101" };
 
@@ -38,5 +38,51 @@ describe("unbilledRent", () => {
       expect(r).not.toBeNull();
       expect(Number.isInteger(Math.round(r!.amount * 100 * 1e6) / 1e6)).toBe(true);
     }
+  });
+});
+
+describe("rentCredit (ออกบิลค่าเช่าเลยวันย้ายออก)", () => {
+  it("ย้ายออก 21 ธ.ค. ออกบิลถึง 31 ธ.ค. = คืน 10 วัน (22–31 ธ.ค.)", () => {
+    const r = rentCredit({ ...base, movedOut: "2026-12-21", billedUntil: "2026-12-31" });
+    expect(r).toMatchObject({ amount: 1612.9, days: 10, from: "2026-12-22", to: "2026-12-31" });
+    expect(r!.description).toMatch(/^คืนค่าเช่า A101 /);
+  });
+
+  it("ย้ายออกวันสุดท้ายของรอบที่ออกบิล = ไม่มีอะไรคืน", () => {
+    expect(rentCredit({ ...base, movedOut: "2026-12-31", billedUntil: "2026-12-31" })).toBeNull();
+    expect(rentCredit({ ...base, movedOut: "2027-01-05", billedUntil: "2026-12-31" })).toBeNull();
+  });
+
+  it("ออกบิลล่วงหน้าเกินทั้งเดือน = คืนเต็มเดือน + วันที่เหลือ", () => {
+    // ย้ายออก 20 พ.ย. ออกบิลถึง 31 ธ.ค.: 21–30 พ.ย. (10 วัน × 166.67) + ธ.ค. เต็มเดือน
+    expect(rentCredit({ ...base, movedOut: "2026-11-20", billedUntil: "2026-12-31" })).toMatchObject({
+      amount: 6666.7,
+      months: 1,
+      days: 10,
+    });
+  });
+});
+
+describe("splitRentCredit (หักในบิลสุดท้าย ส่วนที่เกินคืนเป็นเงิน)", () => {
+  it("ค่าใช้จ่ายมากกว่าค่าเช่าที่คืน = หักในบิลทั้งหมด", () => {
+    expect(splitRentCredit(780, 1500)).toEqual({ discount: 780, extra: 0 });
+  });
+
+  it("ค่าใช้จ่ายน้อยกว่า = หักได้เท่าค่าใช้จ่าย ที่เหลือคืนเป็นเงิน", () => {
+    expect(splitRentCredit(780, 500.5)).toEqual({ discount: 500.5, extra: 279.5 });
+  });
+
+  it("ไม่มีค่าใช้จ่ายเลย = คืนเป็นเงินทั้งหมด (บิลสุดท้ายติดลบไม่ได้)", () => {
+    expect(splitRentCredit(780, 0)).toEqual({ discount: 0, extra: 780 });
+  });
+
+  it("ไม่คืน หรือยอดผิด = ไม่มีทั้งสองอย่าง", () => {
+    expect(splitRentCredit(0, 1000)).toEqual({ discount: 0, extra: 0 });
+    expect(splitRentCredit(-5, 1000)).toEqual({ discount: 0, extra: 0 });
+    expect(splitRentCredit(Number.NaN, 1000)).toEqual({ discount: 0, extra: 0 });
+  });
+
+  it("ยอดเป็นสตางค์ ไม่มีเศษลอยตัว", () => {
+    expect(splitRentCredit(0.3, 0.1)).toEqual({ discount: 0.1, extra: 0.2 });
   });
 });

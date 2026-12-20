@@ -17,7 +17,8 @@ import {
 import { thaiError } from "@/lib/errors";
 import { bool, isDate, isMoney, num, reqStr, str } from "@/lib/form";
 import { addDays, todayTH } from "@/lib/format";
-import { type MoveOutSummary, unbilledRent } from "@/lib/move-out";
+import { type MoveOutSummary, rentCredit, splitRentCredit, unbilledRent } from "@/lib/move-out";
+import { computeTax } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, ContractView } from "@/lib/types";
 import { roundMoney } from "@/lib/money";
@@ -25,7 +26,7 @@ import { roundMoney } from "@/lib/money";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS: MeterKind[] = ["water", "electric"];
 const KIND_WORD: Record<MeterKind, string> = { water: "มิเตอร์น้ำ", electric: "มิเตอร์ไฟ" };
-type Item = { item_type: "other" | "late_fee"; description: string; quantity: number; unit_price: number };
+type Item = { item_type: "other" | "late_fee" | "discount"; description: string; quantity: number; unit_price: number };
 
 /**
  * ย้ายออก: จดเลขมิเตอร์วันย้ายออก → ออกบิลสุดท้าย (ค่าเช่าถึงวันย้ายออก ค่าน้ำไฟ ค่าปรับ ค่าอื่นๆ)
@@ -64,21 +65,24 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
   const summaryItems: { description: string; amount: number }[] = [];
   const push = (it: Item) => {
     items.push(it);
-    summaryItems.push({ description: it.description, amount: roundMoney(it.quantity * it.unit_price) });
+    const amount = roundMoney(it.quantity * it.unit_price);
+    summaryItems.push({ description: it.description, amount: it.item_type === "discount" ? -amount : amount });
   };
+  // รอบที่ออกบิลค่าเช่าไปแล้ว (วันถัดไปที่ยังไม่ได้ออกบิล) ใช้ทั้งค่าเช่าถึงวันย้ายออก และค่าเช่าที่ต้องคืน
+  const { data: due } = await supabase.from("v_billing_due").select("period_start").eq("contract_id", id).maybeSingle();
+  const billedUntil = due?.period_start ? addDays(due.period_start as string, -1) : c.end_date;
+  const anchorDay = cycleDay ?? Number(c.start_date.slice(8, 10));
 
   // 1) ค่าเช่าถึงวันย้ายออก (ยอดแก้ได้ · คำอธิบายจากช่วงวันที่คำนวณที่นี่)
   if (bool(fd, "rent_on")) {
     const amount = num(fd, "rent_amount");
     if (amount !== null && !isMoney(amount)) return { error: "ยอดค่าเช่าถึงวันย้ายออกไม่ถูกต้อง" };
     if (amount && amount > 0) {
-      const { data: due } = await supabase.from("v_billing_due").select("period_start").eq("contract_id", id).maybeSingle();
-      const from = due?.period_start ? (due.period_start as string) : addDays(c.end_date, 1);
       const rent = unbilledRent({
-        from,
+        from: addDays(billedUntil, 1),
         to: date,
         monthlyRent: Number(c.monthly_rent),
-        anchorDay: cycleDay ?? Number(c.start_date.slice(8, 10)),
+        anchorDay,
         unitCode: c.unit_code,
       });
       if (!rent) return { error: "ออกบิลค่าเช่าถึงวันย้ายออกแล้ว ติ๊กค่าเช่าออก หรือรีเฟรชหน้า" };
@@ -147,6 +151,39 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
     push({ item_type: "other", description: d, quantity: 1, unit_price: n });
   }
 
+  // 5) คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่ายข้างบน ส่วนที่เกินคืนเป็นเงินพร้อมเงินประกัน
+  let rentCreditSummary: MoveOutSummary["rent_credit"];
+  if (bool(fd, "credit_on")) {
+    const amount = num(fd, "credit_amount");
+    if (amount !== null && !isMoney(amount)) return { error: "ยอดค่าเช่าที่คืนไม่ถูกต้อง" };
+    if (amount && amount > 0) {
+      const credit = rentCredit({ movedOut: date, billedUntil, monthlyRent: Number(c.monthly_rent), anchorDay, unitCode: c.unit_code });
+      if (!credit) return { error: "ไม่มีค่าเช่าที่ออกบิลเลยวันย้ายออก ติ๊กการคืนค่าเช่าออก หรือรีเฟรชหน้า" };
+      if (amount > credit.amount) return { error: `คืนค่าเช่าได้ไม่เกิน ${credit.amount.toFixed(2)} บาท` };
+      const charges = roundMoney(items.reduce((a, it) => a + it.quantity * it.unit_price, 0));
+      const { discount, extra } = splitRentCredit(amount, charges);
+      if (discount > 0) push({ item_type: "discount", description: credit.description, quantity: 1, unit_price: discount });
+      let extraPay = extra;
+      if (extra > 0) {
+        // ส่วนที่คืนเป็นเงิน: คิดภาษีแบบบิลก่อนหน้าของสัญญานี้ (ผู้เช่าจ่ายส่วนนี้มาพร้อมภาษี)
+        const { data: last } = await supabase
+          .from("invoices")
+          .select("vat_rate, vat_inclusive, wht_rate")
+          .eq("contract_id", id)
+          .neq("status", "void")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const vatRate = Number(last?.vat_rate ?? 0);
+        const wht = Number(last?.wht_rate ?? 0) > 0;
+        if (vatRate > 0 || wht) {
+          extraPay = computeTax(extra, { vat: vatRate > 0, inclusive: Boolean(last?.vat_inclusive), wht }, vatRate || undefined).total;
+        }
+      }
+      rentCreditSummary = { description: credit.description, amount, discount, extra: extraPay };
+    }
+  }
+
   // บิลค้างก่อนย้ายออก (เก็บไว้ในใบสรุป)
   const { data: unpaidData } = await supabase
     .from("v_invoices")
@@ -172,6 +209,7 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
     use_deposit: useDeposit,
     refund_method: (refundMethod as "cash" | "transfer" | null) ?? null,
     refund_reference: refundMethod === "transfer" ? refundRef : null,
+    ...(rentCreditSummary ? { rent_credit: rentCreditSummary } : {}),
   };
 
   const { data: finalId, error } = await supabase.rpc("move_out", {

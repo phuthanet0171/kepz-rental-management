@@ -61,6 +61,25 @@ export function unbilledRent(p: { from: string; to: string; monthlyRent: number;
   };
 }
 
+/**
+ * ค่าเช่าที่ออกบิลเลยวันย้ายออกไปแล้ว (วันถัดจากวันย้ายออก ถึงวันสุดท้ายที่ออกบิล) คิดแบบเดียวกับ unbilledRent
+ * ใช้คืนให้ผู้เช่า: เดิมระบบขึ้นข้อความให้เจ้าของคิดเองแล้วคืนรวมกับเงินประกันเอง (เปลี่ยน 21 ธ.ค. 2569)
+ */
+export function rentCredit(p: { movedOut: string; billedUntil: string; monthlyRent: number; anchorDay: number; unitCode: string }): RentDue | null {
+  const r = unbilledRent({ from: addDays(p.movedOut, 1), to: p.billedUntil, monthlyRent: p.monthlyRent, anchorDay: p.anchorDay, unitCode: p.unitCode });
+  return r ? { ...r, description: `คืน${r.description}` } : null;
+}
+
+/**
+ * แบ่งค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่ายอื่นในบิล (ยอดบิลติดลบไม่ได้)
+ * ส่วนที่เกิน (extra) คืนเป็นเงินให้ผู้เช่าพร้อมเงินประกัน
+ */
+export function splitRentCredit(credit: number, charges: number) {
+  if (!(credit > 0)) return { discount: 0, extra: 0 };
+  const discount = round2(Math.max(0, Math.min(credit, charges)));
+  return { discount, extra: round2(credit - discount) };
+}
+
 /** สรุปย้ายออกที่เก็บไว้พิมพ์ภายหลัง (move_outs.summary) */
 export type MoveOutSummary = {
   status: "ended" | "cancelled";
@@ -73,4 +92,6 @@ export type MoveOutSummary = {
   use_deposit: boolean;
   refund_method: "cash" | "transfer" | null;
   refund_reference: string | null;
+  /** คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: discount = หักในบิลสุดท้าย · extra = คืนเป็นเงิน (รวมภาษีแล้ว) */
+  rent_credit?: { description: string; amount: number; discount: number; extra: number };
 };

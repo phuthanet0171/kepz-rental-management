@@ -63,6 +63,8 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
   const unpaid = s.unpaid ?? [];
   const meters = s.meters ?? [];
   const cancelled = (s.status ?? c.status) === "cancelled";
+  // ค่าเช่าที่จ่ายเกินและเกินค่าใช้จ่ายในบิลสุดท้าย: คืนเป็นเงินแยกจากเงินประกัน
+  const creditCash = Number(s.rent_credit?.extra ?? 0);
 
   const foot: FootRow[] = [];
   if (inv) {
@@ -87,6 +89,7 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
   const after: { label: string; value: number; strong?: boolean }[] = [];
   if (refund > 0 && waiting > 0) after.push({ label: "เงินประกันรอคืน", value: waiting });
   if (big.label !== "ผู้เช่าค้างชำระ" && owed > 0) after.push({ label: "ผู้เช่ายังค้างชำระ", value: owed, strong: true });
+  if (creditCash > 0) after.push({ label: "คืนค่าเช่าส่วนที่จ่ายเกิน", value: creditCash, strong: true });
 
   return (
     <Paper title={`ใบสรุปการย้ายออก ${c.contract_no}`}>
@@ -170,6 +173,12 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
             <p>{before > 0 ? "เงินประกันหักชำระค่าใช้จ่ายครบแล้ว" : "ไม่มีเงินประกันคงเหลือ"}</p>
           )}
           {owed > 0 && <p className="mt-1 font-semibold text-bad">ผู้เช่ายังค้างชำระ {money(owed)} บาท</p>}
+          {creditCash > 0 && (
+            <p className="mt-1">
+              คืนค่าเช่าส่วนที่จ่ายเกิน <b>{money(creditCash)} บาท</b>
+              {s.rent_credit?.discount ? <span className="text-muted"> (หักในบิลสุดท้ายแล้ว {money(s.rent_credit.discount)} บาท)</span> : null}
+            </p>
+          )}
           <p className="mt-3 text-[13px] text-muted">ผู้เช่าได้ตรวจสอบรายการข้างต้นและส่งคืนห้อง/พื้นที่เช่าเรียบร้อยแล้ว</p>
         </div>
         <TotalsBox rows={rows} totalLabel={big.label} total={big.value} after={after.length ? after : undefined} />

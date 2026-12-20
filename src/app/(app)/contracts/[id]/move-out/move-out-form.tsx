@@ -13,6 +13,7 @@ import { computeTax, type TaxChoice } from "@/lib/tax";
 import { moveOut } from "./actions";
 import { DateInput } from "@/components/ui/date-input";
 import { roundMoney } from "@/lib/money";
+import { splitRentCredit } from "@/lib/move-out";
 
 export type MoveOutMeter = {
   kind: MeterKind;
@@ -47,7 +48,7 @@ export function MoveOutForm({
   today,
   unpaid,
   rent,
-  prepaidUntil,
+  credit,
   late,
   meters,
   rates,
@@ -60,7 +61,8 @@ export function MoveOutForm({
   today: string;
   unpaid: { id: string; invoice_no: string; due_date: string; outstanding: number; hasDeposit: boolean }[];
   rent: { description: string; amount: number } | null;
-  prepaidUntil: string | null;
+  /** ออกบิลค่าเช่าเลยวันย้ายออกไปแล้ว: ค่าเช่าส่วนที่เกิน (คืนให้ผู้เช่า) */
+  credit: { amount: number; billedUntil: string; months: number; days: number } | null;
   late: { invoice_no: string; days: number; rate: number; amount: number }[];
   meters: MoveOutMeter[];
   rates: Rates;
@@ -72,6 +74,8 @@ export function MoveOutForm({
   const [rentOn, setRentOn] = useState(Boolean(rent));
   const [rentAmount, setRentAmount] = useState(rent ? rent.amount.toFixed(2) : "");
   const [lateOn, setLateOn] = useState(late.length > 0);
+  const [creditOn, setCreditOn] = useState(Boolean(credit));
+  const [creditAmount, setCreditAmount] = useState(credit ? credit.amount.toFixed(2) : "");
   const [meterVals, setMeterVals] = useState<Record<string, string>>(() =>
     Object.fromEntries(meters.map((m) => [m.kind, m.cur ? String(m.cur.value) : ""])),
   );
@@ -102,9 +106,15 @@ export function MoveOutForm({
   const meterTotal = r2(meterInfo.reduce((a, x) => a + x.amount, 0));
   const extraValues = extras.map((e) => ({ ...e, n: toNum(e.amount) }));
   const extraTotal = r2(extraValues.reduce((a, e) => a + (e.n && e.n > 0 ? e.n : 0), 0));
-  const itemsSum = r2(rentValue + lateTotal + meterTotal + extraTotal);
+  const charges = r2(rentValue + lateTotal + meterTotal + extraTotal);
+  // ค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่าย ส่วนที่เกินคืนเป็นเงินพร้อมเงินประกัน (เซิร์ฟเวอร์คิดซ้ำแบบเดียวกัน)
+  const creditValue = creditOn ? (toNum(creditAmount) ?? 0) : 0;
+  const creditBad = creditOn && credit !== null && (Number.isNaN(creditValue) || creditValue < 0 || creditValue > credit.amount);
+  const split = splitRentCredit(creditBad ? 0 : creditValue, charges);
+  const itemsSum = r2(charges - split.discount);
   const finalTotal = itemsSum > 0 ? computeTax(itemsSum, tax, vatRate).total : 0;
   const taxed = tax.vat || tax.wht;
+  const creditCash = split.extra > 0 ? (taxed ? computeTax(split.extra, tax, vatRate).total : split.extra) : 0;
 
   // ---- เงินประกัน ----
   const oldAll = r2(unpaid.reduce((a, u) => a + u.outstanding, 0));
@@ -113,6 +123,7 @@ export function MoveOutForm({
   const leftover = r2(balance - settle);
   const owed = r2(oldAll + finalTotal - settle);
   const anyBadMeter = meterInfo.some((x) => x.bad);
+  const blocked = anyBadMeter || creditBad;
 
   const go = (d: string) => startNav(() => router.push(`/contracts/${contract.id}/move-out${d === today ? "" : `?date=${d}`}`));
 
@@ -236,10 +247,57 @@ export function MoveOutForm({
               )}
             </div>
           )}
-          {prepaidUntil && (
-            <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-ink-2">
-              ออกบิลค่าเช่าไปถึง {thDate(prepaidUntil)} แล้ว (เลยวันย้ายออก) ระบบไม่คืนค่าเช่าส่วนนี้ให้อัตโนมัติ ถ้าจะคืน ให้คืนรวมกับเงินประกันเอง
-            </p>
+          {credit && (
+            <div className="rounded-xl border border-line p-3">
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  name="credit_on"
+                  value="1"
+                  checked={creditOn}
+                  onChange={(e) => setCreditOn(e.target.checked)}
+                  className="mt-0.5 size-4 accent-ink"
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                  <b>คืนค่าเช่าส่วนที่จ่ายเกิน</b>
+                  <span className="block text-xs text-muted">
+                    ออกบิลค่าเช่าถึง {thDate(credit.billedUntil)} แล้ว · เกินวันย้ายออก{" "}
+                    {[credit.months && `${credit.months} เดือน`, credit.days && `${credit.days} วัน`].filter(Boolean).join(" ")}
+                  </span>
+                </span>
+              </label>
+              {creditOn && (
+                <>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 pl-6.5">
+                    <span className="text-sm text-muted">−</span>
+                    <input
+                      name="credit_amount"
+                      value={creditAmount}
+                      onChange={(e) => setCreditAmount(e.target.value)}
+                      inputMode="decimal"
+                      className={clsx("input tabular h-10 max-w-40 text-right", creditBad && "border-bad")}
+                      aria-label="ยอดค่าเช่าที่คืน"
+                      aria-invalid={creditBad || undefined}
+                    />
+                    <span className="text-sm text-muted">บาท</span>
+                    {toNum(creditAmount) !== credit.amount && (
+                      <button type="button" className="text-xs underline" onClick={() => setCreditAmount(credit.amount.toFixed(2))}>
+                        คืนค่าที่คำนวณ ({money(credit.amount)})
+                      </button>
+                    )}
+                  </div>
+                  <p className={clsx("mt-1 pl-6.5 text-xs", creditBad ? "font-medium text-bad" : "text-muted")}>
+                    {creditBad
+                      ? `ใส่ 0 – ${money(credit.amount)} บาท`
+                      : split.extra > 0
+                        ? split.discount > 0
+                          ? `หักในบิลสุดท้าย ${money(split.discount)} · อีก ${money(creditCash)} คืนเป็นเงินพร้อมเงินประกัน`
+                          : `ไม่มีค่าใช้จ่ายให้หัก คืนเป็นเงิน ${money(creditCash)} พร้อมเงินประกัน`
+                        : "หักออกจากบิลสุดท้าย"}
+                  </p>
+                </>
+              )}
+            </div>
           )}
 
           {meters.map((m, i) => {
@@ -357,6 +415,9 @@ export function MoveOutForm({
             <span className="font-semibold">รวมบิลสุดท้าย</span>
             <span className="tabular text-lg font-bold">{money(finalTotal)}</span>
           </div>
+          {split.discount > 0 && (
+            <p className="-mt-2 text-right text-xs text-muted">หักค่าเช่าที่คืนแล้ว {money(split.discount)}</p>
+          )}
           {taxed && itemsSum > 0 && (
             <p className="-mt-2 text-right text-xs text-muted">
               รวมภาษีตามบิลก่อนหน้าของสัญญานี้ ({[tax.vat && `VAT ${vatRate}%${tax.inclusive ? " รวมในราคา" : ""}`, tax.wht && "หัก ณ ที่จ่าย 5%"].filter(Boolean).join(" · ")}) · รายการรวม {money(itemsSum)}
@@ -403,6 +464,12 @@ export function MoveOutForm({
                 <dd className="tabular font-medium">−{money(settle)}</dd>
               </div>
             )}
+            {creditCash > 0 && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">คืนค่าเช่าส่วนที่จ่ายเกิน</dt>
+                <dd className="tabular font-medium">+{money(creditCash)}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3 border-t border-line pt-1.5 text-base font-bold">
               {owed > 0 ? (
                 <>
@@ -411,19 +478,28 @@ export function MoveOutForm({
                 </>
               ) : (
                 <>
-                  <dt>คืนเงินประกันให้ผู้เช่า</dt>
-                  <dd className="tabular text-ok">{money(leftover)}</dd>
+                  <dt>{creditCash > 0 ? "คืนเงินให้ผู้เช่า" : "คืนเงินประกันให้ผู้เช่า"}</dt>
+                  <dd className="tabular text-ok">{money(r2(leftover + creditCash))}</dd>
                 </>
               )}
             </div>
           </dl>
           {owed > 0 && (
-            <p className="text-xs text-muted">บิลที่ยังค้างจะอยู่ในระบบต่อ รับชำระได้ที่หน้าบิลตามปกติ</p>
+            <p className="text-xs text-muted">
+              บิลที่ยังค้างจะอยู่ในระบบต่อ รับเงินได้ที่หน้าบิลตามปกติ
+              {creditCash > 0 && ` · ค่าเช่าส่วนที่จ่ายเกิน ${money(creditCash)} บาท คืนให้ผู้เช่าแยกต่างหาก (หรือหักกับยอดค้างเอง)`}
+            </p>
           )}
 
+          {leftover <= 0 && owed <= 0 && creditCash > 0 && (
+            <p className="text-xs text-muted">คืนค่าเช่าส่วนที่จ่ายเกินให้ผู้เช่าเอง ระบบบันทึกไว้ในใบสรุปย้ายออก</p>
+          )}
           {leftover > 0 && (
             <fieldset>
-              <legend className="label">คืนเงิน {money(leftover)} บาท</legend>
+              <legend className="label">
+                คืนเงิน {money(r2(leftover + creditCash))} บาท
+                {creditCash > 0 && <span className="font-normal text-muted"> (เงินประกัน {money(leftover)} + ค่าเช่า {money(creditCash)})</span>}
+              </legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {(
                   [
@@ -458,6 +534,7 @@ export function MoveOutForm({
       </Card>
 
       {anyBadMeter && <Alert tone="bad">แก้เลขมิเตอร์ที่ขึ้นสีแดงก่อนยืนยัน</Alert>}
+      {creditBad && <Alert tone="bad">แก้ยอดค่าเช่าที่คืนก่อนยืนยัน</Alert>}
       <Card className="space-y-3 p-4 sm:p-5">
         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
           <input type="checkbox" name="confirm" value="1" required className="mt-0.5 size-4 accent-ink" />
@@ -470,7 +547,7 @@ export function MoveOutForm({
             </span>
           </span>
         </label>
-        <SubmitButton className="btn btn-danger w-full sm:w-auto" pendingText="กำลังบันทึกการย้ายออก…" disabled={anyBadMeter}>
+        <SubmitButton className="btn btn-danger w-full sm:w-auto" pendingText="กำลังบันทึกการย้ายออก…" disabled={blocked}>
           <LogOut className="size-4" /> ยืนยันย้ายออก
         </SubmitButton>
       </Card>

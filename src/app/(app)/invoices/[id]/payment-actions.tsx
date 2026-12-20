@@ -157,7 +157,7 @@ export function RecordPaymentButton({
   invoiceId,
   outstanding,
   today,
-  label = "รับชำระ",
+  label = "รับเงิน",
   triggerClassName = "btn btn-brand",
   hidden = false,
   autoOpen = false,

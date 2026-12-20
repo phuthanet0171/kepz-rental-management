@@ -50,10 +50,10 @@ export function InvoiceTaxPanel({
           mobileBar ? (
             <>
               <span className="lg:hidden">ภาษี</span>
-              <span className="max-lg:hidden">{payButton ? "ส่งบิลและรับชำระ" : "ภาษีและใบวางบิล"}</span>
+              <span className="max-lg:hidden">{payButton ? "ส่งบิลและรับเงิน" : "ภาษีและใบวางบิล"}</span>
             </>
           ) : payButton ? (
-            "ส่งบิลและรับชำระ"
+            "ส่งบิลและรับเงิน"
           ) : (
             "ภาษีและใบวางบิล"
           )

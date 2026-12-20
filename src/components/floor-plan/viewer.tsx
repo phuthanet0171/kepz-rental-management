@@ -617,7 +617,7 @@ function UnitPanel({
         : u.status === "available"
           ? { href: `/contracts/new?unit=${u.id}`, icon: FileSignature, label: `ทำสัญญาเช่า${unitWord}นี้` }
           : state === "overdue" || pending
-            ? { href: `/units/${u.id}`, icon: ReceiptText, label: "รับชำระ" }
+            ? { href: `/units/${u.id}`, icon: ReceiptText, label: "รับเงิน" }
             : null;
   return (
     <div>

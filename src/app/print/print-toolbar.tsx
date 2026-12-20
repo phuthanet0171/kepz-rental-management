@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCircle2, FileDown, ImageDown, Printer, Send, X } from "lucide-react";
+import { Check, CheckCircle2, ImageDown, Printer, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** ชื่อไฟล์ที่ปลอดภัยทุกระบบ */
@@ -79,17 +79,16 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
             <X className="size-3.5" /> <span className="max-sm:sr-only">ปิด</span>
           </button>
           <SaveImageButton title={title} />
-          {/* บันทึก PDF ใช้หน้าต่างพิมพ์ของเครื่อง: เลือกปลายทาง "บันทึกเป็น PDF" */}
-          <button type="button" className="btn btn-outline btn-sm whitespace-nowrap" onClick={() => window.print()} title="เลือกปลายทาง บันทึกเป็น PDF">
-            <FileDown className="size-3.5" /> PDF
-          </button>
+          {/* พิมพ์กับบันทึก PDF คือหน้าต่างเดียวกันของเครื่อง (เลือกปลายทาง "บันทึกเป็น PDF") จึงรวมเป็นปุ่มเดียว
+              เดิมมี 2 ปุ่ม "PDF" กับ "พิมพ์" ที่ทำงานเหมือนกัน ผู้ใช้สงสัยว่าต่างกันยังไง (21 ธ.ค. 2569) */}
           <button
             type="button"
-            className={shareText ? "btn btn-outline btn-sm" : "btn btn-primary btn-sm"}
+            className={`${shareText ? "btn btn-outline" : "btn btn-primary"} btn-sm whitespace-nowrap`}
             onClick={() => window.print()}
-            aria-label="พิมพ์"
+            aria-label="พิมพ์ หรือบันทึกเป็น PDF"
+            title="เลือกปลายทาง บันทึกเป็น PDF ได้"
           >
-            <Printer className="size-3.5" /> <span className="max-sm:sr-only">พิมพ์</span>
+            <Printer className="size-3.5" /> พิมพ์<span className="max-[360px]:hidden">/PDF</span>
           </button>
           {shareText && <ShareButton title={title} text={shareText} />}
         </div>
@@ -102,7 +101,7 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
               <b>รับเงินแล้ว ออกใบเสร็จให้แล้ว</b>
               <span className="text-ink/70">
                 {" "}
-                · {shareText ? "กด “ส่งให้ผู้เช่า” เพื่อส่งทาง LINE หรือกดพิมพ์" : "กดพิมพ์หรือบันทึกได้จากปุ่มด้านบน"}
+                · {shareText ? "กด “ส่งให้ผู้เช่า” เพื่อส่งทาง LINE หรือกดพิมพ์" : "กดพิมพ์หรือบันทึกรูปได้จากปุ่มด้านบน"}
               </span>
             </span>
           </p>

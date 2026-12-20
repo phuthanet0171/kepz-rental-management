@@ -15,7 +15,7 @@ import {
 } from "@/lib/bill-extras";
 import { isDate } from "@/lib/form";
 import { addDays, todayTH } from "@/lib/format";
-import { unbilledRent } from "@/lib/move-out";
+import { rentCredit, unbilledRent } from "@/lib/move-out";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractView } from "@/lib/types";
 import { MoveOutForm, type MoveOutMeter } from "./move-out-form";
@@ -106,8 +106,14 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
     anchorDay: cycleDay ?? Number(c.start_date.slice(8, 10)),
     unitCode: c.unit_code,
   });
-  // ออกบิลค่าเช่าเลยวันย้ายออกไปแล้ว (จ่ายล่วงหน้า)
-  const prepaidUntil = billedUntil > date ? billedUntil : null;
+  // ออกบิลค่าเช่าเลยวันย้ายออกไปแล้ว: ค่าเช่าส่วนที่เกินคืนให้ผู้เช่า
+  const credit = rentCredit({
+    movedOut: date,
+    billedUntil,
+    monthlyRent: Number(c.monthly_rent),
+    anchorDay: cycleDay ?? Number(c.start_date.slice(8, 10)),
+    unitCode: c.unit_code,
+  });
 
   // มิเตอร์: เลขก่อนหน้า เลขที่จะใช้เป็นฐาน และเลขวันย้ายออก (ถ้าจดไว้แล้ว)
   const rate = rates.byBranch.get(c.branch_id) ?? rates.base;
@@ -153,7 +159,7 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
         today={today}
         unpaid={unpaid}
         rent={rent ? { description: rent.description, amount: rent.amount } : null}
-        prepaidUntil={prepaidUntil}
+        credit={credit ? { amount: credit.amount, billedUntil, months: credit.months, days: credit.days } : null}
         late={(late.get(id) ?? []).map((f) => ({ invoice_no: f.invoice_no, days: f.days, rate: f.rate, amount: f.amount }))}
         meters={meters}
         rates={rate}

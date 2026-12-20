@@ -233,7 +233,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </Card>
 
           <Card className="max-lg:order-3">
-            <CardHeader title="การรับชำระ / ใบเสร็จ" description={`${payments.length} รายการ`} />
+            <CardHeader title="การรับเงิน / ใบเสร็จ" description={`${payments.length} รายการ`} />
             {payments.length === 0 ? (
               <p className="px-5 py-6 text-sm text-muted">ยังไม่มีการชำระ</p>
             ) : (
@@ -303,7 +303,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                   invoiceId={inv.id}
                   outstanding={Number(inv.outstanding)}
                   today={todayTH()}
-                  label="รับชำระเงิน"
+                  label="รับเงิน"
                   triggerClassName={`btn btn-brand w-full ${!taxLocked && canPay ? "max-lg:hidden" : ""}`}
                   hidden={!canPay}
                   autoOpen={canPay && sp.pay === "1"}
@@ -346,7 +346,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             invoiceId={inv.id}
             outstanding={Number(inv.outstanding)}
             today={todayTH()}
-            label="รับชำระเงิน"
+            label="รับเงิน"
             triggerClassName="btn btn-brand"
             hidden={!canPay}
           />
