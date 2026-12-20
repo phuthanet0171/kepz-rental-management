@@ -4,11 +4,13 @@ import clsx from "clsx";
 import { UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { TaxPicker } from "@/components/tax-picker";
+import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { purposeFieldOf, type Category } from "@/lib/categories";
 import { rentLine } from "@/lib/due-date";
 import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, money, thDate } from "@/lib/format";
+import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
@@ -37,6 +39,8 @@ export function ContractForm({
   today,
   depositMonths = 0,
   cycleDay,
+  hasTaxId = false,
+  vatInclusive = true,
 }: {
   units: UnitOption[];
   tenants: TenantOption[];
@@ -48,6 +52,10 @@ export function ContractForm({
   depositMonths?: number;
   /** ตัดรอบบิลทุกวันที่ (ตั้งค่า) · null = ตามวันเริ่มสัญญา · undefined = ยังไม่ได้รัน 0028 */
   cycleDay?: number | null;
+  /** กิจการกรอกเลขผู้เสียภาษีแล้ว (ไม่มี = เตือนเมื่อเลือก VAT) */
+  hasTaxId?: boolean;
+  /** ค่าตั้งต้น "ราคารวม VAT แล้ว" จากตั้งค่า */
+  vatInclusive?: boolean;
 }) {
   const defaultUnit = units.find((u) => u.id === defaultUnitId);
   const [branchId, setBranchId] = useState(defaultUnit?.branch_id ?? branches[0]?.id ?? "");
@@ -94,6 +102,9 @@ export function ContractForm({
         })
       : null;
   const firstRent = firstLine?.amount ?? rentNum * BILLING_CYCLE_MONTHS[cycle];
+  // ภาษีของสัญญา: ใส่ในบิลแรก แล้วบิลถัดๆ ไป (รวมออกบิลทั้งเดือน) ใช้ตามใบก่อนหน้าเอง
+  const [tax, setTax] = useState<TaxChoice>({ vat: false, inclusive: vatInclusive, wht: false });
+  const firstTax = computeTax(firstRent, tax, VAT_RATE, Number(deposit) || 0);
   // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้ · ยังไม่เลือกห้อง = ยังไม่แสดง)
   const purposeField = unit ? purposeFieldOf(unit.category, unit.kind === "parking") : null;
   const returnTo = `/contracts/new${unitId ? `?unit=${unitId}` : ""}`;
@@ -339,6 +350,17 @@ export function ContractForm({
             </Field>
           </div>
 
+          <div>
+            <div className="label">ภาษีในบิล</div>
+            <p className="-mt-0.5 mb-2 text-xs text-muted">ใช้กับบิลแรกและบิลทุกรอบของสัญญานี้ (ผู้เช่าเป็นบริษัทมักต้องหัก ณ ที่จ่าย) · แก้ทีหลังได้ที่หน้าบิล</p>
+            <TaxPicker value={tax} onChange={setTax} />
+            {tax.vat && !hasTaxId && (
+              <Alert tone="warn" className="mt-3">
+                ยังไม่ได้กรอกเลขประจำตัวผู้เสียภาษีของกิจการ กรุณากรอกที่ ตั้งค่า → ข้อมูลกิจการ ก่อนออกบิลแบบมี VAT
+              </Alert>
+            )}
+          </div>
+
           <Field label="หมายเหตุ / เงื่อนไขเพิ่มเติม">
             <textarea name="note" rows={2} className="input min-h-0" />
           </Field>
@@ -383,11 +405,23 @@ export function ContractForm({
                 <span className="tabular">{money(Number(deposit))}</span>
               </div>
             )}
+            {firstTax.vat > 0 && (
+              <div className="flex justify-between gap-3">
+                <span className="text-white/80">
+                  ภาษีมูลค่าเพิ่ม {VAT_RATE}%{tax.inclusive ? " (รวมในค่าเช่าแล้ว)" : ""}
+                </span>
+                <span className="tabular">{tax.inclusive ? `(${money(firstTax.vat)})` : money(firstTax.vat)}</span>
+              </div>
+            )}
+            {firstTax.wht > 0 && (
+              <div className="flex justify-between gap-3">
+                <span className="text-white/80">หัก ณ ที่จ่าย {WHT_RATE}%</span>
+                <span className="tabular">−{money(firstTax.wht)}</span>
+              </div>
+            )}
             <div className="mt-1.5 flex justify-between gap-3 border-t border-white/20 pt-1.5 font-semibold">
               <span>รวมที่ต้องชำระ</span>
-              <span className="tabular text-brand">
-                {money(firstRent + (Number(deposit) || 0))} บาท
-              </span>
+              <span className="tabular text-brand">{money(firstTax.total)} บาท</span>
             </div>
           </div>
         </Card>
@@ -397,8 +431,13 @@ export function ContractForm({
         summary={
           rentNum > 0 && (
             <>
-              <span className="text-muted">ชำระแรกเข้ารวม</span>
-              <b className="tabular">{money(firstRent + (Number(deposit) || 0))} บาท</b>
+              <span className="text-muted">
+                ชำระแรกเข้ารวม
+                {(tax.vat || tax.wht) && (
+                  <span className="text-xs"> ({[tax.vat && `VAT ${VAT_RATE}%`, tax.wht && `หัก ${WHT_RATE}%`].filter(Boolean).join(" · ")})</span>
+                )}
+              </span>
+              <b className="tabular">{money(firstTax.total)} บาท</b>
             </>
           )
         }

@@ -83,6 +83,8 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         depositMonths={settings.deposit_months ?? 1}
         // ยังไม่ได้รัน 0028 = undefined (ไม่แสดงช่องวันตัดรอบ)
         cycleDay={settings.bill_cycle_day}
+        hasTaxId={Boolean(settings.tax_id)}
+        vatInclusive={settings.vat_inclusive ?? true}
       />
     </div>
   );

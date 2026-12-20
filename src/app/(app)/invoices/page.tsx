@@ -11,7 +11,8 @@ import { Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { extrasFor, extrasTotal } from "@/lib/bill-extras";
 import { fetchAll, getBranchName, getSettings, getTypeCategories } from "@/lib/data";
-import { money, thDate, todayTH } from "@/lib/format";
+import { addDays, money, thDate, todayTH } from "@/lib/format";
+import type { TaxChoice } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
@@ -113,6 +114,30 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     }
   }
 
+  // ภาษีที่บิลรอบนี้จะได้ = ตามบิลล่าสุด (ไม่ยกเลิก) ของสัญญานั้น เหมือน create_invoice · ดูย้อนหลัง 400 วันพอ (รอบยาวสุด 1 ปี)
+  const lastTax: Record<string, TaxChoice> = {};
+  if (tab === "due" && due.length) {
+    const ids = due.map((d) => d.contract_id);
+    const since = addDays(todayTH(), -400);
+    for (let i = 0; i < ids.length; i += 150) {
+      const chunk = ids.slice(i, i + 150);
+      const rows = await fetchAll<{ contract_id: string; vat_rate: number; vat_inclusive: boolean; wht_rate: number | null }>((from, to) =>
+        supabase
+          .from("invoices")
+          .select("contract_id, vat_rate, vat_inclusive, wht_rate")
+          .in("contract_id", chunk)
+          .neq("status", "void")
+          .gte("issue_date", since)
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      );
+      for (const r of rows) {
+        if (lastTax[r.contract_id]) continue;
+        lastTax[r.contract_id] = { vat: Number(r.vat_rate) > 0, inclusive: r.vat_inclusive, wht: Number(r.wht_rate) > 0 };
+      }
+    }
+  }
+
   // การ์ดจดมิเตอร์: เฉพาะกิจการที่มีห้องเช่ารายเดือน (ร้านเช่าของรายวัน/ที่จอดรถอย่างเดียวไม่มีมิเตอร์น้ำไฟ)
   const hasMeterUnits = (await getTypeCategories()).some(
     (t) => t.rate_period === "month" && !["parking", "equipment", "vehicle"].includes(t.category),
@@ -143,7 +168,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               description="สัญญาจะแสดงที่นี่ล่วงหน้าก่อนวันเริ่มรอบบิลตามจำนวนวันที่ตั้งไว้ในหน้าตั้งค่า"
             />
           ) : (
-            <BulkBilling rows={due} today={todayTH()} extras={extraLines} showBranch={!branch} />
+            <BulkBilling rows={due} today={todayTH()} extras={extraLines} taxes={lastTax} showBranch={!branch} />
           )}
         </Card>
         {hasMeterUnits && (

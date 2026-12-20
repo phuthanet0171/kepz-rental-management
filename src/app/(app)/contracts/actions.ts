@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { todayTH } from "@/lib/format";
 import { toRatePeriod } from "@/lib/bookings";
 import { rentLine } from "@/lib/due-date";
+import type { TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingCycle } from "@/lib/types";
 
 const CYCLES = ["monthly", "semiannual", "annual"];
@@ -98,7 +99,11 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
   if (cycleDay) await supabase.from("contracts").update({ cycle_day: cycleDay }).eq("id", id);
 
   // ออกใบวางบิลแรกให้เสมอ: ค่าเช่างวดแรก + เงินประกัน (ถ้ามี)
-  const invoice = await createFirstInvoice(supabase, id as string, unitId, deposit);
+  // ภาษีที่เลือกตอนทำสัญญาใส่ในบิลแรก แล้วบิลถัดๆ ไปใช้ตามใบก่อนหน้า (create_invoice) · ไม่มีช่อง = ไม่มีภาษีเหมือนเดิม
+  const tax: TaxChoice | undefined = fd.has("vat")
+    ? { vat: fd.get("vat") === "1", inclusive: fd.get("vat_inclusive") !== "0", wht: fd.get("wht") === "1" }
+    : undefined;
+  const invoice = await createFirstInvoice(supabase, id as string, unitId, deposit, tax);
 
   revalidatePath("/", "layout");
   redirect(`/contracts/${id}?created=1${invoice ? `&invoice=${invoice}` : ""}`);
@@ -110,6 +115,7 @@ async function createFirstInvoice(
   contractId: string,
   unitId: string,
   deposit: number,
+  tax?: TaxChoice,
 ): Promise<string> {
   const [{ data: periods, error: pErr }, { data: c }, { data: u }] = await Promise.all([
     supabase.rpc("next_billing_period", { p_contract_id: contractId }),
@@ -158,6 +164,8 @@ async function createFirstInvoice(
     p_due_date: rentOk && p.period_start > today ? p.period_start : today,
     p_items: items,
     p_note: deposit > 0 ? "ค่าเช่าล่วงหน้างวดแรกและเงินประกัน" : "ค่าเช่าล่วงหน้างวดแรก",
+    // ไม่ส่ง = ตามใบล่าสุดของสัญญา (ออกบิลแรกใหม่หลังแก้สัญญา จะได้ภาษีเดิม)
+    ...(tax ? { p_vat: tax.vat, p_vat_inclusive: tax.inclusive, p_wht: tax.wht } : {}),
   });
   if (error) return "fail";
   return rentOk ? "ok" : "partial";
