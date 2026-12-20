@@ -1,4 +1,4 @@
-import { CalendarClock, FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
+import { CalendarClock, ChevronDown, FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -73,6 +73,10 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const billTarget = openBills[openBills.length - 1] ?? invoices.find((i) => i.status !== "void") ?? null;
   const depositReceived = Number(c.deposit_balance);
   // ยังไม่มีการรับชำระ = แก้ผู้เช่า ห้อง ยอดเงิน วันที่ ได้
+  // รายการบิลบนหน้านี้: 6 ใบล่าสุด + ใบที่ยังค้างทุกใบ · ที่เหลือพับไว้ (สัญญายาวมีบิลหลายสิบใบ มือถือต้องเลื่อนนาน)
+  const isOpen = (i: InvoiceView) => i.status === "unpaid" || i.status === "partial";
+  const shownBills = invoices.filter((i, n) => n < RECENT_BILLS || isOpen(i));
+  const olderBills = invoices.filter((i, n) => n >= RECENT_BILLS && !isOpen(i));
   const canEditCore = active && !invoices.some((i) => i.status !== "void" && Number(i.paid_amount) > 0);
   const monthlyTypes = canEditCore ? await getMonthlyTypeCodes() : null;
   const [allEditUnits, editTenants] = canEditCore
@@ -344,30 +348,21 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
             {invoices.length === 0 ? (
               <p className="px-5 py-6 text-sm text-muted">ยังไม่มีใบวางบิล</p>
             ) : (
-              <ul className="divide-y divide-line">
-                {invoices.map((i) => (
-                  <li key={i.id}>
-                    <Link
-                      href={`/invoices/${i.id}`}
-                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5"
-                    >
-                      <div className="min-w-0">
-                        <div className={`font-medium ${i.status === "void" ? "text-muted line-through" : ""}`}>
-                          {i.invoice_no}
-                        </div>
-                        <div className="text-xs text-muted">
-                          {i.period_start ? `รอบ ${thDate(i.period_start)} – ${thDate(i.period_end)}` : EXTRA_BILL_LABEL} · ครบกำหนด{" "}
-                          {thDate(i.due_date)}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="tabular font-semibold">{money(i.total)}</span>
-                        <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <BillList bills={shownBills} />
+                {olderBills.length > 0 && (
+                  <details className="group border-t border-line">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1.5 px-4 text-sm font-medium text-muted select-none hover:text-ink">
+                      <span className="group-open:hidden">ดูบิลเก่าอีก {olderBills.length} ใบ</span>
+                      <span className="hidden group-open:inline">ซ่อนบิลเก่า</span>
+                      <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="border-t border-line">
+                      <BillList bills={olderBills} />
+                    </div>
+                  </details>
+                )}
+              </>
             )}
           </Card>
 
@@ -392,5 +387,35 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         </div>
       </div>
     </>
+  );
+}
+
+/** จำนวนบิลล่าสุดที่แสดงในหน้าสัญญาก่อนกด "ดูบิลเก่า" */
+const RECENT_BILLS = 6;
+
+function BillList({ bills }: { bills: InvoiceView[] }) {
+  return (
+    <ul className="divide-y divide-line">
+      {bills.map((i) => (
+        <li key={i.id}>
+          <Link
+            href={`/invoices/${i.id}`}
+            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5"
+          >
+            <div className="min-w-0">
+              <div className={`font-medium ${i.status === "void" ? "text-muted line-through" : ""}`}>{i.invoice_no}</div>
+              <div className="text-xs text-muted">
+                {i.period_start ? `รอบ ${thDate(i.period_start)} – ${thDate(i.period_end)}` : EXTRA_BILL_LABEL} · ครบกำหนด{" "}
+                {thDate(i.due_date)}
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className="tabular font-semibold">{money(i.total)}</span>
+              <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
