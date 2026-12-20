@@ -91,7 +91,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
               key={p.id}
               href={`/branches/${id}/floor-plan?plan=${p.id}${catQ}`}
               className={clsx(
-                "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap",
+                "shrink-0 inline-flex items-center min-h-10 rounded-full border px-3 text-sm font-medium whitespace-nowrap",
                 p.id === plan.id ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2",
               )}
             >

@@ -87,7 +87,7 @@ async function AuditContent({ searchParams }: { searchParams: PageProps<"/settin
             key={g.key}
             href={href({ type: g.key })}
             className={clsx(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition",
+              "inline-flex items-center min-h-10 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition",
               g.key === group.key ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
             )}
           >

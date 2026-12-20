@@ -195,7 +195,10 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
       <Card className="mb-4 p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-semibold">เดือนนี้ · {thMonthLong(month)}</h2>
-          <Link href={`/expenses?branch=${b.id}`} className="inline-flex items-center gap-0.5 text-sm text-muted hover:text-ink">
+          <Link
+            href={`/expenses?branch=${b.id}`}
+            className="-my-2 -mr-2 inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded-lg px-2 text-sm text-muted hover:text-ink"
+          >
             ดูรายละเอียด <ChevronRight className="size-4" />
           </Link>
         </div>
@@ -227,7 +230,8 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
                 <span className="truncate">{t.label}</span>
                 <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
               </span>
-              <span className={clsx("mt-0.5 block truncate text-xs", t.tone === "bad" ? "text-bad" : t.tone === "warn" ? "text-warn" : "text-muted")}>
+              {/* รายละเอียดขึ้นได้ 2 บรรทัด (กล่องครึ่งจอบนมือถือแคบ ตัดเหลือ "ค่าเช่าที่ดิน จ่า…") */}
+              <span className={clsx("mt-0.5 line-clamp-2 text-xs", t.tone === "bad" ? "text-bad" : t.tone === "warn" ? "text-warn" : "text-muted")}>
                 {t.detail}
               </span>
             </span>

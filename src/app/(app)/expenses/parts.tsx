@@ -75,7 +75,8 @@ export function DueList({
                   <span className="font-semibold">{plan.category}</span>
                   {late ? <Badge tone="bad">เลยกำหนด</Badge> : <Badge tone="warn">จ่ายวันที่ {thDate(dueOn)}</Badge>}
                 </div>
-                <div className="mt-0.5 truncate text-xs text-muted">
+                {/* ขึ้นได้ 2 บรรทัด: ข้างขวามียอด + ปุ่มจ่าย ที่ว่างบนมือถือแคบ ตัดเหลือ "ค่าเช่าที่ดิน จ่า…" */}
+                <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                   {place(names, plan, showBranch)}
                   {plan.note && ` · ${plan.note}`}
                 </div>
@@ -214,7 +215,7 @@ export function PlanList({
                   <span className="font-semibold">{p.category}</span>
                   {!p.is_active && <Badge>หยุดแล้ว</Badge>}
                 </div>
-                <div className="mt-0.5 truncate text-xs text-muted">
+                <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                   {place(names, p, showBranch)}
                   {p.end_month && ` · ถึง ${thDate(p.end_month).replace(/^1 /, "")}`}
                   {p.note && ` · ${p.note}`}

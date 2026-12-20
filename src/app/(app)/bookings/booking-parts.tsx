@@ -20,12 +20,14 @@ export function BookingRow({ b, showBranch }: { b: BookingView; showBranch?: boo
       <Link href={`/bookings/${b.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-canvas sm:pl-5">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-xs font-bold">{b.unit_code}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-medium">{b.tenant_name}</span>
+          {/* มือถือแคบ: ชื่อขึ้นได้ 2 บรรทัด ป้ายสถานะตกบรรทัดได้ · เวลารับ-คืนอยู่บรรทัดของตัวเองไม่ถูกตัด */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="line-clamp-2 font-medium break-words">{b.tenant_name}</span>
             <BookingStatusBadge b={b} />
           </span>
+          <span className="block text-xs text-ink-2">{thRange(b.start_at, b.end_at)}</span>
           <span className="block truncate text-xs text-muted">
-            {b.unit_type_name} · {thRange(b.start_at, b.end_at)}
+            {b.unit_type_name}
             {showBranch && ` · ${b.branch_name}`}
           </span>
         </span>

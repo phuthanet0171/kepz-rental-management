@@ -179,7 +179,7 @@ export function ClauseEditor({
                   <button
                     type="button"
                     aria-label={`ลากเพื่อย้ายข้อ “${c.title || "ข้อที่เพิ่มเอง"}” (หรือกดลูกศรขึ้น/ลง)`}
-                    className="-my-1 -ml-1.5 grid h-9 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
+                    className="-my-1.5 -ml-2.5 grid h-10 w-10 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink active:cursor-grabbing"
                     onPointerDown={(e) => {
                       try {
                         e.currentTarget.setPointerCapture(e.pointerId);
@@ -200,7 +200,8 @@ export function ClauseEditor({
                     <GripVertical className="size-4" />
                   </button>
                 )}
-                <label className="mt-0.5 flex shrink-0 cursor-pointer items-center">
+                {/* พื้นที่กด 40px (ช่องติ๊กเห็น 20px) ระยะขอบติดลบไม่ให้ดันข้อความ */}
+                <label className="-mx-2.5 -my-2 grid size-10 shrink-0 cursor-pointer place-items-center">
                   <input
                     type="checkbox"
                     checked={c.on}

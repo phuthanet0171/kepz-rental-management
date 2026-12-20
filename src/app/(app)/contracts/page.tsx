@@ -142,7 +142,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                       {c.unit_code}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/contracts/${c.id}`} className="block truncate font-semibold after:absolute after:inset-0 hover:underline">
+                      <Link href={`/contracts/${c.id}`} className="line-clamp-2 font-semibold break-words after:absolute after:inset-0 hover:underline">
                         {c.tenant_name}
                       </Link>
                       <div className="mt-0.5 text-xs text-muted sm:text-sm">

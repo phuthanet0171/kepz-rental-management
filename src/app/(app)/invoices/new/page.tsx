@@ -72,11 +72,13 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
                     className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">
+                      <span className="line-clamp-2 font-semibold break-words">
                         {c.unit_code} <span className="font-normal text-ink-2">· {c.tenant_name}</span>
                       </span>
+                      {/* ค่าเช่าอยู่บรรทัดของตัวเอง (มือถือเคยถูกตัดเป็น "ค่าเช่า 3,900.00 บาท/เ…") */}
+                      <span className="block text-xs text-ink-2">ค่าเช่า {money(c.monthly_rent)} บาท/เดือน</span>
                       <span className="block truncate text-xs text-muted">
-                        {c.contract_no} · {c.branch_name} · ค่าเช่า {money(c.monthly_rent)} บาท/เดือน
+                        {c.contract_no} · {c.branch_name}
                       </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 text-muted" />

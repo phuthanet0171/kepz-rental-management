@@ -262,7 +262,8 @@ export function Tabs({ items }: { items: { href: string; label: ReactNode; activ
             key={it.href}
             href={it.href}
             className={clsx(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition",
+              // สูง 40px ให้นิ้วกดง่ายบนมือถือ (เดิม 32px)
+              "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition",
               it.active ? "bg-ink text-white shadow-sm" : "text-muted hover:text-ink",
             )}
           >
@@ -270,7 +271,7 @@ export function Tabs({ items }: { items: { href: string; label: ReactNode; activ
             {it.count !== undefined && it.count > 0 && (
               <span
                 className={clsx(
-                  "tabular rounded-full px-1.5 text-[11px]",
+                  "tabular rounded-full px-1.5 text-xs",
                   it.active ? "bg-brand text-ink" : "bg-surface text-ink-2",
                 )}
               >

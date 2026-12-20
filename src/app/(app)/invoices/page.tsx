@@ -271,11 +271,12 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                         <div className="min-w-0 flex-1">
                           <Link
                             href={`/invoices/${i.id}`}
-                            className={`block truncate font-semibold after:absolute after:inset-0 hover:underline ${voided ? "text-muted line-through" : ""}`}
+                            className={`line-clamp-2 font-semibold break-words after:absolute after:inset-0 hover:underline ${voided ? "text-muted line-through" : ""}`}
                           >
                             {i.tenant_name}
                           </Link>
-                          <div className="mt-0.5 truncate text-xs text-muted sm:text-sm">
+                          {/* ไม่ตัดข้อความ: มือถือวันครบกำหนดขึ้นบรรทัดของตัวเอง · จอกว้างช่องแคบ ตกบรรทัดทีละช่วง (เคยตัดเป็น "ครบกำหนด 20 พ…") */}
+                          <div className="mt-0.5 text-xs text-muted sm:text-sm">
                             <span className="whitespace-nowrap">{i.invoice_no}</span>
                             {i.period_start && (
                               <span className="whitespace-nowrap max-sm:hidden">
@@ -283,7 +284,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                                 · รอบ {thDate(i.period_start)} – {thDate(i.period_end)}
                               </span>
                             )}
-                            <span className="whitespace-nowrap"> · ครบกำหนด {thDate(i.due_date)}</span>
+                            <span className="whitespace-nowrap max-sm:block">
+                              <span className="max-sm:hidden"> · </span>ครบกำหนด {thDate(i.due_date)}
+                            </span>
                           </div>
                         </div>
                         <div className="text-right max-sm:ml-auto">

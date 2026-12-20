@@ -66,7 +66,7 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
         {total > 0 && (
           <span
             className={clsx(
-              "tabular absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] leading-5 font-bold text-white ring-2 ring-ink",
+              "tabular absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-xs leading-5 font-bold text-white ring-2 ring-ink",
               pop && "badge-pop",
             )}
           >

@@ -150,7 +150,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
       {(collected || (todo.length > 0 && clear.length > 0)) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-xs text-muted">
           {collected && (
-            <Link href={collected.href} className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-1 font-semibold text-ok">
+            <Link href={collected.href} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-ok-soft px-3 font-semibold text-ok">
               <Check className="size-3.5" strokeWidth={3} /> เก็บรายวันแล้ว {collected.n} แห่ง · {baht(paidTotal)}
             </Link>
           )}

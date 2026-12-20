@@ -296,16 +296,16 @@ function SettingRow({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-semibold">{label}</span>
-          {missing > 0 && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">ยังขาด {missing}</span>}
+          {missing > 0 && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">ยังขาด {missing}</span>}
         </span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-muted sm:text-[13px]">{desc}</span>
+        <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">{desc}</span>
         {status && status.length > 0 && (
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             {status.map((it) => (
               <span
                 key={it.text}
                 className={clsx(
-                  "rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                  "rounded-md px-1.5 py-0.5 text-xs font-medium",
                   it.missing ? "bg-warn-soft text-warn" : "bg-ok-soft/70 text-ok",
                 )}
               >

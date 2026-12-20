@@ -1,7 +1,7 @@
 import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
 import clsx from "clsx";
-import { CalendarCheck, FileText, Printer, Search, Store, Wallet } from "lucide-react";
+import { CalendarCheck, ChevronDown, FileText, Printer, Search, Store, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MoneySwitch } from "@/components/money-switch";
@@ -125,6 +125,12 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
     .map((k) => ({ ...k, income: bookingIncome(k) }))
     .filter((k) => k.income > 0);
   const dailyShown = dailyRes.rows.filter((d) => (!method || d.method === method) && hit(d.receipt_no, d.payer_name));
+  // ค่าที่รายวันมีได้เป็นร้อยใบต่อเดือน (แผงตลาดเก็บทุกวัน): จัดกลุ่มตามวัน กดเปิดดูทีละวัน · วันล่าสุดก่อน
+  const dayMap = new Map<string, typeof dailyShown>();
+  for (const d of dailyShown) dayMap.set(d.fee_date, [...(dayMap.get(d.fee_date) ?? []), d]);
+  const dailyByDay = [...dayMap]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([day, list]) => ({ day, list, total: list.filter((d) => !d.is_void).reduce((a, d) => a + d.amount, 0) }));
 
   const href = (p: Record<string, string | null>) => {
     const u = new URLSearchParams();
@@ -255,16 +261,19 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                       <span className={`font-medium ${r.is_void ? "text-muted line-through" : ""}`}>{r.receipt_no}</span>
                       {r.is_void && <Badge tone="bad">ยกเลิก</Badge>}
                     </div>
-                    <div className="truncate text-xs text-muted">
-                      {thDate(r.paid_on)} · {r.invoices.contracts.units.code} · {r.invoices.contracts.tenants.full_name} ·{" "}
-                      {PAYMENT_METHOD_LABEL[r.method]}
+                    {/* มือถือแคบ: ห้อง + ชื่อผู้เช่าอยู่บรรทัดของตัวเอง ไม่ถูกตัดเพราะวันที่/วิธีจ่าย */}
+                    <div className="line-clamp-2 text-sm break-words text-ink-2">
+                      {r.invoices.contracts.units.code} · {r.invoices.contracts.tenants.full_name}
+                    </div>
+                    <div className="text-xs text-muted">
+                      {thDate(r.paid_on)} · {PAYMENT_METHOD_LABEL[r.method]}
                     </div>
                   </div>
                   <span className={`tabular shrink-0 font-semibold ${r.is_void ? "text-muted line-through" : ""}`}>{money(r.amount)}</span>
                 </Link>
                 <Link
                   href={`/invoices/${r.invoice_id}`}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-canvas hover:text-ink"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-canvas hover:text-ink"
                   aria-label={`ดูใบวางบิล ${r.invoices.invoice_no}`}
                   title={`ใบวางบิล ${r.invoices.invoice_no}`}
                 >
@@ -284,23 +293,42 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             <h2 className="flex items-center gap-2 font-semibold">
               <Store className="size-4" /> ค่าที่รายวัน
             </h2>
-            <p className="text-xs text-muted">ใบเสร็จจากหน้าเก็บค่าที่รายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ</p>
+            <p className="text-xs text-muted">
+              ใบเสร็จจากหน้าเก็บค่าที่รายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ · แตะวันที่เพื่อดูรายการ
+            </p>
           </div>
           <ul className="divide-y divide-line">
-            {dailyShown.map((d) => (
-              <li key={d.id}>
-                <Link href={`/print/daily/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`font-medium ${d.is_void ? "text-muted line-through" : ""}`}>{d.receipt_no}</span>
-                      {d.is_void && <Badge tone="bad">ยกเลิก</Badge>}
-                    </div>
-                    <div className="truncate text-xs text-muted">
-                      {thDate(d.fee_date)} · {d.payer_name} · {PAYMENT_METHOD_LABEL[d.method]}
-                    </div>
-                  </div>
-                  <span className={`tabular shrink-0 font-semibold ${d.is_void ? "text-muted line-through" : ""}`}>{money(d.amount)}</span>
-                </Link>
+            {dailyByDay.map((g) => (
+              <li key={g.day}>
+                <details className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <span className="block font-medium">{thDate(g.day)}</span>
+                      <span className="block text-xs text-muted">{g.list.length} ใบ</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="tabular font-semibold">{money(g.total)}</span>
+                      <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
+                    </span>
+                  </summary>
+                  <ul className="divide-y divide-line border-t border-line bg-canvas/40">
+                    {g.list.map((d) => (
+                      <li key={d.id}>
+                        <Link href={`/print/daily/${d.id}`} className="flex items-center justify-between gap-3 py-3 pr-4 pl-6 hover:bg-canvas sm:pr-5 sm:pl-8">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`font-medium ${d.is_void ? "text-muted line-through" : ""}`}>{d.receipt_no}</span>
+                              {d.is_void && <Badge tone="bad">ยกเลิก</Badge>}
+                            </div>
+                            <div className="line-clamp-2 text-sm break-words text-ink-2">{d.payer_name}</div>
+                            <div className="text-xs text-muted">{PAYMENT_METHOD_LABEL[d.method]}</div>
+                          </div>
+                          <span className={`tabular shrink-0 font-semibold ${d.is_void ? "text-muted line-through" : ""}`}>{money(d.amount)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>
@@ -322,8 +350,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                 <Link href={`/bookings/${k.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
                   <div className="min-w-0">
                     <div className="font-medium">{k.booking_no}</div>
-                    <div className="truncate text-xs text-muted">
-                      {thDate(dateOfTH(k.start_at))} · {k.unit_code} · {k.tenant_name} · {BOOKING_STATUS_LABEL[k.status]}
+                    <div className="line-clamp-2 text-sm break-words text-ink-2">
+                      {k.unit_code} · {k.tenant_name}
+                    </div>
+                    <div className="text-xs text-muted">
+                      {thDate(dateOfTH(k.start_at))} · {BOOKING_STATUS_LABEL[k.status]}
                     </div>
                   </div>
                   <span className="tabular shrink-0 font-semibold">{money(k.income)}</span>

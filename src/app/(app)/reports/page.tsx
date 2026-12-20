@@ -196,7 +196,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             key={y}
             href={y === currentYear ? "/reports" : `/reports?year=${y}`}
             className={clsx(
-              "rounded-full border px-4 py-1.5 text-sm font-medium whitespace-nowrap transition",
+              "inline-flex items-center min-h-10 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition",
               y === year ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
             )}
           >
@@ -661,7 +661,8 @@ function Section({
     <Card className={clsx("mb-4 overflow-hidden", className)}>
       <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-brand">{icon}</span>
-        <h2 className="min-w-0 flex-1 truncate font-semibold">{title}</h2>
+        {/* ชื่อขึ้นได้หลายบรรทัด ไม่ถูกปุ่ม PDF/CSV เบียดจนเหลือ "ยอดค้างชำระ…" บนมือถือ */}
+        <h2 className="min-w-0 flex-1 leading-snug font-semibold">{title}</h2>
         {action}
       </div>
       {children}
@@ -696,8 +697,8 @@ function ExportTile({ kind, year, icon, title, desc }: { kind: string; year?: nu
       <div className="flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-canvas text-ink-2">{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{title}</span>
-          <span className="block truncate text-xs text-muted">{desc}</span>
+          <span className="block text-sm leading-snug font-semibold">{title}</span>
+          <span className="block text-xs text-muted">{desc}</span>
         </span>
       </div>
       <ExportLinks kind={kind} year={year} full />

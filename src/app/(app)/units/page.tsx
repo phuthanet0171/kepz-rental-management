@@ -428,7 +428,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                   key={b.id}
                   href={`/units?${new URLSearchParams({ branch: b.id, ...catParam })}`}
                   className={clsx(
-                    "rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition",
+                    "inline-flex items-center min-h-10 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition",
                     b.id === branchId ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
                   )}
                 >
@@ -558,7 +558,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                   key={f.key}
                   href={link({ status: f.key })}
                   className={clsx(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition",
+                    "inline-flex items-center gap-1.5 min-h-10 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition",
                     status === f.key ? "bg-ink text-white" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
                   )}
                 >
@@ -701,7 +701,7 @@ async function PlanView({
             key={p.id}
             href={`/units?${q({ view: "plan", plan: p.id })}`}
             className={clsx(
-              "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition",
+              "inline-flex items-center min-h-10 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition",
               p.id === plan.id ? "bg-ink text-white" : "bg-surface text-muted ring-1 ring-line hover:text-ink",
             )}
           >
@@ -863,7 +863,7 @@ async function CategoryPicker({
                 key={b.id || "all"}
                 href={b.id ? `/units?branch=${b.id}` : "/units"}
                 className={clsx(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition",
+                  "inline-flex items-center min-h-10 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition",
                   (scope ?? "") === b.id ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
                 )}
               >

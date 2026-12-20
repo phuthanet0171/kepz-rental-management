@@ -217,7 +217,10 @@ function Flow({ icon: Icon, title, desc, steps }: { icon: LucideIcon; title: str
               <div className="font-semibold">{s.title}</div>
               <p className="text-sm text-muted">{s.desc}</p>
               {s.href && (
-                <Link href={s.href} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-ink underline-offset-4 hover:underline">
+                <Link
+                  href={s.href}
+                  className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition hover:border-ink/30"
+                >
                   {s.cta} <ArrowRight className="size-3.5" />
                 </Link>
               )}
