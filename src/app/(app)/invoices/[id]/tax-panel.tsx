@@ -19,6 +19,7 @@ export function InvoiceTaxPanel({
   hasTaxId,
   payButton,
   voidButton,
+  mobileBar = false,
 }: {
   invoiceId: string;
   itemsSum: number;
@@ -30,6 +31,12 @@ export function InvoiceTaxPanel({
   payButton?: ReactNode;
   /** ปุ่มยกเลิกบิล อยู่ล่างสุด แยกห่างจากปุ่มหลัก */
   voidButton?: ReactNode;
+  /**
+   * มือถือ: การ์ดนี้ย้ายขึ้นไปอยู่ใต้ยอดคงค้าง (เห็นภาษีก่อนกดส่งบิล) และแถบล่างมีปุ่มส่งบิล/รับชำระอยู่แล้ว
+   * จึงซ่อนปุ่มสองตัวนั้นบนมือถือ · ปุ่มยกเลิกบิลบนมือถือหน้าบิลวางไว้ท้ายหน้าเอง (ไม่ให้ปุ่มแดงอยู่บนๆ) · คอมเหมือนเดิม
+   * ซ่อนเฉพาะตัวปุ่ม ไม่ซ่อนกล่องครอบ: หน้าต่างรับเงิน (?pay=1 เปิดเอง) อยู่ข้างในกล่องเดียวกัน
+   */
+  mobileBar?: boolean;
 }) {
   const [tax, setTax] = useState<TaxChoice>(initial);
   const [saved, setSaved] = useState<TaxChoice>(initial);
@@ -39,7 +46,18 @@ export function InvoiceTaxPanel({
   return (
     <Card>
       <CardHeader
-        title={payButton ? "ส่งบิลและรับชำระ" : "ภาษีและใบวางบิล"}
+        title={
+          mobileBar ? (
+            <>
+              <span className="lg:hidden">ภาษี</span>
+              <span className="max-lg:hidden">{payButton ? "ส่งบิลและรับชำระ" : "ภาษีและใบวางบิล"}</span>
+            </>
+          ) : payButton ? (
+            "ส่งบิลและรับชำระ"
+          ) : (
+            "ภาษีและใบวางบิล"
+          )
+        }
         description={lockedReason ? undefined : "เลือกภาษีให้ตรงกับผู้เช่า แล้วเปิดบิลเพื่อส่งหรือพิมพ์"}
       />
       <ActionForm
@@ -75,12 +93,12 @@ export function InvoiceTaxPanel({
       </ActionForm>
       {/* ปุ่มที่เปิดฟอร์มของตัวเอง ต้องอยู่นอกฟอร์มภาษี (ฟอร์มซ้อนกันจะส่งข้อมูลไม่ได้) */}
       {!dirty && (
-        <div className="space-y-2 px-4 pb-4 sm:px-5 sm:pb-5">
-          <Link href={`/print/invoice/${invoiceId}`} target="_blank" className="btn btn-primary w-full">
+        <div className={`space-y-2 px-4 pb-4 sm:px-5 sm:pb-5 ${mobileBar ? "max-lg:pb-0" : ""}`}>
+          <Link href={`/print/invoice/${invoiceId}`} target="_blank" className={`btn btn-primary w-full ${mobileBar ? "max-lg:hidden" : ""}`}>
             <Send className="size-4" /> ส่งบิลให้ผู้เช่า / พิมพ์
           </Link>
           {payButton}
-          {voidButton && <div className="mt-3 border-t border-line pt-3">{voidButton}</div>}
+          {voidButton && <div className={`mt-3 border-t border-line pt-3 ${mobileBar ? "max-lg:hidden" : ""}`}>{voidButton}</div>}
         </div>
       )}
     </Card>

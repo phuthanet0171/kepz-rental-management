@@ -277,13 +277,17 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </Card>
         </div>
 
-        <div className="space-y-4 max-lg:order-2">
+        {/* มือถือ: แยกการ์ดในคอลัมน์ขวาออกมาเรียงเอง · ภาษีที่ยังแก้ได้ขึ้นไปก่อนรายการ (เห็นก่อนกดส่งบิลที่แถบล่าง) */}
+        <div className="max-lg:contents lg:space-y-4">
           {link && (
-            <ShareBillLink
-              url={link}
-              text={`ใบวางบิล ${inv.invoice_no} ${settings.business_name}\nยอดที่ต้องชำระ ${money(inv.outstanding)} บาท ครบกำหนด ${thDate(inv.due_date)}\nดูบิล สแกนจ่าย และแนบสลิปได้ที่ลิงก์นี้`}
-            />
+            <div className="max-lg:order-2">
+              <ShareBillLink
+                url={link}
+                text={`ใบวางบิล ${inv.invoice_no} ${settings.business_name}\nยอดที่ต้องชำระ ${money(inv.outstanding)} บาท ครบกำหนด ${thDate(inv.due_date)}\nดูบิล สแกนจ่าย และแนบสลิปได้ที่ลิงก์นี้`}
+              />
+            </div>
           )}
+          <div className={taxLocked ? "max-lg:order-2" : "max-lg:order-first"}>
           <InvoiceTaxPanel
             key={`${inv.vat_rate}-${inv.vat_inclusive}-${inv.wht_rate}`}
             invoiceId={inv.id}
@@ -292,6 +296,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             initial={{ vat: hasVat, inclusive: inv.vat_inclusive, wht: hasWht }}
             lockedReason={taxLocked}
             hasTaxId={Boolean(settings.tax_id)}
+            mobileBar={!taxLocked && canPay}
             payButton={
               inv.status !== "void" && (
                 <RecordPaymentButton
@@ -299,7 +304,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                   outstanding={Number(inv.outstanding)}
                   today={todayTH()}
                   label="รับชำระเงิน"
-                  triggerClassName="btn btn-brand w-full"
+                  triggerClassName={`btn btn-brand w-full ${!taxLocked && canPay ? "max-lg:hidden" : ""}`}
                   hidden={!canPay}
                   autoOpen={canPay && sp.pay === "1"}
                 />
@@ -310,8 +315,16 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               !hasActivePayments && <VoidInvoiceButton invoiceId={inv.id} triggerClassName="btn btn-danger w-full" />
             }
           />
+          </div>
         </div>
       </div>
+
+      {/* มือถือ: การ์ดภาษีอยู่บน จึงย้ายปุ่มยกเลิกบิลมาไว้ท้ายหน้า (เงื่อนไขเดียวกับ mobileBar ของการ์ดภาษี) */}
+      {!taxLocked && canPay && (
+        <div className="mt-4 lg:hidden">
+          <VoidInvoiceButton invoiceId={inv.id} triggerClassName="btn btn-danger w-full" />
+        </div>
+      )}
 
       {/* มือถือ: ปุ่มรับชำระติดล่างจอ ไม่ต้องเลื่อนผ่านรายการก่อน (ซ่อนเมื่อชำระครบ แต่คงหน้าต่างไว้ให้เปิดใบเสร็จต่อได้) */}
       {inv.status !== "void" && (
