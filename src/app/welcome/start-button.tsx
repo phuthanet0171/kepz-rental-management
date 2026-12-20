@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ShinyButton } from "@/components/ui/shiny-button";
-import { START_HREF } from "@/lib/features";
+import { SIGNUP_OPEN, START_HREF } from "@/lib/features";
 
 /**
  * ปุ่มเริ่มใช้งานของหน้าแรก (ส่วนบนสุดและท้ายหน้าใช้ตัวเดียวกัน)
@@ -11,7 +11,7 @@ export function StartButton({ className, block }: { className?: string; block?: 
   return (
     <span className={clsx("rainbow-glow", className)}>
       <ShinyButton href={START_HREF} className={clsx("shiny-hero", block && "w-full")}>
-        เริ่มใช้งาน Kepz
+        {SIGNUP_OPEN ? "เริ่มใช้ฟรี" : "เริ่มใช้งาน Kepz"}
       </ShinyButton>
     </span>
   );

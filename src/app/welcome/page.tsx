@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { CompareStory } from "./compare-story";
-import { CycleStory } from "./cycle-story";
+import { SIGNUP_OPEN } from "@/lib/features";
+import { Faq } from "./faq";
+import { Features } from "./features";
 import { Phrases } from "./phrases";
+import { SavedTime } from "./saved-time";
 import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
 import { ScrollReset } from "./scroll-reset";
@@ -35,8 +37,10 @@ export default function WelcomePage() {
       <ScrollReset />
       <TopBar />
       <Hero />
-      <CycleStory />
-      <CompareStory />
+      {/* แค่เลื่อนลงก็เข้าใจครบ: ทำอะไรได้ → ประหยัดเวลาแค่ไหน → ข้อสงสัย → เริ่มใช้ (เจ้าของเลือกแบบนี้ 21 ธ.ค. 2569) */}
+      <Features />
+      <SavedTime />
+      <Faq />
       <StartSteps />
       <footer className="-mt-8 flex flex-wrap items-center justify-between gap-3 bg-ink px-5 pt-16 pb-8 text-sm text-white/55 sm:px-10">
         <span className="text-lg font-bold text-white">
@@ -82,7 +86,9 @@ function Hero() {
           </p>
           <div className="intro mt-7 flex flex-col items-center sm:mt-8" style={intro(560)}>
             <StartButton />
-            <p className="mt-4 text-sm text-ink/60 md:hidden">ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย</p>
+            <p className="mt-4 text-sm text-ink/65">
+              {SIGNUP_OPEN ? "ใช้ฟรี ไม่ต้องติดตั้งแอป" : "ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย"}
+            </p>
           </div>
         </div>
       </div>

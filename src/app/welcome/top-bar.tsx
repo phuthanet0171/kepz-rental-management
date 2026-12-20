@@ -68,7 +68,7 @@ export function TopBar() {
                 solid ? "animate-[fade-in_0.3s_ease-out]" : "hidden",
               )}
             >
-              เริ่มใช้งาน
+              เริ่มใช้ฟรี
             </Link>
           )}
         </div>
