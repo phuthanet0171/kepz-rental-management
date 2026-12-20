@@ -34,39 +34,40 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
   const supabase = await createClient();
   const today = todayTH();
   const month = today.slice(0, 7);
-  const nav = await getNavContext();
+  // โหลดทุกอย่างพร้อมกันรอบเดียว (เดิม 4 รอบต่อคิว) · เหลือรูปสาขาที่ต้องรู้ชื่อไฟล์ก่อน
+  // บิลค้างโหลดเสมอ แล้วใช้เฉพาะกิจการที่มีรายเดือน (จองสิ่งของอย่างเดียวไม่มีบิล = ได้รายการว่างอยู่แล้ว)
+  const [nav, { data: branch }, units, { data: preview }, unitTypes, unpaidRows, summary, plans, paid, form, monthlyTypes, typeCats] =
+    await Promise.all([
+      getNavContext(),
+      supabase.from("branches").select("*").eq("id", id).maybeSingle(),
+      fetchAll<UnitView>((from, to) => supabase.from("v_units").select("*").eq("branch_id", id).order("id").range(from, to)),
+      supabase.rpc("purge_preview", { p_kind: "branch", p_id: id }).single<PurgePreview>(),
+      getUnitTypes(id),
+      fetchAll<Pick<InvoiceView, "outstanding" | "is_overdue">>((from, to) =>
+        supabase.from("v_invoices").select("outstanding, is_overdue").eq("branch_id", id).in("status", ["unpaid", "partial"]).order("id").range(from, to),
+      ),
+      // เงินและรายจ่ายของเดือนนี้
+      getMonthSummary(month, id),
+      getExpensePlans(id),
+      getPaidForPeriod(month),
+      getExpenseFormData(),
+      getMonthlyTypeCodes(),
+      getTypeCategories(),
+    ]);
   const w = wordsOf(nav);
   const monthly = nav.mode !== "short";
-
-  const [{ data: branch }, units, { data: preview }, unitTypes, unpaid] = await Promise.all([
-    supabase.from("branches").select("*").eq("id", id).maybeSingle(),
-    fetchAll<UnitView>((from, to) => supabase.from("v_units").select("*").eq("branch_id", id).order("id").range(from, to)),
-    supabase.rpc("purge_preview", { p_kind: "branch", p_id: id }).single<PurgePreview>(),
-    getUnitTypes(id),
-    monthly
-      ? fetchAll<Pick<InvoiceView, "outstanding" | "is_overdue">>((from, to) =>
-          supabase.from("v_invoices").select("outstanding, is_overdue").eq("branch_id", id).in("status", ["unpaid", "partial"]).order("id").range(from, to),
-        )
-      : Promise.resolve([]),
-  ]);
+  const unpaid = monthly ? unpaidRows : [];
   if (!branch) notFound();
   const b = branch as Branch & { photo_path?: string | null };
 
-  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ photo_path) · เงินและรายจ่ายของเดือนนี้
-  const [photo, summary, plans, paid, form] = await Promise.all([
-    b.photo_path
-      ? supabase.storage.from("branch-photos").createSignedUrl(b.photo_path, 60 * 60).then(({ data }) => data?.signedUrl ?? null)
-      : Promise.resolve(null),
-    getMonthSummary(month, id),
-    getExpensePlans(id),
-    getPaidForPeriod(month),
-    getExpenseFormData(),
-  ]);
+  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีคอลัมน์ photo_path)
+  const photo = b.photo_path
+    ? await supabase.storage.from("branch-photos").createSignedUrl(b.photo_path, 60 * 60).then(({ data }) => data?.signedUrl ?? null)
+    : null;
   const expensesReady = !summary.missing && !plans.missing;
 
   const active = units.filter((u) => u.status !== "inactive");
   // ตัวเลขสรุปนับเฉพาะของรายเดือน (ตรงกับหน้าภาพรวมและหน้าสาขา) · กิจการที่มีแต่รายวัน = นับทุกชิ้น
-  const monthlyTypes = await getMonthlyTypeCodes();
   const counted = monthlyTypes?.size ? active.filter((u) => monthlyTypes.has(u.unit_type_code)) : active;
   const dailyCount = active.length - counted.length;
   const count = (st: string) => counted.filter((u) => u.status === st).length;
@@ -97,7 +98,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
   const due = expensesReady ? duePlans(plans.rows, paid, month) : [];
 
   // ร้านที่มีแต่ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: ไม่แสดงทางลัดจัดผัง (เพิ่มของที่หน้ารายการเช่าแทน)
-  const hasPlan = (await getTypeCategories()).some((t) => hasFloorPlan(t.category));
+  const hasPlan = typeCats.some((t) => hasFloorPlan(t.category));
   const tiles: { href: string; icon: LucideIcon; label: string; detail: ReactNode; tone?: "bad" | "warn" }[] = [
     {
       href: `/units?branch=${b.id}`,

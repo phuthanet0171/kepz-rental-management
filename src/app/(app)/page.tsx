@@ -44,16 +44,15 @@ type BranchPhoto = Branch & { photo_path?: string | null };
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const owner = await isOwner();
+  // สิทธิ์ · สาขาที่เลือก · เมนู โหลดพร้อมกัน (เดิมรอทีละอย่าง)
+  const [owner, scopeNow, { mode }] = await Promise.all([isOwner(), getBranchScope(), getNavContext()]);
   const today = todayTH();
   const thisMonth = today.slice(0, 7);
   const monthOptions = Array.from({ length: 12 }, (_, i) => addMonths(`${thisMonth}-01`, -i).slice(0, 7));
   const month = typeof sp.month === "string" && monthOptions.includes(sp.month) ? sp.month : thisMonth;
   // เช่ารายวันอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับผู้เช่า) แทนสัญญา/บิล
   // เลือกสาขาไว้ด้านบน (กิจการหลายสาขา): หน้าแรก = หน้าของสาขานั้น
-  const scopeNow = await getBranchScope();
   if (scopeNow.multi && scopeNow.id) return <BranchHome id={scopeNow.id} home />;
-  const { mode } = await getNavContext();
   if (mode === "short") return <BookingDashboard month={month} monthOptions={monthOptions} owner={owner} />;
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
   const monthEnd = addMonths(`${month}-01`, 1).slice(0, 10);
@@ -109,7 +108,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // ---- เงินประกันที่รับ (ส่วนของใบเสร็จที่เป็นเงินประกัน) ----
   // หน้านี้ "รายได้รวม" = ค่าเช่า + เงินประกันที่รับ (เงินเข้าจริง) ตามที่เจ้าของเลือก
   // หน้ารายงาน/รายจ่าย/สาขา ยังนับรายได้ไม่รวมเงินประกัน (ต้องคืนผู้เช่า)
-  const depShare = owner ? await depositShares(payments) : new Map<string, number>();
+  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีรูป ใช้กรอบสีแทน) · โหลดพร้อมเงินประกัน
+  const active = branches.filter((b) => b.is_active);
+  const photoPaths = active.map((b) => b.photo_path).filter((p): p is string => Boolean(p));
+  const [depShare, signed] = await Promise.all([
+    owner ? depositShares(payments) : Promise.resolve(new Map<string, number>()),
+    photoPaths.length ? supabase.storage.from("branch-photos").createSignedUrls(photoPaths, 60 * 60) : Promise.resolve(null),
+  ]);
   const depRows = payments
     .map((p) => ({ branch_id: p.invoices.contracts.units.branch_id, on: p.paid_on, amount: depShare.get(p.id) ?? 0 }))
     .filter((r) => r.amount > 0);
@@ -152,7 +157,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const mix = { occupied: 0, available: 0, maintenance: 0 };
   for (const u of units) if (u.status in mix) mix[u.status as keyof typeof mix]++;
 
-  const active = branches.filter((b) => b.is_active);
   const overdueByBranch = new Map<string, Set<string>>();
   for (const i of overdueInv) {
     const s = overdueByBranch.get(i.branch_id) ?? new Set<string>();
@@ -161,13 +165,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   }
   const overdueTenants = new Set(overdueInv.map((i) => i.tenant_id)).size;
 
-  // รูปสาขา (ต้องรัน 0018 ก่อน · ยังไม่รัน = ไม่มีรูป ใช้กรอบสีแทน)
-  const photoPaths = active.map((b) => b.photo_path).filter((p): p is string => Boolean(p));
   const photoUrl = new Map<string, string>();
-  if (photoPaths.length) {
-    const { data } = await supabase.storage.from("branch-photos").createSignedUrls(photoPaths, 60 * 60);
-    for (const s of data ?? []) if (s.path && s.signedUrl) photoUrl.set(s.path, s.signedUrl);
-  }
+  for (const s of signed?.data ?? []) if (s.path && s.signedUrl) photoUrl.set(s.path, s.signedUrl);
 
   const scope = active.length > 1 ? "ทุกสาขา" : (active[0]?.name ?? "");
   const totalNow = income(month);

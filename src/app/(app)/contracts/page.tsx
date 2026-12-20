@@ -27,14 +27,15 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : "active";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
-  // สาขาที่เลือกด้านบน (หรือสาขาที่ลิงก์ระบุมา)
-  const { branch, pinned } = await pageBranchInfo(sp.branch);
-
+  // โหลดพร้อมกันรอบเดียว: สาขาที่เลือกด้านบน (หรือที่ลิงก์ระบุ) · สัญญาทั้งหมด (กรองสาขาด้วยโค้ด) · เมนู
   const supabase = await createClient();
-  const [everything, branchName] = await Promise.all([
+  const [{ branch, pinned }, everything, nav] = await Promise.all([
+    pageBranchInfo(sp.branch),
     fetchAll<ContractView>((from, to) => supabase.from("v_contracts").select("*").order("end_date").range(from, to)),
-    getBranchName(branch),
+    getNavContext(),
   ]);
+  // ชื่อสาขาใช้เฉพาะป้าย "สาขา: … ✕" ตอนลิงก์ระบุสาขาอื่น
+  const branchName = pinned && branch ? await getBranchName(branch) : null;
   // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
   const all = branch ? everything.filter((c) => c.branch_id === branch) : everything;
   // บอกชื่อสาขาในแถวเฉพาะตอนดูหลายสาขารวมกัน
@@ -64,7 +65,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
     );
   // มีทั้งรายเดือนและรายวัน: หน้านี้เป็นแท็บแรกของเมนู "การเช่า"
   // มีหลายวิธีเช่า: หน้านี้เป็นแท็บ "สถานที่ · รายเดือน" ของเมนู "การเช่า"
-  const flows = flowsOf(await getNavContext());
+  const flows = flowsOf(nav);
   const both = flows.daily || flows.booking;
   if (tab === "ended") list.sort((a, b) => (b.ended_on ?? "").localeCompare(a.ended_on ?? ""));
 

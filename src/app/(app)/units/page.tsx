@@ -81,12 +81,29 @@ const ITEM_FILTERS = [
 
 export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const sp = await searchParams;
-  const nav: NavContext = await getNavContext();
+  const supabase = await createClient();
+  // โหลดทุกอย่างที่ไม่ต้องรอกันพร้อมกันในรอบเดียว (เดิมรอทีละอย่าง 5–6 รอบ ฐานข้อมูลไกล = ช้ามาก)
+  // รายการเช่าทุกสาขา (เฉพาะคอลัมน์ที่ใช้นับ): มีหมวดไหนบ้าง และหมวดไหนอยู่สาขาไหน
+  const [nav, branches, types, everyUnit, picked, fixedScope, owner] = await Promise.all([
+    getNavContext() as Promise<NavContext>,
+    getBranches(),
+    getTypeCategories(),
+    fetchAll<PickerUnit>((from, to) =>
+      supabase
+        .from("v_units")
+        .select("id, branch_id, unit_type_code, status, is_expiring")
+        .neq("status", "inactive")
+        .order("id")
+        .range(from, to),
+    ),
+    pageBranch(sp.branch),
+    getBranchScope(),
+    isOwner(),
+  ]);
   const { mode } = nav;
   const w = words(mode, nav.kinds);
   // ร้านที่ให้เช่าสิ่งของ: เรียก "ชิ้น/ผู้เช่า" แทน "ห้อง/ผู้เช่า"
   const item = mode !== "month";
-  const branches = await getBranches();
   if (branches.length === 0) {
     return (
       <>
@@ -97,7 +114,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             title="ยังไม่มีสาขา"
             description="เพิ่มสาขาและระบุจำนวนห้องก่อน แล้วผังห้องจะแสดงที่นี่"
             action={
-              (await isOwner()) && (
+              owner && (
                 <Link href="/branches/new" className="btn btn-primary">
                   <Plus className="size-4" /> เพิ่มสาขา
                 </Link>
@@ -109,28 +126,15 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     );
   }
 
-  const supabase = await createClient();
-  const types = await getTypeCategories();
   const typeOf = new Map(types.map((t) => [t.code, t]));
   // หมวด (หอพัก / ที่จอดรถ / รถ / สิ่งของ ...): แต่ละหมวดดูแยกกัน ไม่ปนในรายการหรือผังเดียวกัน
   const catOf = (code: string): Category | null => typeOf.get(code)?.category ?? null;
-  // รายการเช่าทุกสาขา (เฉพาะคอลัมน์ที่ใช้นับ): มีหมวดไหนบ้าง และหมวดไหนอยู่สาขาไหน
-  const everyUnit = await fetchAll<PickerUnit>((from, to) =>
-    supabase
-      .from("v_units")
-      .select("id, branch_id, unit_type_code, status, is_expiring")
-      .neq("status", "inactive")
-      .order("id")
-      .range(from, to),
-  );
   const cats = sortCategories(everyUnit.map((u) => catOf(u.unit_type_code)).filter((c): c is Category => !!c));
   // สาขาที่เลือกด้านบน (หรือที่ลิงก์ระบุ) · fixed = เลือกไว้ด้านบนแล้ว ไม่ต้องมีปุ่มสาขาในหน้านี้
-  const [picked, fixedScope] = await Promise.all([pageBranch(sp.branch), getBranchScope()]);
   const scope = picked && branches.some((b) => b.id === picked) ? picked : null;
   const fixed = Boolean(fixedScope.id) && scope === fixedScope.id;
 
   if (everyUnit.length === 0) {
-    const owner = await isOwner();
     // กิจการที่มีแต่ของให้เช่า (ไม่มีหมวดที่ต้องจัดผัง): เพิ่มด้วยฟอร์มได้เลย ไม่ต้องเข้าไปจัดผัง
     const firstBranch = branches.find((b) => b.id === scope) ?? branches[0];
     const itemOnly = types.length > 0 && types.every((t) => !hasFloorPlan(t.category));
@@ -214,7 +218,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const hasShort = types.some((t) => flowOf(t) === "booking") || mode !== "month";
   const hasDaily = types.some((t) => flowOf(t) === "daily");
   const todayStr = todayTH();
-  const [rawUnits, overdueRows, { data: planRows }, owner, outRows, feeRes] = await Promise.all([
+  const [rawUnits, overdueRows, { data: planRows }, outRows, feeRes] = await Promise.all([
     fetchAll<UnitView>((from, to) =>
       supabase.from("v_units").select("*").eq("branch_id", branchId).neq("status", "inactive").order("id").range(from, to),
     ),
@@ -228,7 +232,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         .range(from, to),
     ),
     supabase.from("floor_plans").select("*").eq("branch_id", branchId),
-    isOwner(),
     !hasShort
       ? Promise.resolve([])
       : fetchAll<{ unit_id: string; tenant_name: string; is_overdue: boolean; status: string; start_at: string; end_at: string }>((from, to) =>
@@ -296,9 +299,11 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
     });
   // ผังเป็นของสาขา (ไม่แยกหมวด) · เปิดเป็นผังก่อนเมื่อมีชิ้นในหมวดนี้วางบนผังแล้ว
   const plans = (planRows ?? []) as FloorPlan[];
-  const catPlaced =
+  const noPlan = group === "thing";
+  // รอบที่สอง: ทุกอย่างที่ต้องใช้รายการของสาขานี้ โหลดพร้อมกัน
+  const [catPlaced, addTypes, photos, dueIds] = await Promise.all([
     plans.length > 0 && group === "place" && all.length > 0
-      ? await fetchAll<{ unit_id: string }>((a, b) =>
+      ? fetchAll<{ unit_id: string }>((a, b) =>
           supabase.from("unit_placements").select("unit_id").in("floor_plan_id", plans.map((p) => p.id)).order("unit_id").range(a, b),
         )
           .then((rows) => {
@@ -306,12 +311,16 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             return all.some((u) => ids.has(u.id));
           })
           .catch(() => false)
-      : false;
+      : Promise.resolve(false),
+    owner && noPlan ? itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : Promise.resolve([] as AddItemType[]),
+    // สิ่งของ: การ์ดมีรูป (ยังไม่รัน 0036 = ไม่มีรูป แสดงไอคอนแทน)
+    noPlan ? getUnitPhotos({ branchId }) : Promise.resolve(new Map()),
+    billDueUnitIds(branchId, all),
+  ]);
 
   // เปิดมาเห็นผังก่อน (ถ้าหมวดนี้จัดผังไว้แล้ว) ยกเว้นมาจากการค้นหา/กรองสถานะ ซึ่งใช้กับแบบรายการ
   // รายการเช่ารายวัน (ชุด กล้อง รถ) มักไม่มีผังจริง และช่องบนผังเล็กเกินกดบนมือถือ: เปิดเป็นรายการก่อน
   // ของให้เช่า (ชุด อุปกรณ์ รถ) ไม่มีผัง: แสดงเป็นรายการเสมอ และเพิ่มของด้วยฟอร์มแทนการจัดผัง
-  const noPlan = group === "thing";
   const view = noPlan
     ? "list"
     : sp.view === "plan" || sp.view === "list"
@@ -319,11 +328,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       : sp.status || sp.q || !catPlaced || shortCat
         ? "list"
         : "plan";
-  const [addTypes, photos] = await Promise.all([
-    owner && noPlan ? itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : Promise.resolve([] as AddItemType[]),
-    // สิ่งของ: การ์ดมีรูป (ยังไม่รัน 0036 = ไม่มีรูป แสดงไอคอนแทน)
-    noPlan ? getUnitPhotos({ branchId }) : Promise.resolve(new Map()),
-  ]);
   const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
   // ของเช่ารายวัน: "!" = คืนช้าเท่านั้น ไม่เอาบิลค้าง/วันวางบิลของสัญญารายเดือนมาปน
   const shortIds = new Set(all.filter((u) => isShortType(u.unit_type_code)).map((u) => u.id));
@@ -333,7 +337,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const overdue = new Set([...overdueRows.filter((r) => r.is_overdue && monthly(r.unit_id)).map((r) => r.unit_id), ...lateItems]);
   // ฿ วันวางบิล: ถึงรอบออกบิลแล้ว หรือออกบิลแล้วรอจ่าย
   const pending = new Set(
-    [...overdueRows.map((r) => r.unit_id), ...(await billDueUnitIds(branchId, all))].filter(monthly),
+    [...overdueRows.map((r) => r.unit_id), ...dueIds].filter(monthly),
   );
 
   const counts: Record<string, number> = { all: all.length, available: 0, occupied: 0, expiring: 0, maintenance: 0 };
@@ -618,16 +622,23 @@ async function PlanView({
   cat: Category | null;
   unitWord: string;
 }) {
-  const [data, owner, types] = await Promise.all([getBranchPlanData(branchId), isOwner(), getTypeCategories()]);
-  const { placements, objects } = data;
+  // ประเภทโหลดไว้แล้วตอนเปิดหน้า (cache) · ค่าเช่ารายวันวันนี้โหลดพร้อมผัง ไม่ต้องรอผังก่อน
+  const types = await getTypeCategories();
   const catCodes = new Set(types.filter((t) => t.category === cat).map((t) => t.code));
   const catByCode = new Map(types.map((t) => [t.code, t.category]));
   // สถานที่รายวัน (แผงตลาด): สถานะบนผัง = เก็บค่าเช่าวันนี้แล้วหรือยัง (ไม่ใช่สัญญา) · แตะแล้วไปเก็บเงินได้เลย
   const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
   const today = todayTH();
-  const paidToday = data.units.some((u) => dailyCodes.has(u.unit_type_code))
-    ? new Map((await getDailyFees({ from: today, to: addDays(today, 1), branch: branchId })).rows.map((f) => [f.unit_id, f.payer_name]))
-    : new Map<string, string>();
+  const [data, owner, fees] = await Promise.all([
+    getBranchPlanData(branchId),
+    isOwner(),
+    dailyCodes.size ? getDailyFees({ from: today, to: addDays(today, 1), branch: branchId }) : Promise.resolve(null),
+  ]);
+  const { placements, objects } = data;
+  const paidToday =
+    fees && data.units.some((u) => dailyCodes.has(u.unit_type_code))
+      ? new Map(fees.rows.map((f) => [f.unit_id, f.payer_name]))
+      : new Map<string, string>();
   data.units = data.units.map((u) => {
     const category = catByCode.get(u.unit_type_code) ?? null;
     if (!dailyCodes.has(u.unit_type_code)) return { ...u, flow: "month" as const, category };
@@ -750,18 +761,29 @@ async function CategoryPicker({
 }) {
   const shortCodes = new Set(types.filter((t) => flowOf(t) === "booking").map((t) => t.code));
   const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
-  // สิ่งของที่จอง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
-  const outRows = units.some((u) => shortCodes.has(u.unit_type_code))
-    ? await fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
-        (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),
-      ).catch(() => [])
-    : [];
-  const out = new Map(outRows.map((b) => [b.unit_id, b.is_overdue]));
-  // สถานที่รายวัน: ไม่ว่าง = เก็บค่าเช่าวันนี้แล้ว
+  // 2 หมวด: สถานที่ (ห้อง ช่องจอด แผง ... อยู่บนผัง) / สิ่งของ (ชุด อุปกรณ์ รถ ... การ์ดมีรูป)
+  const placeCats = cats.filter((c) => hasFloorPlan(c));
+  const thingCats = cats.filter((c) => !hasFloorPlan(c));
+  const isPlace = (u: PickerUnit) => hasFloorPlan(catOf(u.unit_type_code));
   const today = todayTH();
-  const paid = units.some((u) => dailyCodes.has(u.unit_type_code))
-    ? new Set((await getDailyFees({ from: today, to: addDays(today, 1) })).rows.map((f) => f.unit_id))
-    : new Set<string>();
+  // โหลดพร้อมกันรอบเดียว: การจองที่อยู่กับผู้เช่า · ค่าเช่ารายวันวันนี้ · ผังย่อ · รูปปก
+  const [outRows, fees, planData, covers] = await Promise.all([
+    // สิ่งของที่จอง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
+    units.some((u) => shortCodes.has(u.unit_type_code))
+      ? fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
+          (await createClient()).from("v_bookings").select("unit_id, is_overdue").eq("status", "out").order("id").range(from, to),
+        ).catch(() => [])
+      : Promise.resolve([]),
+    // สถานที่รายวัน: ไม่ว่าง = เก็บค่าเช่าวันนี้แล้ว
+    units.some((u) => dailyCodes.has(u.unit_type_code)) ? getDailyFees({ from: today, to: addDays(today, 1) }) : Promise.resolve(null),
+    // ภาพย่อ: สถานที่ = ผังของสาขาที่มีชิ้นมากที่สุด · สิ่งของ = รูปจริง 1–3 รูป
+    placeCats.length ? getPlansForBranches([...new Set(units.filter(isPlace).map((u) => u.branch_id))]) : Promise.resolve(null),
+    thingCats.length
+      ? getCoverPhotos(types.filter((t) => thingCats.includes(t.category)).map((t) => t.code), scope)
+      : Promise.resolve([] as string[]),
+  ]);
+  const out = new Map(outRows.map((b) => [b.unit_id, b.is_overdue]));
+  const paid = new Set((fees?.rows ?? []).map((f) => f.unit_id));
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
 
   // สถานะย่อของแต่ละชิ้น (ใช้ทั้งตัวเลขและสีบนภาพย่อ)
@@ -774,17 +796,6 @@ async function CategoryPicker({
   };
   const stateById = new Map(units.map((u) => [u.id, stateOf(u)]));
 
-  // 2 หมวด: สถานที่ (ห้อง ช่องจอด แผง ... อยู่บนผัง) / สิ่งของ (ชุด อุปกรณ์ รถ ... การ์ดมีรูป)
-  const placeCats = cats.filter((c) => hasFloorPlan(c));
-  const thingCats = cats.filter((c) => !hasFloorPlan(c));
-  const isPlace = (u: PickerUnit) => hasFloorPlan(catOf(u.unit_type_code));
-  // ภาพย่อ: สถานที่ = ผังของสาขาที่มีชิ้นมากที่สุด · สิ่งของ = รูปจริง 1–3 รูป
-  const [planData, covers] = await Promise.all([
-    placeCats.length ? getPlansForBranches([...new Set(units.filter(isPlace).map((u) => u.branch_id))]) : Promise.resolve(null),
-    thingCats.length
-      ? getCoverPhotos(types.filter((t) => thingCats.includes(t.category)).map((t) => t.code), scope)
-      : Promise.resolve([] as string[]),
-  ]);
   const miniPlanFor = (ids: Set<string>) => {
     if (!planData) return null;
     // เลือกผังที่มีชิ้นในหมวดนี้มากที่สุด · ชิ้นอื่นบนผังเดียวกันแสดงจางๆ

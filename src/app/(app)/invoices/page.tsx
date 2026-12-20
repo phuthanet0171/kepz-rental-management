@@ -31,46 +31,50 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const sp = await searchParams;
   const supabase = await createClient();
 
-  // เปิดจากหน้าจัดการสาขา: เฉพาะสาขานั้น
-  const { branch, pinned } = await pageBranchInfo(sp.branch);
-  const inBranch = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : todayTH().slice(0, 7);
+  // แท็บ "ทั้งหมด" ต้องเลือกเองเท่านั้น (ค่าเริ่มต้นเป็น ถึงเวลาออกบิล/ค้างชำระ) จึงรู้ตั้งแต่ต้นว่าต้องโหลดบิลของเดือน
+  const wantAll = sp.tab === "all";
+  const [y, m] = month.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 
-  const [allDue, allUnpaid, branchName, settings] = await Promise.all([
+  // โหลดทุกอย่างพร้อมกันรอบเดียว (เดิมรอสาขาก่อน แล้วค่อยรายการ แล้วค่อยบิลของเดือน)
+  // สาขา: เปิดจากหน้าจัดการสาขา = เฉพาะสาขานั้น · กรองด้วยโค้ดหลังโหลด จึงไม่ต้องรอสาขาก่อน
+  const [{ branch, pinned }, allDue, allUnpaid, settings, types, owner, inMonth] = await Promise.all([
+    pageBranchInfo(sp.branch),
     fetchAll<BillingDue>((from, to) =>
       supabase.from("v_billing_due").select("*").eq("is_due", true).order("period_start").order("contract_id").range(from, to),
     ),
     fetchAll<InvoiceView>((from, to) =>
       supabase.from("v_invoices").select("*").in("status", ["unpaid", "partial"]).order("due_date").order("id").range(from, to),
     ),
-    getBranchName(branch),
     getSettings(),
+    getTypeCategories(),
+    isOwner(),
+    wantAll
+      ? fetchAll<InvoiceView>((from, to) =>
+          supabase
+            .from("v_invoices")
+            .select("*")
+            .gte("issue_date", `${month}-01`)
+            .lt("issue_date", `${next}-01`)
+            .order("issue_date", { ascending: false })
+            .order("invoice_no", { ascending: false })
+            .range(from, to),
+        )
+      : Promise.resolve([] as InvoiceView[]),
   ]);
+  const inBranch = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
   const due = inBranch(allDue);
   const unpaid = inBranch(allUnpaid);
   const reminders = overdueTenants(unpaid, settings.business_name, settings.bank_account);
 
   const defaultTab = due.length > 0 ? "due" : "unpaid";
   const tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as (typeof TABS)[number]["key"]) : defaultTab;
-  const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : todayTH().slice(0, 7);
 
   let list: InvoiceView[] = [];
   if (tab === "unpaid") list = unpaid;
-  if (tab === "all") {
-    const [y, m] = month.split("-").map(Number);
-    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
-    const inMonth = await fetchAll<InvoiceView>((from, to) =>
-      supabase
-        .from("v_invoices")
-        .select("*")
-        .gte("issue_date", `${month}-01`)
-        .lt("issue_date", `${next}-01`)
-        .order("issue_date", { ascending: false })
-        .order("invoice_no", { ascending: false })
-        .range(from, to),
-    );
-    list = inBranch(inMonth);
-  }
+  if (tab === "all") list = inBranch(inMonth);
   if (q) {
     const ql = q.toLowerCase();
     list = list.filter(
@@ -80,28 +84,59 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   }
   const outstandingTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
 
-  // ใบเสร็จล่าสุดของบิลที่รับเงินแล้ว: ปุ่ม "ใบเสร็จ" ในเมนูของแถว (ไม่ต้องเปิดบิลก่อน)
-  const lastReceipt = new Map<string, string>();
+  // รอบที่สอง (พร้อมกัน): ใบเสร็จล่าสุดของแถว · ค่าน้ำไฟ/ค่าปรับ · ภาษีของบิลรอบนี้ · ชื่อสาขาที่ลิงก์ระบุ
+  const chunks = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / 150) }, (_, k) => xs.slice(k * 150, k * 150 + 150));
   const paidIds = list.filter((i) => Number(i.paid_amount) > 0).map((i) => i.id);
-  for (let k = 0; k < paidIds.length; k += 150) {
-    const { data } = await supabase
-      .from("payments")
-      .select("id, invoice_id")
-      .in("invoice_id", paidIds.slice(k, k + 150))
-      .eq("is_void", false)
-      .order("paid_on")
-      .order("created_at");
-    for (const p of (data ?? []) as { id: string; invoice_id: string }[]) lastReceipt.set(p.invoice_id, p.id);
-  }
+  const showExtras = tab === "due" && due.length > 0 && due.every((d) => d.unit_id);
+  const taxSince = addDays(todayTH(), -400);
+  const [receiptRows, ex, taxRows, branchName] = await Promise.all([
+    // ใบเสร็จล่าสุดของบิลที่รับเงินแล้ว: ปุ่ม "ใบเสร็จ" ในเมนูของแถว (ไม่ต้องเปิดบิลก่อน)
+    Promise.all(
+      chunks(paidIds).map(async (ids) => {
+        const { data } = await supabase
+          .from("payments")
+          .select("id, invoice_id")
+          .in("invoice_id", ids)
+          .eq("is_void", false)
+          .order("paid_on")
+          .order("created_at");
+        return (data ?? []) as { id: string; invoice_id: string }[];
+      }),
+    ),
+    // ค่าน้ำไฟจากมิเตอร์ + ค่าปรับจ่ายช้า ที่จะรวมในบิลของแต่ละสัญญา (ต้องรัน 0028 · ยังไม่รัน = ไม่มี unit_id)
+    showExtras
+      ? extrasFor(
+          supabase,
+          due.map((d) => ({ contract_id: d.contract_id, unit_id: d.unit_id!, branch_id: d.branch_id, start_date: d.start_date })),
+          todayTH(),
+        )
+      : Promise.resolve(null),
+    // ภาษีที่บิลรอบนี้จะได้ = ตามบิลล่าสุด (ไม่ยกเลิก) ของสัญญานั้น เหมือน create_invoice · ดูย้อนหลัง 400 วันพอ (รอบยาวสุด 1 ปี)
+    tab === "due" && due.length
+      ? Promise.all(
+          chunks(due.map((d) => d.contract_id)).map((chunk) =>
+            fetchAll<{ contract_id: string; vat_rate: number; vat_inclusive: boolean; wht_rate: number | null }>((from, to) =>
+              supabase
+                .from("invoices")
+                .select("contract_id, vat_rate, vat_inclusive, wht_rate")
+                .in("contract_id", chunk)
+                .neq("status", "void")
+                .gte("issue_date", taxSince)
+                .order("created_at", { ascending: false })
+                .range(from, to),
+            ),
+          ),
+        )
+      : Promise.resolve([]),
+    pinned && branch ? getBranchName(branch) : Promise.resolve(null),
+  ]);
 
-  // ค่าน้ำไฟจากมิเตอร์ + ค่าปรับจ่ายช้า ที่จะรวมในบิลของแต่ละสัญญา (ต้องรัน 0028 · ยังไม่รัน = ไม่มี unit_id)
+  // ชุดใบเสร็จเรียงตามชุดของบิล และในชุดเรียงตามวันรับเงิน: ใบหลังสุดทับ = ใบเสร็จล่าสุด (เหมือนเดิม)
+  const lastReceipt = new Map<string, string>();
+  for (const p of receiptRows.flat()) lastReceipt.set(p.invoice_id, p.id);
+
   const extraLines: Record<string, { amount: number; text: string }> = {};
-  if (tab === "due" && due.length && due.every((d) => d.unit_id)) {
-    const ex = await extrasFor(
-      supabase,
-      due.map((d) => ({ contract_id: d.contract_id, unit_id: d.unit_id!, branch_id: d.branch_id, start_date: d.start_date })),
-      todayTH(),
-    );
+  if (ex) {
     for (const [id, e] of ex) {
       const amount = extrasTotal(e);
       if (!amount) continue;
@@ -114,39 +149,22 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     }
   }
 
-  // ภาษีที่บิลรอบนี้จะได้ = ตามบิลล่าสุด (ไม่ยกเลิก) ของสัญญานั้น เหมือน create_invoice · ดูย้อนหลัง 400 วันพอ (รอบยาวสุด 1 ปี)
+  // แต่ละสัญญาอยู่ชุดเดียว (แบ่งชุดตามสัญญา) แถวแรกของสัญญา = บิลล่าสุด
   const lastTax: Record<string, TaxChoice> = {};
-  if (tab === "due" && due.length) {
-    const ids = due.map((d) => d.contract_id);
-    const since = addDays(todayTH(), -400);
-    for (let i = 0; i < ids.length; i += 150) {
-      const chunk = ids.slice(i, i + 150);
-      const rows = await fetchAll<{ contract_id: string; vat_rate: number; vat_inclusive: boolean; wht_rate: number | null }>((from, to) =>
-        supabase
-          .from("invoices")
-          .select("contract_id, vat_rate, vat_inclusive, wht_rate")
-          .in("contract_id", chunk)
-          .neq("status", "void")
-          .gte("issue_date", since)
-          .order("created_at", { ascending: false })
-          .range(from, to),
-      );
-      for (const r of rows) {
-        if (lastTax[r.contract_id]) continue;
-        lastTax[r.contract_id] = { vat: Number(r.vat_rate) > 0, inclusive: r.vat_inclusive, wht: Number(r.wht_rate) > 0 };
-      }
-    }
+  for (const r of taxRows.flat()) {
+    if (lastTax[r.contract_id]) continue;
+    lastTax[r.contract_id] = { vat: Number(r.vat_rate) > 0, inclusive: r.vat_inclusive, wht: Number(r.wht_rate) > 0 };
   }
 
   // การ์ดจดมิเตอร์: เฉพาะกิจการที่มีห้องเช่ารายเดือน (ร้านเช่าของรายวัน/ที่จอดรถอย่างเดียวไม่มีมิเตอร์น้ำไฟ)
-  const hasMeterUnits = (await getTypeCategories()).some(
+  const hasMeterUnits = types.some(
     (t) => t.rate_period === "month" && !["parking", "equipment", "vehicle"].includes(t.category),
   );
 
   return (
     <>
       <PageHeader title="การเงิน" subtitle={`ยอดค้างชำระ${branch ? "ของสาขานี้" : "ทั้งหมด"} ${money(outstandingTotal)} บาท`} />
-      <MoneySwitch active="bills" owner={await isOwner()} />
+      <MoneySwitch active="bills" owner={owner} />
       {pinned && branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={`/invoices?tab=${tab}`} />}
 
       <Tabs

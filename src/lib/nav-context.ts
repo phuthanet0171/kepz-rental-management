@@ -13,8 +13,11 @@ import { createClient } from "./supabase/server";
  * อ่านไม่ได้ (เช่น ยังไม่ได้รัน 0020) = ถือเป็นรายเดือนแบบเดิม
  */
 export const getNavContext = cache(async (): Promise<NavContext> => {
-  const [user, supabase, scope] = await Promise.all([getCurrentUser(), createClient(), getBranchScope()]);
-  const [types, branches] = await Promise.all([
+  // ทุกอย่างพร้อมกันในรอบเดียว (ไม่รอผู้ใช้ก่อนค่อยอ่านประเภท/สาขา) · ทุกหน้าเรียกตัวนี้ = ลดเวลาทุกหน้า
+  const supabase = await createClient();
+  const [user, scope, types, branches] = await Promise.all([
+    getCurrentUser(),
+    getBranchScope(),
     supabase.from("unit_types").select("*"),
     supabase.from("branches").select("is_active"),
   ]);

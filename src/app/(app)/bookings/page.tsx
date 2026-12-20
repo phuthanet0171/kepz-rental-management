@@ -25,12 +25,15 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const sp = await searchParams;
   const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "today";
   const supabase = await createClient();
-  const owner = await isOwner();
-
-  const { data: typeRows, error: typeErr } = await supabase
-    .from("unit_types")
-    .select("code, name, rate_period, default_deposit, late_fee, sort_order")
-    .order("sort_order");
+  // รอบแรก (พร้อมกัน): สิทธิ์ · ประเภท · สาขาที่เลือกด้านบน · เมนู · สาขาทั้งหมด (เดิมรอทีละอย่าง)
+  const [owner, { data: typeRows, error: typeErr }, branch, nav, allBranches] = await Promise.all([
+    isOwner(),
+    supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee, sort_order").order("sort_order"),
+    // สาขาที่เลือกด้านบน: แสดงเฉพาะการจองของสาขานั้น
+    pageBranch(sp.branch),
+    getNavContext(),
+    getBranches({ activeOnly: true }),
+  ]);
 
   if (typeErr) {
     return (
@@ -50,9 +53,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   }));
   const shortTypes = types.filter((t) => isShortPeriod(t.rate_period));
 
-  // สาขาที่เลือกด้านบน: แสดงเฉพาะการจองของสาขานั้น
-  const branch = await pageBranch(sp.branch);
-  const [open, done, allBranches] = await Promise.all([
+  const [open, done] = await Promise.all([
     fetchAll<BookingView>((from, to) => {
       const q = supabase.from("v_bookings").select("*").in("status", ["reserved", "out"]);
       return (branch ? q.eq("branch_id", branch) : q).order("start_at").range(from, to);
@@ -64,7 +65,6 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           .limit(100)
           .then(({ data }) => (data ?? []) as BookingView[])
       : Promise.resolve([] as BookingView[]),
-    getBranches({ activeOnly: true }),
   ]);
   const branches = branch ? allBranches.filter((b) => b.id === branch) : allBranches;
   const multiBranch = branches.length > 1;
@@ -79,7 +79,6 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
 
   const tab = (v: View) => (v === "today" ? "/bookings" : `/bookings?view=${v}`);
   // มีหลายวิธีเช่า: หน้านี้เป็นแท็บ "สิ่งของ" ของเมนู "การเช่า"
-  const nav = await getNavContext();
   const flows = flowsOf(nav);
   const both = flows.month || flows.daily;
   const header = (
