@@ -5,43 +5,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SIGNUP_OPEN } from "@/lib/features";
 
-const LINKS = [
-  { id: "how", label: "คืออะไร" },
-  { id: "story", label: "ต่างจากเดิม" },
-  { id: "start", label: "เริ่มใช้" },
-];
-
 /**
- * แถบด้านบนหน้าแรก
+ * แถบด้านบนหน้าแรก: โลโก้ + เข้าสู่ระบบ / เริ่มใช้งาน (เจ้าของสั่งเอาลิงก์ไปส่วนต่างๆ ออก 21 ธ.ค. 2569)
  * - อยู่บนพื้นเหลือง: โปร่ง ไม่มีพื้นหลัง ให้หัวข้อเด่น
  * - เลื่อนพ้นส่วนบนแล้ว: กลายเป็นแถบดำขอบล่างเหลือง แบบเดียวกับหัวแอปจริง
- * ลิงก์ของส่วนที่กำลังอ่านจะเป็นสีเหลือง
  */
 export function TopBar() {
   const [solid, setSolid] = useState(false);
-  const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setSolid(window.scrollY > 80);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(e.target.id);
-      },
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
-    // ส่วนบนไม่มีลิงก์ในแถบ: กลับขึ้นไปแล้วไม่ต้องไฮไลต์ลิงก์ไหน
-    const extra = ["top"].map((id) => document.getElementById(id));
-    [...extra, ...LINKS.map((l) => document.getElementById(l.id))].forEach(
-      (el) => el && io.observe(el),
-    );
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      io.disconnect();
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
@@ -65,40 +41,6 @@ export function TopBar() {
         >
           kepz<span className={solid ? "text-brand" : "text-white"}>.</span>
         </Link>
-
-        <ul className="hidden items-center gap-1 md:flex">
-          {LINKS.map((l) => {
-            const on = active === l.id;
-            return (
-              <li key={l.id}>
-                <a
-                  href={`#${l.id}`}
-                  aria-current={on ? "true" : undefined}
-                  className={clsx(
-                    "relative rounded-full px-3.5 py-2 text-[15px] font-semibold transition",
-                    solid
-                      ? on
-                        ? "text-brand"
-                        : "text-white/70 hover:text-white"
-                      : on
-                        ? "text-ink"
-                        : "text-ink/70 hover:text-ink",
-                  )}
-                >
-                  {l.label}
-                  <span
-                    aria-hidden
-                    className={clsx(
-                      "absolute inset-x-3.5 -bottom-0.5 h-0.5 origin-left rounded-full transition-transform duration-300",
-                      solid ? "bg-brand" : "bg-ink",
-                      on ? "scale-x-100" : "scale-x-0",
-                    )}
-                  />
-                </a>
-              </li>
-            );
-          })}
-        </ul>
 
         <div className="ml-auto flex items-center gap-2">
           <Link
