@@ -26,11 +26,11 @@ import { createClient } from "@/lib/supabase/client";
 import { cancelBooking, extendBooking, handOver, receivePayment, returnItem } from "../actions";
 import type { ActionState } from "@/lib/types";
 
-const receiptUrl = (bookingId: string, paymentId: string) => `/print/booking/${bookingId}/receipt/${paymentId}?print=1`;
+const receiptUrl = (bookingId: string, paymentId: string) => `/print/booking/${bookingId}/receipt/${paymentId}?saved=1`;
 
 /**
  * บันทึกแล้วมีการรับเงิน (action คืน id รายการรับเงิน) = ปิดหน้าต่างแล้วเปิดใบเสร็จของครั้งนั้นทันที
- * พร้อมเด้งหน้าต่างพิมพ์/บันทึก PDF (เหมือนรับชำระบิลรายเดือน) · ไม่มีการรับเงิน = ปิดหน้าต่างอย่างเดียว
+ * มีแถบ "รับเงินแล้ว" บอกขั้นต่อไป ไม่เด้งหน้าต่างพิมพ์เอง (เหมือนรับเงินบิลรายเดือน) · ไม่มีการรับเงิน = ปิดหน้าต่างอย่างเดียว
  */
 function useOpenReceipt(bookingId: string) {
   const router = useRouter();

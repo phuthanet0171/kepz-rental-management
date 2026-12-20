@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Camera, CheckCircle2, Loader2, Wallet, X } from "lucide-react";
+import { Ban, Camera, CheckCircle2, ChevronDown, Loader2, Wallet, X } from "lucide-react";
 import { signalNavigation } from "@/components/shell/nav-pending";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -96,7 +96,63 @@ function SlipUpload({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** บันทึกรับชำระ แล้วเปิดหน้าใบเสร็จให้พิมพ์ต่อทันที */
+/** ช่องทางรับเงิน 3 แบบ (ค่าที่ส่ง = ค่าที่ฐานข้อมูลรับ) */
+const METHODS = [
+  ["transfer", "โอน/พร้อมเพย์"],
+  ["cash", "เงินสด"],
+  ["credit_card", "บัตรเครดิต"],
+] as const;
+type Method = (typeof METHODS)[number][0];
+
+/**
+ * ช่องทาง + รายละเอียดที่ไม่บังคับ (พับไว้): ชื่อช่องเลขอ้างอิงเปลี่ยนตามช่องทาง · เงินสดไม่มีช่องนี้
+ * (เดิมช่องเดียว "เลขอ้างอิง / 4 หลักท้ายบัตร" ขึ้นทุกช่องทาง และทุกช่องวางเรียงกันจนดูเหมือนต้องกรอกหมด)
+ */
+function MethodAndDetails({ invoiceId }: { invoiceId: string }) {
+  const [method, setMethod] = useState<Method>("transfer");
+  return (
+    <>
+      <Field label="ช่องทาง" required>
+        <div className="grid grid-cols-3 gap-2">
+          {METHODS.map(([v, label]) => (
+            <label key={v} className="flex cursor-pointer">
+              <input
+                type="radio"
+                name="method"
+                value={v}
+                checked={method === v}
+                onChange={() => setMethod(v)}
+                className="peer sr-only"
+              />
+              <span className="flex w-full items-center justify-center rounded-xl border-2 border-line px-1.5 py-2.5 text-center text-[13px] font-medium whitespace-nowrap transition max-[360px]:whitespace-normal sm:px-3 sm:text-sm peer-checked:border-ink peer-checked:bg-brand-soft peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
+                {label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </Field>
+      <details className="group rounded-xl border border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-medium text-ink/80 [&::-webkit-details-marker]:hidden">
+          เพิ่มรายละเอียด (ไม่บังคับ)
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t border-line px-3.5 pt-3.5 pb-4">
+          {method !== "cash" && (
+            <Field label={method === "credit_card" ? "4 หลักท้ายบัตร" : "เลขอ้างอิงการโอน"}>
+              <input name="reference" className="input" inputMode={method === "credit_card" ? "numeric" : undefined} />
+            </Field>
+          )}
+          <SlipUpload invoiceId={invoiceId} />
+          <Field label="หมายเหตุ">
+            <input name="note" className="input" />
+          </Field>
+        </div>
+      </details>
+    </>
+  );
+}
+
+/** บันทึกรับเงิน แล้วไปหน้าใบเสร็จ (มีแถบ "รับเงินแล้ว" + ปุ่มส่ง/พิมพ์ · ไม่เด้งหน้าต่างพิมพ์เอง ตั้งแต่ 21 ธ.ค. 2569) */
 export function RecordPaymentButton({
   invoiceId,
   outstanding,
@@ -131,8 +187,8 @@ export function RecordPaymentButton({
         url.searchParams.delete("pay");
         router.replace(url.pathname + url.search, { scroll: false });
       }}
-      title="บันทึกรับชำระ"
-      description={`ยอดค้าง ${money(outstanding)} บาท · บันทึกแล้วจะเปิดใบเสร็จให้พิมพ์ทันที`}
+      title="บันทึกรับเงิน"
+      description={`ยอดค้าง ${money(outstanding)} บาท · ตรวจยอด เลือกช่องทาง แล้วกดบันทึก`}
       triggerClassName={hidden ? "hidden" : triggerClassName}
       trigger={
         <>
@@ -146,10 +202,10 @@ export function RecordPaymentButton({
           onSuccess={(s) => {
             if (s.id) leaving.current = true;
             close();
-            // เปิดหน้าใบเสร็จ พร้อมเด้งหน้าต่างพิมพ์/บันทึก PDF ให้อัตโนมัติ
+            // เปิดหน้าใบเสร็จ (?saved=1 = แถบ "รับเงินแล้ว" บอกขั้นต่อไป: ส่งให้ผู้เช่า หรือพิมพ์)
             if (s.id) {
               signalNavigation();
-              router.push(`/print/receipt/${s.id}?print=1`);
+              router.push(`/print/receipt/${s.id}?saved=1`);
             }
           }}
         >
@@ -169,32 +225,8 @@ export function RecordPaymentButton({
               <DateInput name="paid_on" required max={today} defaultValue={today} className="input" />
             </Field>
           </div>
-          <Field label="ช่องทาง" required>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  ["transfer", "โอน / พร้อมเพย์"],
-                  ["cash", "เงินสด"],
-                  ["credit_card", "บัตรเครดิต"],
-                ] as const
-              ).map(([v, label], i) => (
-                <label key={v} className="cursor-pointer">
-                  <input type="radio" name="method" value={v} defaultChecked={i === 0} className="peer sr-only" />
-                  <span className="block rounded-xl border-2 border-line px-3 py-2.5 text-center text-sm font-medium transition peer-checked:border-ink peer-checked:bg-brand-soft">
-                    {label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </Field>
-          <Field label="เลขอ้างอิง / 4 หลักท้ายบัตร" hint="เงินสด เว้นว่างได้">
-            <input name="reference" className="input" />
-          </Field>
-          <SlipUpload invoiceId={invoiceId} />
-          <Field label="หมายเหตุ">
-            <input name="note" className="input" />
-          </Field>
-          <SubmitButton className="btn btn-primary w-full">บันทึกและพิมพ์ใบเสร็จ</SubmitButton>
+          <MethodAndDetails invoiceId={invoiceId} />
+          <SubmitButton className="btn btn-primary w-full">บันทึกรับเงิน</SubmitButton>
         </ActionForm>
       )}
     </Sheet>
