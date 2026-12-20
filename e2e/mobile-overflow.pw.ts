@@ -105,7 +105,9 @@ test("มีทุกหน้าในรายการตรวจ", () => {
       .filter((s) => s && !/^\(.*\)$/.test(s))
       .map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s))
       .join("/");
-  const pattern = (path: string) => path.split("?")[0].replace(/[a-z]\d{7}-0000-4000-8000-\d{12}/g, "[id]").replace(/\/print\/report\/[a-z]+/, "/print/report/[id]");
+  const pattern = (path: string) => path.split("?")[0].replace(/[a-z]\d{7}-0000-4000-8000-\d{12}/g, "[id]").replace(/\/print\/report\/[a-z]+/, "/print/report/[id]")
+      // ลิงก์บิล: เลขบิล.ลายเซ็น = ช่องเดียว
+      .replace(/\/pay\/\[id\]\.[\w-]+$/, "/pay/[id]");
   const covered = new Set(ROUTES.map((r) => pattern(r.path)));
   const missing = pages.map(toRoute).filter((r) => !covered.has(r) && !SKIP.has(r));
   expect(missing, "หน้าใหม่ที่ยังไม่อยู่ใน ROUTES ของ e2e/mobile-overflow.pw.ts").toEqual([]);
