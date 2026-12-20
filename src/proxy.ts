@@ -4,7 +4,8 @@ import { isDemo } from "@/lib/demo/mode";
 import { SIGNUP_OPEN } from "@/lib/features";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm", "/forgot-password", "/privacy"];
+// /pay = ลิงก์บิลของผู้เช่า (ไม่มีบัญชี · ตรวจลายเซ็นลิงก์ที่หน้าเอง)
+const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm", "/forgot-password", "/privacy", "/pay"];
 /** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) เปิดได้แม้ยังไม่ต่อ Supabase */
 const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start", "/privacy", "/forgot-password"];
 

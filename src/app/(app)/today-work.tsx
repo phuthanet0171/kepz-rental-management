@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, PackageOpen, Store, Undo2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, PackageOpen, ReceiptText, Store, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { RentalMode } from "@/lib/nav";
@@ -40,6 +40,19 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
   const count = (key: string) => groups.find((g) => g.key === key)?.count ?? 0;
 
   const tiles: Tile[] = [
+    // สลิปที่ผู้เช่าแจ้งโอนจากลิงก์บิล · ไม่มี = ไม่ต้องโชว์ช่อง
+    ...(count("notices") > 0
+      ? [
+          {
+            key: "notices",
+            label: "สลิปรอตรวจ",
+            n: count("notices"),
+            href: groups.find((g) => g.key === "notices")!.href,
+            icon: ReceiptText,
+            tone: "brand" as const,
+          },
+        ]
+      : []),
     ...(mode !== "short"
       ? [
           { key: "overdue", label: "บิลเกินกำหนด", n: count("overdue"), href: "/invoices?tab=unpaid", icon: AlertTriangle, tone: "bad" as const },

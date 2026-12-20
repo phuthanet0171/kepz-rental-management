@@ -5,6 +5,7 @@ import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidB
 import { resolveContractTerms } from "@/lib/contract-template";
 import { getSettings } from "@/lib/data";
 import { promptpayIdFrom, promptpayQrSvg } from "@/lib/promptpay";
+import { payLinkReady, payUrl } from "@/lib/pay-link";
 import { lateFeesFor } from "@/lib/bill-extras";
 import { money, thDateLong, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -64,6 +65,8 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
   // มีเลขพร้อมเพย์ในบัญชีรับเงิน → ใส่ QR พร้อมยอดที่ต้องชำระ
   const ppId = showDue ? promptpayIdFrom(payTo) : null;
   const qr = ppId ? { svg: await promptpayQrSvg(ppId, due), amount: due } : null;
+  // ลิงก์ให้ผู้เช่าเปิดดูบิล สแกนจ่าย และแนบสลิปเอง (ต่อท้ายข้อความตอนกดแชร์)
+  const link = showDue && payLinkReady() ? await payUrl(inv.id) : null;
 
   return (
     <Paper
@@ -73,7 +76,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
         text: isVoid
           ? `ใบวางบิล ${inv.invoice_no} (ยกเลิกแล้ว)`
           : showDue
-            ? `ใบวางบิล ${inv.invoice_no} ${business.name}\nยอดที่ต้องชำระ ${money(due)} บาท\nครบกำหนด ${thDateLong(inv.due_date)}${overdueDays > 0 ? ` (เกินกำหนดแล้ว ${overdueDays} วัน)` : ""}${qr ? "\nสแกน QR ในบิลเพื่อจ่ายพร้อมเพย์ได้เลย" : ""}`
+            ? `ใบวางบิล ${inv.invoice_no} ${business.name}\nยอดที่ต้องชำระ ${money(due)} บาท\nครบกำหนด ${thDateLong(inv.due_date)}${overdueDays > 0 ? ` (เกินกำหนดแล้ว ${overdueDays} วัน)` : ""}${qr ? "\nสแกน QR ในบิลเพื่อจ่ายพร้อมเพย์ได้เลย" : ""}${link ? `\nดูบิลและแนบสลิปได้ที่ ${link}` : ""}`
             : `ใบวางบิล ${inv.invoice_no} ${business.name}\nชำระครบแล้ว ขอบคุณที่ชำระ`,
       }}
     >

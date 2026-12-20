@@ -68,6 +68,8 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: "/start", scope: "none" },
   { path: "/setup", scope: "none" },
   { path: "/demo/staff", scope: "none" },
+  // ลิงก์บิลของผู้เช่า: ลายเซ็นคำนวณจากความลับของโหมดทดลอง ("kepz-demo") ใน src/lib/pay-link.ts
+  { path: `/pay/${id("i0000001", 92)}.e6OekFRhfPxSUXNmAovasNST`, scope: "none" },
   // เอกสาร (ย่อกระดาษให้พอดีจอ)
   { path: `/print/receipt/${id("p0000001", 1)}`, scope: "none" },
   { path: `/print/invoice/${id("i0000001", 92)}`, scope: "none" },

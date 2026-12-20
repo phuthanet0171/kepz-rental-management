@@ -9,6 +9,7 @@ import { getExpensePlans, getPaidForPeriod } from "./expenses-server";
 import { baht, daysBetween, money, thDate, todayTH } from "./format";
 import { createClient } from "./supabase/server";
 import type { BillingDue, ContractView, InvoiceView } from "./types";
+import { getPendingNotices } from "./payment-notices";
 
 /** งานที่ต้องจัดการ (ใช้ในกระดิ่งแจ้งเตือน) เรียงตามความเร่ง */
 export type TaskTone = "bad" | "warn" | "brand";
@@ -27,7 +28,7 @@ export type TaskItem = {
   payHref?: string;
 };
 export type TaskGroup = {
-  key: "overdue" | "bookings" | "due" | "expenses" | "expiring";
+  key: "notices" | "overdue" | "bookings" | "due" | "expenses" | "expiring";
   title: string;
   href: string;
   tone: TaskTone;
@@ -103,7 +104,7 @@ export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
   const today = todayTH();
   const [owner, { id: branch }] = await Promise.all([isOwner(), getBranchScope()]);
   const mine = <T extends { branch_id: string }>(rows: T[]) => (branch ? rows.filter((r) => r.branch_id === branch) : rows);
-  const [allUnpaid, allDue, allExpiring, bookings, expenses] = await Promise.all([
+  const [allUnpaid, allDue, allExpiring, bookings, expenses, notices] = await Promise.all([
     fetchAll<InvoiceView>((a, b) =>
       supabase.from("v_invoices").select("*").in("status", ["unpaid", "partial"]).eq("is_overdue", true).order("due_date").order("id").range(a, b),
     ),
@@ -115,11 +116,30 @@ export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
     ),
     bookingTasks(today, branch),
     owner ? expenseTasks(today, branch).catch(() => [] as TaskItem[]) : Promise.resolve([] as TaskItem[]),
+    getPendingNotices(branch),
   ]);
   const [unpaid, due, expiring] = [mine(allUnpaid), mine(allDue), mine(allExpiring)];
   const overdue = unpaid.sort((a, b) => b.days_overdue - a.days_overdue);
 
   return [
+    // ผู้เช่าแจ้งโอนจากลิงก์บิล: เงินเข้าแล้ว รอแค่ตรวจ (เร็วสุด ได้เงินทันที)
+    {
+      key: "notices",
+      title: "สลิปรอตรวจ",
+      href: notices.length ? `/invoices/${notices[0].invoice_id}` : "/invoices",
+      tone: "brand",
+      count: notices.length,
+      items: notices.slice(0, limit).map((n) => ({
+        key: n.id,
+        href: `/invoices/${n.invoice_id}`,
+        code: n.inv.unit_code,
+        title: n.inv.tenant_name,
+        sub: `${n.inv.branch_name} · ${n.inv.invoice_no}`,
+        amount: money(n.amount),
+        pill: "ตรวจสลิป",
+        tone: "brand",
+      })),
+    },
     {
       key: "overdue",
       title: "ค้างชำระเกินกำหนด",

@@ -9,6 +9,7 @@ import { dueDateFor, rentLine } from "@/lib/due-date";
 import { dueRulesFor } from "@/lib/due-day";
 import { extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/lib/bill-extras";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth";
 import type { TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingDue, ItemType } from "@/lib/types";
 import { roundMoney } from "@/lib/money";
@@ -309,6 +310,61 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
   revalidatePath("/", "layout");
   // ส่งเลขใบเสร็จกลับไปให้หน้าจอเปิดใบเสร็จพิมพ์ต่อ
   return { ok: true, id: String(paymentId) };
+}
+
+/**
+ * ยืนยันการแจ้งโอนจากลิงก์บิล (0037) = บันทึกรับเงินด้วยยอด/วันที่/สลิปที่ผู้เช่าส่งมา
+ * จองรายการก่อน (pending → accepted) กันสองคนกดพร้อมกันแล้วรับเงินซ้ำ · บันทึกเงินไม่สำเร็จ = คืนสถานะรอตรวจ
+ */
+export async function acceptPaymentNotice(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const supabase = await createClient();
+  const user = await getCurrentUser();
+  const { data: claimed, error: claimErr } = await supabase
+    .from("payment_notices")
+    .update({ status: "accepted", handled_by: user?.id ?? null, handled_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("invoice_id, amount, paid_on, slip_path, note")
+    .maybeSingle();
+  if (claimErr) return { error: thaiError(claimErr, "ยืนยันไม่สำเร็จ") };
+  if (!claimed) return { error: "รายการนี้มีคนตรวจไปแล้ว" };
+  const n = claimed as { invoice_id: string; amount: number; paid_on: string; slip_path: string; note: string | null };
+
+  const { data: paymentId, error } = await supabase.rpc("record_payment", {
+    p_invoice_id: n.invoice_id,
+    p_amount: Number(n.amount),
+    p_paid_on: n.paid_on,
+    p_method: "transfer",
+    p_reference: "แจ้งโอนทางลิงก์บิล",
+    p_slip_path: n.slip_path,
+    p_note: n.note,
+  });
+  if (error) {
+    await supabase.from("payment_notices").update({ status: "pending", handled_by: null, handled_at: null }).eq("id", id);
+    return { error: thaiError(error, "บันทึกการรับเงินไม่สำเร็จ") };
+  }
+  await supabase.from("payment_notices").update({ payment_id: String(paymentId) }).eq("id", id);
+  revalidatePath("/", "layout");
+  return { ok: true, id: String(paymentId) };
+}
+
+/** ไม่รับการแจ้งโอน (สลิปไม่ตรง/ยอดไม่เข้า) · ผู้เช่าส่งใหม่ได้ */
+export async function rejectPaymentNotice(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const supabase = await createClient();
+  const user = await getCurrentUser();
+  const { data, error } = await supabase
+    .from("payment_notices")
+    .update({ status: "rejected", handled_by: user?.id ?? null, handled_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: thaiError(error, "บันทึกไม่สำเร็จ") };
+  if (!data) return { error: "รายการนี้มีคนตรวจไปแล้ว" };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function voidPayment(_: ActionState, fd: FormData): Promise<ActionState> {

@@ -14,6 +14,9 @@ import type { InvoiceItem, InvoiceView, Payment } from "@/lib/types";
 import { RecordPaymentButton, VoidInvoiceButton, VoidPaymentButton } from "./payment-actions";
 import { InvoiceTaxPanel } from "./tax-panel";
 import { formatPhone } from "@/lib/thai-validate";
+import { payLinkReady, payUrl } from "@/lib/pay-link";
+import { getInvoiceNotices } from "@/lib/payment-notices";
+import { NoticesPanel, ShareBillLink } from "./notices";
 
 export const metadata: Metadata = { title: "ใบวางบิล" };
 
@@ -50,6 +53,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   }
 
   const canPay = inv.status === "unpaid" || inv.status === "partial";
+  // ลิงก์บิลให้ผู้เช่า + สลิปที่ผู้เช่าแจ้งโอนมา (0037)
+  const [notices, link] = await Promise.all([
+    canPay ? getInvoiceNotices(inv.id) : Promise.resolve([]),
+    canPay && payLinkReady() ? payUrl(inv.id) : Promise.resolve(null),
+  ]);
   const hasActivePayments = payments.some((p) => !p.is_void);
   // ใบเสร็จล่าสุด: ปุ่มพิมพ์อยู่บนสุดของหน้า (เดิมต้องเลื่อนลงไปหาในประวัติการรับชำระ)
   const lastReceipt = payments.findLast((p) => !p.is_void);
@@ -106,6 +114,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           {late.open ? " (ยังเพิ่มขึ้นทุกวันจนกว่าจะชำระ)" : ""} · ระบบใส่ในบิลถัดไปของสัญญานี้ให้ ลบออกได้ตอนออกบิล
         </Alert>
       )}
+
+      <NoticesPanel notices={notices} outstanding={Number(inv.outstanding)} />
 
       {/* ข้อมูลหลักของบิล ไว้บนสุดให้เห็นทันทีที่เข้าหน้า */}
       <Card className="mb-4 overflow-hidden">
@@ -268,6 +278,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         </div>
 
         <div className="space-y-4 max-lg:order-2">
+          {link && (
+            <ShareBillLink
+              url={link}
+              text={`ใบวางบิล ${inv.invoice_no} ${settings.business_name}\nยอดที่ต้องชำระ ${money(inv.outstanding)} บาท ครบกำหนด ${thDate(inv.due_date)}\nดูบิล สแกนจ่าย และแนบสลิปได้ที่ลิงก์นี้`}
+            />
+          )}
           <InvoiceTaxPanel
             key={`${inv.vat_rate}-${inv.vat_inclusive}-${inv.wht_rate}`}
             invoiceId={inv.id}
