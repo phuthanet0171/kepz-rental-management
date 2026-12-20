@@ -170,8 +170,9 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
       ? [homeShort, short(I.today, "เช่าของ"), short(I.units, w.unitsShort), I.people, menu]
       : onlyMonth
         ? [homeShort, short(I.units, w.unitsShort), I.people, I.money, menu]
-        : // ผู้เช่าอยู่แถบล่างเสมอ (ใช้บ่อย: โทรตาม ดูยอดค้าง) · 6 ช่องพอดีจอ 360px (ตัวหนังสือเล็กลงอัตโนมัติ)
-          [homeShort, short(rent, rent === I.daily ? "เก็บค่าที่" : rent.label), short(I.units, w.unitsShort), I.people, I.money, menu];
+        : // ไม่เกิน 5 ช่อง (ตัวหนังสืออ่านง่ายบนจอ 320–375px) · ผู้เช่าไปอยู่หน้าเมนู
+          // ค้นหาผู้เช่าได้จากปุ่มค้นหาด้านบน ยอดค้างดูที่การเงิน (20 ธ.ค. 2569 ชุด B)
+          [homeShort, short(rent, rent === I.daily ? "เก็บค่าที่" : rent.label), short(I.units, w.unitsShort), I.money, menu];
 
   const shown = new Set([...work, ...manage].flatMap((i) => [i.href, ...(i.also ?? [])]));
   const all = overview ? [] : [I.home, ...(f.booking ? [I.today] : []), ...(f.daily ? [I.daily] : []), I.units, I.people, I.contracts, I.money];

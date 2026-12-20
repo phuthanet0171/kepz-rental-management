@@ -168,6 +168,16 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
             }
           />
         ) : (
+          <>
+          {/* คอมกว้าง: หัวคอลัมน์ให้ไล่อ่านแนวตั้งได้ (ความกว้างตรงกับคอลัมน์ในแถว) */}
+          <div className="hidden items-center gap-3 border-b border-line py-2 pr-[3.25rem] pl-5 text-xs font-semibold text-muted lg:flex">
+            <span className="w-10" />
+            <span className="flex-1">ชื่อ</span>
+            <span className="w-36">เบอร์โทร</span>
+            <span className="w-40">เช่าอยู่</span>
+            <span className="w-32 text-right">สถานะ / ยอดค้าง</span>
+            <span className="ml-3 w-28" />
+          </div>
           <ul className="divide-y divide-line">
             {tenants.map((t) => {
               const a = active.get(t.id);
@@ -190,7 +200,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                         <span className="truncate font-medium">{t.full_name}</span>
                         {t.tenant_type === "company" && <Badge>นิติบุคคล</Badge>}
                       </div>
-                      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted lg:hidden">
                         <Phone className="size-3 shrink-0" />
                         <span className="tabular shrink-0 whitespace-nowrap">{formatPhone(t.phone)}</span>
                         {a ? (
@@ -204,19 +214,24 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
                         <div className="tabular text-xs font-medium text-bad sm:hidden">ค้าง {baht(a.outstanding)}</div>
                       )}
                     </div>
+                    {/* คอมกว้าง: เบอร์และห้องแยกเป็นคอลัมน์ */}
+                    <span className="tabular hidden w-36 shrink-0 text-sm whitespace-nowrap text-ink-2 lg:block">{formatPhone(t.phone)}</span>
+                    <span className="hidden w-40 shrink-0 truncate text-sm text-ink-2 lg:block">{a ? a.units.join(", ") : "–"}</span>
                     {/* มือถือ: ไม่มีป้าย (บรรทัดล่างบอกห้องที่เช่า / ยังไม่ได้เช่า แล้ว) เหลือที่ให้ชื่อเต็ม */}
-                    <div className="flex shrink-0 flex-col items-end gap-1 max-sm:hidden">
+                    <div className="flex shrink-0 flex-col items-end gap-1 max-sm:hidden lg:w-32">
                       {a ? <Badge tone="ok">เช่าอยู่ {a.units.length}</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
                       {a && a.outstanding > 0 && (
                         <span className="tabular text-xs font-medium text-bad">ค้าง {baht(a.outstanding)}</span>
                       )}
                     </div>
-                    {!payHref && <span className="w-2" />}
+                    {!payHref && <span className="w-2 lg:hidden" />}
                   </Link>
+                  {/* คอมกว้าง: เว้นที่ปุ่มรับเงินไว้ทุกแถว คอลัมน์จะได้ตรงกัน */}
+                  {!payHref && <span className="ml-3 hidden w-28 shrink-0 lg:block" />}
                   {payHref && (
                     <Link
                       href={payHref}
-                      className="btn btn-brand btn-sm ml-2 size-10 shrink-0 p-0 sm:ml-3 sm:w-auto sm:px-3"
+                      className="btn btn-brand btn-sm ml-2 size-10 shrink-0 p-0 sm:ml-3 sm:w-auto sm:px-3 lg:w-28"
                       aria-label={`รับเงิน ${t.full_name}`}
                       title={owe.length > 1 ? `ค้าง ${owe.length} บิล` : "รับเงิน"}
                     >
@@ -228,6 +243,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
               );
             })}
           </ul>
+          </>
         )}
       </Card>
     </>

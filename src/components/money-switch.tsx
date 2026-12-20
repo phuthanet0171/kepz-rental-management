@@ -44,17 +44,47 @@ export function MoneySwitch({ active, owner }: { active: "bills" | "receipts"; o
 }
 
 /**
- * เมนู "การเช่า" (กิจการที่มีหลายวิธีเช่า): แท็บแถวเดียว รายเดือน · ค่าที่รายวัน · เช่าของรายวัน (เฉพาะที่กิจการมี)
- * มีวิธีเช่าแบบเดียว = ไม่แสดงอะไร
+ * เมนู "การเช่า" แบ่งเหมือนหน้าผังและของ: สถานที่ / สิ่งของ
+ * - สถานที่ = สัญญารายเดือน (/contracts) + เก็บค่าที่รายวัน (/daily) · มีทั้งสองแบบ = แถบย่อยใต้แท็บ
+ * - สิ่งของ = การจอง (/bookings)
+ * ไม่มีสิ่งของ แต่มีสถานที่ 2 แบบ = แท็บหลักเป็น สัญญารายเดือน / เก็บค่าที่รายวัน เลย · มีวิธีเช่าแบบเดียว = ไม่แสดงอะไร
  */
 export function RentalSwitch({ active, flows }: { active: "month" | "daily" | "booking"; flows: Flows }) {
-  const items = [
-    ...(flows.month ? [{ key: "month" as const, href: "/contracts", label: "รายเดือน" }] : []),
-    ...(flows.daily ? [{ key: "daily" as const, href: "/daily", label: "ค่าที่รายวัน" }] : []),
-    ...(flows.booking ? [{ key: "booking" as const, href: "/bookings", label: "เช่าของรายวัน" }] : []),
+  const placeTabs = [
+    ...(flows.month ? [{ key: "month" as const, href: "/contracts", label: "สัญญารายเดือน" }] : []),
+    ...(flows.daily ? [{ key: "daily" as const, href: "/daily", label: "เก็บค่าที่รายวัน" }] : []),
   ];
-  if (items.length < 2) return null;
-  return <SwitchTabs items={items} active={active} />;
+  const place = placeTabs.length > 0;
+  if (!flows.booking) return placeTabs.length > 1 ? <SwitchTabs items={placeTabs} active={active} /> : null;
+  if (!place) return null;
+  const group = active === "booking" ? "thing" : "place";
+  const items = [
+    { key: "place" as const, href: placeTabs[0].href, label: "สถานที่" },
+    { key: "thing" as const, href: "/bookings", label: "สิ่งของ" },
+  ];
+  return (
+    <>
+      <SwitchTabs items={items} active={group} />
+      {group === "place" && placeTabs.length > 1 && (
+        // แถบย่อยของสถานที่: เล็กกว่าแท็บหลัก ไม่แย่งสายตา
+        <nav aria-label="ประเภทการเช่าสถานที่" className="no-print -mt-2 mb-4 flex flex-wrap gap-1.5">
+          {placeTabs.map((t) => (
+            <Link
+              key={t.key}
+              href={t.href}
+              aria-current={active === t.key ? "page" : undefined}
+              className={clsx(
+                "inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap transition",
+                active === t.key ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+              )}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
+  );
 }
 
 /** เมนู "พนักงาน" (เฉพาะเจ้าของ): ข้อมูลพนักงาน กับบัญชีที่ใช้เข้าระบบ */
