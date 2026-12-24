@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { bankLine } from "@/lib/banks";
 import { Phrases } from "@/app/welcome/phrases";
 import { CATEGORY_ICON } from "@/components/category-icon";
 import { type Category, categoryInfo, hasFloorPlan } from "@/lib/categories";
@@ -22,13 +23,20 @@ import {
   type Draft,
   branchCounts,
   branchNames,
+  draftFlows,
   draftMode,
+  groupCodes,
+  groupFlow,
+  hasMonthlyRooms,
   money,
+  NO_FLOORS,
+  parseRate,
   PERIOD_LABEL,
-  unitCodes,
+  sampleCode,
   unitWord,
 } from "@/lib/onboarding";
 import { ClausePreview } from "./contract-step";
+import { FloorRows } from "./floor-rows";
 import { toneOf } from "./tones";
 
 const MAX_TILES = 40;
@@ -85,14 +93,16 @@ function viewOf(draft: Draft, key: string): View {
       note: "ตอนคืนของ Kepz คิดค่าปรับ จากเวลาที่คืนช้า แล้วบอกยอดมัดจำ ที่ต้องคืนให้เอง",
       body: <BookingPreview draft={draft} mark="fees" />,
     };
-  if (key === "billing" || key === "payment")
+  if (key === "billing" || key === "payment" || key === "utilities")
     return {
       title: `${docName}ที่ผู้เช่าจะได้รับ`,
       icon: ReceiptText,
       note:
         key === "billing"
           ? "Kepz ออกบิลตามรอบนี้ให้ทุกสัญญา และเตือนเมื่อเลยวันที่ต้องจ่าย"
-          : "ช่องทางรับเงินขึ้นท้ายบิล ผู้เช่าโอนถูกบัญชี ตั้งแต่ครั้งแรก",
+          : key === "utilities"
+            ? "จดเลขมิเตอร์ในแอป Kepz คิดค่าน้ำค่าไฟ ใส่บิลให้เอง"
+            : "บัญชีรับเงินขึ้นท้ายบิล ผู้เช่าเช็กชื่อบัญชี ก่อนโอนได้",
       body: <BillPreview draft={draft} mark={key} />,
     };
   if (key === "alerts")
@@ -333,7 +343,7 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
         </div>
         <div className="mt-3 space-y-3">
           {groups.map((g, gi) => {
-            const codes = unitCodes(g, limits[gi]);
+            const codes = groupCodes(draft, g, limits[gi]);
             const tone = toneOf(draft, g.id);
             return (
               <div key={g.id}>
@@ -344,7 +354,8 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
                     · ฿{money(g.price)} {PERIOD_LABEL[g.period]}
                   </span>
                 </p>
-                <div className="grid grid-cols-5 gap-1 sm:grid-cols-6">
+                {g.floors && <FloorRows spec={g.floors[""] ?? NO_FLOORS} codes={groupCodes(draft, g)} tone={tone} maxFloors={6} />}
+                <div className={clsx("grid grid-cols-5 gap-1 sm:grid-cols-6", g.floors && "hidden")}>
                   {codes.map((c, i) => (
                     <span
                       key={c}
@@ -362,7 +373,7 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
                       .join(" · ")}
                   </p>
                 )}
-                {g.count > codes.length && (
+                {!g.floors && g.count > codes.length && (
                   <p className="mt-1 text-[11px] text-muted">
                     และอีก {g.count - codes.length} {info.unit}
                   </p>
@@ -427,7 +438,13 @@ function PayBox({ draft, mark }: { draft: Draft; mark: boolean }) {
           {b.promptpay && <p>พร้อมเพย์ {b.promptpay}</p>}
           {b.bankAccount && (
             <p>
-              {b.bank || "ธนาคาร"} {b.bankAccount}
+              {bankLine({ ...b, bank: b.bank || "ธนาคาร", bankAccountName: "" })}
+              {b.bankAccountName.trim() && (
+                <>
+                  <br />
+                  ชื่อบัญชี {b.bankAccountName.trim()}
+                </>
+              )}
             </p>
           )}
         </>
@@ -439,11 +456,25 @@ function PayBox({ draft, mark }: { draft: Draft; mark: boolean }) {
   );
 }
 
-function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
+function BillPreview({ draft, mark }: { draft: Draft; mark?: string }) {
   const g = draft.groups.find((x) => x.period === "month");
+  if (!g && draftFlows(draft).daily && !draftFlows(draft).booking) return <DailyReceipt draft={draft} mark={mark === "payment"} />;
   if (!g && draft.groups.length) return <BookingPreview draft={draft} mark={mark === "payment" ? "payment" : undefined} />;
-  const code = g ? unitCodes(g, 1)[0] : "A-01";
+  const code = sampleCode(draft, g);
   const price = g?.price || 0;
+  // ค่าน้ำค่าไฟตามมิเตอร์ (เฉพาะห้องรายเดือน) ใส่หน่วยตัวอย่างให้เห็นว่าคิดอย่างไร
+  const meters = hasMonthlyRooms(draft)
+    ? (
+        [
+          ["ค่าน้ำ", 10, draft.billing.waterRate],
+          ["ค่าไฟ", 100, draft.billing.electricRate],
+        ] as const
+      ).flatMap(([label, used, r]) => {
+        const rate = parseRate(r);
+        return rate || mark === "utilities" ? [{ label, used, rate, amount: (rate ?? 0) * used }] : [];
+      })
+    : [];
+  const sum = price + meters.reduce((a, m) => a + m.amount, 0);
   const b = draft.billing;
   const billing = mark === "billing";
   const day = typeof b.billDay === "number" ? b.billDay : 15;
@@ -471,9 +502,21 @@ function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
           </span>
           <span className="tabular">{money(price)}</span>
         </div>
+        {meters.map((m) => (
+          <div key={m.label} className="mt-1 flex justify-between gap-3 text-sm">
+            <span className="min-w-0">
+              <Mark on={mark === "utilities"}>
+                {m.label} {m.used} หน่วย{m.rate ? ` × ${m.rate}` : ""}
+              </Mark>
+            </span>
+            <span className={clsx("tabular", !m.rate && "text-ink/30")}>
+              <Mark on={mark === "utilities"}>{money(m.amount)}</Mark>
+            </span>
+          </div>
+        ))}
         <div className="mt-3 flex items-end justify-between">
           <span className="font-semibold">รวม</span>
-          <span className="tabular text-2xl font-bold">฿{money(price)}</span>
+          <span className="tabular text-2xl font-bold">฿{money(sum)}</span>
         </div>
       </div>
       <PayBox draft={draft} mark={mark === "payment"} />
@@ -492,8 +535,8 @@ function BillPreview({ draft, mark }: { draft: Draft; mark: string }) {
 
 /** ใบจองตัวอย่าง (ของเช่ารายวัน) */
 function BookingPreview({ draft, mark }: { draft: Draft; mark?: "fees" | "payment" }) {
-  const g = draft.groups.find((x) => x.period !== "month") ?? draft.groups[0];
-  const code = g ? unitCodes(g, 1)[0] : "A-01";
+  const g = draft.groups.find((x) => groupFlow(x) === "booking") ?? draft.groups.find((x) => x.period !== "month") ?? draft.groups[0];
+  const code = sampleCode(draft, g);
   const n = 2;
   const rent = (g?.price || 0) * n;
   const deposit = g?.deposit || 0;
@@ -540,12 +583,69 @@ function BookingPreview({ draft, mark }: { draft: Draft; mark?: "fees" | "paymen
   );
 }
 
+/** ใบเสร็จค่าเช่ารายวันตัวอย่าง (แผงตลาด ที่จอดรถรายวัน) */
+function DailyReceipt({ draft, mark = false }: { draft: Draft; mark?: boolean }) {
+  const g = draft.groups.find((x) => groupFlow(x) === "daily");
+  return (
+    <div className={PAPER}>
+      <Letterhead draft={draft} label="ใบเสร็จ" />
+      <div className="mt-4 space-y-1.5">
+        <Row label="ผู้เช่า">คุณสมชาย · {sampleCode(draft, g)}</Row>
+        <Row label="วันที่">5 ม.ค. 70</Row>
+      </div>
+      <div className="mt-4 border-t border-dashed border-line pt-3">
+        <div className="flex justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate">ค่าเช่า {g?.name || ""} 1 วัน</span>
+          <span className="tabular">{money(g?.price || 0)}</span>
+        </div>
+        <div className="mt-3 flex items-end justify-between">
+          <span className="font-semibold">รับเงินแล้ว</span>
+          <span className="tabular text-2xl font-bold">฿{money(g?.price || 0)}</span>
+        </div>
+      </div>
+      {mark && <PayBox draft={draft} mark />}
+    </div>
+  );
+}
+
+/** หน้าสุดท้าย: เอกสารที่ผู้เช่าจะได้รับ จากชื่อร้าน ราคา และบัญชีจริง (มีหลายวิธีเช่า = หลายใบ) */
+export function SampleDocs({ draft, onAddAccount }: { draft: Draft; onAddAccount: () => void }) {
+  const flows = draftFlows(draft);
+  const docs: [string, ReactNode][] = [
+    ...(flows.month ? [["บิลรายเดือน", <BillPreview key="m" draft={draft} />] as [string, ReactNode]] : []),
+    ...(flows.booking ? [["ใบจอง", <BookingPreview key="b" draft={draft} />] as [string, ReactNode]] : []),
+    ...(flows.daily ? [["ใบเสร็จรายวัน", <DailyReceipt key="d" draft={draft} />] as [string, ReactNode]] : []),
+  ];
+  const paid = draft.billing.promptpay.trim() || draft.billing.bankAccount.trim();
+  return (
+    <section aria-label="ตัวอย่างเอกสาร" className="rounded-3xl bg-brand p-4 sm:p-7">
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-center sm:gap-6">
+        {docs.map(([label, body]) => (
+          <figure key={label} className="w-full max-w-sm sm:min-w-72 sm:flex-1">
+            {docs.length > 1 && <figcaption className="mb-2 font-semibold">{label}</figcaption>}
+            {body}
+          </figure>
+        ))}
+      </div>
+      {!paid && (flows.month || flows.booking) && (
+        <div className="mx-auto mt-4 flex max-w-sm flex-col gap-2 text-center sm:mt-5">
+          <p className="text-sm font-medium">บิลยังไม่มีบัญชีให้ผู้เช่าโอน</p>
+          <button type="button" onClick={onAddAccount} className="btn btn-primary">
+            ใส่บัญชีรับเงิน
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ===== การแจ้งเตือน: หน้าตาแบบรายการแจ้งเตือนในแอป ===== */
 
 function AlertsPreview({ draft }: { draft: Draft }) {
   const c = draft.contract;
   const g = draft.groups.find((x) => x.period === "month") ?? draft.groups[0];
-  const codes = g ? unitCodes(g, 3) : ["A-01", "A-02", "A-03"];
+  const real = g ? groupCodes(draft, g, 3) : [];
+  const codes = real.length ? real : g ? [sampleCode(draft, g)] : ["A-01", "A-02", "A-03"];
   return (
     <div className={clsx(PAPER, "p-0")}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -598,7 +698,7 @@ function Notice({ icon: Icon, tone, title, body }: { icon: LucideIcon; tone: str
 
 export function BusinessTag({ draft }: { draft: Draft }) {
   const types = BUSINESS_TYPES.filter((t) => draft.business.types.includes(t.key));
-  const all = draft.groups.flatMap((g) => unitCodes(g).map((c) => ({ c, g: g.id })));
+  const all = draft.groups.flatMap((g) => groupCodes(draft, g).map((c) => ({ c, g: g.id })));
   const sum = (g: Draft["groups"][number]) => branchCounts(g, draft).reduce((a, n) => a + n, 0);
   const total = draft.groups.reduce((a, g) => a + sum(g), 0);
   const monthly = draft.groups.filter((g) => g.period === "month").reduce((a, g) => a + sum(g) * g.price, 0);
@@ -627,7 +727,7 @@ export function BusinessTag({ draft }: { draft: Draft }) {
           <p className="mt-3 flex items-center gap-1.5 text-sm text-white/60">
             <MapPin className="size-4" />
             <span className="line-clamp-2">
-              {(draft.branches ?? []).length ? `${branchNames(draft).length} สาขา` : draft.branch.address.trim() || draft.branch.name}
+              {(draft.branches ?? []).length ? `${branchNames(draft).length} สาขา` : draft.branch.address.trim() || "ยังไม่ใส่ที่อยู่"}
             </span>
           </p>
         )}

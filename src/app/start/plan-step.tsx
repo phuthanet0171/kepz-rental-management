@@ -5,7 +5,7 @@ import { Check, Footprints, LayoutGrid, List, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { categoryInfo, hasFloorPlan } from "@/lib/categories";
-import { type Draft, unitCodes } from "@/lib/onboarding";
+import { type Draft, groupCodes } from "@/lib/onboarding";
 import { Head } from "./steps";
 
 /** สถานะตัวอย่างของแต่ละช่อง (วนซ้ำ) ให้เห็นว่าผัง/รายการบอกอะไรได้บ้าง */
@@ -26,7 +26,7 @@ const PILL: Partial<Record<TileState, string>> = {
 /** รหัสห้อง/ช่องจริงที่ผู้ใช้ตั้งไว้ (เฉพาะสถานที่) ใช้ในตัวอย่าง */
 function placeInfo(d: Draft) {
   const groups = d.groups.filter((g) => hasFloorPlan(g.category));
-  const codes = groups.flatMap((g) => unitCodes(g, 9).map((code) => ({ code, name: g.name.trim() || categoryInfo(g.category).thing })));
+  const codes = groups.flatMap((g) => groupCodes(d, g, 9).map((code) => ({ code, name: g.name.trim() || categoryInfo(g.category).thing })));
   const cats = [...new Set(groups.map((g) => g.category))];
   const unit = cats.length ? categoryInfo(cats[0]).unit : "ห้อง";
   const label = cats.map((c) => categoryInfo(c).label).join(" / ") || "สถานที่";
@@ -56,8 +56,9 @@ export function FloorPlanStep({
     <div>
       <Head
         headRef={headRef}
-        title="อยากจัดผังสถานที่ไหม?"
-        sub={`ผังคือแผนที่${info.label}ที่คุณจัดเอง วาง${info.unit}ตามตำแหน่งจริง ดูทีเดียวรู้ว่า${info.unit}ไหนว่าง ไหนมีคนเช่า ไหนค้างจ่าย · ไม่จัดผังก็ใช้งานได้ครบทุกอย่าง`}
+        title="อยากจัดผังไหม"
+        sub={`ผังคือแผนที่${info.unit}ตามตำแหน่งจริง ไม่จัดก็ใช้งานได้ครบ`}
+        keepSub
       />
       {err && (
         <p role="alert" tabIndex={-1} data-step-error className="mb-4 rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad outline-none">

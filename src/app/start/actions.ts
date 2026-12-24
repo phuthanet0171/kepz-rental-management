@@ -9,7 +9,8 @@ import {
 } from "@/lib/contract-template";
 import { isDefaultDoc, parseDoc, serializeDoc } from "@/lib/contract-clauses";
 import { contractDueDay } from "@/lib/due-date";
-import { type Draft, branchCounts, groupFlow, type LogoDraft } from "@/lib/onboarding";
+import { bankAccountError, bankLine } from "@/lib/banks";
+import { type Draft, branchCodes, branchCounts, branchNames, groupFlow, isMulti, type LogoDraft, parseRate, syncFloors } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatPhone,
@@ -55,9 +56,11 @@ function missingRateColumns(error: { code?: string; message?: string } | null) {
  * ทำได้ครั้งเดียวต่อกิจการ (ถ้ามีสาขาแล้ว ให้ไปแก้ในหน้าสาขา/ตั้งค่าแทน)
  */
 export async function finishOnboarding(
-  draft: Draft,
+  input: Draft,
   logo?: LogoDraft | null,
 ): Promise<ActionState> {
+  // เลขห้องตามชั้น: คิดจำนวนใหม่จากจำนวนชั้นเอง (ไม่เชื่อจำนวนที่ส่งมา) · ที่เดียว = ไม่มีสาขาอื่น
+  const draft: Draft = { ...input, branches: isMulti(input) ? input.branches : [], groups: input.groups.map(syncFloors) };
   const me = await getCurrentUser();
   if (!me)
     return { error: "กรุณาสมัครหรือเข้าสู่ระบบก่อน แล้วค่อยตั้งค่ากิจการ" };
@@ -66,11 +69,12 @@ export async function finishOnboarding(
 
   const bizName = draft.business.name.trim();
   if (!bizName) return { error: "กรุณาใส่ชื่อกิจการ" };
-  // ทุกสาขา (สาขาแรก + สาขาที่เพิ่ม) ชื่อต้องพิมพ์เอง ไม่ตั้งให้
-  const branches = [
-    { key: "", name: draft.branch.name.trim(), address: draft.branch.address.trim() },
-    ...(draft.branches ?? []).map((b) => ({ key: b.id, name: (b.name ?? "").trim(), address: (b.address ?? "").trim() })),
-  ];
+  // หลายสาขา: ชื่อแต่ละสาขาพิมพ์เอง · ที่เดียว: ใช้ชื่อกิจการ
+  const names = branchNames(draft);
+  const branches = [draft.branch, ...(draft.branches ?? [])].map((b, i) => ({
+    name: (names[i] ?? "").trim(),
+    address: (b.address ?? "").trim(),
+  }));
   if (branches.some((b) => !b.name)) return { error: `กรุณาตั้งชื่อสาขาให้ครบ (แก้ได้ที่หน้า "สาขา")` };
   if (new Set(branches.map((b) => b.name)).size !== branches.length)
     return { error: `ชื่อสาขาซ้ำกัน (แก้ได้ที่หน้า "สาขา")` };
@@ -90,6 +94,12 @@ export async function finishOnboarding(
       return { error: `กรุณาใส่จำนวนของ "${g.name}"` };
     if (!(g.price > 0)) return { error: `กรุณาใส่ราคาของ "${g.name}"` };
   }
+  const b = draft.billing;
+  const accErr = bankAccountError(b.bankAccount);
+  if (accErr) return { error: `${accErr} (แก้ได้ที่หน้า "บัญชีรับเงิน")` };
+  const rates = { water_rate: parseRate(b.waterRate), electric_rate: parseRate(b.electricRate) };
+  if ((rates.water_rate ?? 0) > 1000 || (rates.electric_rate ?? 0) > 1000)
+    return { error: `ค่าน้ำค่าไฟต่อหน่วยต้องไม่เกิน 1,000 บาท (แก้ได้ที่หน้า "ค่าน้ำ ค่าไฟ")` };
   const image = logo?.image ?? null;
   if (
     image &&
@@ -99,10 +109,10 @@ export async function finishOnboarding(
     return { error: "รูปโลโก้ใช้ไม่ได้ ลองเลือกรูปใหม่ (PNG หรือ JPG)" };
   // พร้อมเพย์/เลขผู้เสียภาษีผิดรูปแบบ: ให้กลับไปแก้ (ไม่บันทึกเลขผิดลงบิล)
   const ppErr = promptpayError(draft.billing.promptpay);
-  if (ppErr) return { error: `${ppErr} (แก้ได้ที่ขั้น "รับเงินช่องทางไหน")` };
+  if (ppErr) return { error: `${ppErr} (แก้ได้ที่หน้า "บัญชีรับเงิน")` };
   if (draft.billing.taxId.trim()) {
     const taxErr = thaiIdError(draft.billing.taxId, "เลขประจำตัวผู้เสียภาษี");
-    if (taxErr) return { error: `${taxErr} (แก้ได้ที่ขั้น "รับเงินช่องทางไหน")` };
+    if (taxErr) return { error: `${taxErr} (แก้ได้ที่หน้า "บัญชีรับเงิน")` };
   }
   const categoryOfGroup = (g: Draft["groups"][number]): Category =>
     isCategory(g.category) ? g.category : "other";
@@ -123,12 +133,12 @@ export async function finishOnboarding(
   if (!orgId) return { error: "ไม่พบกิจการของบัญชีนี้ กรุณาเข้าสู่ระบบใหม่" };
 
   // ชื่อกิจการ + ข้อมูลบนเอกสาร
-  const b = draft.billing;
+  const notes: string[] = [];
   const billDay =
     typeof b.billDay === "number" ? clampInt(b.billDay, 1, 28, 1) : null;
   const dueDays = clampInt(b.dueDays, 0, 60, 5);
   const bankLines = [
-    b.bank && b.bankAccount ? `${b.bank} ${b.bankAccount}` : b.bankAccount,
+    bankLine(b),
     b.promptpay.trim() && `พร้อมเพย์ ${formatPromptpay(b.promptpay)}`,
   ]
     .filter(Boolean)
@@ -158,6 +168,8 @@ export async function finishOnboarding(
     // รอบบิล: "ทุกวันที่ X" = ตัดรอบวันเดียวกันทุกห้อง · ให้จ่ายภายใน N วันนับจากวันตัดรอบ
     bill_cycle_day: billDay,
     payment_due_days: dueDays,
+    // บาทต่อหน่วย (ว่าง = ไม่คิดตามมิเตอร์)
+    ...rates,
     // เลขวันที่ที่พิมพ์ในสัญญา (และใช้แทนเมื่อยังไม่ได้รัน 0028)
     rent_due_day: contractDueDay({ kind: "days", days: dueDays }, billDay ?? 1, 5),
   };
@@ -168,9 +180,13 @@ export async function finishOnboarding(
   // ยังไม่ได้รันไฟล์อัปเดต (0025 / 0028): บันทึกส่วนอื่นไปก่อน
   for (let i = 0; i < 2 && setErr; i++) {
     if (missing(setErr, /deposit_months/)) delete settingsPatch.deposit_months;
-    else if (missing(setErr, /bill_cycle_day|payment_due_days/)) {
+    else if (missing(setErr, /bill_cycle_day|payment_due_days|water_rate|electric_rate/)) {
       delete settingsPatch.bill_cycle_day;
       delete settingsPatch.payment_due_days;
+      delete settingsPatch.water_rate;
+      delete settingsPatch.electric_rate;
+      if (rates.water_rate || rates.electric_rate)
+        notes.push("ยังบันทึกค่าน้ำค่าไฟไม่ได้ เพราะฐานข้อมูลยังไม่ได้อัปเดต (ไฟล์ 0028) อัปเดตแล้วตั้งอีกครั้งที่ ตั้งค่า › การออกบิล");
     } else break;
     ({ error: setErr } = await supabase
       .from("settings")
@@ -233,7 +249,8 @@ export async function finishOnboarding(
   // ไม่สร้างผังให้อัตโนมัติ: ผู้ใช้เลือกในขั้น "ผังสถานที่" แล้วจัดเองในหน้าจัดผัง (หน้าเสร็จพาไปสาขาแรก)
   let firstBranchId: string | undefined;
   for (const [i, br] of branches.entries()) {
-    const countOf = (g: Draft["groups"][number]) => branchCounts(g, draft)[i] ?? 0;
+    // เลขตามชั้น (101, 102): สร้างห้องพร้อมเลขเองด้านล่าง ไม่ให้ create_branch เรียงเป็น A-01
+    const countOf = (g: Draft["groups"][number]) => (g.floors ? 0 : (branchCounts(g, draft)[i] ?? 0));
     const { data: branchId, error: brErr } = await supabase.rpc("create_branch", {
       p_name: br.name,
       p_address: br.address,
@@ -250,6 +267,16 @@ export async function finishOnboarding(
       };
 
     if (i === 0 && typeof branchId === "string") firstBranchId = branchId;
+    const codes = branchCodes(draft, i);
+    const rooms = draft.groups
+      .filter((g) => g.floors)
+      .flatMap((g) => codes[g.id].map((code) => ({ branch_id: branchId as string, unit_type_code: g.prefix, code })));
+    const { error: roomErr } = rooms.length ? await supabase.from("units").insert(rooms) : { error: null };
+    // สาขาสร้างแล้ว ย้อนไม่ได้: เปิดใช้งานต่อ แล้วบอกให้เพิ่มห้องเอง
+    if (roomErr) {
+      console.error("onboarding rooms", roomErr.message);
+      notes.push(`ยังสร้างห้องของ${br.name}ไม่สำเร็จ เพิ่มได้ที่หน้ารายการเช่า`);
+    }
   }
 
   // สัญญาของกิจการนี้: 1 ฉบับต่อหมวดและชนิดการเช่า เก็บเป็นของบัญชีนี้เอง แก้ได้ในหน้าตั้งค่า > สัญญาเช่า
@@ -319,5 +346,5 @@ export async function finishOnboarding(
   // ไม่สั่ง revalidatePath ตรงนี้: จะทำให้หน้า /start โหลดใหม่ เห็นว่ามีสาขาแล้ว และพาไปหน้าภาพรวมทันที
   // จนหน้า "เรียบร้อย" ขึ้นแวบเดียวแล้วหาย (หน้าในระบบอ่านข้อมูลสดทุกครั้งอยู่แล้ว)
   // id = สาขาแรก (หน้าเสร็จใช้ลิงก์ไปหน้าจัดผัง)
-  return { ok: true, id: firstBranchId };
+  return { ok: true, id: firstBranchId, message: notes.join(" · ") || undefined };
 }

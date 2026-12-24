@@ -11,7 +11,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
-import { type Draft, draftFlows, unitCodes, unitWord } from "@/lib/onboarding";
+import { type Draft, draftFlows, totalCount, unitWord } from "@/lib/onboarding";
 import { BusinessTag } from "./preview";
 
 /** สิ่งที่ควรทำต่อ ตามสิ่งที่กิจการปล่อยเช่า (กดไปทำได้เลย) */
@@ -32,7 +32,7 @@ function nextSteps(flows: ReturnType<typeof draftFlows>) {
     href: "/tenants/new",
     icon: UserPlus,
     title: "เพิ่มผู้เช่าคนแรก",
-    desc: "ชื่อ เบอร์โทร",
+    desc: "ชื่อ เบอร์โทร และรูปบัตร",
   };
   const contract = {
     href: "/contracts/new",
@@ -61,8 +61,8 @@ function nextSteps(flows: ReturnType<typeof draftFlows>) {
 }
 
 /** ตั้งค่าเสร็จ: สรุป + บอกสิ่งที่ต้องทำต่อไปตามลำดับ */
-export function Done({ draft, branchId }: { draft: Draft; branchId?: string }) {
-  const total = draft.groups.reduce((a, g) => a + unitCodes(g).length, 0);
+export function Done({ draft, branchId, note }: { draft: Draft; branchId?: string; note?: string }) {
+  const total = draft.groups.reduce((a, g) => a + totalCount(g, draft), 0);
   const flows = draftFlows(draft);
   // เลือก "จัดผังเอง" ในขั้นผังสถานที่: จัดผังเป็นอย่างแรก (ระบบไม่จัดให้อัตโนมัติ)
   const plan =
@@ -83,13 +83,20 @@ export function Done({ draft, branchId }: { draft: Draft; branchId?: string }) {
         <div className="step-in">
           <p className="hand text-2xl text-ink/70">เรียบร้อย!</p>
           <h1 className="mt-2 text-4xl leading-tight font-bold tracking-tight sm:text-5xl">
-            {draft.business.name} พร้อมใช้งาน
+            {draft.business.name} <span className="whitespace-nowrap">พร้อมใช้งาน</span>
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-ink/75">
             ใส่รายการเช่า {total} {unitWord(draft)}
             {flows.month || flows.booking ? " และเตรียมสัญญาไว้ให้แล้ว" : " พร้อมเก็บค่าเช่าแล้ว"}{" "}
             {steps.length <= 2 ? "เริ่มจากตรงนี้ได้เลย" : `เริ่มจาก ${steps.length} อย่างนี้ได้เลย`}
           </p>
+
+          {/* บันทึกได้ไม่ครบ (เช่น ฐานข้อมูลยังไม่ได้อัปเดต): บอกว่าต้องตั้งอะไรต่อ */}
+          {note && (
+            <p role="status" className="mt-5 max-w-lg rounded-2xl bg-white px-4 py-3 text-[15px] leading-relaxed font-medium">
+              {note}
+            </p>
+          )}
 
           <ol className="mt-8 space-y-3">
             {steps.map(({ href, icon: Icon, title, desc }, i) => (

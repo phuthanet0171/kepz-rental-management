@@ -8,7 +8,6 @@ import {
   CloudCheck,
   Eye,
   LogOut,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -25,11 +24,15 @@ import {
   clearDraft,
   draftFlows,
   emptyDraft,
+  hasMonthlyRooms,
+  isMulti,
   loadDraft,
   loadLogo,
+  parseRate,
   saveDraft,
   saveLogo,
 } from "@/lib/onboarding";
+import { bankAccountError } from "@/lib/banks";
 import { hasFloorPlan } from "@/lib/categories";
 import { promptpayError, thaiIdError } from "@/lib/thai-validate";
 import { actionErrorText } from "@/lib/client-errors";
@@ -48,6 +51,7 @@ import {
   PaymentStep,
   ShortFeesStep,
   UnitsStep,
+  UtilitiesStep,
   type Errors,
 } from "./steps";
 
@@ -93,8 +97,8 @@ function buildPages(d: Draft): Page[] {
       title: "เบอร์โทรและที่อยู่",
       empty: (x) => !x.business.phone.trim() && !x.branch.address.trim(),
     },
-    // ชื่อสาขาต้องตั้งเอง (ไม่ตั้งให้) · หลายสาขา = หน้ารายการเช่าใส่จำนวนแยกสาขา
-    { key: "branches", phase: 0, title: "สาขา" },
+    // หลายสาขาเท่านั้น: ตั้งชื่อแต่ละสาขา · ที่เดียวใช้ชื่อกิจการเลย ไม่ถามซ้ำ
+    ...(isMulti(d) ? [{ key: "branches", phase: 0, title: "สาขา" }] : []),
     ...cats.map((c) => ({
       key: `units:${c}`,
       phase: 1,
@@ -105,19 +109,28 @@ function buildPages(d: Draft): Page[] {
   // มีสถานที่ (หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด): ถามว่าจะจัดผังเองไหม (ระบบไม่จัดให้อัตโนมัติ) · ตัวอย่างอยู่ในหน้าเอง
   if (d.groups.some((g) => hasFloorPlan(g.category))) pages.push({ key: "floor-plan", phase: 1, title: "ผังสถานที่", wide: true });
   if (flows.month) pages.push({ key: "billing", phase: 2, title: "รอบบิล" });
+  // ห้องรายเดือน (หอพัก ห้องเช่า) เท่านั้นที่คิดตามมิเตอร์
+  if (hasMonthlyRooms(d))
+    pages.push({
+      key: "utilities",
+      phase: 2,
+      title: "ค่าน้ำ ค่าไฟ",
+      empty: (x) => !x.billing.waterRate.trim() && !x.billing.electricRate.trim(),
+    });
   if (flows.booking) pages.push({ key: "short-fees", phase: 2, title: "มัดจำและค่าปรับ" });
   pages.push(
     {
       key: "payment",
       phase: 2,
-      title: "ช่องทางรับเงิน",
-      empty: (x) => !x.billing.promptpay.trim() && !x.billing.bank.trim() && !x.billing.bankAccount.trim() && !x.billing.taxId.trim(),
+      title: "บัญชีรับเงิน",
+      empty: ({ billing: b }) => ![b.promptpay, b.bank, b.bankAccount, b.bankAccountName, b.taxId].some((v) => v.trim()),
     },
   );
   if (contracts) pages.push({ key: "terms", phase: 3, title: "เงื่อนไขสัญญา" });
   if (flows.month) pages.push({ key: "alerts", phase: 3, title: "การแจ้งเตือน" });
   pages.push({ key: "logo", phase: 3, title: "โลโก้บนเอกสาร", wide: true });
-  if (contracts) pages.push({ key: "review", phase: 3, title: "ตรวจสัญญา", wide: true });
+  // หน้าสุดท้ายเสมอ: เห็นบิล/ใบจองที่มีชื่อร้าน ราคา และบัญชีจริง ก่อนเปิดใช้งาน
+  pages.push({ key: "review", phase: 3, title: "ดูบิลตัวอย่าง", wide: true });
   return pages;
 }
 
@@ -139,7 +152,18 @@ function validate(page: Page | undefined, d: Draft): Errors {
     for (const b of d.branches ?? []) check(`b.${b.id}.name`, b.name);
   }
   if (page?.key === "floor-plan" && !d.floorPlan) e.floorPlan = "เลือก 1 แบบ (เปลี่ยนใจได้ภายหลัง)";
+  if (page?.key === "utilities")
+    for (const k of ["waterRate", "electricRate"] as const)
+      if ((parseRate(d.billing[k]) ?? 0) > 1000) e[`billing.${k}`] = "ใส่ราคาต่อ 1 หน่วย (ไม่เกิน 1,000 บาท)";
   if (page?.key === "payment") {
+    const b = d.billing;
+    // ใส่บัญชีแล้วต้องครบ: ผู้เช่าโอนผิดธนาคารหรือเช็กชื่อไม่ได้
+    if (b.bank.trim() || b.bankAccount.trim() || b.bankAccountName.trim()) {
+      if (!b.bank.trim()) e["billing.bank"] = "เลือกธนาคาร";
+      const no = b.bankAccount.trim() ? bankAccountError(b.bankAccount) : "ใส่เลขบัญชี";
+      if (no) e["billing.bankAccount"] = no;
+      if (!b.bankAccountName.trim()) e["billing.bankAccountName"] = "ใส่ชื่อบัญชี ให้ผู้เช่าเช็กก่อนโอน";
+    }
     const pp = promptpayError(d.billing.promptpay);
     if (pp) e["billing.promptpay"] = pp;
     if (d.billing.taxId.trim()) {
@@ -176,6 +200,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   const [finishError, setFinishError] = useState<string | null>(null);
   // สาขาแรกที่บันทึกแล้ว: หน้าเสร็จลิงก์ไปหน้าจัดผังของสาขานี้
   const [firstBranch, setFirstBranch] = useState<string>();
+  const [note, setNote] = useState<string>();
   // โลโก้เก็บแยกจากร่าง (รูปใหญ่) ส่งไปพร้อมตอนกดเสร็จ
   const [logo, setLogo] = useState<LogoDraft>(EMPTY_LOGO);
   const headRef = useRef<HTMLHeadingElement>(null);
@@ -251,23 +276,20 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
       return;
     }
     if (step < pages.length - 1) return go(step + 1);
-    finish();
+    if (allValid()) finish();
   }
 
-  /**
-   * ข้ามหน้าที่เหลือ ใช้ค่าแนะนำ แล้วเปิดใช้งานเลย (ผู้ใช้ใหม่ไม่ต้องตั้งทุกอย่างตั้งแต่แรก แก้ทีหลังในหน้าตั้งค่าได้)
-   * ตรวจทุกหน้าก่อน ถ้าหน้าไหนยังกรอกไม่ถูก พาไปหน้านั้น
-   */
-  function finishNow() {
+  /** ตรวจทุกหน้า ถ้าหน้าไหนยังกรอกไม่ถูก พาไปหน้านั้น */
+  function allValid() {
     for (const [i, pg] of pages.entries()) {
       const errs = validate(pg, draft);
       if (Object.keys(errs).length) {
         go(i);
         setErrors(errs);
-        return;
+        return false;
       }
     }
-    finish();
+    return true;
   }
 
   // บันทึกเข้าระบบจริง สำเร็จแล้วค่อยแสดงหน้าเสร็จ
@@ -293,12 +315,13 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
         return;
       }
       setFirstBranch(res?.id);
+      setNote(res?.message);
       go(pages.length);
       clearDraft(ownerId);
     });
   }
 
-  if (step >= pages.length) return <Done draft={draft} branchId={firstBranch} />;
+  if (step >= pages.length) return <Done draft={draft} branchId={firstBranch} note={note} />;
 
   // ชื่อเจ้าของ (ถ้าผู้ดูแลระบบใส่ไว้ ไม่ใช่อีเมล) ใช้ทักทาย
   const first = ownerName && !ownerName.includes("@") ? ownerName.trim().split(/\s+/)[0] : "";
@@ -320,17 +343,16 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   const nextPage = pages[step + 1];
   const skip = !!nextPage && (page?.empty?.(draft) || (page?.key === "logo" && !logo.image));
   // กรอกส่วนสำคัญครบแล้ว (กิจการ สาขา รายการเช่า) = หน้าที่เหลือข้ามได้ ใช้ค่าแนะนำ
-  const canFinishEarly = !!nextPage && (page?.phase ?? 0) >= 2;
+  // (หน้าก่อนสุดท้ายไม่ต้องมี: ปุ่มต่อไปก็พาไปหน้าสุดท้ายอยู่แล้ว)
+  const canFinishEarly = (page?.phase ?? 0) >= 2 && step < pages.length - 2;
   const phase = page?.phase ?? 0;
-  const PhaseIcon = PHASES[phase].icon;
-  const inPhase = pages.filter((p) => p.phase === phase);
   const wide = !!page?.wide;
   const progress = ((step + 1) / pages.length) * 100;
 
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 md:h-16">
           <span className="text-2xl font-bold tracking-tight">
             kepz<span className="text-brand-strong">.</span>
           </span>
@@ -338,7 +360,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
             <Stepper phase={phase} onJump={(ph) => ph < phase && go(pages.findIndex((p) => p.phase === ph))} />
           </div>
           <span
-            className={clsx("flex items-center gap-1.5 text-sm text-muted transition-opacity", saved && ready ? "opacity-100" : "opacity-0")}
+            className={clsx("flex items-center gap-1.5 text-sm text-muted transition-opacity max-md:hidden", saved && ready ? "opacity-100" : "opacity-0")}
             aria-live="polite"
           >
             <CloudCheck className="size-4" />
@@ -347,49 +369,42 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
           <CancelSetup ownerId={ownerId} />
         </div>
         {/* มือถือ/แท็บเล็ต: แถบความคืบหน้าใต้หัว */}
-        <div className="h-1 bg-line md:hidden">
-          <div className="h-full rounded-r-full bg-ink transition-[width] duration-500" style={{ width: `${progress}%` }} />
+        <div
+          className="h-1.5 bg-line md:hidden"
+          role="progressbar"
+          aria-label="ความคืบหน้าการตั้งค่า"
+          aria-valuemin={1}
+          aria-valuemax={pages.length}
+          aria-valuenow={step + 1}
+          aria-valuetext={`หน้า ${step + 1} จาก ${pages.length}`}
+        >
+          <div className="h-full rounded-r-full bg-brand-strong transition-[width] duration-500" style={{ width: `${progress}%` }} />
         </div>
       </header>
 
-      <form onSubmit={next} noValidate className="mx-auto max-w-6xl px-4 pt-6 pb-36 sm:px-6 sm:pt-10 sm:pb-40">
+      <form onSubmit={next} noValidate className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:px-6 sm:pt-9 sm:pb-40">
         <div className={clsx("grid gap-10", !wide && "lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 xl:gap-16")}>
           <div key={step} className={clsx("step-in min-w-0", !ready && "invisible")}>
-            {/* บอกว่าอยู่ช่วงไหน หน้าไหน */}
-            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="inline-flex items-center gap-2 rounded-full bg-ink py-1.5 pr-3.5 pl-2 text-sm font-semibold text-brand">
-                <span className="grid size-6 place-items-center rounded-full bg-brand text-ink">
-                  <PhaseIcon className="size-3.5" />
-                </span>
-                ขั้นที่ {phase + 1}/{PHASES.length} · {PHASES[phase].label}
-              </span>
-              {inPhase.length > 1 && (
-                <span className="text-sm font-medium text-muted">
-                  หน้า {inPhase.indexOf(page!) + 1} จาก {inPhase.length}
-                </span>
-              )}
-            </div>
-
-            {page?.key === "business" && <BusinessStep {...props} greet={first} />}
+            {page?.key === "business" && <BusinessStep {...props} />}
             {page?.key === "contact" && <ContactStep {...props} />}
             {page?.key === "branches" && <BranchesStep {...props} />}
             {page?.category && <UnitsStep {...props} category={page.category} />}
             {page?.key === "floor-plan" && <FloorPlanStep draft={draft} update={update} error={errors.floorPlan} headRef={headRef} />}
             {page?.key === "billing" && <BillingStep {...props} />}
+            {page?.key === "utilities" && <UtilitiesStep {...props} />}
             {page?.key === "short-fees" && <ShortFeesStep {...props} />}
             {page?.key === "payment" && <PaymentStep {...props} />}
             {page?.key === "terms" && <TermsStep draft={draft} update={update} headRef={headRef} />}
             {page?.key === "alerts" && <AlertsStep draft={draft} update={update} headRef={headRef} />}
             {page?.key === "logo" && <LogoStep draft={draft} headRef={headRef} logo={logo} setLogo={setLogo} />}
-            {page?.key === "review" && <ReviewStep draft={draft} update={update} headRef={headRef} logo={logo} />}
+            {page?.key === "review" && <ReviewStep draft={draft} update={update} headRef={headRef} logo={logo} onAddAccount={() => go(pages.findIndex((p) => p.key === "payment"))} />}
             {canFinishEarly && (
               <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-dashed border-ink/20 bg-white/70 p-4 sm:flex-row sm:items-center">
                 <p className="min-w-0 flex-1 text-sm text-ink-2">
-                  <span className="font-semibold text-ink">ส่วนสำคัญครบแล้ว</span> · ที่เหลือ Kepz ใส่ค่าที่ร้านส่วนใหญ่ใช้ไว้ให้
-                  แก้ทีหลังได้ในหน้า “ตั้งค่า”
+                  <span className="font-semibold text-ink">ส่วนสำคัญครบแล้ว</span> · ที่เหลือใช้ค่าแนะนำ แก้ทีหลังได้
                 </p>
-                <button type="button" onClick={finishNow} disabled={finishing} className="btn btn-outline shrink-0">
-                  ข้ามที่เหลือ เปิดใช้งานเลย
+                <button type="button" onClick={() => allValid() && go(pages.length - 1)} className="btn btn-outline shrink-0">
+                  ข้ามไปหน้าสุดท้าย
                 </button>
               </div>
             )}
@@ -463,11 +478,8 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
                 </>
               ) : (
                 <>
-                  <span className="flex min-w-0 flex-col items-start leading-tight md:flex-row md:items-center md:gap-1.5">
-                    <span className="text-xs font-medium text-white/65 md:text-base md:font-semibold md:text-white">
-                      ต่อไป<span className="max-md:hidden">:</span>
-                    </span>
-                    <span className="max-w-full truncate">{nextPage.title}</span>
+                  <span>
+                    ต่อไป<span className="max-md:hidden">: {nextPage.title}</span>
                   </span>
                   <ArrowRight className="size-5 shrink-0" />
                 </>
@@ -480,7 +492,7 @@ export function Wizard({ ownerId, ownerName }: { ownerId?: string; ownerName?: s
   );
 }
 
-/** ปุ่มยกเลิกการตั้งค่า: ถามก่อน แล้วออกจากระบบกลับหน้าเข้าสู่ระบบ (ร่างยังเก็บไว้ในเครื่องนี้) */
+/** ปุ่ม "ออก ทำต่อทีหลัง": บอกว่าร่างไม่หาย แล้วออกจากระบบกลับหน้าเข้าสู่ระบบ (ร่างเก็บไว้ในเครื่องนี้) */
 export function CancelSetup({ ownerId }: { ownerId?: string }) {
   const router = useRouter();
   const [leaving, startLeave] = useTransition();
@@ -498,26 +510,24 @@ export function CancelSetup({ ownerId }: { ownerId?: string }) {
     <Sheet
       trigger={
         <>
-          <X className="size-4" />
-          <span>
-            ยกเลิก<span className="max-sm:hidden">การตั้งค่า</span>
-          </span>
+          <LogOut className="size-4" />
+          <span>ออก ทำต่อทีหลัง</span>
         </>
       }
       triggerClassName="btn btn-outline h-10 min-h-10 shrink-0 rounded-full px-3.5"
-      title="ยกเลิกการตั้งค่าตอนนี้?"
-      description="ออกจากระบบแล้วกลับไปหน้าเข้าสู่ระบบ"
+      title="ออกก่อน แล้วทำต่อทีหลัง"
+      description="ข้อมูลที่กรอกไว้ไม่หาย"
     >
       {(close) => (
         <div>
           <ul className="space-y-2.5 text-[15px] leading-relaxed">
             <li className="flex gap-2.5">
               <CloudCheck className="mt-0.5 size-5 shrink-0 text-ok" />
-              <span>ที่กรอกไว้บันทึกเป็นร่างในเครื่องนี้แล้ว ไม่หาย</span>
+              <span>บันทึกร่างไว้ในเครื่องนี้แล้ว</span>
             </li>
             <li className="flex gap-2.5">
               <ArrowRight className="mt-0.5 size-5 shrink-0 text-muted" />
-              <span>เข้าสู่ระบบอีกครั้งจากเครื่องนี้ แล้วทำต่อจากหน้าเดิมได้เลย</span>
+              <span>เข้าสู่ระบบอีกครั้งด้วยเครื่องนี้ แล้วทำต่อจากหน้าเดิมได้เลย</span>
             </li>
           </ul>
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -526,7 +536,7 @@ export function CancelSetup({ ownerId }: { ownerId?: string }) {
             </button>
             <button type="button" onClick={leave} disabled={leaving} className="btn btn-primary h-12 text-base">
               <LogOut className="size-5" />
-              {leaving ? "กำลังออก…" : "ยกเลิกและออกจากระบบ"}
+              {leaving ? "กำลังออก…" : "ออก ทำต่อทีหลัง"}
             </button>
           </div>
         </div>

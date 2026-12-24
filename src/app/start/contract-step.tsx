@@ -50,14 +50,19 @@ import {
 import { addDays, addMonths, thDateLong, todayTH } from "@/lib/format";
 import { contractDueDay } from "@/lib/due-date";
 import {
+  branchNames,
   type Draft,
+  draftFlows,
   draftMode,
   groupFlow,
   type LogoDraft,
   money,
-  unitCodes,
+  sampleCode,
+  totalCount,
   unitWord,
 } from "@/lib/onboarding";
+import { bankLine } from "@/lib/banks";
+import { SampleDocs } from "./preview";
 import { Chips, Field, Head } from "./steps";
 
 type Update = (fn: (d: Draft) => Draft) => void;
@@ -202,7 +207,7 @@ export function TermsStep({
       <Head
         headRef={headRef}
         title="เงื่อนไขในสัญญา"
-        sub="เลือกครั้งเดียว ใช้กับสัญญาทุกฉบับของกิจการ หน้าสุดท้ายจะให้ดูสัญญาฉบับจริงก่อนเปิดใช้"
+        sub="เลือกครั้งเดียว ใช้กับสัญญาทุกฉบับ"
       />
       <div className="space-y-5">
         <Section icon={PenLine} title="ใครเป็นผู้ให้เช่า">
@@ -311,8 +316,8 @@ export function AlertsStep({
     <>
       <Head
         headRef={headRef}
-        title="ให้ Kepz เตือนอะไรบ้าง"
-        sub="Kepz เตือนที่กระดิ่งมุมจอทุกครั้งที่เปิดระบบ ไม่ต้องจำเอง ค่าที่แนะนำเหมาะกับกิจการส่วนใหญ่แล้ว"
+        title="การแจ้งเตือน"
+        sub="ขึ้นที่กระดิ่งมุมจอ ค่าที่แนะนำเหมาะกับกิจการส่วนใหญ่แล้ว"
       />
       <div className="space-y-5">
         <Section icon={BellRing} title="เตือนล่วงหน้ากี่วัน">
@@ -538,7 +543,7 @@ function sampleFields(
       (period === "month" ? x.period === "month" : groupFlow(x) === "booking"),
   );
   const price = g?.price || 1000;
-  const code = g ? unitCodes(g, 1)[0] : "A-01";
+  const code = sampleCode(draft, g);
   const tenant = {
     full_name: "ผู้เช่า ตัวอย่าง",
     phone: "081-234-5678",
@@ -546,9 +551,8 @@ function sampleFields(
     id_number: null,
     line_id: null,
   };
-  const bank =
-    [draft.billing.bank, draft.billing.bankAccount].filter(Boolean).join(" ") ||
-    null;
+  const bank = bankLine(draft.billing) || null;
+  const branchName = branchNames(draft)[0].trim() || "สาขาหลัก";
   const today = todayTH();
   const fields =
     period === "short"
@@ -566,7 +570,7 @@ function sampleFields(
           out_condition: "สภาพดี",
           note: null,
           business_name: biz,
-          branch_name: draft.branch.name || "สาขาหลัก",
+          branch_name: branchName,
           branch_address: draft.branch.address,
           unit_code: code,
           unit_type_name: name,
@@ -586,7 +590,7 @@ function sampleFields(
           purpose: null,
           note: null,
           business_name: biz,
-          branch_name: draft.branch.name || "สาขาหลัก",
+          branch_name: branchName,
           branch_address: draft.branch.address,
           unit_code: code,
           unit_type_name: name,
@@ -958,11 +962,14 @@ export function ReviewStep({
   update,
   headRef,
   logo,
+  onAddAccount,
 }: {
   draft: Draft;
   update: Update;
   headRef: HeadRef;
   logo: LogoDraft;
+  /** ยังไม่ใส่บัญชีรับเงิน: พาไปหน้าใส่บัญชี */
+  onAddAccount: () => void;
 }) {
   const contracts = contractsFor(draft);
   const [sel, setSel] = useState(0);
@@ -970,9 +977,9 @@ export function ReviewStep({
   const cur = contracts[Math.min(sel, contracts.length - 1)];
   const many = (c: Category) =>
     contracts.filter((x) => x.category === c).length > 1;
-  const total = draft.groups.reduce((a, g) => a + g.count, 0);
+  const total = draft.groups.reduce((a, g) => a + totalCount(g, draft), 0);
   const cats = new Set(draft.groups.map((g) => g.category)).size;
-  const monthly = draftMode(draft) !== "short";
+  const monthly = draftFlows(draft).month;
   const isOwn = (c: { category: Category; period: TemplatePeriod }) => {
     const own = draft.templates?.[templateKey(c.category, c.period)];
     if (!own?.trim()) return false;
@@ -1008,14 +1015,6 @@ export function ReviewStep({
       icon: Check,
       text: (
         <>
-          ข้อมูลกิจการ <b>{draft.business.name}</b>
-        </>
-      ),
-    },
-    {
-      icon: Check,
-      text: (
-        <>
           รายการเช่า{" "}
           <b>
             {total} {unitWord(draft)}
@@ -1024,17 +1023,21 @@ export function ReviewStep({
         </>
       ),
     },
-    {
-      icon: Check,
-      text: (
-        <>
-          สัญญาพร้อมพิมพ์ <b>{contracts.length} ฉบับ</b>
-          {edited > 0 && (
-            <span className="text-muted"> · แก้ข้อความเอง {edited} ฉบับ</span>
-          )}
-        </>
-      ),
-    },
+    ...(contracts.length
+      ? [
+          {
+            icon: Check,
+            text: (
+              <>
+                สัญญาพร้อมพิมพ์ <b>{contracts.length} ฉบับ</b>
+                {edited > 0 && (
+                  <span className="text-muted"> · แก้ข้อความเอง {edited} ฉบับ</span>
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(monthly
       ? [{ icon: Check, text: <>แจ้งเตือนรอบบิลและสัญญาใกล้หมด</> }]
       : []),
@@ -1058,10 +1061,11 @@ export function ReviewStep({
     <>
       <Head
         headRef={headRef}
-        title="ตรวจสัญญา แล้วเปิดใช้งาน"
-        sub="นี่คือสัญญาที่ Kepz เตรียมให้จากข้อมูลที่คุณกรอก อยากเพิ่มหรือตัดข้อตกลง กด “เลือกข้อตกลง” ได้เลย ส่วนที่ไฮไลต์เหลือง ระบบเติมให้เองตอนพิมพ์จริง"
+        title="ผู้เช่าจะเห็นแบบนี้"
+        sub="เอกสารจากข้อมูลจริงของคุณ พร้อมใช้ทันทีที่เปิดใช้งาน"
       />
-      <ul className="mb-8 grid gap-2 sm:grid-cols-2">
+      <SampleDocs draft={draft} onAddAccount={onAddAccount} />
+      <ul className="mt-5 mb-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {ready.map(({ icon: Icon, text }, i) => (
           <li
             key={i}
@@ -1080,6 +1084,12 @@ export function ReviewStep({
         ))}
       </ul>
 
+      {cur && (
+        <div className="mb-4">
+          <h2 className="text-xl font-bold">สัญญาเช่า</h2>
+          <p className="mt-1 text-sm text-muted">เพิ่มหรือตัดข้อตกลงได้ที่ “เลือกข้อตกลง” · ส่วนสีเหลือง ระบบเติมให้ตอนพิมพ์จริง</p>
+        </div>
+      )}
       {contracts.length > 1 && (
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div
@@ -1200,10 +1210,11 @@ export function ReviewStep({
           )}
         </>
       )}
-      <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
-        เลือกข้อตกลงในสัญญาต่อได้ทุกเมื่อหลังเปิดใช้งาน ที่{" "}
-        <b>ตั้งค่า › สัญญาเช่า</b>
-      </p>
+      {cur && (
+        <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
+          แก้ข้อตกลงทีหลังได้ที่ <b>ตั้งค่า › สัญญาเช่า</b>
+        </p>
+      )}
     </>
   );
 }
