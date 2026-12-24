@@ -25,23 +25,15 @@ const ROW_B: Tag[] = [
   { title: "ห้องประชุม B", badge: "จองแล้ว", detail: "13:00–15:00", tone: "busy", art: "meeting" },
 ];
 
-/** มือถือ: แถวเดียวรวมทุกป้าย (สลับจากสองแถว) ยังเห็นรายการเช่าครบทุกแบบ */
-const ROW_ALL: Tag[] = ROW_A.flatMap((t, i) => [t, ROW_B[i]]);
-
 /**
  * ป้ายเช่าไหลผ่านจอเป็นแนวโค้ง: โค้งเข้ามาจากขอบ แบนราบตรงกลาง แล้วจางหายอีกฝั่ง
- * คอม 2 แถว · มือถือแถวเดียว (แถวที่ซ่อนอยู่หยุดเคลื่อนไหวเอง เพราะมองไม่เห็น)
+ * 2 แถวไหลสวนทางกันทุกขนาดจอ · มือถือการ์ดเล็กกว่า (เจ้าของสั่ง 25 ธ.ค. 2569)
  */
 export function TagRiver() {
   return (
     <section aria-label="ตัวอย่างสิ่งที่จัดการได้บน Kepz" className="overflow-hidden">
-      <div className="md:hidden">
-        <TagRow tags={ROW_ALL} speed={30} />
-      </div>
-      <div className="max-md:hidden">
-        <TagRow tags={ROW_A} speed={34} />
-        <TagRow tags={ROW_B} speed={-28} />
-      </div>
+      <TagRow tags={ROW_A} speed={34} />
+      <TagRow tags={ROW_B} speed={-28} />
     </section>
   );
 }
@@ -122,7 +114,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
   }, [speed]);
 
   return (
-    <div ref={rowRef} className="tag-row py-2.5">
+    <div ref={rowRef} className="tag-row py-[5px] md:py-2.5">
       <div ref={trackRef} className="tag-track" data-overflow-ok>
         {[...tags, ...tags].map((t, i) => (
           <RentTag key={i} tag={t} hidden={i >= tags.length} />
@@ -140,7 +132,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
 function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="tag-item shrink-0">
-      <div className="flex items-center gap-3 rounded-[1.125rem] border border-ink/[0.08] bg-white py-1.5 pr-4 pl-1.5 text-ink shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)] sm:pr-5">
+      <div className="flex items-center gap-2 rounded-[0.875rem] border border-ink/[0.08] bg-white py-1 pr-3 pl-1 text-ink shadow-[0_6px_14px_-8px_rgb(80_60_0/0.45)] md:gap-3 md:rounded-[1.125rem] md:py-1.5 md:pr-5 md:pl-1.5 md:shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)]">
         <Image
           src={`/rentals/${tag.art}.webp`}
           alt=""
@@ -149,12 +141,12 @@ function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
           draggable={false}
           loading="eager"
           unoptimized
-          className="size-11 shrink-0 rounded-[0.7rem] object-cover sm:size-12"
+          className="size-[34px] shrink-0 rounded-[0.625rem] object-cover md:size-12 md:rounded-[0.7rem]"
         />
         <div className="whitespace-nowrap">
-          <div className="text-[13px] leading-tight font-bold sm:text-sm">{tag.title}</div>
-          <div className="mt-1 flex items-center gap-1.5 text-[11px] sm:text-xs">
-            <span aria-hidden className={clsx("size-[7px] shrink-0 rounded-full", DOT[tag.tone])} />
+          <div className="text-xs leading-tight font-bold md:text-sm">{tag.title}</div>
+          <div className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight md:mt-1 md:gap-1.5 md:text-xs md:leading-normal">
+            <span aria-hidden className={clsx("size-1.5 shrink-0 rounded-full md:size-[7px]", DOT[tag.tone])} />
             <span className={clsx("font-semibold", WORD[tag.tone])}>{tag.badge}</span>
             <span className="tabular text-ink/55">· {tag.detail}</span>
           </div>

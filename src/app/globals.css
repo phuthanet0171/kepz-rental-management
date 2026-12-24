@@ -251,7 +251,7 @@ dialog::backdrop {
 }
 .tag-track {
   display: flex;
-  gap: 0.875rem;
+  gap: 0.625rem;
   width: max-content;
   padding-inline: 0.625rem;
   transform-style: preserve-3d;
@@ -260,6 +260,11 @@ dialog::backdrop {
 .tag-item {
   transform-style: preserve-3d;
   will-change: transform, opacity;
+}
+@media (min-width: 768px) {
+  .tag-track {
+    gap: 0.875rem;
+  }
 }
 /* ลดการเคลื่อนไหว: ป้ายไม่ไหล เลื่อนดูเองได้ */
 @media (prefers-reduced-motion: reduce) {
