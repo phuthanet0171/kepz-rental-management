@@ -128,6 +128,7 @@ function StartCta() {
           <path d="M6.5 21.5 L12 27.5 L16.5 21" fill="none" stroke="#1b1a17" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <StartButton className="mt-2 w-full sm:w-auto" block />
+        <p className="mt-4 text-center text-sm text-ink/65">{SIGNUP_OPEN ? "ใช้ฟรี ไม่ต้องติดตั้งแอป" : "ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย"}</p>
       </div>
     </div>
   );

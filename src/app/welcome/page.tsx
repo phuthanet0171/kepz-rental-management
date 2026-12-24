@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { SIGNUP_OPEN } from "@/lib/features";
 import { Phrases } from "./phrases";
 import { RentalPicker } from "./rental-picker";
 import { RotatingWord } from "./rotating-word";
@@ -66,10 +65,10 @@ function Hero() {
       {/* มือถือ: หัวข้อ + แถวการ์ดเป็นกลุ่มเดียวกันกลางจอ (จอสูงไม่เหลือที่ว่างโล่งระหว่างกัน) */}
       <div className="flex items-center justify-center px-5 py-8 md:flex-1 md:py-12">
         <div className="mx-auto max-w-3xl text-center">
-          {/* มือถือ: คำที่สลับอยู่บรรทัดของตัวเอง ตัวหนังสือจึงใหญ่ได้ · จอกว้าง: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ */}
-          <h1 className="text-[clamp(1.5rem,7.6vw,2.1rem)] sm:text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
+          {/* ขนาดตัวอักษรตามความกว้างจอ: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ (เจ้าของสั่ง) · มือถือใช้พื้นที่เกือบเต็มจอ ตัวหนังสือจึงใหญ่ได้ */}
+          <h1 className="max-sm:-mx-3 text-[clamp(1rem,calc((100vw_-_50px)/12.7),2.1rem)] sm:text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
             <span className="sr-only">ไม่ว่าคุณจะปล่อยเช่าอะไร ก็จัดการได้ในแบบของคุณ</span>
-            <span aria-hidden className="intro flex flex-nowrap items-center justify-center gap-2 whitespace-nowrap max-sm:flex-col sm:gap-3" style={intro(0)}>
+            <span aria-hidden className="intro flex flex-nowrap items-center justify-center gap-1.5 whitespace-nowrap sm:gap-3" style={intro(0)}>
               <span>ไม่ว่าคุณจะปล่อยเช่า</span>
               <RotatingWord />
             </span>
@@ -82,9 +81,6 @@ function Hero() {
           </p>
           <div className="intro mt-7 flex flex-col items-center sm:mt-8" style={intro(560)}>
             <StartButton />
-            <p className="mt-4 text-sm text-ink/65">
-              {SIGNUP_OPEN ? "ใช้ฟรี ไม่ต้องติดตั้งแอป" : "ไม่ต้องติดตั้งแอป ใช้ผ่านเว็บได้เลย"}
-            </p>
           </div>
         </div>
       </div>

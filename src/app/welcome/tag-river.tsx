@@ -114,7 +114,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
   }, [speed]);
 
   return (
-    <div ref={rowRef} className="tag-row py-[5px] md:py-2.5">
+    <div ref={rowRef} className="tag-row py-1 md:py-2.5">
       <div ref={trackRef} className="tag-track" data-overflow-ok>
         {[...tags, ...tags].map((t, i) => (
           <RentTag key={i} tag={t} hidden={i >= tags.length} />
@@ -132,7 +132,7 @@ function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
 function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="tag-item shrink-0">
-      <div className="flex items-center gap-2 rounded-[0.875rem] border border-ink/[0.08] bg-white py-1 pr-3 pl-1 text-ink shadow-[0_6px_14px_-8px_rgb(80_60_0/0.45)] md:gap-3 md:rounded-[1.125rem] md:py-1.5 md:pr-5 md:pl-1.5 md:shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)]">
+      <div className="flex items-center gap-1.5 rounded-xl border border-ink/[0.08] bg-white py-[3px] pr-2.5 pl-[3px] text-ink shadow-[0_6px_14px_-8px_rgb(80_60_0/0.45)] md:gap-3 md:rounded-[1.125rem] md:py-1.5 md:pr-5 md:pl-1.5 md:shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)]">
         <Image
           src={`/rentals/${tag.art}.webp`}
           alt=""
@@ -141,11 +141,11 @@ function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
           draggable={false}
           loading="eager"
           unoptimized
-          className="size-[34px] shrink-0 rounded-[0.625rem] object-cover md:size-12 md:rounded-[0.7rem]"
+          className="size-7 shrink-0 rounded-[0.55rem] object-cover md:size-12 md:rounded-[0.7rem]"
         />
         <div className="whitespace-nowrap">
-          <div className="text-xs leading-tight font-bold md:text-sm">{tag.title}</div>
-          <div className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight md:mt-1 md:gap-1.5 md:text-xs md:leading-normal">
+          <div className="text-[11px] leading-[1.2] font-bold md:text-sm md:leading-tight">{tag.title}</div>
+          <div className="flex items-center gap-1 text-[11px] leading-[1.2] md:mt-1 md:gap-1.5 md:text-xs md:leading-normal">
             <span aria-hidden className={clsx("size-1.5 shrink-0 rounded-full md:size-[7px]", DOT[tag.tone])} />
             <span className={clsx("font-semibold", WORD[tag.tone])}>{tag.badge}</span>
             <span className="tabular text-ink/55">· {tag.detail}</span>
