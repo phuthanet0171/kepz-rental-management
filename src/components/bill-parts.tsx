@@ -5,7 +5,7 @@ import { money, num, thDate, thDateLong } from "@/lib/format";
 import clsx from "clsx";
 import type { InvoiceItem, InvoiceView, Tenant } from "@/lib/types";
 import { SectionLabel } from "./print-kit";
-import { formatPhone } from "@/lib/thai-validate";
+import { formatPhone, isPassportNo } from "@/lib/thai-validate";
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -27,7 +27,7 @@ export function PartyBoxes({ partyTitle, tenant, inv }: { partyTitle: string; te
         <div>โทร {formatPhone(tenant.phone)}</div>
         {tenant.id_number && (
           <div className="text-muted">
-            {tenant.tenant_type === "company" ? "เลขประจำตัวผู้เสียภาษี" : "เลขประจำตัวประชาชน"} {tenant.id_number}
+            {tenant.tenant_type === "company" ? "เลขประจำตัวผู้เสียภาษี" : isPassportNo(tenant.id_number) ? "เลขพาสปอร์ต" : "เลขประจำตัวประชาชน"} {tenant.id_number}
           </div>
         )}
       </div>

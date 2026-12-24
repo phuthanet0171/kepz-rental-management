@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ownerOnlyError } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
 import { reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
-import { formatPhone, thaiIdError } from "@/lib/thai-validate";
+import { ID_CARD_SQL_TEXT, idCardReady, readIdCard, removeIdCard, signIdCard, uploadIdCard } from "@/lib/tenant-id-card";
+import { formatPhone, passportError, thaiIdError } from "@/lib/thai-validate";
 import type { ActionState } from "@/lib/types";
 
 function readTenant(fd: FormData) {
@@ -35,14 +37,18 @@ function withoutBranch<T extends { branch_id?: string | null }>(t: T) {
   return rest;
 }
 
-function validate(t: ReturnType<typeof readTenant>): string | null {
+/** needId = เพิ่มผู้เช่าใหม่ต้องมีเลขบัตร · แก้ไขรายเดิมที่ยังไม่มีเลข บันทึกอย่างอื่นได้ (หน้าผู้เช่าเตือนให้เติม) */
+function validate(t: ReturnType<typeof readTenant>, { needId, passport }: { needId: boolean; passport: boolean }): string | null {
   if (!t.full_name) return t.tenant_type === "company" ? "กรุณากรอกชื่อบริษัท" : "กรุณากรอกชื่อ-นามสกุล";
   if ("branch_id" in t && !t.branch_id) return "กรุณาเลือกสาขา";
   if (!t.phone) return "กรุณากรอกเบอร์โทร";
   if (!/^[0-9+\-\s()]{6,20}$/.test(t.phone)) return "รูปแบบเบอร์โทรไม่ถูกต้อง";
   if (t.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.email)) return "รูปแบบอีเมลไม่ถูกต้อง";
-  if (t.id_number) {
-    const idErr = thaiIdError(t.id_number);
+  const company = t.tenant_type === "company";
+  if (!t.id_number) {
+    if (needId) return `กรุณากรอก${company ? "เลขผู้เสียภาษี" : passport ? "เลขพาสปอร์ต" : "เลขบัตรประชาชน"}`;
+  } else {
+    const idErr = passport && !company ? passportError(t.id_number) : thaiIdError(t.id_number, company ? "เลขผู้เสียภาษี" : "เลขบัตรประชาชน");
     if (idErr) return idErr;
   }
   return null;
@@ -50,21 +56,35 @@ function validate(t: ReturnType<typeof readTenant>): string | null {
 
 /** เก็บเลข 13 หลักแบบไม่มีขีด และเบอร์โทรแบบอ่านง่าย (081-234-5678) */
 function tidy(t: ReturnType<typeof readTenant>) {
-  if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "");
+  if (t.id_number) t.id_number = t.id_number.replace(/[\s-]/g, "").toUpperCase();
   t.phone = formatPhone(t.phone);
   if (t.emergency_contact_phone) t.emergency_contact_phone = formatPhone(t.emergency_contact_phone);
 }
 
 export async function createTenant(_: ActionState, fd: FormData): Promise<ActionState> {
   const t = readTenant(fd);
-  const err = validate(t);
+  const err = validate(t, { needId: true, passport: fd.get("id_doc") === "passport" });
   if (err) return { error: err };
+  const card = readIdCard(fd);
+  if (card.error) return { error: card.error };
+  // บุคคลต้องแนบรูปบัตร · นิติบุคคลไม่บังคับ (ไม่มีบัตร) · ยังไม่รัน 0039 = เก็บรูปไม่ได้ จึงยังไม่บังคับ
+  if (!card.file && t.tenant_type === "individual" && (await idCardReady())) return { error: "กรุณาแนบรูปบัตรประชาชนหรือพาสปอร์ต" };
   tidy(t);
 
   const supabase = await createClient();
-  let { data, error } = await supabase.from("tenants").insert(t).select("id").single();
-  if (missingBranchColumn(error)) ({ data, error } = await supabase.from("tenants").insert(withoutBranch(t)).select("id").single());
-  if (error || !data) return { error: thaiError(error, "บันทึกผู้เช่าไม่สำเร็จ") };
+  let cardPath: string | null = null;
+  if (card.file) {
+    const up = await uploadIdCard(supabase, card.file);
+    if ("error" in up) return { error: up.error };
+    cardPath = up.path;
+  }
+  const row = cardPath ? { ...t, id_card_path: cardPath } : t;
+  let { data, error } = await supabase.from("tenants").insert(row).select("id").single();
+  if (missingBranchColumn(error)) ({ data, error } = await supabase.from("tenants").insert(withoutBranch(row)).select("id").single());
+  if (error || !data) {
+    await removeIdCard(supabase, cardPath);
+    return { error: thaiError(error, "บันทึกผู้เช่าไม่สำเร็จ") };
+  }
 
   revalidatePath("/", "layout");
   const returnTo = str(fd, "return_to");
@@ -77,7 +97,7 @@ export async function createTenant(_: ActionState, fd: FormData): Promise<Action
 export async function updateTenant(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = reqStr(fd, "id");
   const t = readTenant(fd);
-  const err = validate(t);
+  const err = validate(t, { needId: false, passport: fd.get("id_doc") === "passport" });
   if (err) return { error: err };
   tidy(t);
 
@@ -88,6 +108,68 @@ export async function updateTenant(_: ActionState, fd: FormData): Promise<Action
 
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** แนบหรือเปลี่ยนรูปบัตรของผู้เช่าที่มีอยู่แล้ว (เจ้าของเท่านั้น · รูปเก่าถูกลบ) */
+export async function saveTenantIdCard(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const id = reqStr(fd, "id");
+  const card = readIdCard(fd);
+  if (card.error) return { error: card.error };
+  if (!card.file) return { error: "กรุณาเลือกรูปบัตร" };
+  if (!(await idCardReady())) return { error: ID_CARD_SQL_TEXT };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
+  if (!before) return { error: "ไม่พบผู้เช่ารายนี้ อาจถูกลบไปแล้ว" };
+  const up = await uploadIdCard(supabase, card.file);
+  if ("error" in up) return { error: up.error };
+  const { error } = await supabase.from("tenants").update({ id_card_path: up.path }).eq("id", id);
+  if (error) {
+    await removeIdCard(supabase, up.path);
+    return { error: thaiError(error, "บันทึกรูปบัตรไม่สำเร็จ") };
+  }
+  await removeIdCard(supabase, (before as { id_card_path: string | null }).id_card_path);
+  revalidatePath("/tenants", "layout");
+  return { ok: true, message: "บันทึกรูปบัตรแล้ว" };
+}
+
+/** ลบรูปบัตร (เจ้าของเท่านั้น) */
+export async function deleteTenantIdCard(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const id = reqStr(fd, "id");
+  const supabase = await createClient();
+  const { data } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
+  const path = (data as { id_card_path: string | null } | null)?.id_card_path;
+  if (!path) return { error: "ไม่มีรูปบัตรให้ลบ" };
+  const { error } = await supabase.from("tenants").update({ id_card_path: null }).eq("id", id);
+  if (error) return { error: thaiError(error, "ลบรูปบัตรไม่สำเร็จ") };
+  await removeIdCard(supabase, path);
+  revalidatePath("/tenants", "layout");
+  return { ok: true, message: "ลบรูปบัตรแล้ว" };
+}
+
+/** ขอลิงก์ดูรูปบัตรตอนกดดู (เจ้าของเท่านั้น · หมดอายุ 2 นาที) */
+export async function tenantIdCardUrl(id: string): Promise<{ url: string } | { error: string }> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: "ดูรูปบัตรได้เฉพาะเจ้าของกิจการ" };
+  const supabase = await createClient();
+  const { data } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
+  const path = (data as { id_card_path: string | null } | null)?.id_card_path;
+  const url = path ? await signIdCard(supabase, path) : null;
+  return url ? { url } : { error: "เปิดรูปบัตรไม่ได้ ลองรีเฟรชหน้าแล้วกดใหม่" };
+}
+
+/** ผู้เช่าที่ใช้เลขบัตรนี้อยู่แล้ว = คนเดิม (เตือนตอนกรอก กันเพิ่มซ้ำ) */
+export async function tenantsWithIdNumber(value: string, exceptId?: string): Promise<{ id: string; full_name: string }[]> {
+  const v = value.replace(/[\s-]/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{5,20}$/.test(v)) return [];
+  const supabase = await createClient();
+  let q = supabase.from("tenants").select("id, full_name").eq("id_number", v).limit(3);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  return (data ?? []) as { id: string; full_name: string }[];
 }
 
 /**

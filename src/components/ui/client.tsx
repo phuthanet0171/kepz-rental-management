@@ -75,11 +75,13 @@ function invalidMessage(el: Control) {
   const v = el.validity;
   const choose = el.tagName === "SELECT" || (el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio";
   if (v.valueMissing) {
-    const verb = choose ? "เลือก" : "กรอก";
+    const verb = choose ? "เลือก" : (el as HTMLInputElement).type === "file" ? "แนบ" : "กรอก";
     // ชื่อช่องที่ขึ้นต้นด้วยคำกริยาอยู่แล้ว เช่น "เลือกผู้เช่า" ไม่ต้องเติมซ้ำ
-    const what = name.replace(/^(เลือก|กรอก|ระบุ)/, "");
+    const what = name.replace(/^(เลือก|กรอก|ระบุ|แนบ)/, "");
     return what ? `กรุณา${verb}${what}` : `กรุณา${verb}ช่องนี้`;
   }
+  // ช่องที่มีการตรวจของตัวเอง (setCustomValidity) เช่น เลขบัตร 13 หลัก
+  if (v.customError) return el.validationMessage;
   if (v.badInput) return "กรุณากรอกเป็นตัวเลข";
   if (v.rangeUnderflow) return limitMessage(name, "ต้องไม่น้อยกว่า", (el as HTMLInputElement).min);
   if (v.rangeOverflow) return limitMessage(name, "ต้องไม่เกิน", (el as HTMLInputElement).max);
@@ -129,15 +131,19 @@ function updateCounter(el: Control) {
   c.textContent = left <= 0 ? `เต็มแล้ว (${el.maxLength} ตัว)` : `เหลือ ${left.toLocaleString("th-TH")} ตัว`;
 }
 
+/** ช่องที่อยู่ในกล่องรวมกับปุ่ม (เช่น − จำนวน +): ข้อความเตือนไปอยู่ใต้ทั้งกล่อง ไม่เบียดช่องในแถว */
+const errorAnchor = (el: Control): Element => el.closest("[data-field-box]") ?? el;
+
 function markInvalid(el: Control) {
   el.setAttribute("aria-invalid", "true");
-  let msg = sibling(el, "data-field-error");
+  const anchor = errorAnchor(el);
+  let msg = sibling(anchor, "data-field-error");
   if (!msg) {
     msg = document.createElement("span");
     msg.setAttribute("data-field-error", "");
     msg.setAttribute("role", "alert");
     msg.className = "mt-1 block text-xs font-medium text-bad";
-    el.insertAdjacentElement("afterend", msg);
+    anchor.insertAdjacentElement("afterend", msg);
   }
   msg.textContent = invalidMessage(el);
 }
@@ -145,7 +151,7 @@ function markInvalid(el: Control) {
 function clearInvalid(el: Control) {
   if (el.getAttribute("aria-invalid") !== "true" || !el.checkValidity()) return;
   el.removeAttribute("aria-invalid");
-  sibling(el, "data-field-error")?.remove();
+  sibling(errorAnchor(el), "data-field-error")?.remove();
 }
 
 /**

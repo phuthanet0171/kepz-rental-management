@@ -15,36 +15,15 @@ import { FloorPlanViewer } from "@/components/floor-plan/viewer";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/unit-grid";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, nextItemCodes, sortCategories } from "@/lib/categories";
-import { fetchAll, getBranches, getTypeCategories, getUnitTypes, type TypeCategory } from "@/lib/data";
+import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, sortCategories } from "@/lib/categories";
+import { fetchAll, getBranches, getTypeCategories, type TypeCategory } from "@/lib/data";
 import { getBranchPlanData, getPlansForBranches } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
-import { type AddItemType, AddItemsButton } from "./add-items";
 import { type ItemInfo, ItemCards } from "./item-cards";
 import { getCoverPhotos, getUnitPhotos } from "@/lib/unit-photos";
 import { MINI_FILL, type MiniState, type MiniTile, MiniPlan, PhotoCollage, StateGrid } from "./category-thumbs";
-
-/** ประเภทของในหมวดที่ไม่มีผัง (ชุด อุปกรณ์ รถ) พร้อมรหัสถัดไปของสาขานี้ สำหรับฟอร์มเพิ่มรายการ */
-async function itemTypesFor(branchId: string, codes: Set<string>): Promise<AddItemType[]> {
-  if (!codes.size) return [];
-  const supabase = await createClient();
-  const [types, { data: existing }] = await Promise.all([
-    getUnitTypes(branchId),
-    supabase.from("units").select("code").eq("branch_id", branchId),
-  ]);
-  const taken = ((existing ?? []) as { code: string }[]).map((u) => u.code);
-  return types
-    .filter((t) => codes.has(t.code))
-    .map((t) => ({
-      code: t.code,
-      name: t.name,
-      price: Number(t.default_monthly_price),
-      rate_period: t.rate_period ?? "month",
-      next: nextItemCodes(t.code_prefix || t.code, taken, 1)[0],
-    }));
-}
 
 type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
 /** หมวดหลักของหน้านี้: สถานที่ (อยู่บนผัง) / สิ่งของ (การ์ดมีรูป) */
@@ -135,10 +114,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const fixed = Boolean(fixedScope.id) && scope === fixedScope.id;
 
   if (everyUnit.length === 0) {
-    // กิจการที่มีแต่ของให้เช่า (ไม่มีหมวดที่ต้องจัดผัง): เพิ่มด้วยฟอร์มได้เลย ไม่ต้องเข้าไปจัดผัง
-    const firstBranch = branches.find((b) => b.id === scope) ?? branches[0];
-    const itemOnly = types.length > 0 && types.every((t) => !hasFloorPlan(t.category));
-    const addTypes = owner && itemOnly ? await itemTypesFor(firstBranch.id, new Set(types.map((t) => t.code))) : [];
     return (
       <>
         <PageHeader title={w.units} />
@@ -148,20 +123,11 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             title="ยังไม่มีรายการเช่า"
             description="เพิ่มห้อง ช่องจอด รถ หรือสิ่งของที่ให้เช่า แล้วจะแยกเป็นหมวดให้เลือกที่นี่"
             action={
-              owner &&
-              (addTypes.length ? (
-                <AddItemsButton
-                  branchId={firstBranch.id}
-                  branchName={branches.length > 1 ? firstBranch.name : undefined}
-                  types={addTypes}
-                  unitWord="รายการเช่า"
-                  triggerClassName="btn btn-primary"
-                />
-              ) : (
-                <Link href={`/branches/${firstBranch.id}/floor-plan`} className="btn btn-primary">
-                  <Plus className="size-4" /> เพิ่มรายการเช่า
+              owner && (
+                <Link href="/units/add" className="btn btn-primary">
+                  <Plus className="size-4" /> เพิ่มสิ่งที่ให้เช่า
                 </Link>
-              ))
+              )
             }
           />
         </Card>
@@ -197,6 +163,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         branches={branches}
         scope={scope}
         pickBranch={!fixed}
+        owner={owner}
       />
     );
   }
@@ -301,7 +268,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   const plans = (planRows ?? []) as FloorPlan[];
   const noPlan = group === "thing";
   // รอบที่สอง: ทุกอย่างที่ต้องใช้รายการของสาขานี้ โหลดพร้อมกัน
-  const [catPlaced, addTypes, photos, dueIds] = await Promise.all([
+  const [catPlaced, photos, dueIds] = await Promise.all([
     plans.length > 0 && group === "place" && all.length > 0
       ? fetchAll<{ unit_id: string }>((a, b) =>
           supabase.from("unit_placements").select("unit_id").in("floor_plan_id", plans.map((p) => p.id)).order("unit_id").range(a, b),
@@ -312,7 +279,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
           })
           .catch(() => false)
       : Promise.resolve(false),
-    owner && noPlan ? itemTypesFor(branchId, new Set(catTypes.map((t) => t.code))) : Promise.resolve([] as AddItemType[]),
     // สิ่งของ: การ์ดมีรูป (ยังไม่รัน 0036 = ไม่มีรูป แสดงไอคอนแทน)
     noPlan ? getUnitPhotos({ branchId }) : Promise.resolve(new Map()),
     billDueUnitIds(branchId, all),
@@ -328,7 +294,6 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
       : sp.status || sp.q || !catPlaced || shortCat
         ? "list"
         : "plan";
-  const branchName = branchList.length > 1 ? branchList.find((b) => b.id === branchId)?.name : undefined;
   // ของเช่ารายวัน: "!" = คืนช้าเท่านั้น ไม่เอาบิลค้าง/วันวางบิลของสัญญารายเดือนมาปน
   const shortIds = new Set(all.filter((u) => isShortType(u.unit_type_code)).map((u) => u.id));
   // ไม่มีบิล: สิ่งของที่จอง และสถานที่รายวัน
@@ -393,6 +358,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
   };
   const here = (patch: Record<string, string>) => `/units?${new URLSearchParams({ branch: branchId, ...catParam, ...patch })}`;
   const editHref = `/branches/${branchId}/floor-plan${cat ? `?cat=${cat}` : ""}`;
+  // เพิ่มห้อง/ของ: เลือกหมวดและตั้งค่าเอง (หมวดที่กรองอยู่เปิดให้เลย)
+  const addHref = `/units/add?${new URLSearchParams({ branch: branchId, ...(cat ? { cat } : {}) })}`;
   const people = "ผู้เช่า";
 
   return (
@@ -401,19 +368,24 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         back={groups.length > 1 ? { href: "/units", label: w.units } : undefined}
         title={group ? groupLabel : w.units}
         actions={
-          owner &&
-          (dailyCat ? (
-            <Link href="/daily" className="btn btn-primary max-lg:hidden">
-              <Store className="size-4" /> เก็บค่าเช่าวันนี้
-            </Link>
-          ) : noPlan ? (
-            // สิ่งของ: ปุ่มเพิ่มอยู่หัวหน้าทุกขนาดจอ (ไม่ต้องมีแถวปุ่มแยกบนมือถือ)
-            addTypes.length > 0 && <AddItemsButton branchId={branchId} branchName={branchName} types={addTypes} unitWord={unitWord} />
-          ) : (
-            <Link href={editHref} className="btn btn-brand max-lg:hidden">
-              <Pencil className="size-4" /> เพิ่ม{unitWord} / จัดผัง
-            </Link>
-          ))
+          owner && (
+            <>
+              {dailyCat && (
+                <Link href="/daily" className="btn btn-primary max-lg:hidden">
+                  <Store className="size-4" /> เก็บค่าเช่าวันนี้
+                </Link>
+              )}
+              {/* สถานที่บนมือถือ: ปุ่มเพิ่ม/จัดผังอยู่แถวเดียวกับสาขา (ด้านล่าง) */}
+              {!noPlan && (
+                <Link href={editHref} className="btn btn-outline max-lg:hidden">
+                  <Pencil className="size-4" /> จัดผัง
+                </Link>
+              )}
+              <Link href={addHref} className={clsx("btn btn-brand", !noPlan && "max-lg:hidden")}>
+                <Plus className="size-4" /> เพิ่ม{unitWord === "รายการ" ? "ห้อง / ช่อง" : unitWord}
+              </Link>
+            </>
+          )
         }
       />
 
@@ -464,14 +436,14 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         </div>
         )}
         {owner && !noPlan && (
-          <Link
-            href={editHref}
-            className="btn btn-brand size-10 min-h-0 shrink-0 p-0 lg:hidden"
-            aria-label={`เพิ่ม${unitWord} / จัดผัง`}
-            title={`เพิ่ม${unitWord} / จัดผัง`}
-          >
-            <Pencil className="size-4" />
-          </Link>
+          <>
+            <Link href={editHref} className="btn btn-outline size-10 min-h-0 shrink-0 p-0 lg:hidden" aria-label="จัดผัง" title="จัดผัง">
+              <Pencil className="size-4" />
+            </Link>
+            <Link href={addHref} className="btn btn-brand size-10 min-h-0 shrink-0 p-0 lg:hidden" aria-label={`เพิ่ม${unitWord}`} title={`เพิ่ม${unitWord}`}>
+              <Plus className="size-5" />
+            </Link>
+          </>
         )}
       </div>
       )}
@@ -748,6 +720,7 @@ async function CategoryPicker({
   branches,
   scope,
   pickBranch,
+  owner,
 }: {
   title: string;
   units: PickerUnit[];
@@ -758,6 +731,7 @@ async function CategoryPicker({
   scope: string | null;
   /** แสดงปุ่มเลือกสาขา (ยังไม่ได้เลือกสาขาด้านบน) */
   pickBranch: boolean;
+  owner: boolean;
 }) {
   const shortCodes = new Set(types.filter((t) => flowOf(t) === "booking").map((t) => t.code));
   const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
@@ -853,7 +827,17 @@ async function CategoryPicker({
   const scopeName = scope ? branchName.get(scope) : null;
   return (
     <>
-      <PageHeader title={title} subtitle={scopeName ? `${scopeName} · เลือกหมวดที่ต้องการดู` : "เลือกหมวดที่ต้องการดู"} />
+      <PageHeader
+        title={title}
+        subtitle={scopeName ? `${scopeName} · เลือกหมวดที่ต้องการดู` : "เลือกหมวดที่ต้องการดู"}
+        actions={
+          owner && (
+            <Link href={scope ? `/units/add?branch=${scope}` : "/units/add"} className="btn btn-brand">
+              <Plus className="size-4" /> เพิ่มสิ่งที่ให้เช่า
+            </Link>
+          )
+        }
+      />
 
       {branches.length > 1 && pickBranch && (
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">

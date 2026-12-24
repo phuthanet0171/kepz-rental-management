@@ -137,6 +137,8 @@ export interface Tenant {
   emergency_contact_phone: string | null;
   note: string | null;
   created_at: string;
+  /** ไฟล์รูปบัตรประชาชน (ต้องรัน 0039 ก่อน · undefined = ยังไม่รัน · null = ยังไม่ได้แนบ) */
+  id_card_path?: string | null;
   /** สาขาที่ผู้เช่าสังกัด (ต้องรัน 0017 ก่อน · ยังไม่รัน = ไม่มีค่า) */
   branch_id?: string | null;
 }

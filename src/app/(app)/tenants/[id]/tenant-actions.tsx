@@ -6,13 +6,14 @@ import type { Tenant } from "@/lib/types";
 import { updateTenant } from "../actions";
 import { TenantFields, type BranchOption } from "../tenant-fields";
 
-export function EditTenantButton({ tenant, branches }: { tenant: Tenant; branches: BranchOption[] }) {
+export function EditTenantButton({ tenant, branches, className }: { tenant: Tenant; branches: BranchOption[]; className?: string }) {
   return (
     <Sheet
       title="แก้ไขข้อมูลผู้เช่า"
+      triggerClassName={className}
       trigger={
         <>
-          <Pencil className="size-4" /> แก้ไข
+          <Pencil className="size-5" strokeWidth={1.8} /> แก้ไข
         </>
       }
     >

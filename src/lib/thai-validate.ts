@@ -19,6 +19,29 @@ export function thaiIdError(v: string, label = "เลขบัตรประ�
   return null;
 }
 
+/** จัดรูปแบบเลข 13 หลักระหว่างพิมพ์: 1-2345-67890-12-3 (พิมพ์ไม่ครบก็จัดเท่าที่มี) */
+export function formatThaiId(v: string): string {
+  const d = digitsOf(v).slice(0, 13);
+  return [d.slice(0, 1), d.slice(1, 5), d.slice(5, 10), d.slice(10, 12), d.slice(12)].filter(Boolean).join("-");
+}
+
+/** เลขพาสปอร์ต: ตัวอักษรอังกฤษและตัวเลข 5–20 ตัว (null = ถูกต้อง) */
+export function passportError(v: string): string | null {
+  return /^[A-Z0-9]{5,20}$/i.test(v.replace(/[\s-]/g, "")) ? null : "เลขพาสปอร์ตใช้ตัวอักษรอังกฤษและตัวเลข 5–20 ตัว";
+}
+
+/** เลขที่เก็บไว้เป็นพาสปอร์ต (ไม่ใช่เลข 13 หลัก) */
+export const isPassportNo = (v: string | null | undefined) => !!v && !/^\d{13}$/.test(digitsOf(v)) && /[A-Z]|^\d{5,12}$/i.test(v.trim());
+
+/** ชื่อเอกสารของเลขนี้: เลขผู้เสียภาษี / เลขบัตรประชาชน / เลขพาสปอร์ต */
+export function idNumberLabel(t: { tenant_type: string; id_number: string | null }): string {
+  if (t.tenant_type === "company") return "เลขผู้เสียภาษี";
+  return isPassportNo(t.id_number) ? "เลขพาสปอร์ต" : "เลขบัตรประชาชน";
+}
+
+/** แสดงเลข: 13 หลักใส่ขีด · พาสปอร์ตตามเดิม */
+export const showIdNumber = (v: string) => (digitsOf(v).length === 13 ? formatThaiId(v) : v);
+
 /** พร้อมเพย์: เบอร์มือถือ 10 หลัก · เลขบัตรประชาชน/ผู้เสียภาษี 13 หลัก · e-Wallet 15 หลัก (null = ถูกต้องหรือไม่ได้ใส่) */
 export function promptpayError(v: string): string | null {
   const t = v.trim();

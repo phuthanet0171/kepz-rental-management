@@ -112,10 +112,11 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
             href: `/branches/${b.id}/floor-plan`,
             icon: MapIcon,
             label: "จัดผังสถานที่",
-            detail: "จัดผัง / เพิ่มห้อง",
+            detail: "วางห้องและช่องบนผัง",
           },
         ]
       : []),
+    { href: `/units/add?branch=${b.id}`, icon: Plus, label: "เพิ่มสิ่งที่ให้เช่า", detail: "เลือกหมวด ตั้งราคาเอง" },
     ...(monthly
       ? [
           {

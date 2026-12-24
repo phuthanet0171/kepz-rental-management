@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ownerOnlyError } from "./auth";
 import { thaiError } from "./errors";
 import { reqStr } from "./form";
+import { removeIdCard } from "./tenant-id-card";
 import { createAdminClient, isAdminConfigured } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import type { ActionState } from "./types";
@@ -50,10 +51,15 @@ export async function purgeTenant(_: ActionState, fd: FormData): Promise<ActionS
   const confirm = reqStr(fd, "confirm_name");
 
   const supabase = await createClient();
-  const notices = await noticeSlips("tenant_id", id);
+  const [notices, { data: card }] = await Promise.all([
+    noticeSlips("tenant_id", id),
+    // select * : ยังไม่รัน 0039 (ไม่มีคอลัมน์รูปบัตร) ก็อ่านได้
+    supabase.from("tenants").select("*").eq("id", id).maybeSingle(),
+  ]);
   const { data, error } = await supabase.rpc("purge_tenant", { p_tenant_id: id, p_confirm_name: confirm });
   if (error) return { error: thaiError(error, "ลบผู้เช่าไม่สำเร็จ") };
   await removeSlips([...((data as string[] | null) ?? []), ...notices]);
+  await removeIdCard(supabase, (card as { id_card_path?: string | null } | null)?.id_card_path);
 
   revalidatePath("/", "layout");
   redirect("/tenants");

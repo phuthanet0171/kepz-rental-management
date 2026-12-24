@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { readContractTerms, readUtilityRates } from "@/lib/contract-terms-form";
 import { thaiError } from "@/lib/errors";
 import { isMoney, num, reqStr, str } from "@/lib/form";
+import { entryCodes, parseEntries } from "@/lib/rental-entries";
+import { ensureTypes } from "@/lib/rentals-server";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -38,41 +40,53 @@ async function saveBranchPrices(supabase: Awaited<ReturnType<typeof createClient
   return thaiError(error, "บันทึกราคาของสาขาไม่สำเร็จ");
 }
 
+/**
+ * สร้างสาขาพร้อมสิ่งที่ให้เช่า (เลือกแบบเดิม หรือสร้างแบบใหม่ได้ในหน้าเดียว)
+ * ลำดับ: สร้างแบบใหม่ → สร้างสาขาและห้องตามจำนวน (create_branch) → ราคาของสาขา → ชิ้นที่ตั้งชื่อเอง
+ */
 export async function createBranch(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
   const name = reqStr(fd, "name");
   if (!name) return { error: "กรุณากรอกชื่อสาขา" };
+  const entries = parseEntries(String(fd.get("items") ?? ""));
+  if ("error" in entries) return entries;
+  // สาขาใหม่ยังไม่มีรหัสใดๆ: ชื่อที่ตั้งเองต้องไม่ซ้ำกันเอง และไม่ชนรหัสที่ระบบจะเรียงให้
+  const seen = new Set<string>();
+  for (const c of entries.flatMap((e) => entryCodes(e, []))) {
+    if (seen.has(c)) return { error: `ชื่อ ${c} ซ้ำกัน กรุณาเปลี่ยนชื่อ` };
+    seen.add(c);
+  }
 
   const supabase = await createClient();
-  const { data: types } = await supabase.from("unit_types").select("code, name");
-
-  const counts: Record<string, number> = {};
-  let total = 0;
-  for (const t of types ?? []) {
-    const n = num(fd, `count_${t.code}`) ?? 0;
-    if (!Number.isInteger(n) || n < 0 || n > 500) {
-      return { error: `จำนวน${t.name}ต้องเป็นจำนวนเต็ม 0–500` };
-    }
-    counts[t.code] = n;
-    total += n;
-  }
-  if (total === 0) return { error: "กรุณาระบุจำนวนห้องหรือที่จอดอย่างน้อย 1 รายการ" };
-  const prices = readBranchPrices(fd, types ?? []);
-  if ("error" in prices) return { error: prices.error };
+  const made = await ensureTypes(supabase, entries);
+  if ("error" in made) return { error: made.error };
 
   const { data: id, error } = await supabase.rpc("create_branch", {
     p_name: name,
     p_address: str(fd, "address"),
     p_phone: str(fd, "phone"),
     p_note: str(fd, "note"),
-    p_counts: counts,
+    p_counts: Object.fromEntries(entries.map((e, i) => [made.codes[i], e.names === null ? e.count : 0])),
   });
-  if (error) return { error: thaiError(error, "สร้างสาขาไม่สำเร็จ") };
-  const priceError = await saveBranchPrices(supabase, id as string, prices);
+  if (error) {
+    await made.undo();
+    return { error: thaiError(error, "สร้างสาขาไม่สำเร็จ") };
+  }
+  const branchId = id as string;
+  const priceError = await saveBranchPrices(
+    supabase,
+    branchId,
+    entries.map((e, i) => ({ unit_type_code: made.codes[i], monthly_price: e.price!, size_label: e.size || null })),
+  );
+  const named = entries.flatMap((e, i) =>
+    e.names === null ? [] : entryCodes(e, []).map((code) => ({ branch_id: branchId, unit_type_code: made.codes[i], code })),
+  );
+  const { error: namedErr } = named.length ? await supabase.from("units").insert(named) : { error: null };
   revalidatePath("/", "layout");
-  if (priceError) return { error: `สร้างสาขาแล้ว แต่${priceError}` };
-  redirect(`/branches/${id}`);
+  // สาขาสร้างแล้ว: พาไปหน้าสาขาเสมอ (อยู่หน้าเดิมแล้วกดซ้ำจะได้สาขาซ้ำ) · ส่วนที่ไม่สำเร็จเพิ่มต่อได้ที่นั่น
+  if (priceError || namedErr) redirect(`/branches/${branchId}?warn=${priceError ? "price" : "units"}`);
+  redirect(`/branches/${branchId}`);
 }
 
 export async function updateBranch(_: ActionState, fd: FormData): Promise<ActionState> {

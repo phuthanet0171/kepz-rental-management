@@ -38,6 +38,13 @@ function rng(seed: number) {
 
 const uid = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+/** เลขบัตรสมมติของโหมดทดลอง: ขึ้นต้น 0 จึงไม่ใช่เลขบัตรของบุคคลจริง แต่หลักตรวจสอบถูกต้อง */
+const demoThaiId = (n: number) => {
+  const s = `0${String(100000000000 + n * 7919).slice(-11)}`;
+  const sum = [...s].reduce((a, c, i) => a + Number(c) * (13 - i), 0);
+  return s + ((11 - (sum % 11)) % 10);
+};
+
 const FIRST = ["สมชาย", "วิไล", "ประเสริฐ", "มาลี", "อนุชา", "กนกวรรณ", "ธนพล", "สุดารัตน์", "ณัฐพล", "พิมพ์ชนก", "ชยพล", "อรุณี", "วีระ", "จันทร์เพ็ญ", "ศักดิ์ชัย", "ปวีณา", "กิตติ", "รัตนา", "ภานุ", "นงลักษณ์", "สุรเชษฐ์", "ศิริพร", "เอกชัย", "ดวงใจ", "วรวุฒิ"];
 const LAST = ["ใจดี", "มีสุข", "ทองดี", "ศรีสวัสดิ์", "บุญมา", "แสงทอง", "รุ่งเรือง", "สายใจ", "พูลผล", "วงศ์ดี"];
 const COMPANIES = ["บริษัท ตัวอย่างโลจิสติกส์ จำกัด", "ร้านเครื่องเขียนตัวอย่าง", "บริษัท ทดลองการค้า จำกัด"];
@@ -196,11 +203,13 @@ function build(t: string): DemoDb {
       full_name: name,
       phone: `08${(tn % 9) + 1}-000-${String(1000 + tn).slice(-4)}`,
       email: null,
-      line_id: null,
-      id_number: null,
+      line_id: tn % 3 === 0 ? `demo.tenant${tn}` : null,
+      // เลขสมมติ (ขึ้นต้น 0 = ไม่ใช่เลขบัตรของบุคคลจริง) · บางรายยังไม่ได้กรอก แบบผู้เช่าเก่า
+      id_number: tn % 5 === 0 ? null : demoThaiId(tn),
+      id_card_path: tn % 5 === 0 || tn % 5 === 3 ? null : `demo/${tn}.jpg`,
       address: `${tn}/${(tn % 9) + 1} หมู่บ้านตัวอย่าง ถนนตัวอย่าง`,
-      emergency_contact_name: null,
-      emergency_contact_phone: null,
+      emergency_contact_name: tn % 3 === 0 ? `คุณ${FIRST[(tn * 5) % FIRST.length]}` : null,
+      emergency_contact_phone: tn % 3 === 0 ? `08${(tn % 9) + 1}-000-${String(5000 + tn).slice(-4)}` : null,
       note: null,
       created_at: ts(addMonths(t, -14)),
       branch_id: branchId,
