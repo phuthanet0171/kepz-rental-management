@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BillDuePanel, ItemsTable, LateFeeNote, PartyBoxes, PayToBox, type FootRow } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
+import { BrandHeader, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { promptpayIdFrom, promptpayQrSvg } from "@/lib/promptpay";
 import { payLinkReady, payUrl } from "@/lib/pay-link";
 import { lateFeesFor } from "@/lib/bill-extras";
@@ -31,7 +31,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
   ]);
   const tenant = tenantData as Tenant;
   const terms = resolveContractTerms(settings, branchData as Branch | null);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
   const vat = Number(inv.vat_rate) > 0;
   const wht = Number(inv.wht_rate) > 0;
   const paid = Number(inv.paid_amount) > 0 && inv.status !== "void";

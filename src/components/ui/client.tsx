@@ -165,6 +165,7 @@ export function ActionForm({
   onSuccess,
   encType,
   resetOnSuccess = true,
+  quiet = false,
 }: {
   action: Action;
   children: ReactNode;
@@ -173,6 +174,8 @@ export function ActionForm({
   encType?: "multipart/form-data";
   /** ล้างฟอร์มหลังบันทึกสำเร็จ (ปิดสำหรับฟอร์มแก้ไขที่ต้องการคงค่าที่บันทึกไว้) */
   resetOnSuccess?: boolean;
+  /** ไม่แสดงกล่อง "บันทึกแล้ว" บนฟอร์ม (หน้าที่แจ้งด้วยข้อความเด้งแทน) */
+  quiet?: boolean;
 }) {
   // เน็ตหลุดหรือเซิร์ฟเวอร์ล้มระหว่างบันทึก: แสดงเป็นข้อความในฟอร์ม (ไม่ล้มทั้งหน้า ข้อมูลที่กรอกยังอยู่)
   const [safe] = useState(() => safeAction(action));
@@ -247,7 +250,7 @@ export function ActionForm({
     >
       <PendingContext.Provider value={pending}>
       <FormError state={state} />
-      {state?.ok && state.message && (
+      {!quiet && state?.ok && state.message && (
         <div role="status" className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm text-ok">
           {state.message}
         </div>

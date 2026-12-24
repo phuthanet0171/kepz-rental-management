@@ -183,7 +183,7 @@ export function MeterSheet({
             );
           })}
           {owner && (
-            <Link href="/settings?section=billing" className="text-sm font-semibold underline underline-offset-2">
+            <Link href="/settings?section=utilities" className="text-sm font-semibold underline underline-offset-2">
               แก้ราคา
             </Link>
           )}
@@ -197,8 +197,8 @@ export function MeterSheet({
             <>
               {" "}
               ตั้งได้ที่{" "}
-              <Link href="/settings?section=billing" className="font-semibold underline underline-offset-2">
-                ตั้งค่า → การออกบิล
+              <Link href="/settings?section=utilities" className="font-semibold underline underline-offset-2">
+                ตั้งค่า → ค่าน้ำ ค่าไฟ
               </Link>
             </>
           ) : (

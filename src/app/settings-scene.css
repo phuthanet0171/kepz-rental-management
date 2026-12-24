@@ -1,0 +1,57 @@
+/* ภาพหัวของหัวข้อตั้งค่า (app/(app)/settings/settings-scene.tsx) · ปิดภาพเคลื่อนไหวในเครื่อง = ภาพนิ่ง */
+@media (prefers-reduced-motion: no-preference) {
+  .sc-swing { animation: sc-swing 2.6s ease-in-out infinite; }
+  .sc-drop { animation: sc-drop 2.8s ease-in infinite; }
+  .sc-pulse { transform-box: fill-box; transform-origin: center; animation: sc-pulse 2.2s ease-in-out infinite; }
+  .sc-slide { animation: sc-slide 3.2s ease-in-out infinite; }
+  .sc-glow { animation: sc-glow 2.6s ease-in-out infinite; }
+  .sc-ink { stroke-dasharray: 1; animation: sc-ink 3.6s ease-in-out infinite; }
+  .sc-pen { animation: sc-pen 3.6s ease-in-out infinite; }
+  .sc-press { animation: sc-press 2.6s ease-in infinite; }
+  .sc-ring { animation: sc-ring 2.8s ease-in-out infinite; }
+  .sc-wave { animation: sc-wave 2.8s ease-in-out infinite; }
+  .sc-hop { animation: sc-hop 1.9s ease-in-out infinite; }
+}
+@keyframes sc-swing {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes sc-drop {
+  0% { transform: translateY(-14px); opacity: 0; }
+  18% { transform: translateY(-6px); opacity: 1; }
+  55%, 100% { transform: translateY(20px); opacity: 0; }
+}
+@keyframes sc-pulse {
+  50% { transform: scale(1.22); }
+}
+@keyframes sc-slide {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes sc-glow {
+  50% { opacity: 0.35; }
+}
+@keyframes sc-ink {
+  0%, 100% { stroke-dashoffset: 1; }
+  55%, 90% { stroke-dashoffset: 0; }
+}
+@keyframes sc-pen {
+  0%, 100% { transform: translate(-42px, 5px); }
+  55%, 90% { transform: translate(0); }
+}
+@keyframes sc-press {
+  0%, 35%, 100% { transform: translateY(-9px); }
+  55%, 72% { transform: translateY(3px); }
+}
+@keyframes sc-ring {
+  0%, 50%, 100% { transform: rotate(0); }
+  8%, 24% { transform: rotate(13deg); }
+  16%, 32% { transform: rotate(-13deg); }
+}
+@keyframes sc-wave {
+  0%, 45%, 100% { opacity: 0; }
+  10%, 32% { opacity: 1; }
+}
+@keyframes sc-hop {
+  50% { transform: translateY(-8px); }
+}

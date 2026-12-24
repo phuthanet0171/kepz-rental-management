@@ -462,7 +462,7 @@ function build(t: string): DemoDb {
     expenses,
     settings: [settings],
     contract_templates: [],
-    doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50 }],
+    doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50, show_header: false }],
     unit_types,
     branches,
     branch_unit_types: [],

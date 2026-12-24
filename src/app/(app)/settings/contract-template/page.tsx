@@ -11,7 +11,7 @@ import {
   type TemplatePeriod,
 } from "@/lib/contract-template";
 import { isRetiredDefault } from "@/lib/contract-retired";
-import { getContractTemplates, getSettings, getTypeCategories } from "@/lib/data";
+import { docBusiness, getContractTemplates, getSettings, getTypeCategories } from "@/lib/data";
 import { addDays, addMonths, dateOfTH, thDateLong, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, ContractView, Settings, Tenant } from "@/lib/types";
@@ -178,17 +178,11 @@ export default async function ContractTemplatePage() {
       <PageHeader
         title="ข้อความในสัญญา"
         subtitle="ติ๊กเลือกข้อตกลงที่ต้องการ แก้ข้อความทีละข้อ หรือเพิ่มข้อของคุณเอง · ชื่อผู้เช่า ค่าเช่า และวันที่ ระบบเติมให้ตอนพิมพ์"
-        back={{ href: "/settings", label: "ตั้งค่า" }}
+        back={{ href: "/settings?section=contract", label: "สัญญาเช่า" }}
       />
       <TemplateEditor
         tabs={tabs}
-        business={{
-          name: s.business_name,
-          address: s.business_address,
-          phone: s.business_phone,
-          email: s.business_email,
-          tax_id: s.tax_id,
-        }}
+        business={await docBusiness(s)}
       />
     </>
   );

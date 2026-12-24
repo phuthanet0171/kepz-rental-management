@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings, getTypeCategories } from "@/lib/data";
 import { isOwner } from "@/lib/auth";
 import { todayTH } from "@/lib/format";
+import { defaultTax } from "@/lib/tax";
 import { rentalsLabel } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
@@ -115,7 +116,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         // ยังไม่ได้รัน 0028 = undefined (ไม่แสดงช่องวันตัดรอบ)
         cycleDay={settings.bill_cycle_day}
         hasTaxId={Boolean(settings.tax_id)}
-        vatInclusive={settings.vat_inclusive ?? true}
+        defaultTax={defaultTax(settings)}
         draft={readDraft(sp)}
       />
     </div>

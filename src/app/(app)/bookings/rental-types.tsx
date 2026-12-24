@@ -48,7 +48,7 @@ export function RentalTypesButton({
       {() => (
         <div className="space-y-4">
           {list.length === 0 ? (
-            <p className="text-sm text-muted">ยังไม่มีประเภทที่เช่ารายวัน · ไปที่ ตั้งค่า › รายเดือนหรือรายวัน</p>
+            <p className="text-sm text-muted">ยังไม่มีประเภทที่เช่ารายวัน · ไปที่ ตั้งค่า › สาขาและแบบเช่า</p>
           ) : (
             list.map((t) => <TypeForm key={t.code} t={t} variant={variant} />)
           )}

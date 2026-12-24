@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PaidStamp, PaymentInfoBox, TotalsBox } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
+import { BrandHeader, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
 import { bookingReceipt, durationText, type BookingMoneyRow, type BookingView } from "@/lib/bookings";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { money, PAYMENT_METHOD_LABEL, thDateLong, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Tenant } from "@/lib/types";
@@ -38,7 +38,7 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
   ]);
   const t = tenantData as Tenant | null;
   const terms = resolveContractTerms(settings, branchData as Branch | null);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
   const payer = t?.full_name ?? b.tenant_name;
   const nth = log.filter((x) => x.kind !== "refund").findIndex((x) => x.id === p.id) + 1;
   const docNo = p.receipt_no || `${b.booking_no}-${nth}`;

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ItemsTable, type FootRow, TotalsBox } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
+import { BrandHeader, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { fmtMeter, METER_LABEL } from "@/lib/meter-calc";
 import { money, PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
 import type { MoveOutSummary } from "@/lib/move-out";
@@ -53,7 +53,7 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
   const items = (itemData ?? []) as InvoiceItem[];
   const tenant = tenantData as Tenant;
   const terms = resolveContractTerms(settings, branchData as Branch | null);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
 
   const before = Number(mo.deposit_before);
   const settled = Number(mo.settled);

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ContractDocument } from "@/components/contract-document";
 import { buildContractFields, parseTemplate, resolveContractTerms, templateFor } from "@/lib/contract-template";
 import { categoryOf } from "@/lib/categories";
-import { getContractTemplates, getSettings } from "@/lib/data";
+import { docBusiness, getContractTemplates, getSettings } from "@/lib/data";
 import { dateOfTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, ContractView, Tenant, UnitKind } from "@/lib/types";
@@ -71,13 +71,7 @@ export default async function PrintContractPage({ params }: PageProps<"/print/co
         fields={fields}
         kind={kind}
         category={category}
-        business={{
-          name: settings.business_name,
-          address: settings.business_address,
-          phone: settings.business_phone,
-          email: settings.business_email,
-          tax_id: settings.tax_id,
-        }}
+        business={await docBusiness(settings)}
         lessorName={terms.lessor_name}
         tenantName={t.full_name}
         attachment={<CardAttachment tenant={t} category={category} typeName={c.unit_type_name} docNo={c.contract_no} />}

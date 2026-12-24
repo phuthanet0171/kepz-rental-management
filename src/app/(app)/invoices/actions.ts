@@ -10,7 +10,7 @@ import { dueRulesFor } from "@/lib/due-day";
 import { extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/lib/bill-extras";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
-import type { TaxChoice } from "@/lib/tax";
+import { defaultTax, type TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingDue, ItemType } from "@/lib/types";
 import { roundMoney } from "@/lib/money";
 
@@ -187,6 +187,18 @@ export async function createInvoicesBulk(_: ActionState, fd: FormData): Promise<
     ),
   ]);
 
+  // ฐานข้อมูลใช้ภาษีตามใบก่อนหน้าให้เอง · สัญญาที่ยังไม่มีบิลเลย ใช้ค่าเริ่มต้นจากหน้าตั้งค่า
+  const { data: taxSettings } = await supabase.from("settings").select("vat_enabled, vat_inclusive, tax_id").eq("id", 1).maybeSingle();
+  const firstTax = defaultTax(taxSettings ?? {});
+  const billed = new Set<string>();
+  if (firstTax.vat) {
+    const checks = await Promise.all(
+      contracts.map((c) => supabase.from("invoices").select("id").eq("contract_id", c.id).neq("status", "void").limit(1)),
+    );
+    // อ่านไม่ได้ = ถือว่ามีบิลแล้ว (ให้ฐานข้อมูลใช้ภาษีตามใบก่อนหน้า ไม่ใส่ VAT เกิน)
+    checks.forEach((r, i) => (r.error || r.data?.length) && billed.add(contracts[i].id));
+  }
+
   const failed: string[] = [];
   const warned: string[] = [];
   let created = 0;
@@ -226,6 +238,7 @@ export async function createInvoicesBulk(_: ActionState, fd: FormData): Promise<
       p_due_date: dueDateFor(rules.get(c.id), periodStart, today),
       p_items: items,
       p_note: null,
+      ...(firstTax.vat && !billed.has(c.id) ? { p_vat: true, p_vat_inclusive: firstTax.inclusive, p_wht: false } : {}),
     });
     if (e) {
       failed.push(`${c.unit_code}: ${thaiError(e)}`);

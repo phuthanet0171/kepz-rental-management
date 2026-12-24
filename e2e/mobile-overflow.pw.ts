@@ -57,7 +57,7 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: `/branches/${id("b0000001", 1)}` },
   { path: `/branches/${id("b0000001", 1)}/floor-plan` },
   { path: "/settings" },
-  ...["business", "payment", "billing", "contract", "documents", "alerts"].map((s) => ({ path: `/settings?section=${s}` })),
+  ...["business", "places", "payment", "billing", "utilities", "contract", "documents", "alerts"].map((s) => ({ path: `/settings?section=${s}` })),
   { path: "/settings/audit" },
   { path: "/settings/contract-template" },
   { path: "/owner-only" },

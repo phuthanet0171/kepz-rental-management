@@ -100,7 +100,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
           <EmptyState
             icon={<CalendarPlus className="size-6" />}
             title="ยังไม่มีของให้เช่ารายวัน"
-            description="ตั้งว่าของประเภทไหนเช่ารายวัน ที่ ตั้งค่า › รายเดือนหรือรายวัน"
+            description="ตั้งว่าของประเภทไหนเช่ารายวัน ที่ ตั้งค่า › สาขาและแบบเช่า"
             action={
               <Link href="/bookings" className="btn btn-primary">
                 ไปหน้าเช่าของรายวัน

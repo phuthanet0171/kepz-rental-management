@@ -1,97 +1,46 @@
-import { ChevronLeft, type LucideIcon } from "lucide-react";
+import clsx from "clsx";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { sceneBg, SettingsScene, type SceneKey } from "./settings-scene";
 
-/** สีประจำกลุ่มตั้งค่า (สีอ่อน อ่านง่าย แยกกลุ่มได้ด้วยตา) */
+/** สีไอคอนของกลุ่มในรายการตั้งค่า */
 export type Tone = "blue" | "green" | "violet" | "amber";
-export const TONE: Record<Tone, { tile: string; edge: string }> = {
-  blue: { tile: "bg-sky-100 text-sky-700", edge: "border-l-sky-400" },
-  green: { tile: "bg-emerald-100 text-emerald-700", edge: "border-l-emerald-400" },
-  violet: { tile: "bg-violet-100 text-violet-700", edge: "border-l-violet-400" },
-  amber: { tile: "bg-amber-100 text-amber-700", edge: "border-l-amber-400" },
+export const TONE: Record<Tone, string> = {
+  blue: "bg-sky-100 text-sky-700",
+  green: "bg-emerald-100 text-emerald-700",
+  violet: "bg-violet-100 text-violet-700",
+  amber: "bg-amber-100 text-amber-700",
 };
 
-/** หัวหน้าตั้งค่าแต่ละหัวข้อ: ย้อนกลับ · ไอคอนสีของกลุ่ม · ชื่อ · บอกสั้นๆ ว่าตั้งแล้วใช้ตรงไหน */
-export function SettingsHero({
-  icon: Icon,
-  title,
-  description,
-  back,
-  tone = "blue",
-  group,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-  back?: { href: string; label: string };
-  tone?: Tone;
-  /** ชื่อกลุ่ม (เช่น การเก็บเงิน) แสดงเหนือชื่อหัวข้อ */
-  group?: string;
-}) {
+/** หัวของหัวข้อที่กำลังแก้: ย้อนกลับ (จอที่เห็นทีละหน้า) + ป้ายสีมีภาพขยับ */
+export function SettingsHero({ scene, title, titleAs: Title = "h1" }: { scene: SceneKey; title: string; titleAs?: "h1" | "h2" }) {
   return (
-    <header className="mb-5">
-      {back && (
-        <Link
-          href={back.href}
-          className="-mt-2.5 -ml-2 mb-1 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-muted transition hover:text-ink"
-        >
-          <ChevronLeft className="size-4" /> {back.label}
-        </Link>
-      )}
-      <div className="flex items-start gap-3.5">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${TONE[tone].tile}`}>
-          <Icon className="size-6" />
-        </span>
-        <div className="min-w-0">
-          {group && <p className="text-xs font-medium text-muted">{group}</p>}
-          <h1 className="text-2xl leading-tight font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
-          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
-        </div>
+    <header className="mb-3">
+      <Link
+        href="/settings"
+        className="-mt-2.5 -ml-2 mb-0.5 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-ink-2 transition hover:text-ink xl:hidden"
+      >
+        <ChevronLeft className="size-4" /> ตั้งค่า
+      </Link>
+      <div
+        className="flex h-[88px] items-center gap-1 overflow-hidden rounded-card border-[2.4px] border-ink pr-4 sm:gap-4"
+        style={{ background: sceneBg(scene) }}
+      >
+        <SettingsScene name={scene} className="h-full w-[136px] shrink-0" />
+        <Title className="text-xl leading-tight font-bold tracking-tight sm:text-2xl">{title}</Title>
       </div>
     </header>
   );
 }
 
-/** กล่องฟอร์มตั้งค่า: หัวมีไอคอนเหลือง-ดำ ชัดว่ากำลังตั้งค่าอะไร */
-export function SettingsSection({
-  icon: Icon,
-  title,
-  description,
-  bare,
-  children,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: ReactNode;
-  /** ไม่แสดงหัวกล่อง (เมื่อหัวหน้าบอกหัวข้อไว้แล้ว ไม่ให้ซ้ำ) */
-  bare?: boolean;
-  children: ReactNode;
-}) {
+/** กล่องขาว 1 เรื่อง · title = ชื่อเรื่องตัวหนา */
+export function Panel({ title, note, children, className }: { title?: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="card overflow-hidden">
-      {!bare && (
-        <div className="flex items-start gap-3 border-b border-line px-4 py-3.5 sm:px-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-canvas text-ink-2">
-            <Icon className="size-5" />
-          </span>
-          <div className="min-w-0 pt-0.5">
-            <h2 className="font-bold">{title}</h2>
-            {description && <p className="mt-0.5 text-xs text-ink-2">{description}</p>}
-          </div>
-        </div>
-      )}
-      <div className="p-4 sm:p-5">{children}</div>
+    <section className={clsx("card p-4 sm:p-5", className)}>
+      {title && <h3 className="font-bold">{title}</h3>}
+      {note && <p className="mt-0.5 text-[13px] text-muted">{note}</p>}
+      <div className={title || note ? "mt-3" : undefined}>{children}</div>
     </section>
   );
 }
-
-/** แถบปุ่มบันทึกท้ายกล่อง (อยู่ในฟอร์ม) */
-export function SaveBar({ children }: { children: ReactNode }) {
-  return (
-    <div className="-mx-4 -mb-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/70 px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
-      {children}
-    </div>
-  );
-}
-
-export const SAVE_CLASS = "btn btn-brand w-full sm:w-auto sm:min-w-40";

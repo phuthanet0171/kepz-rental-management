@@ -32,6 +32,8 @@ export type DocBusiness = {
   phone: string | null;
   email: string | null;
   tax_id: string | null;
+  /** รูปโลโก้ (data URL) · ไม่มี = หัวเอกสารมีแต่ชื่อ */
+  logo?: string | null;
 };
 
 export function Brand({ className }: { className?: string }) {
@@ -60,15 +62,21 @@ export function BrandHeader({
   return (
     <header>
       <div className="flex items-start justify-between gap-6">
-        <div className="min-w-0">
-          {/* ชื่อกิจการเป็นหัวเอกสาร (ผู้เช่ารู้ทันทีว่าเอกสารจากใคร) · Kepz อยู่เล็กๆ ที่ท้ายกระดาษ */}
-          <div className="text-[26px] leading-tight font-bold tracking-tight text-ink">{business.name}</div>
-          <div className="mt-1.5 text-[13px] leading-snug text-muted">
-            {business.address && <div className="whitespace-pre-line">{business.address}</div>}
-            {(business.phone || business.email) && (
-              <div>{[business.phone && `โทร ${business.phone}`, business.email].filter(Boolean).join(" · ")}</div>
-            )}
-            {business.tax_id && <div>เลขประจำตัวผู้เสียภาษี {business.tax_id}</div>}
+        <div className="flex min-w-0 items-start gap-4">
+          {business.logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={business.logo} alt="" className="max-h-[72px] max-w-[130px] shrink-0 object-contain" />
+          )}
+          <div className="min-w-0">
+            {/* ชื่อกิจการเป็นหัวเอกสาร (ผู้เช่ารู้ทันทีว่าเอกสารจากใคร) · Kepz อยู่เล็กๆ ที่ท้ายกระดาษ */}
+            <div className="text-[26px] leading-tight font-bold tracking-tight text-ink">{business.name}</div>
+            <div className="mt-1.5 text-[13px] leading-snug text-muted">
+              {business.address && <div className="whitespace-pre-line">{business.address}</div>}
+              {(business.phone || business.email) && (
+                <div>{[business.phone && `โทร ${business.phone}`, business.email].filter(Boolean).join(" · ")}</div>
+              )}
+              {business.tax_id && <div>เลขประจำตัวผู้เสียภาษี {business.tax_id}</div>}
+            </div>
           </div>
         </div>
         <div className="shrink-0 text-right">

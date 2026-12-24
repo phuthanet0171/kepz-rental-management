@@ -122,12 +122,12 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
             title="ยังไม่มีของให้เช่ารายวัน"
             description={
               owner
-                ? "ไปที่ ตั้งค่า › รายเดือนหรือรายวัน แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นรายวัน"
+                ? "ไปที่ ตั้งค่า › สาขาและแบบเช่า แล้วเปลี่ยนของประเภทที่ให้เช่าสั้นๆ (เช่น ชุด กล้อง รถ) เป็นรายวัน"
                 : "ให้เจ้าของกิจการตั้งของที่เช่ารายวันก่อน"
             }
             action={
               owner ? (
-                <Link href="/settings#rental-period" className="btn btn-primary">
+                <Link href="/settings?section=places#rental-period" className="btn btn-primary">
                   ไปตั้งค่า
                 </Link>
               ) : undefined

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PaidStamp, PaymentInfoBox, TotalsBox } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
+import { BrandHeader, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes } from "@/components/print-kit";
 import { bookingMoney, durationText, type BookingMoneyRow, type BookingView } from "@/lib/bookings";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { dateOfTH, money, PAYMENT_METHOD_LABEL, thDate, thDateLong, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Tenant } from "@/lib/types";
@@ -38,7 +38,7 @@ export default async function PrintBookingSummaryPage({ params }: PageProps<"/pr
   const branch = branchData as Branch | null;
   const log = (moneyRows ?? []) as BookingMoneyRow[];
   const terms = resolveContractTerms(settings, branch);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
   const m = bookingMoney(b);
   const lastPaid = log.filter((r) => r.kind !== "refund").at(-1)?.paid_on ?? dateOfTH(b.created_at);
   const payer = t?.full_name ?? b.tenant_name;

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PaidStamp, PaymentInfoBox, TotalsBox } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
+import { BrandHeader, DocFooter, InfoBox, InfoGrid, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
 import type { DailyFee } from "@/lib/daily-fees";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { money, PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch } from "@/lib/types";
@@ -28,7 +28,7 @@ export default async function PrintDailyReceiptPage({ params }: PageProps<"/prin
   const unit = unitRow as { code: string; unit_type_name: string } | null;
   const branch = branchData as Branch | null;
   const terms = resolveContractTerms(settings, branch);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
   const amount = Number(f.amount);
 
   return (

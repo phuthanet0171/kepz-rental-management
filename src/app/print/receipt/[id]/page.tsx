@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ItemsTable, PaidStamp, PartyBoxes, PaymentInfoBox, TotalsBox } from "@/components/bill-parts";
-import { BrandHeader, businessOf, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
+import { BrandHeader, DocFooter, SectionLabel, SignatureBoxes, VoidBanner } from "@/components/print-kit";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { money, PAYMENT_METHOD_LABEL, thDateLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceItem, InvoiceView, Payment, Tenant } from "@/lib/types";
@@ -34,7 +34,7 @@ export default async function PrintReceiptPage({ params }: PageProps<"/print/rec
   ]);
   const tenant = tenantData as Tenant;
   const terms = resolveContractTerms(settings, branchData as Branch | null);
-  const business = businessOf(settings);
+  const business = await docBusiness(settings);
 
   // VAT ตามอัตราที่ใช้ตอนออกใบวางบิล ยอดรับชำระรวม VAT แล้วเสมอ
   const rate = Number(inv.vat_rate);

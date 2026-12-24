@@ -50,7 +50,9 @@ export interface Settings {
 }
 
 export interface DocWatermark {
+  /** รูปโลโก้ (ใช้ทั้งหัวเอกสารและลายน้ำ) */
   image: string | null;
+  /** ลายน้ำจางๆ กลางหน้า */
   enabled: boolean;
   /** ความเข้ม % */
   opacity: number;
@@ -59,6 +61,8 @@ export interface DocWatermark {
   /** ตำแหน่งกึ่งกลางรูป % ของหน้ากระดาษ (ไม่มีค่าถ้ายังไม่ได้รัน 0013 = กลางหน้า) */
   pos_x?: number;
   pos_y?: number;
+  /** โลโก้ที่หัวเอกสาร (ไม่มีค่า = ยังไม่ได้รัน 0043) */
+  show_header?: boolean;
 }
 
 export interface UnitType {

@@ -12,7 +12,7 @@ import { isOwner } from "@/lib/auth";
 import { extrasFor, extrasTotal } from "@/lib/bill-extras";
 import { fetchAll, getBranchName, getSettings, getTypeCategories } from "@/lib/data";
 import { addDays, money, thDate, todayTH } from "@/lib/format";
-import type { TaxChoice } from "@/lib/tax";
+import { defaultTax, type TaxChoice } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, InvoiceView } from "@/lib/types";
 import { BulkBilling } from "./bulk-billing";
@@ -155,6 +155,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     if (lastTax[r.contract_id]) continue;
     lastTax[r.contract_id] = { vat: Number(r.vat_rate) > 0, inclusive: r.vat_inclusive, wht: Number(r.wht_rate) > 0 };
   }
+  // สัญญาที่ยังไม่มีบิล: ภาษีตามหน้าตั้งค่า (ตรงกับ createInvoicesBulk)
+  for (const d of due) lastTax[d.contract_id] ??= defaultTax(settings);
 
   // การ์ดจดมิเตอร์: เฉพาะกิจการที่มีห้องเช่ารายเดือน (ร้านเช่าของรายวัน/ที่จอดรถอย่างเดียวไม่มีมิเตอร์น้ำไฟ)
   const hasMeterUnits = types.some(

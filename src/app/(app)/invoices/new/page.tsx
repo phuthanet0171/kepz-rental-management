@@ -9,6 +9,7 @@ import { extrasFor, lateFeeItem } from "@/lib/bill-extras";
 import { rentLine } from "@/lib/due-date";
 import { dueRulesFor } from "@/lib/due-day";
 import { EXTRA_BILL_LABEL, money, todayTH } from "@/lib/format";
+import { defaultTax } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { BillingDue, ContractView } from "@/lib/types";
 import { InvoiceForm } from "./invoice-form";
@@ -106,7 +107,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     supabase.from("v_contracts").select("*").eq("id", contractId).maybeSingle(),
     supabase.from("v_billing_due").select("*").eq("contract_id", contractId).maybeSingle(),
     getSettings(),
-    // ภาษีตั้งต้น = แบบเดียวกับใบล่าสุดของสัญญานี้
+    // ภาษีตั้งต้น = แบบเดียวกับใบล่าสุดของสัญญานี้ (ยังไม่มีใบ = ตามหน้าตั้งค่า)
     supabase
       .from("invoices")
       .select("vat_rate, vat_inclusive, wht_rate")
@@ -207,11 +208,11 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
             contractStart={c.start_date}
             contractEnd={c.end_date}
             today={today}
-            defaultTax={{
-              vat: Number(lastInv?.vat_rate ?? 0) > 0,
-              inclusive: lastInv?.vat_inclusive ?? settings.vat_inclusive ?? true,
-              wht: Number(lastInv?.wht_rate ?? 0) > 0,
-            }}
+            defaultTax={
+              lastInv
+                ? { vat: Number(lastInv.vat_rate) > 0, inclusive: lastInv.vat_inclusive, wht: Number(lastInv.wht_rate ?? 0) > 0 }
+                : defaultTax(settings)
+            }
             hasTaxId={Boolean(settings.tax_id)}
           />
         </>

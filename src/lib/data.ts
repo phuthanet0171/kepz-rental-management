@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { loadError } from "./app-errors";
 import { toRatePeriod, type RatePeriod } from "./bookings";
+import { businessOf, type DocBusiness } from "@/components/print-kit";
 import { type Category, categoryOf, ORDER } from "./categories";
 import { createClient } from "./supabase/server";
 import type { Branch, DocWatermark, Settings, UnitType } from "./types";
@@ -34,11 +35,17 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /** ลายน้ำบนเอกสาร (null = ยังไม่ได้รัน migration 0009 หรืออ่านไม่ได้ เอกสารยังพิมพ์ได้ตามปกติ) */
-export async function getWatermark(): Promise<DocWatermark | null> {
+export const getWatermark = cache(async (): Promise<DocWatermark | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase.from("doc_watermark").select("*").eq("id", 1).maybeSingle();
   if (error || !data) return null;
   return data as DocWatermark;
+});
+
+/** ข้อมูลกิจการบนหัวเอกสาร พร้อมโลโก้ (ถ้าเปิดไว้ในตั้งค่า → เลขและโลโก้เอกสาร) */
+export async function docBusiness(s: Settings): Promise<DocBusiness> {
+  const wm = await getWatermark();
+  return { ...businessOf(s), logo: wm?.show_header ? wm.image : null };
 }
 
 /**

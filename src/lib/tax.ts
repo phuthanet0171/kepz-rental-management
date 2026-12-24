@@ -43,3 +43,11 @@ export function taxLabel(inv: { vat_rate: number; wht_rate?: number | null }) {
   if (Number(inv.wht_rate ?? 0) > 0) parts.push(`หัก ณ ที่จ่าย ${Number(inv.wht_rate)}%`);
   return parts.length ? parts.join(" · ") : "ไม่มีภาษี";
 }
+
+/**
+ * ภาษีตั้งต้นของสัญญาที่ยังไม่มีบิล (ตั้งค่า → ข้อมูลกิจการ) · สัญญาที่มีบิลแล้วใช้ตามใบก่อนหน้า
+ * ไม่มีเลขผู้เสียภาษี = ไม่ใส่ VAT (ใบเสร็จที่มี VAT เป็นใบกำกับภาษี ต้องมีเลข)
+ */
+export function defaultTax(s: { vat_enabled?: boolean | null; vat_inclusive?: boolean | null; tax_id?: string | null }): TaxChoice {
+  return { vat: Boolean(s.vat_enabled && s.tax_id), inclusive: s.vat_inclusive ?? true, wht: false };
+}

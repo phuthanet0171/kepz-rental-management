@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./logo-play.css";
+@import "./settings-scene.css";
 
 /* จอคอมเตี้ย (โน้ตบุ๊ก 768px): เมนูซ้ายชิดกันขึ้น ให้เห็นเมนูครบโดยไม่ต้องเลื่อน */
 @custom-variant short (@media (max-height: 859px));

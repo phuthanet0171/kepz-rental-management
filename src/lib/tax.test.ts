@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { roundMoney } from "./money";
-import { computeTax, taxLabel } from "./tax";
+import { computeTax, defaultTax, taxLabel } from "./tax";
 
 const none = { vat: false, inclusive: false, wht: false };
 
@@ -114,5 +114,16 @@ describe("taxLabel", () => {
     expect(taxLabel({ vat_rate: 7, wht_rate: 5 })).toBe("VAT 7% · หัก ณ ที่จ่าย 5%");
     expect(taxLabel({ vat_rate: 0, wht_rate: 0 })).toBe("ไม่มีภาษี");
     expect(taxLabel({ vat_rate: 7 })).toBe("VAT 7%");
+  });
+});
+
+describe("defaultTax", () => {
+  it("เปิด VAT ในตั้งค่าและมีเลขผู้เสียภาษี = ใส่ VAT ให้สัญญาที่ยังไม่มีบิล", () => {
+    expect(defaultTax({ vat_enabled: true, vat_inclusive: false, tax_id: "0105500000000" })).toEqual({ vat: true, inclusive: false, wht: false });
+  });
+  it("ไม่มีเลขผู้เสียภาษี หรือไม่ได้เปิด = ไม่มี VAT", () => {
+    expect(defaultTax({ vat_enabled: true, vat_inclusive: true, tax_id: null }).vat).toBe(false);
+    expect(defaultTax({ vat_enabled: false, tax_id: "0105500000000" })).toEqual({ vat: false, inclusive: true, wht: false });
+    expect(defaultTax({})).toEqual({ vat: false, inclusive: true, wht: false });
   });
 });

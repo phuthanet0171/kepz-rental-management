@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { businessOf } from "@/components/print-kit";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveContractTerms } from "@/lib/contract-template";
-import { getSettings } from "@/lib/data";
+import { docBusiness, getSettings } from "@/lib/data";
 import { Paper } from "../doc";
 import { QuotationDoc } from "./quotation-doc";
 
@@ -14,7 +13,7 @@ export default async function PrintQuotationPage() {
   const terms = resolveContractTerms(settings);
   return (
     <Paper title="ใบเสนอราคา" tone="contract">
-      <QuotationDoc business={businessOf(settings)} lessor={terms.lessor_name} userId={me?.id ?? ""} />
+      <QuotationDoc business={await docBusiness(settings)} lessor={terms.lessor_name} userId={me?.id ?? ""} />
     </Paper>
   );
 }

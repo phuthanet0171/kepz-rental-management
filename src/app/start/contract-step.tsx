@@ -23,7 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { prepareImage } from "@/app/(app)/settings/watermark-form";
+import { prepareImage } from "@/lib/prepare-image";
 import { ClauseEditor } from "@/components/clause-editor";
 import { ContractDocument } from "@/components/contract-document";
 import { toast } from "@/components/ui/toast";

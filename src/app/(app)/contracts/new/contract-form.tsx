@@ -47,7 +47,7 @@ export function ContractForm({
   depositMonths = 0,
   cycleDay,
   hasTaxId = false,
-  vatInclusive = true,
+  defaultTax,
   draft = {},
   owner,
   ready,
@@ -64,8 +64,8 @@ export function ContractForm({
   cycleDay?: number | null;
   /** กิจการกรอกเลขผู้เสียภาษีแล้ว (ไม่มี = เตือนเมื่อเลือก VAT) */
   hasTaxId?: boolean;
-  /** ค่าตั้งต้น "ราคารวม VAT แล้ว" จากตั้งค่า */
-  vatInclusive?: boolean;
+  /** ภาษีตั้งต้นจากตั้งค่า → ข้อมูลกิจการ (แก้ได้ในฟอร์ม) */
+  defaultTax: TaxChoice;
   draft?: ContractDraft;
   owner: boolean;
   /** รัน SQL ของบัตรแต่ละชนิดแล้วหรือยัง */
@@ -121,7 +121,7 @@ export function ContractForm({
       : null;
   const firstRent = firstLine?.amount ?? rentNum * BILLING_CYCLE_MONTHS[cycle];
   // ภาษีของสัญญา: ใส่ในบิลแรก แล้วบิลถัดๆ ไป (รวมออกบิลทั้งเดือน) ใช้ตามใบก่อนหน้าเอง
-  const [tax, setTax] = useState<TaxChoice>({ vat: false, inclusive: vatInclusive, wht: false });
+  const [tax, setTax] = useState<TaxChoice>(defaultTax);
   const firstTax = computeTax(firstRent, tax, VAT_RATE, Number(deposit) || 0);
   // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้ · ยังไม่เลือกห้อง = ยังไม่แสดง)
   const purposeField = unit ? purposeFieldOf(unit.category, unit.kind === "parking") : null;

@@ -151,7 +151,7 @@ export default async function MetersPage({ searchParams }: PageProps<"/invoices/
             action={
               <div className="flex flex-col items-center gap-1">
                 {owner && (
-                  <Link href="/settings?section=billing" className="btn btn-primary">
+                  <Link href="/settings?section=utilities" className="btn btn-primary">
                     ตั้งราคาน้ำ / ไฟ
                   </Link>
                 )}

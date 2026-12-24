@@ -4,7 +4,7 @@ import { ContractDocument } from "@/components/contract-document";
 import { durationText, PERIOD_UNIT, type BookingView } from "@/lib/bookings";
 import { categoryOf } from "@/lib/categories";
 import { buildBookingFields, parseTemplate, templateFor } from "@/lib/contract-template";
-import { getContractTemplates, getSettings } from "@/lib/data";
+import { docBusiness, getContractTemplates, getSettings } from "@/lib/data";
 import { dateOfTH, thDateLong, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Tenant, UnitKind } from "@/lib/types";
@@ -71,13 +71,7 @@ export default async function PrintBookingContractPage({ params }: PageProps<"/p
         kind={kind}
         category={category}
         short
-        business={{
-          name: settings.business_name,
-          address: settings.business_address,
-          phone: settings.business_phone,
-          email: settings.business_email,
-          tax_id: settings.tax_id,
-        }}
+        business={await docBusiness(settings)}
         lessorName={fields["ชื่อผู้ให้เช่า"]}
         tenantName={t.full_name}
         attachment={<CardAttachment tenant={t} category={category} typeName={b.unit_type_name} docNo={b.booking_no} />}
