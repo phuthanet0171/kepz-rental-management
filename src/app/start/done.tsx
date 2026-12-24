@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { type Draft, draftFlows, totalCount, unitWord } from "@/lib/onboarding";
 import { RentalStreet } from "./rental-street";
-import { StepToon, type StepToonName } from "./toons";
+import { StepToon, type StepToonName } from "@/components/toons";
 
 type Step = { href: string; icon: StepToonName; title: string; desc: string };
 

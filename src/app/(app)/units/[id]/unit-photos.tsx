@@ -134,7 +134,7 @@ export function UnitPhotos({
       // ยังไม่มีรูป = แถบเตี้ยๆ ไม่แย่งที่คิวจอง
       <div className="card flex items-center gap-3 px-4 py-3 sm:px-5">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-ink">
-          <Icon className="size-5.5" strokeWidth={1.8} />
+          <Icon className={category ? "size-8" : "size-5.5"} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">ยังไม่มีรูป</p>

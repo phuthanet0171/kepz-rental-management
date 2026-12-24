@@ -3,9 +3,9 @@
 import clsx from "clsx";
 import { Building2, Check, ChevronDown, Droplets, MapPin, Minus, Plus, Trash2, Zap } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
-import { CATEGORY_ICON } from "@/components/category-icon";
+import { CATEGORY_ICON, KIND_TINT } from "@/components/category-icon";
 import { BANKS, bankAccountError, formatBankAccount } from "@/lib/banks";
-import { categoryInfo } from "@/lib/categories";
+import { categoryInfo, PICK_GROUPS } from "@/lib/categories";
 import {
   BUSINESS_TYPES,
   type BusinessType,
@@ -23,7 +23,6 @@ import {
   cleanRate,
   groupFlow,
   isMulti,
-  MISC_HINT,
   money,
   parseRate,
   presetHint,
@@ -173,45 +172,43 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             ให้เช่าอะไรบ้าง{" "}
             <span className="font-normal text-muted">เลือกได้หลายอย่าง</span>
           </legend>
-          {/* 9 หมวดใน 3 แถว + อื่นๆ เต็มแถว: เห็นครบในจอเดียวบนมือถือ */}
+          {/* 2 กลุ่ม กลุ่มละ 5 หมวด ช่องเท่ากันหมด (ตาราง .pick-5) */}
           <div
-            className="grid grid-cols-3 gap-2 outline-none sm:gap-2.5"
+            className="space-y-4 pt-1.5 outline-none"
             aria-invalid={Boolean(errors["business.types"]) || undefined}
             tabIndex={errors["business.types"] ? -1 : undefined}
           >
-            {BUSINESS_TYPES.map(({ key, label }) => {
-              const Icon = TYPE_ICON[key];
-              const on = types.includes(key);
-              const wide = key === "misc";
-              return (
-                <label
-                  key={key}
-                  className={clsx(
-                    "relative flex cursor-pointer items-center rounded-2xl border-2 py-2 transition select-none has-focus-visible:ring-2 has-focus-visible:ring-brand",
-                    wide
-                      ? "col-span-3 min-h-15 gap-3 px-3 sm:px-4"
-                      : "min-h-[5.25rem] flex-col justify-center gap-1.5 px-1 text-center sm:min-h-24",
-                    on ? "border-ink bg-brand-soft" : "border-line bg-white hover:border-ink/30",
-                  )}
-                >
-                  <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
-                  <span
-                    className={clsx("grid shrink-0 place-items-center rounded-xl transition", wide ? "size-11" : "size-9", on ? "bg-brand" : "bg-canvas text-ink-2")}
-                  >
-                    <Icon className={wide ? "size-9" : "size-5"} />
-                  </span>
-                  <span className="text-[13px] leading-tight font-semibold text-balance sm:text-[15px]">
-                    {label}
-                    {wide && <span className="mt-0.5 block text-xs font-normal text-muted">{MISC_HINT}</span>}
-                  </span>
-                  {on && (
-                    <span aria-hidden className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-ink text-brand">
-                      <Check className="size-3" strokeWidth={3.5} />
-                    </span>
-                  )}
-                </label>
-              );
-            })}
+            {PICK_GROUPS.map((g) => (
+              <div key={g.label} role="group" aria-label={g.label}>
+                <p className="mb-2 text-sm font-semibold text-muted">{g.label}</p>
+                <div className="pick-5">
+                  {BUSINESS_TYPES.filter((t) => g.kinds.includes(t.kind)).map(({ key, label, kind }) => {
+                    const Icon = TYPE_ICON[key];
+                    const on = types.includes(key);
+                    return (
+                      <label
+                        key={key}
+                        className={clsx(
+                          "relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-2 text-center transition select-none has-focus-visible:ring-2 has-focus-visible:ring-brand sm:min-h-28",
+                          on ? "border-ink bg-brand-soft" : "border-line bg-white hover:border-ink/30",
+                        )}
+                      >
+                        <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
+                        <span className={clsx("grid size-12 shrink-0 place-items-center rounded-2xl", KIND_TINT[kind])}>
+                          <Icon className="size-9" />
+                        </span>
+                        <span className="text-[13px] leading-tight font-semibold text-balance">{label}</span>
+                        {on && (
+                          <span aria-hidden className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-ink text-brand">
+                            <Check className="size-3" strokeWidth={3.5} />
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
           <Err msg={errors["business.types"]} />
         </fieldset>

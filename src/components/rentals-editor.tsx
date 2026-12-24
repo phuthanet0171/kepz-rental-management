@@ -3,11 +3,11 @@
 import clsx from "clsx";
 import { ArrowLeft, ChevronDown, ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { CATEGORY_ICON } from "@/components/category-icon";
+import { CATEGORY_ICON, KIND_TINT } from "@/components/category-icon";
 import { Field } from "@/components/ui";
-import { CATEGORIES, type Category, categoryInfo, KIND_LABEL, kindOf, RENT_KINDS } from "@/lib/categories";
+import { CATEGORIES, type Category, categoryInfo, kindOf, PICK_GROUPS } from "@/lib/categories";
 import { baht } from "@/lib/format";
-import { MISC_HINT, presetHint } from "@/lib/onboarding";
+import { presetHint } from "@/lib/onboarding";
 import {
   entryCodes,
   entryCount,
@@ -87,11 +87,11 @@ export function RentalsEditor({
               </button>
             )}
           </div>
-          {RENT_KINDS.map((k) => (
-            <div key={k} className="mt-4">
-              {k !== "misc" && <h3 className="mb-2 text-xs font-semibold text-muted">{KIND_LABEL[k]}</h3>}
-              <div className={clsx("grid gap-2", k !== "misc" && "grid-cols-3 sm:grid-cols-5")}>
-                {CATEGORIES.filter((c) => c.kind === k).map((c) => {
+          {PICK_GROUPS.map((g) => (
+            <div key={g.label} className="mt-4">
+              <h3 className="mb-2 text-sm font-semibold">{g.label}</h3>
+              <div className="pick-5">
+                {CATEGORIES.filter((c) => g.kinds.includes(c.kind)).map((c) => {
                   const Icon = CATEGORY_ICON[c.key];
                   const have = types.filter((t) => t.category === c.key).length;
                   return (
@@ -99,22 +99,12 @@ export function RentalsEditor({
                       key={c.key}
                       type="button"
                       onClick={() => pickCategory(c.key)}
-                      className={clsx(
-                        "relative flex items-center gap-2 rounded-2xl border border-line bg-surface text-sm leading-tight font-medium transition hover:border-ink/40 active:scale-[0.97]",
-                        k === "misc" ? "min-h-16 px-3 py-2 text-left" : "min-h-24 flex-col justify-center px-1.5 py-3 text-center",
-                      )}
+                      className="relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-1 py-3 text-center text-sm leading-tight font-medium transition hover:border-ink/40 active:scale-[0.97]"
                     >
-                      <span className="grid size-11 place-items-center rounded-xl bg-brand-soft">
-                        <Icon className={k === "misc" ? "size-9" : "size-6"} strokeWidth={1.7} />
+                      <span className={clsx("grid size-14 place-items-center rounded-2xl", KIND_TINT[c.kind])}>
+                        <Icon className="size-10" />
                       </span>
-                      {k === "misc" ? (
-                        <span>
-                          {c.label}
-                          <span className="mt-1 block text-xs font-normal text-muted">{MISC_HINT}</span>
-                        </span>
-                      ) : (
-                        c.label
-                      )}
+                      {c.label}
                       {have > 0 && (
                         <span className="tabular absolute top-1.5 right-1.5 rounded-full bg-ink px-1.5 text-[0.6875rem] leading-5 font-semibold text-white" title={`มีอยู่แล้ว ${have} แบบ`}>
                           {have}
@@ -219,8 +209,8 @@ function EntryCard({
   return (
     <section className="card overflow-hidden" aria-label={e.name || info.label}>
       <div className="flex items-center gap-3 border-b border-line py-2.5 pr-2 pl-4 sm:pl-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand">
-          <Icon className="size-5" strokeWidth={1.8} />
+        <span className={clsx("grid size-11 shrink-0 place-items-center rounded-xl", KIND_TINT[info.kind])}>
+          <Icon className="size-8" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{fresh ? info.label : e.name}</h2>

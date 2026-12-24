@@ -6,7 +6,7 @@ import { billDueUnitIds } from "@/lib/floor-plans";
 import { words, type NavContext } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Package, Pencil, Plus, Search, Store } from "lucide-react";
+import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,20 +17,28 @@ import { groupByType, UnitGrid, UnitLegend, unitTileState } from "@/components/u
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, KIND_LABEL, kindOf, RENT_KINDS, type RentKind, sortCategories } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories, type TypeCategory } from "@/lib/data";
-import { getBranchPlanData, getPlansForBranches } from "@/lib/floor-plans";
+import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
 import { MISC_HINT } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
 import { type ItemInfo, ItemCards } from "./item-cards";
-import { getCoverPhotos, getUnitPhotos } from "@/lib/unit-photos";
-import { MINI_FILL, type MiniState, type MiniTile, MiniPlan, PhotoCollage, StateGrid } from "./category-thumbs";
-import { PetsIcon, PetsScene } from "@/components/pets";
+import { getUnitPhotos } from "@/lib/unit-photos";
+import { KindScene } from "@/components/kind-scene";
 
 type PickerUnit = Pick<UnitView, "id" | "branch_id" | "unit_type_code" | "status" | "is_expiring">;
 /** หมวดหลักของหน้านี้: สถานที่ (อยู่บนผัง) / สิ่งของ (การ์ดมีรูป) / อื่นๆ (การ์ดมีรูปเหมือนสิ่งของ) */
 type Group = RentKind;
 const GROUPS = RENT_KINDS;
+/** สถานะย่อของแต่ละชิ้นบนการ์ดหมวด และสีของแถบ/จุดใต้การ์ด */
+type MiniState = "free" | "busy" | "warn" | "late" | "fix";
+const MINI_FILL: Record<MiniState, string> = {
+  free: "var(--color-ok)",
+  busy: "var(--color-ink)",
+  warn: "var(--color-brand)",
+  late: "var(--color-bad)",
+  fix: "var(--color-line)",
+};
 const isGroup = (v: unknown): v is Group => GROUPS.some((g) => g === v);
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -498,7 +506,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                         on ? "border-ink bg-ink text-white shadow-sm" : "border-line bg-surface text-ink-2 hover:border-ink/30",
                       )}
                     >
-                      {Icon && <Icon className="size-4 max-sm:hidden" />}
+                      {Icon && <Icon className="size-5.5" />}
                       {c ? categoryInfo(c).label : "ทั้งหมด"}
                       <span className={clsx("tabular text-xs", on ? "text-white/70" : "text-muted")}>{n}</span>
                     </Link>
@@ -710,6 +718,10 @@ async function PlanView({
   );
 }
 
+/** การ์ดหมวดและภาพบนการ์ด (ทุกหมวดใช้ชุดเดียวกัน จึงเท่ากันเสมอ) */
+const CARD = "card group flex h-full overflow-hidden transition hover:shadow-md active:scale-[0.99] sm:flex-col";
+const CARD_PIC = "relative w-[40%] shrink-0 border-line max-sm:border-r sm:aspect-[16/10] sm:w-full sm:border-b";
+
 /**
  * หน้าเลือกหมวดก่อนดูรายการเช่า: แสดงเฉพาะหมวดที่มีรายการเช่าจริง (หอพัก ที่จอดรถ รถ สิ่งของ ...)
  * การ์ดละหมวด บอกจำนวน ว่าง/มีผู้เช่า และสาขาที่มี · กดแล้วเข้าไปดูเฉพาะหมวดนั้น
@@ -738,14 +750,10 @@ async function CategoryPicker({
 }) {
   const shortCodes = new Set(types.filter((t) => flowOf(t) === "booking").map((t) => t.code));
   const dailyCodes = new Set(types.filter((t) => flowOf(t) === "daily").map((t) => t.code));
-  // 3 หมวด: สถานที่ (ห้อง ช่องจอด แผง ... อยู่บนผัง) / สิ่งของ (ชุด อุปกรณ์ รถ ... การ์ดมีรูป) / อื่นๆ (รูปหมาแมว)
-  const placeCats = cats.filter((c) => kindOf(c) === "place");
-  const thingCats = cats.filter((c) => kindOf(c) === "thing");
   const groupOfUnit = (u: PickerUnit) => kindOf(catOf(u.unit_type_code));
-  const isPlace = (u: PickerUnit) => groupOfUnit(u) === "place";
   const today = todayTH();
-  // โหลดพร้อมกันรอบเดียว: การจองที่อยู่กับผู้เช่า · ค่าเช่ารายวันวันนี้ · ผังย่อ · รูปปก
-  const [outRows, fees, planData, covers] = await Promise.all([
+  // โหลดพร้อมกันรอบเดียว: การจองที่อยู่กับผู้เช่า · ค่าเช่ารายวันวันนี้
+  const [outRows, fees] = await Promise.all([
     // สิ่งของที่จอง: ไม่ว่าง = อยู่กับผู้เช่าตอนนี้ (มาจากการจอง)
     units.some((u) => shortCodes.has(u.unit_type_code))
       ? fetchAll<{ unit_id: string; is_overdue: boolean }>(async (from, to) =>
@@ -754,17 +762,12 @@ async function CategoryPicker({
       : Promise.resolve([]),
     // สถานที่รายวัน: ไม่ว่าง = เก็บค่าเช่าวันนี้แล้ว
     units.some((u) => dailyCodes.has(u.unit_type_code)) ? getDailyFees({ from: today, to: addDays(today, 1) }) : Promise.resolve(null),
-    // ภาพย่อ: สถานที่ = ผังของสาขาที่มีชิ้นมากที่สุด · สิ่งของ = รูปจริง 1–3 รูป
-    placeCats.length ? getPlansForBranches([...new Set(units.filter(isPlace).map((u) => u.branch_id))]) : Promise.resolve(null),
-    thingCats.length
-      ? getCoverPhotos(types.filter((t) => thingCats.includes(t.category)).map((t) => t.code), scope)
-      : Promise.resolve([] as string[]),
   ]);
   const out = new Map(outRows.map((b) => [b.unit_id, b.is_overdue]));
   const paid = new Set((fees?.rows ?? []).map((f) => f.unit_id));
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
 
-  // สถานะย่อของแต่ละชิ้น (ใช้ทั้งตัวเลขและสีบนภาพย่อ)
+  // สถานะย่อของแต่ละชิ้น (ใช้ทั้งตัวเลขและแถบสี)
   const stateOf = (u: PickerUnit): MiniState => {
     if (u.status === "maintenance") return "fix";
     if (dailyCodes.has(u.unit_type_code)) return paid.has(u.id) ? "busy" : "free";
@@ -773,24 +776,6 @@ async function CategoryPicker({
     return "free";
   };
   const stateById = new Map(units.map((u) => [u.id, stateOf(u)]));
-
-  const miniPlanFor = (ids: Set<string>) => {
-    if (!planData) return null;
-    // เลือกผังที่มีชิ้นในหมวดนี้มากที่สุด · ชิ้นอื่นบนผังเดียวกันแสดงจางๆ
-    let best: { plan: FloorPlan; tiles: MiniTile[] } | null = null;
-    for (const plan of planData.plans) {
-      const tiles = planData.placements
-        .filter((p) => p.floor_plan_id === plan.id && ids.has(p.unit_id))
-        .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, shape: p.shape, state: stateById.get(p.unit_id) }));
-      if (tiles.length && (!best || tiles.length > best.tiles.length)) best = { plan, tiles };
-    }
-    if (!best) return null;
-    const objects = planData.objects.filter((o) => o.floor_plan_id === best.plan.id);
-    const others = planData.placements
-      .filter((p) => p.floor_plan_id === best.plan.id && !ids.has(p.unit_id))
-      .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, shape: p.shape }));
-    return { tiles: best.tiles, objects, others };
-  };
 
   const cards = GROUPS.map((g) => ({ g, subs: cats.filter((c) => kindOf(c) === g) }))
     .filter(({ subs }) => subs.length > 0)
@@ -801,10 +786,10 @@ async function CategoryPicker({
     const states = list.map((u) => stateById.get(u.id) ?? "free");
     const n = (s: MiniState) => states.filter((x) => x === s).length;
     const fix = n("fix");
-    const warn = n("warn") + n("late");
-    const busy = n("busy") + warn;
+    const warn = n("warn");
+    const late = n("late");
+    const busy = n("busy") + warn + late;
     const inBranches = [...new Set(list.map((u) => u.branch_id))];
-    const place = g === "place";
     return {
       c: g,
       info: {
@@ -821,21 +806,17 @@ async function CategoryPicker({
       free: list.length - busy - fix,
       fix,
       warn,
+      late,
       short,
       daily,
       inBranches,
-      place,
       states,
-      mini: place ? miniPlanFor(new Set(list.map((u) => u.id))) : null,
-      photos: place ? [] : covers,
     };
   });
 
   // ยังไม่มีอะไรในหมวดอื่นๆ: เจ้าของเห็นการ์ดชวนเพิ่ม (แตะแล้วไปฟอร์มเพิ่มของหมวดนี้เลย)
   const inviteMisc = owner && !cards.some((x) => x.c === "misc");
   const three = cards.length + (inviteMisc ? 1 : 0) === 3;
-  // จำนวนการ์ดเป็นเลขคี่: ใบสุดท้ายกว้างเต็มแถวบนมือถือ ไม่เหลือที่ว่างข้างๆ
-  const lastWide = three && "max-sm:col-span-2";
   const scopeName = scope ? branchName.get(scope) : null;
   return (
     <>
@@ -870,62 +851,48 @@ async function CategoryPicker({
         </div>
       )}
 
-      <ul className={clsx("grid grid-cols-2 gap-3 sm:gap-4", three ? "max-w-6xl sm:grid-cols-3" : "max-w-4xl")}>
-        {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches, place, states, mini, photos }, i) => {
+      {/* การ์ดทุกใบเท่ากัน: มือถือเรียงลง ภาพซ้ายข้อมูลขวา สูงเท่ากันทุกใบ · จอกว้างเรียงเป็นคอลัมน์ ภาพอยู่บน */}
+      <ul className={clsx("grid auto-rows-fr gap-3 sm:gap-4", three ? "max-w-6xl sm:grid-cols-3" : "max-w-4xl sm:grid-cols-2")}>
+        {cards.map(({ c, info, total, busy, free, fix, warn, late, short, daily, inBranches, states }) => {
           const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "กำลังเช่า" : "มีผู้เช่า";
-          const Icon = c === "place" ? MapIcon : c === "misc" ? PetsIcon : Package;
-          const wide = i === 2 && lastWide;
           const pct = total ? Math.round((busy / total) * 100) : 0;
           const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });
           return (
-            <li key={c} className={clsx(wide)}>
+            <li key={c}>
               <Link
                 href={`/units?${params}`}
-                className="card group flex h-full flex-col overflow-hidden transition hover:shadow-md active:scale-[0.99]"
+                className={CARD}
               >
-                {/* ภาพย่อ: ผังจริง / ช่องสถานะ (ยังไม่จัดผัง) / รูปของจริง / หมาแมว */}
-                <div className={clsx("relative overflow-hidden border-b border-line", wide ? "aspect-[16/6] sm:aspect-[16/10]" : "aspect-[16/10]", place && "bg-canvas p-2.5 sm:p-3")}>
-                  {place ? (
-                    mini ? (
-                      <MiniPlan tiles={mini.tiles} objects={mini.objects} others={mini.others} />
-                    ) : (
-                      <StateGrid states={states} />
-                    )
-                  ) : c === "misc" ? (
-                    <PetsScene />
-                  ) : (
-                    <PhotoCollage urls={photos} icon={Package} alt={info.label} />
-                  )}
+                <div className={CARD_PIC}>
+                  <KindScene kind={c} />
                 </div>
-                <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 p-3.5 sm:gap-2.5 sm:p-4">
                 <div className="flex min-w-0 items-start justify-between gap-2">
                   <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold sm:text-base">
-                    <Icon className={clsx("shrink-0 text-ink-2", c === "misc" ? "size-5" : "size-4")} />
-                    <span className="truncate">{info.label}</span>
-                  </p>
+                  <p className="truncate text-base font-bold">{info.label}</p>
                   {/* หมวดย่อยในหมวดนี้ เช่น ห้องเก็บของ · ที่จอดรถ */}
                   <p className="truncate text-xs text-muted">{info.subs}</p>
-                  <p className="mt-0.5 text-sm text-muted">
-                    <span className="tabular text-xl font-bold text-ink sm:text-2xl">{total}</span> {info.unit}
+                  <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
+                    <span>
+                      <span className="tabular text-xl font-bold text-ink sm:text-2xl">{total}</span> {info.unit}
+                    </span>
                     {!scope && branches.length > 1 && (
-                      <span className="max-sm:block sm:before:content-['_·_']">
+                      <span>
                         {inBranches.length === 1 ? branchName.get(inBranches[0]) : `${inBranches.length} สาขา`}
                       </span>
                     )}
                   </p>
                   </div>
-                  <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted transition max-[359px]:hidden group-hover:translate-x-0.5 group-hover:text-ink" />
+                  <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>
                 <div className="mt-auto space-y-1.5">
-                  {/* แถบสัดส่วนสถานะ สีเดียวกับภาพย่อ */}
+                  {/* แถบสัดส่วนสถานะ สีเดียวกับจุดด้านล่าง */}
                   <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-line/70" role="img" aria-label={`${busyLabel} ${pct}%`}>
                     {(["free", "busy", "warn", "late", "fix"] as MiniState[]).map((s) => {
                       const k = states.filter((x) => x === s).length;
                       return k ? <span key={s} style={{ flex: k, background: MINI_FILL[s], opacity: s === "busy" ? 0.78 : 1 }} /> : null;
                     })}
                   </div>
-                  {/* จุดสีตรงกับภาพย่อด้านบน */}
                   <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-muted">
                     <span className="inline-flex items-center gap-1">
                       <Dot s="free" /> ว่าง <b className="tabular text-ink">{free}</b>
@@ -939,10 +906,18 @@ async function CategoryPicker({
                       </span>
                     )}
                   </p>
-                  {warn > 0 && (
-                    <p className={clsx("inline-flex items-center gap-1 text-xs font-medium", short ? "text-bad" : "text-warn")}>
-                      <Dot s={short ? "late" : "warn"} />
-                      {short ? `คืนช้า ${warn} ${info.unit}` : `ใกล้หมดสัญญา ${warn} ${info.unit}`}
+                  {warn + late > 0 && (
+                    <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs font-medium">
+                      {late > 0 && (
+                        <span className="inline-flex items-center gap-1 text-bad">
+                          <Dot s="late" /> คืนช้า {late}
+                        </span>
+                      )}
+                      {warn > 0 && (
+                        <span className="inline-flex items-center gap-1 text-warn">
+                          <Dot s="warn" /> ใกล้หมดสัญญา {warn}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
@@ -952,23 +927,20 @@ async function CategoryPicker({
           );
         })}
         {inviteMisc && (
-          <li className={clsx(lastWide)}>
+          <li>
             <Link
               href={`/units/add?${new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: "misc" })}`}
-              className="card group flex h-full flex-col overflow-hidden transition hover:shadow-md active:scale-[0.99]"
+              className={CARD}
             >
-              <div className={clsx("overflow-hidden border-b border-line", three ? "aspect-[16/6] sm:aspect-[16/10]" : "aspect-[16/10]")}>
-                <PetsScene />
+              <div className={CARD_PIC}>
+                <KindScene kind="misc" />
               </div>
-              <div className="flex flex-1 items-start justify-between gap-2 p-3.5 sm:p-4">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-[15px] font-bold sm:text-base">
-                    <PetsIcon className="size-5 shrink-0" />
-                    {KIND_LABEL.misc}
-                  </p>
-                  <p className="mt-1 text-sm text-muted">{MISC_HINT}</p>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2 p-3.5 sm:p-4">
+                <div>
+                  <p className="text-base font-bold">{KIND_LABEL.misc}</p>
+                  <p className="text-sm text-balance text-muted">{MISC_HINT}</p>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-sm font-semibold">
+                <span className="mt-auto inline-flex min-h-10 items-center gap-1 rounded-full bg-brand px-4 text-sm font-semibold">
                   <Plus className="size-4" /> เพิ่ม
                 </span>
               </div>

@@ -72,27 +72,3 @@ export async function getBranchPlanData(branchId: string) {
 
   return { plans, placements, objects, units: planUnits };
 }
-
-/**
- * ผังของหลายสาขา (ใช้วาดผังย่อบนหน้าเลือกหมวด) · อ่านอย่างเดียว ไม่ดึงสถานะบิล
- * ตาราง plan_objects ยังไม่มี (ไม่ได้รัน 0010) = ไม่มีสัญลักษณ์
- */
-export async function getPlansForBranches(branchIds: string[]) {
-  if (!branchIds.length) return { plans: [] as FloorPlan[], placements: [] as Placement[], objects: [] as PlanObject[] };
-  const supabase = await createClient();
-  const { data } = await supabase.from("floor_plans").select("*").in("branch_id", branchIds).order("sort_order").order("created_at");
-  const plans = (data ?? []) as FloorPlan[];
-  const planIds = plans.map((p) => p.id);
-  if (!planIds.length) return { plans, placements: [] as Placement[], objects: [] as PlanObject[] };
-  const [placements, objects] = await Promise.all([
-    fetchAll<Placement>((a, b) => supabase.from("unit_placements").select("*").in("floor_plan_id", planIds).order("unit_id").range(a, b)).catch(
-      () => [] as Placement[],
-    ),
-    supabase
-      .from("plan_objects")
-      .select("*")
-      .in("floor_plan_id", planIds)
-      .then(({ data, error }) => (error ? [] : ((data ?? []) as PlanObject[]))),
-  ]);
-  return { plans, placements, objects };
-}

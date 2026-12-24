@@ -258,7 +258,7 @@ function DocHead({ draft, pageKey }: { draft: Draft; pageKey: string }) {
                 const Icon = CATEGORY_ICON[t.key];
                 return (
                   <li key={t.key} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-[13px] font-semibold">
-                    <Icon className="size-3.5" /> {t.label}
+                    <Icon className="size-5" /> {t.label}
                   </li>
                 );
               })}
@@ -329,8 +329,8 @@ function UnitsMap({ draft, category }: { draft: Draft; category: Category }) {
       <div className={clsx(PAPER, "p-4")}>
         <div className="flex items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-2 font-bold">
-            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-soft">
-              <Icon className="size-4" />
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft">
+              <Icon className="size-6" />
             </span>
             <span className="truncate">
               {info.label}

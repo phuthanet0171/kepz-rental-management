@@ -361,7 +361,7 @@ export function FloorPlanViewer({
                     on ? "bg-ink text-white shadow-sm" : "bg-canvas text-ink-2 hover:bg-line/60",
                   )}
                 >
-                  {Icon && <Icon className="size-4 max-sm:hidden" />}
+                  {Icon && <Icon className="size-5.5" />}
                   {c ? categoryInfo(c).label : "ทุกหมวด"}
                   <span className={clsx("tabular text-xs", on ? "text-white/70" : "text-muted")}>{n}</span>
                 </button>

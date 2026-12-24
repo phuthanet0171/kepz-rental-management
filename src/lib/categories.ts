@@ -17,6 +17,12 @@ export type RentKind = "place" | "thing" | "misc";
 export const RENT_KINDS: RentKind[] = ["place", "thing", "misc"];
 export const KIND_LABEL: Record<RentKind, string> = { place: "สถานที่", thing: "สิ่งของ", misc: "อื่นๆ" };
 
+/** หัวข้อในตารางเลือกหมวด (หน้าตั้งค่าครั้งแรก และหน้าเพิ่มสิ่งที่ให้เช่า) กลุ่มละ 5 หมวดเท่ากัน */
+export const PICK_GROUPS: { label: string; kinds: RentKind[] }[] = [
+  { label: "สถานที่", kinds: ["place"] },
+  { label: "สิ่งของ และอื่นๆ", kinds: ["thing", "misc"] },
+];
+
 export type CategoryInfo = {
   key: Category;
   /** ชื่อหมวด เช่น "หอพัก" */

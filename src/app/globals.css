@@ -1221,6 +1221,26 @@ dialog::backdrop {
     --h: clamp(260px, 48dvh, 540px);
   }
 }
+/* ตารางเลือกหมวด กลุ่มละ 5 ช่องเท่ากัน: มือถือ 3 + 2 (แถวล่างอยู่กลาง) · จอกว้าง 5 ช่องแถวเดียว */
+.pick-5 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pick-5 > * {
+  grid-column: span 2;
+}
+.pick-5 > :nth-child(4) {
+  grid-column: 2 / span 2;
+}
+@media (min-width: 640px) {
+  .pick-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .pick-5 > :nth-child(n) {
+    grid-column: auto;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .toon-blink,
   .street-wheel {
@@ -1230,8 +1250,12 @@ dialog::backdrop {
   .toon-blink {
     animation: toon-blink 2.4s infinite;
   }
-  /* หมาแมวหน้าการ์ดหมวด "อื่นๆ" (components/pets.tsx): โหม่งจุดเหลืองส่งกันไปมา */
-  .pet-late {
+  /* สัญลักษณ์หมวดขนาดเล็ก: นิ่ง ไม่กะพริบพร้อมกันทั้งหน้า */
+  .cat-toon .toon-blink {
+    animation: none;
+  }
+  /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx) · หมาแมวโหม่งจุดเหลืองส่งกันไปมา */
+  .toon-late {
     animation-delay: 1.2s;
   }
   .pet-ball-x {
@@ -1288,7 +1312,7 @@ dialog::backdrop {
 }
 @keyframes pet-ball-y {
   to {
-    transform: translateY(-16px);
+    transform: translateY(-14px);
   }
 }
 @keyframes toon-nod {

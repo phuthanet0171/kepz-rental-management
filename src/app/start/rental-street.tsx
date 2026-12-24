@@ -3,7 +3,7 @@
 import { type CSSProperties, useState } from "react";
 import type { Category } from "@/lib/categories";
 import { nameSize, vanLoad } from "@/lib/rental-street";
-import { BigEyes, RentalToon } from "./toons";
+import { BigEyes, RentalToon } from "@/components/toons";
 
 /** ร้านบนถนน ครบทุกหมวดที่ Kepz รองรับ (tall = ตึกสูงกว่า สลับกันไปให้ถนนไม่เรียบ) */
 const SHOPS: { key: Category; label: string; color: string; tall?: boolean }[] = [

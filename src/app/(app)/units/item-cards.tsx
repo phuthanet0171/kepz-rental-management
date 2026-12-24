@@ -91,7 +91,7 @@ export function ItemCards({
                 />
               ) : (
                 <div className="grid size-full place-items-center bg-linear-to-br from-brand/30 via-brand/10 to-canvas">
-                  <Icon className="size-10 text-ink/45 sm:size-12" strokeWidth={1.4} />
+                  <Icon className={c ? "size-16 sm:size-20" : "size-10 text-ink/45 sm:size-12"} strokeWidth={1.4} />
                 </div>
               )}
               <span className={clsx("absolute top-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-semibold shadow-sm", pill.cls)}>

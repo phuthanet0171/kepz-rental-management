@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { CatFace, DogFace } from "@/components/pets";
+import { CatFace, DogFace } from "./pets";
 import type { Category } from "@/lib/categories";
 
-/** ตัวการ์ตูนของหน้าตั้งค่าเสร็จ: ของเช่าทุกหมวด และไอคอนของสิ่งที่ต้องทำต่อ (ช่อง 64×64 · การขยับอยู่ใน globals.css) */
+/** ตัวการ์ตูนของแอป: ของเช่าทุกหมวด (สัญลักษณ์หมวด + ถนนหน้าตั้งค่าเสร็จ) และไอคอนของสิ่งที่ต้องทำต่อ (ช่อง 64×64 · การขยับอยู่ใน globals.css) */
 const INK = "#111111";
 
 /** ตา 2 จุด + ปากยิ้ม */
