@@ -19,7 +19,6 @@ import { type Category, categoryInfo, flowOf, hasFloorPlan, isCategory, KIND_LAB
 import { fetchAll, getBranches, getTypeCategories, type TypeCategory } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { isOwner } from "@/lib/auth";
-import { MISC_HINT } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, FloorPlan, UnitView } from "@/lib/types";
 import { type ItemInfo, ItemCards } from "./item-cards";
@@ -814,9 +813,6 @@ async function CategoryPicker({
     };
   });
 
-  // ยังไม่มีอะไรในหมวดอื่นๆ: เจ้าของเห็นการ์ดชวนเพิ่ม (แตะแล้วไปฟอร์มเพิ่มของหมวดนี้เลย)
-  const inviteMisc = owner && !cards.some((x) => x.c === "misc");
-  const three = cards.length + (inviteMisc ? 1 : 0) === 3;
   const scopeName = scope ? branchName.get(scope) : null;
   return (
     <>
@@ -852,7 +848,7 @@ async function CategoryPicker({
       )}
 
       {/* การ์ดทุกใบเท่ากัน: มือถือเรียงลง ภาพซ้ายข้อมูลขวา สูงเท่ากันทุกใบ · จอกว้างเรียงเป็นคอลัมน์ ภาพอยู่บน */}
-      <ul className={clsx("grid auto-rows-fr gap-3 sm:gap-4", three ? "max-w-6xl sm:grid-cols-3" : "max-w-4xl sm:grid-cols-2")}>
+      <ul className={clsx("grid auto-rows-fr gap-3 sm:gap-4", cards.length === 3 ? "max-w-6xl sm:grid-cols-3" : "max-w-4xl sm:grid-cols-2")}>
         {cards.map(({ c, info, total, busy, free, fix, warn, late, short, daily, inBranches, states }) => {
           const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "กำลังเช่า" : "มีผู้เช่า";
           const pct = total ? Math.round((busy / total) * 100) : 0;
@@ -926,27 +922,6 @@ async function CategoryPicker({
             </li>
           );
         })}
-        {inviteMisc && (
-          <li>
-            <Link
-              href={`/units/add?${new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: "misc" })}`}
-              className={CARD}
-            >
-              <div className={CARD_PIC}>
-                <KindScene kind="misc" />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-2 p-3.5 sm:p-4">
-                <div>
-                  <p className="text-base font-bold">{KIND_LABEL.misc}</p>
-                  <p className="text-sm text-balance text-muted">{MISC_HINT}</p>
-                </div>
-                <span className="mt-auto inline-flex min-h-10 items-center gap-1 rounded-full bg-brand px-4 text-sm font-semibold">
-                  <Plus className="size-4" /> เพิ่ม
-                </span>
-              </div>
-            </Link>
-          </li>
-        )}
       </ul>
     </>
   );

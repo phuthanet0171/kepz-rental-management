@@ -136,9 +136,6 @@ export const PERIOD_LABEL: Record<Period, string> = {
   day: "ต่อวัน",
 };
 
-/** คำอธิบายของหมวดอื่นๆ (ให้ไม่สับสนกับพื้นที่อื่นๆ) */
-export const MISC_HINT = "ของหรือบริการที่ไม่เข้าหมวดไหน";
-
 export const BUSINESS_TYPES: {
   key: BusinessType;
   label: string;
