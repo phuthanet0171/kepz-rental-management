@@ -1259,6 +1259,11 @@ dialog::backdrop {
   .cat-toon .toon-blink {
     animation: none;
   }
+  /* หน้าแรก: ตัวการ์ตูนกระโดดเข้ามาเมื่อแตะเลือกหมวด (welcome/rental-picker.tsx) */
+  .toon-enter {
+    transform-origin: 50% 100%;
+    animation: toon-enter 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
   /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx) · หมาแมวโหม่งจุดเหลืองส่งกันไปมา */
   .toon-late {
     animation-delay: 1.2s;
@@ -1295,6 +1300,14 @@ dialog::backdrop {
   .street-hop {
     transform-origin: 50% 100%;
     animation: street-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+@keyframes toon-enter {
+  from {
+    transform: scale(0.6, 0.4);
+  }
+  50% {
+    transform: translateY(-10px) scale(0.95, 1.1);
   }
 }
 @keyframes toon-blink {

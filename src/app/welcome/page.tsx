@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { SIGNUP_OPEN } from "@/lib/features";
-import { Features } from "./features";
 import { Phrases } from "./phrases";
+import { RentalPicker } from "./rental-picker";
 import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
 import { ScrollReset } from "./scroll-reset";
@@ -35,8 +35,8 @@ export default function WelcomePage() {
       <ScrollReset />
       <TopBar />
       <Hero />
-      {/* แค่เลื่อนลงก็เข้าใจครบ: ทำอะไรได้ → เริ่มใช้ (เจ้าของสั่งเอาส่วนเวลาที่ประหยัดและคำถามที่พบบ่อยออก 25 ธ.ค. 2569) */}
-      <Features />
+      {/* แค่เลื่อนลงก็เข้าใจครบ: ให้เช่าอะไรก็ได้ (แตะเลือก) → เริ่มใช้ (เจ้าของสั่งเอาส่วนเวลาที่ประหยัดและคำถามที่พบบ่อยออก 25 ธ.ค. 2569) */}
+      <RentalPicker />
       <StartSteps />
       <footer className="-mt-8 flex flex-wrap items-center justify-between gap-3 bg-ink px-5 pt-16 pb-8 text-sm text-white/55 sm:px-10">
         <span className="text-lg font-bold text-white">
@@ -66,14 +66,14 @@ function Hero() {
       {/* มือถือ: หัวข้อ + แถวการ์ดเป็นกลุ่มเดียวกันกลางจอ (จอสูงไม่เหลือที่ว่างโล่งระหว่างกัน) */}
       <div className="flex items-center justify-center px-5 py-8 md:flex-1 md:py-12">
         <div className="mx-auto max-w-3xl text-center">
-          {/* ขนาดตัวอักษรตามความกว้างจอ: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ */}
-          <h1 className="text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
+          {/* มือถือ: คำที่สลับอยู่บรรทัดของตัวเอง ตัวหนังสือจึงใหญ่ได้ · จอกว้าง: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ */}
+          <h1 className="text-[clamp(1.5rem,7.6vw,2.1rem)] sm:text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
             <span className="sr-only">ไม่ว่าคุณจะปล่อยเช่าอะไร ก็จัดการได้ในแบบของคุณ</span>
-            <span aria-hidden className="intro flex flex-nowrap items-center justify-center gap-2 whitespace-nowrap sm:gap-3" style={intro(0)}>
+            <span aria-hidden className="intro flex flex-nowrap items-center justify-center gap-2 whitespace-nowrap max-sm:flex-col sm:gap-3" style={intro(0)}>
               <span>ไม่ว่าคุณจะปล่อยเช่า</span>
               <RotatingWord />
             </span>
-            <span aria-hidden className="intro mt-2.5 block sm:mt-4" style={intro(200)}>
+            <span aria-hidden className="intro mt-2 block whitespace-nowrap sm:mt-4" style={intro(200)}>
               ก็จัดการได้ในแบบของคุณ
             </span>
           </h1>
