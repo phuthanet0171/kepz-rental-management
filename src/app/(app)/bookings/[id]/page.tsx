@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { MissingCardNote } from "@/components/missing-card-note";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import {
   BOOKING_MONEY_LABEL,
@@ -93,6 +94,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           )}
         </div>
       )}
+
+      {open && <MissingCardNote tenantId={b.tenant_id} unitId={b.unit_id} on={isoToLocal(b.start_at)} />}
 
       <BookingSteps status={b.status} />
 

@@ -28,15 +28,16 @@ import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { CopyButton } from "@/components/ui/copy-button";
 import { isOwner } from "@/lib/auth";
 import { thRange, type BookingView } from "@/lib/bookings";
-import { getBranches } from "@/lib/data";
-import { baht, contractCountText, initialOf, money, thDate } from "@/lib/format";
+import { getBranches, getTypeCategories } from "@/lib/data";
+import { baht, contractCountText, initialOf, money, thDate, todayTH } from "@/lib/format";
+import { docFor } from "@/lib/rental-docs";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatPhone, idNumberLabel, showIdNumber } from "@/lib/thai-validate";
 import type { ContractView, InvoiceView, Tenant } from "@/lib/types";
 import { BookingStatusBadge } from "../../bookings/booking-parts";
-import { IdCardPanel } from "./id-card-panel";
+import { CardPhoto, IdNumberRow } from "./id-card-panel";
 import { EditTenantButton } from "./tenant-actions";
 
 export const metadata: Metadata = { title: "ข้อมูลผู้เช่า" };
@@ -48,7 +49,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: tenantData }, { data: contractData }, { data: invoiceData }, bookingRes, branches, nav, owner] = await Promise.all([
+  const [{ data: tenantData }, { data: contractData }, { data: invoiceData }, bookingRes, branches, nav, owner, types] = await Promise.all([
     supabase.from("tenants").select("*").eq("id", id).maybeSingle(),
     supabase.from("v_contracts").select("*").eq("tenant_id", id).order("start_date", { ascending: false }),
     supabase
@@ -63,6 +64,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
     getBranches(),
     getNavContext(),
     isOwner(),
+    getTypeCategories(),
   ]);
   if (!tenantData) notFound();
   const { data: preview } = owner
@@ -92,6 +94,15 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   // บัตร: ผู้เช่าเก่าที่เพิ่มก่อนบังคับ อาจยังไม่มีเลขหรือรูป
   const cardState = t.id_card_path === undefined ? "off" : t.id_card_path ? "has" : "none";
   const missing = [!t.id_number && idNumberLabel(t), !company && cardState === "none" && "รูปบัตร"].filter(Boolean) as string[];
+
+  // ใบขับขี่: แสดงเมื่อกิจการให้เช่ารถ หรือเคยแนบไว้แล้ว · กำลังเช่ารถอยู่แต่ไม่มีใบ = เตือน
+  const carTypes = types.filter((x) => docFor(x.category, x.name) === "license");
+  const showLicense = carTypes.length > 0 || Boolean(t.license_path);
+  const licenseState = t.license_path === undefined ? "off" : t.license_path ? "has" : "none";
+  const carNames = new Set(carTypes.map((x) => x.name));
+  const rentsCar = [...active, ...openBookings].some((x) => carNames.has(x.unit_type_name));
+  const licenseExpired = Boolean(t.license_path && t.license_expires_on && t.license_expires_on < todayTH());
+  if (rentsCar && licenseState === "none") missing.push("ใบขับขี่");
 
   const canBook = nav.mode !== "month";
   const canContract = nav.mode !== "short";
@@ -134,7 +145,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
             </nav>
           </Card>
 
-          <Card className="order-4">
+          <Card id="cards" className="order-4 scroll-mt-20">
             <CardHeader
               title={company ? "เลขผู้เสียภาษีและเอกสาร" : "บัตรประจำตัว"}
               action={
@@ -145,14 +156,30 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
                 ) : undefined
               }
             />
-            <IdCardPanel
-              tenantId={t.id}
-              numberLabel={idNumberLabel(t)}
-              number={t.id_number ? showIdNumber(t.id_number) : null}
-              photoLabel={company ? "รูปหนังสือรับรอง" : idNumberLabel(t) === "เลขพาสปอร์ต" ? "รูปพาสปอร์ต" : "รูปบัตรประชาชน"}
-              state={cardState}
-              owner={owner}
-            />
+            <div className="space-y-3 p-4 sm:p-5">
+              <IdNumberRow numberLabel={idNumberLabel(t)} number={t.id_number ? showIdNumber(t.id_number) : null} />
+              <CardPhoto
+                tenantId={t.id}
+                kind="id"
+                photoLabel={company ? "รูปหนังสือรับรอง" : idNumberLabel(t) === "เลขพาสปอร์ต" ? "รูปพาสปอร์ต" : "รูปบัตรประชาชน"}
+                state={cardState}
+                owner={owner}
+              />
+            </div>
+            {showLicense && (
+              <div className="space-y-3 border-t border-line p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold">ใบขับขี่</div>
+                    <div className="text-xs text-muted">
+                      {t.license_path && t.license_expires_on ? `หมดอายุ ${thDate(t.license_expires_on)}` : "ใช้เมื่อเช่ารถ · แนบท้ายสัญญาให้เอง"}
+                    </div>
+                  </div>
+                  {licenseExpired ? <Badge tone="bad">หมดอายุแล้ว</Badge> : t.license_path ? <Badge tone="ok">มีแล้ว</Badge> : null}
+                </div>
+                <CardPhoto tenantId={t.id} kind="license" photoLabel="รูปใบขับขี่" state={licenseState} owner={owner} />
+              </div>
+            )}
           </Card>
 
           <Card className="order-5">

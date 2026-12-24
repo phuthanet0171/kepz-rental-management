@@ -6,9 +6,20 @@ import { shrinkImage } from "@/lib/image";
 
 /**
  * แนบรูปบัตรในฟอร์ม: ถ่ายหรือเลือกรูป → ย่อในเครื่อง → เห็นรูปจริงให้ตรวจว่าชัด ก่อนกดบันทึก
- * รูปที่ย่อแล้วอยู่ในช่อง name="id_card" (ส่งไปพร้อมฟอร์ม) · ปุ่ม "ถ่ายรูป" มีเฉพาะเครื่องจอสัมผัส
+ * รูปที่ย่อแล้วอยู่ในช่อง name (ส่งไปพร้อมฟอร์ม) · ปุ่ม "ถ่ายรูป" มีเฉพาะเครื่องจอสัมผัส
  */
-export function IdCardPicker({ label, required = false }: { label: string; required?: boolean }) {
+export function IdCardPicker({
+  label,
+  required = false,
+  name = "id_card",
+  license = false,
+}: {
+  label: string;
+  required?: boolean;
+  name?: string;
+  /** ใบขับขี่ (ไม่มีศาสนาและหมู่เลือดให้ปิด) */
+  license?: boolean;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,7 +99,7 @@ export function IdCardPicker({ label, required = false }: { label: string; requi
       <input
         ref={fileRef}
         type="file"
-        name="id_card"
+        name={name}
         accept="image/jpeg,image/png,image/webp"
         required={required}
         tabIndex={-1}
@@ -102,7 +113,7 @@ export function IdCardPicker({ label, required = false }: { label: string; requi
       )}
       <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-ok" />
-        <span>เก็บแบบส่วนตัว เปิดดูได้เฉพาะเจ้าของกิจการ · ปิดช่องศาสนาและหมู่เลือดบนบัตรก่อนถ่ายได้</span>
+        <span>เก็บแบบส่วนตัว เปิดดูได้เฉพาะเจ้าของกิจการ{license ? "" : " · ปิดช่องศาสนาและหมู่เลือดบนบัตรก่อนถ่ายได้"}</span>
       </p>
     </div>
   );

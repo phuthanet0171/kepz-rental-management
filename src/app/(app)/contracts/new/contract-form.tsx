@@ -18,7 +18,9 @@ import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
+import { RentalDocField } from "@/components/rental-doc-field";
 import { TenantPicker } from "@/components/tenant-picker";
+import { docFor, type DocKind, type TenantDocs } from "@/lib/rental-docs";
 
 export type UnitOption = {
   id: string;
@@ -30,7 +32,7 @@ export type UnitOption = {
   effective_price: number;
   category?: Category;
 };
-export type TenantOption = { id: string; full_name: string; phone: string };
+export type TenantOption = { id: string; full_name: string; phone: string; docs: TenantDocs };
 
 /** ค่าที่กรอกไว้ก่อนไปเพิ่มผู้เช่าใหม่ (กลับมาแล้วไม่ต้องกรอกซ้ำ) */
 export type ContractDraft = { start?: string; end?: string; rent?: string; deposit?: string; cycle?: BillingCycle; cut?: string; due?: string };
@@ -47,6 +49,8 @@ export function ContractForm({
   hasTaxId = false,
   vatInclusive = true,
   draft = {},
+  owner,
+  ready,
 }: {
   units: UnitOption[];
   tenants: TenantOption[];
@@ -63,6 +67,9 @@ export function ContractForm({
   /** ค่าตั้งต้น "ราคารวม VAT แล้ว" จากตั้งค่า */
   vatInclusive?: boolean;
   draft?: ContractDraft;
+  owner: boolean;
+  /** รัน SQL ของบัตรแต่ละชนิดแล้วหรือยัง */
+  ready: Record<DocKind, boolean>;
 }) {
   const defaultUnit = units.find((u) => u.id === defaultUnitId);
   const [branchId, setBranchId] = useState(defaultUnit?.branch_id ?? branches[0]?.id ?? "");
@@ -83,6 +90,9 @@ export function ContractForm({
 
   const branchUnits = units.filter((u) => u.branch_id === branchId);
   const unit = units.find((u) => u.id === unitId);
+  const tenant = tenants.find((t) => t.id === tenantId);
+  // เช่าสิ่งของรายเดือน: รถ = ใบขับขี่ · ของอื่น = บัตรประชาชน · สถานที่ = ไม่แนบในสัญญา
+  const doc = unit ? docFor(unit.category, unit.unit_type_name) : null;
 
 
   const rentNum = Number(rent) || 0;
@@ -188,6 +198,7 @@ export function ContractForm({
           <Field label="ผู้เช่า" required>
             <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
           </Field>
+          {tenant && doc && <RentalDocField key={`${tenant.id}:${doc}`} kind={doc} docs={tenant.docs} on={start} owner={owner} ready={ready[doc]} />}
         </div>
       </Card>
 

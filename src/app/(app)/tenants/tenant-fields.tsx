@@ -7,7 +7,7 @@ import { Field } from "@/components/ui";
 import { formatThaiId, isPassportNo, isThaiId, passportError, showIdNumber, thaiIdError } from "@/lib/thai-validate";
 import type { Tenant } from "@/lib/types";
 import { tenantsWithIdNumber, tenantsWithName, tenantsWithPhone } from "./actions";
-import { IdCardPicker } from "./id-card-picker";
+import { IdCardPicker } from "@/components/id-card-picker";
 
 export type BranchOption = { id: string; name: string };
 
@@ -170,7 +170,7 @@ function Section({ icon, title, hint, children }: { icon: ReactNode; title: stri
 }
 
 /** ปุ่มเลือก 2 แบบ (แถบเดียว) */
-function Choice<T extends string>({ name, value, onChange, options }: { name: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+export function Choice<T extends string>({ name, value, onChange, options }: { name: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
     <div className="grid grid-cols-2 gap-1 rounded-xl bg-line/60 p-1">
       {options.map(([v, label]) => (
@@ -189,7 +189,17 @@ function Choice<T extends string>({ name, value, onChange, options }: { name: st
 const ID_LABEL = { thai: "เลขบัตรประชาชน", tax: "เลขผู้เสียภาษี", passport: "เลขพาสปอร์ต" } as const;
 
 /** เลขบัตร: ใส่ขีดให้เองระหว่างพิมพ์ บอกทันทีว่าครบและถูกไหม · เลขซ้ำกับผู้เช่าเดิม = เตือนพร้อมลิงก์ */
-function IdNumberInput({ tenant, kind, required }: { tenant?: Tenant; kind: keyof typeof ID_LABEL; required: boolean }) {
+export function IdNumberInput({
+  tenant,
+  kind,
+  required,
+  name = "id_number",
+}: {
+  tenant?: Tenant;
+  kind: keyof typeof ID_LABEL;
+  required: boolean;
+  name?: string;
+}) {
   const saved = tenant?.id_number ?? "";
   // สลับชนิดบัตร: ไม่เอาเลขของอีกชนิดมาใส่ให้
   const fits = saved && (kind === "passport") === isPassportNo(saved);
@@ -216,7 +226,7 @@ function IdNumberInput({ tenant, kind, required }: { tenant?: Tenant; kind: keyo
       <Field label={label} required={required}>
         <span className="relative block">
           <input
-            name="id_number"
+            name={name}
             required={required}
             inputMode={passport ? "text" : "numeric"}
             autoComplete="off"

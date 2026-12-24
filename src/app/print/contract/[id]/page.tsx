@@ -7,6 +7,7 @@ import { getContractTemplates, getSettings } from "@/lib/data";
 import { dateOfTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, ContractView, Tenant, UnitKind } from "@/lib/types";
+import { CardAttachment } from "../../card-attachment";
 import { Paper } from "../../doc";
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
@@ -79,6 +80,7 @@ export default async function PrintContractPage({ params }: PageProps<"/print/co
         }}
         lessorName={terms.lessor_name}
         tenantName={t.full_name}
+        attachment={<CardAttachment tenant={t} category={category} typeName={c.unit_type_name} docNo={c.contract_no} />}
       />
     </Paper>
   );

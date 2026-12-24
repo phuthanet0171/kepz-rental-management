@@ -4,11 +4,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getSettings, getTypeCategories } from "@/lib/data";
+import { isOwner } from "@/lib/auth";
 import { todayTH } from "@/lib/format";
 import { rentalsLabel } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
-import { ContractForm, type ContractDraft, type TenantOption, type UnitOption } from "./contract-form";
+import { toPicker } from "@/lib/rental-doc-server";
+import { cardReady } from "@/lib/tenant-id-card";
+import type { Tenant } from "@/lib/types";
+import { ContractForm, type ContractDraft, type UnitOption } from "./contract-form";
 
 /** ค่าที่กรอกไว้ก่อนไปเพิ่มผู้เช่าใหม่ (อยู่ในที่อยู่เว็บ ตรวจรูปแบบก่อนใช้) */
 function readDraft(sp: Record<string, string | string[] | undefined>): ContractDraft {
@@ -39,7 +43,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const sp = await searchParams;
   const supabase = await createClient();
 
-  const [allBranches, units, tenants, monthly, settings, types, scope] = await Promise.all([
+  const [allBranches, units, tenants, monthly, settings, types, scope, owner, idReady, licenseReady] = await Promise.all([
     getBranches({ activeOnly: true }),
     fetchAll<UnitOption & { type_sort: number; unit_type_code: string }>((from, to) =>
       supabase
@@ -50,13 +54,15 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         .order("code")
         .range(from, to),
     ),
-    fetchAll<TenantOption>((from, to) =>
-      supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
-    ),
+    // select * : คอลัมน์รูปบัตรมีหลังรัน 0039/0040 (ส่งไปหน้าเว็บแค่ว่ามีบัตรแล้วหรือยัง)
+    fetchAll<Tenant>((from, to) => supabase.from("tenants").select("*").order("full_name").range(from, to)),
     getMonthlyTypeCodes(),
     getSettings(),
     getTypeCategories(),
     getBranchScope(),
+    isOwner(),
+    cardReady("id"),
+    cardReady("license"),
   ]);
   const categoryOfType = new Map(types.map((t) => [t.code, t.category]));
 
@@ -98,7 +104,9 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
       <ContractForm
         key={crypto.randomUUID()}
         units={availableUnits}
-        tenants={tenants}
+        tenants={tenants.map(toPicker)}
+        owner={owner}
+        ready={{ id: idReady, license: licenseReady }}
         branches={branches.map((b) => ({ id: b.id, name: b.name }))}
         defaultUnitId={typeof sp.unit === "string" ? sp.unit : null}
         defaultTenantId={typeof sp.tenant === "string" ? sp.tenant : null}

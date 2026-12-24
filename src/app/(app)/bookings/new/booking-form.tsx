@@ -24,13 +24,16 @@ import {
   type ShortPeriod,
 } from "@/lib/bookings";
 import { addDays, baht, todayTH } from "@/lib/format";
-import { createBooking } from "../actions";
+import { DocInputs, RentalDocField } from "@/components/rental-doc-field";
 import { TenantPicker } from "@/components/tenant-picker";
+import { docLabel, type DocKind, type TenantDocs } from "@/lib/rental-docs";
+import { Choice, IdNumberInput } from "../../tenants/tenant-fields";
+import { createBooking } from "../actions";
 
-export type RentalTypeOption = { code: string; name: string; rate_period: ShortPeriod; default_deposit: number; late_fee: number };
+export type RentalTypeOption = { code: string; name: string; rate_period: ShortPeriod; default_deposit: number; late_fee: number; doc: DocKind | null };
 export type ItemOption = { id: string; code: string; branch_id: string; unit_type_code: string; effective_price: number; status: string };
 export type BusySlot = { unit_id: string; start_at: string; end_at: string; booking_no: string; tenant_name: string; status: string };
-type TenantOption = { id: string; full_name: string; phone: string };
+type TenantOption = { id: string; full_name: string; phone: string; docs: TenantDocs };
 
 const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7, 14] };
 
@@ -43,6 +46,8 @@ export function BookingForm({
   defaultUnitId,
   defaultTenantId,
   defaultStart,
+  owner,
+  ready,
 }: {
   types: RentalTypeOption[];
   items: ItemOption[];
@@ -52,6 +57,9 @@ export function BookingForm({
   defaultUnitId: string | null;
   defaultTenantId: string | null;
   defaultStart: string;
+  owner: boolean;
+  /** รัน SQL ของบัตรแต่ละชนิดแล้วหรือยัง */
+  ready: Record<DocKind, boolean>;
 }) {
   const preset = items.find((i) => i.id === defaultUnitId);
   const [branchId, setBranchId] = useState(preset?.branch_id ?? branches[0]?.id ?? "");
@@ -79,12 +87,17 @@ export function BookingForm({
 
   const [unitId, setUnitId] = useState(preset?.id ?? "");
   const [tenantId, setTenantId] = useState(defaultTenantId ?? "");
+  const [passport, setPassport] = useState(false);
   const [newCustomer, setNewCustomer] = useState(!defaultTenantId && tenants.length === 0);
 
   const [rentEdit, setRentEdit] = useState<string | null>(null);
   const [depositEdit, setDepositEdit] = useState<string | null>(null);
   const [payNow, setPayNow] = useState<"none" | "deposit" | "all" | "custom">("all");
   const [payCustom, setPayCustom] = useState("");
+
+  const tenant = tenants.find((t) => t.id === tenantId);
+  // ผู้เช่าใหม่ต้องมีรูปบัตรเสมอ แม้ของที่เช่าไม่ต้องแนบท้ายสัญญา
+  const newDoc: DocKind = type.doc ?? "id";
 
   const pieces = items.filter((i) => i.branch_id === branchId && i.unit_type_code === type.code);
 
@@ -312,15 +325,31 @@ export function BookingForm({
                   <input name="new_phone" required maxLength={30} inputMode="tel" className="input" autoComplete="off" />
                 </Field>
               </div>
-              <Field label="เลขบัตรประชาชน" hint="ไม่บังคับ ใช้ยืนยันตัวตนเวลามีปัญหาเรื่องของเสียหาย">
-                <input name="new_id_number" maxLength={20} inputMode="numeric" className="input" autoComplete="off" />
-              </Field>
+              <Choice
+                name="new_id_doc"
+                value={passport ? "passport" : "thai"}
+                onChange={(v) => setPassport(v === "passport")}
+                options={[
+                  ["thai", "บัตรประชาชน"],
+                  ["passport", "พาสปอร์ต"],
+                ]}
+              />
+              <IdNumberInput key={passport ? "passport" : "thai"} name="new_id_number" kind={passport ? "passport" : "thai"} required />
+              {/* รูปเดียวพอ: รถ = ใบขับขี่ (มีเลขบัตรอยู่แล้ว) · ของอื่น = บัตรประชาชน/พาสปอร์ต */}
+              {ready[newDoc] ? (
+                <DocInputs key={newDoc} kind={newDoc} label={docLabel(newDoc, { passport })} min={start.slice(0, 10) || undefined} />
+              ) : (
+                <RentalDocField kind={newDoc} docs={null} on={start} owner={owner} ready={false} />
+              )}
             </>
           ) : (
             <>
               <Field label="ผู้เช่า" required>
                 <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
               </Field>
+              {tenant && type.doc && (
+                <RentalDocField key={`${tenant.id}:${type.doc}`} kind={type.doc} docs={tenant.docs} on={start} owner={owner} ready={ready[type.doc]} />
+              )}
             </>
           )}
         </div>

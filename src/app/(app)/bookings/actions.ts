@@ -19,7 +19,11 @@ import {
 } from "@/lib/bookings";
 import { thaiError } from "@/lib/errors";
 import { isMoney, num, reqStr, str } from "@/lib/form";
+import { docFor, docLabel, type DocKind } from "@/lib/rental-docs";
 import { createClient } from "@/lib/supabase/server";
+import { cardReady, cardValues, readCard, removeCard, requireCard, uploadCard } from "@/lib/tenant-id-card";
+import { formatPhone, passportError, thaiIdError } from "@/lib/thai-validate";
+import { categoryOf } from "@/lib/categories";
 import type { ActionState } from "@/lib/types";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -111,6 +115,56 @@ async function logMoney(
   return { warn: " (แต่บันทึกวิธีรับเงินไม่สำเร็จ)" };
 }
 
+/**
+ * ผู้เช่าใหม่จากหน้าจอง: ชื่อ เบอร์ เลขบัตร และรูปบัตร 1 ใบ (เช่ารถ = ใบขับขี่ · อื่นๆ = บัตรประชาชน/พาสปอร์ต)
+ * เลขบัตรตรงกับผู้เช่าเดิมที่ชื่อเดียวกัน = ใช้รายเดิม (เช่น กดบันทึกซ้ำหลังการจองไม่สำเร็จ) ไม่เพิ่มซ้ำ
+ */
+async function newTenant(supabase: Supabase, name: string, phone: string, doc: DocKind | null, start: string, fd: FormData): Promise<{ id: string } | { error: string }> {
+  const passport = fd.get("new_id_doc") === "passport";
+  const raw = str(fd, "new_id_number");
+  if (!raw) return { error: `กรุณากรอก${passport ? "เลขพาสปอร์ต" : "เลขบัตรประชาชน"}ของผู้เช่า` };
+  const bad = passport ? passportError(raw) : thaiIdError(raw, "เลขบัตรประชาชน");
+  if (bad) return { error: bad };
+  const idNumber = raw.replace(/[\s-]/g, "").toUpperCase();
+
+  const { data: same } = await supabase.from("tenants").select("id, full_name").eq("id_number", idNumber).limit(1).maybeSingle();
+  if (same) {
+    if (same.full_name !== name) return { error: `เลขบัตรนี้เป็นของ ${same.full_name} อยู่แล้ว กด “เลือกผู้เช่าเดิม” แล้วเลือกชื่อนี้` };
+    const problem = doc ? await requireCard(supabase, same.id, doc, start, fd) : null;
+    return problem ? { error: problem } : { id: same.id };
+  }
+
+  const kind = doc ?? "id";
+  const card = readCard(fd, kind);
+  if (card.error) return { error: card.error };
+  if (!card.file && (await cardReady(kind))) return { error: `กรุณาแนบรูป${docLabel(kind, { passport })}ของผู้เช่า` };
+  let extra: Record<string, string | null> = {};
+  let path: string | null = null;
+  if (card.file) {
+    const expires = str(fd, "license_expires_on");
+    if (kind === "license" && expires && expires < start.slice(0, 10)) return { error: "ใบขับขี่ที่แนบหมดอายุก่อนวันรับรถ" };
+    const up = await uploadCard(supabase, card.file);
+    if ("error" in up) return { error: up.error };
+    path = up.path;
+    const row = cardValues(fd, kind, path);
+    if ("error" in row) {
+      await removeCard(supabase, path);
+      return { error: row.error };
+    }
+    extra = row.values;
+  }
+  const { data, error } = await supabase
+    .from("tenants")
+    .insert({ full_name: name, phone: formatPhone(phone), id_number: idNumber, ...extra })
+    .select("id")
+    .single();
+  if (error || !data) {
+    await removeCard(supabase, path);
+    return { error: thaiError(error, "บันทึกผู้เช่าใหม่ไม่สำเร็จ") };
+  }
+  return { id: data.id as string };
+}
+
 /* ===== จองใหม่ ===== */
 export async function createBooking(_: ActionState, fd: FormData): Promise<ActionState> {
   const unitId = reqStr(fd, "unit_id");
@@ -144,28 +198,30 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
   if (unit.status === "inactive" || unit.status === "maintenance") return { error: "ของชิ้นนี้ปิดใช้งานหรือส่งซ่อมอยู่ จองไม่ได้" };
   const { data: typeRow, error: typeErr } = await supabase
     .from("unit_types")
-    .select("rate_period, late_fee")
+    .select("*")
     .eq("code", unit.unit_type_code)
     .maybeSingle();
   if (typeErr) return { error: bookingError(typeErr, "โหลดข้อมูลรายการเช่าไม่สำเร็จ") };
-  const type = typeRow as { rate_period: string; late_fee: number } | null;
+  const type = typeRow as { name: string; rate_period: string; late_fee: number; category?: string | null; kind?: string } | null;
   if (!type || !isShortPeriod(type.rate_period)) return { error: "ของชิ้นนี้ให้เช่ารายเดือน ใช้การทำสัญญาแทนการจอง" };
 
   const clash = await findClash(supabase, unitId, startIso, endIso);
   if (clash) return { error: clash };
 
-  // ผู้เช่าใหม่ (กรอกชื่อและเบอร์ในหน้าจอง)
+  // บัตรที่ต้องแนบ: รถ = ใบขับขี่ · ของอื่น = บัตรประชาชน
+  const doc = docFor(categoryOf(type), type.name);
+
+  // ผู้เช่าใหม่ (กรอกในหน้าจอง)
   if (!tenantId) {
     const name = str(fd, "new_name");
     const phone = str(fd, "new_phone");
     if (!name || !phone) return { error: "กรุณาเลือกผู้เช่า หรือกรอกชื่อและเบอร์โทรผู้เช่าใหม่" };
-    const { data: t, error: tErr } = await supabase
-      .from("tenants")
-      .insert({ full_name: name.slice(0, 120), phone: phone.slice(0, 30), id_number: str(fd, "new_id_number") })
-      .select("id")
-      .single();
-    if (tErr || !t) return { error: thaiError(tErr, "บันทึกผู้เช่าใหม่ไม่สำเร็จ") };
-    tenantId = t.id as string;
+    const res = await newTenant(supabase, name.slice(0, 120), phone.slice(0, 30), doc, start, fd);
+    if ("error" in res) return { error: res.error };
+    tenantId = res.id;
+  } else if (doc) {
+    const problem = await requireCard(supabase, tenantId, doc, start, fd);
+    if (problem) return { error: problem };
   }
 
   const { data, error } = await supabase

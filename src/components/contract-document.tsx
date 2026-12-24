@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { type Category, categoryInfo } from "@/lib/categories";
 import type { Block, Inline } from "@/lib/contract-template";
 import type { UnitKind } from "@/lib/types";
+import type { ReactNode } from "react";
 import { BrandHeader, DocFooter, InfoBox, InfoGrid, SignatureBoxes, WriteLine, type DocBusiness, type InfoRow } from "./print-kit";
 
 export type ContractBusiness = DocBusiness;
@@ -72,6 +73,7 @@ export function ContractDocument({
   tenantName,
   preview,
   short,
+  attachment,
 }: {
   blocks: Block[];
   fields: Record<string, string>;
@@ -84,6 +86,8 @@ export function ContractDocument({
   preview?: boolean;
   /** สัญญาเช่ารายวัน (จากการจอง): สรุปเป็นเวลารับ-คืน ค่าเช่ารวม มัดจำ ค่าปรับคืนช้า */
   short?: boolean;
+  /** เอกสารแนบท้ายสัญญา (สำเนาบัตรผู้เช่า) */
+  attachment?: ReactNode;
 }) {
   // หัวเรื่องแรกของแม่แบบ (# ...) ย้ายไปแสดงที่หัวกระดาษ
   const titleIdx = blocks.findIndex((b) => b.kind === "title");
@@ -235,6 +239,8 @@ export function ContractDocument({
           { role: "ผู้เช่า", name: tenantName },
         ]}
       />
+
+      {attachment}
 
       <DocFooter business={business} right={`สัญญาเลขที่ ${v("เลขที่สัญญา")}`} />
     </div>

@@ -4,8 +4,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
 import { hoursAgoIso, isShortPeriod, nextHourLocal } from "@/lib/bookings";
+import { isOwner } from "@/lib/auth";
+import { categoryOf } from "@/lib/categories";
 import { fetchAll, getBranches } from "@/lib/data";
+import { toPicker } from "@/lib/rental-doc-server";
+import { docFor } from "@/lib/rental-docs";
 import { createClient } from "@/lib/supabase/server";
+import { cardReady } from "@/lib/tenant-id-card";
+import type { Tenant } from "@/lib/types";
 import { BookingForm, type BusySlot, type ItemOption, type RentalTypeOption } from "./booking-form";
 
 export const metadata: Metadata = { title: "จองใหม่" };
@@ -16,10 +22,11 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
 
   const { data: typeRows, error: typeErr } = await supabase
     .from("unit_types")
-    .select("code, name, rate_period, default_deposit, late_fee, sort_order")
+    .select("*")
     .order("sort_order");
 
-  if (typeErr) {
+  // select * : ไม่มีคอลัมน์ค่ามัดจำ/ค่าปรับ = ยังไม่ได้รัน 0020
+  if (typeErr || (typeRows?.length && !("late_fee" in typeRows[0]))) {
     return (
       <div className="mx-auto max-w-2xl">
         <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่าของรายวัน" }} />
@@ -28,7 +35,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     );
   }
 
-  const types: RentalTypeOption[] = ((typeRows ?? []) as (RentalTypeOption & { rate_period: string })[])
+  const types: RentalTypeOption[] = ((typeRows ?? []) as (Omit<RentalTypeOption, "rate_period"> & { rate_period: string; category?: string | null; kind?: string })[])
     .filter((t) => isShortPeriod(t.rate_period))
     .map((t) => ({
       code: t.code,
@@ -36,10 +43,11 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
       rate_period: "day" as const,
       default_deposit: Number(t.default_deposit),
       late_fee: Number(t.late_fee),
+      doc: docFor(categoryOf(t), t.name),
     }));
   const codes = types.map((t) => t.code);
 
-  const [allBranches, items, busy, tenants, scope] = await Promise.all([
+  const [allBranches, items, busy, tenants, scope, owner, idReady, licenseReady] = await Promise.all([
     getBranches({ activeOnly: true }),
     codes.length
       ? fetchAll<ItemOption>((from, to) =>
@@ -75,10 +83,12 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
           ),
         ]).then(([recent, overdue]) => [...overdue, ...recent])
       : Promise.resolve([] as BusySlot[]),
-    fetchAll<{ id: string; full_name: string; phone: string }>((from, to) =>
-      supabase.from("tenants").select("id, full_name, phone").order("full_name").range(from, to),
-    ),
+    // select * : คอลัมน์รูปบัตรมีหลังรัน 0039/0040 (ส่งไปหน้าเว็บแค่ว่ามีบัตรแล้วหรือยัง)
+    fetchAll<Tenant>((from, to) => supabase.from("tenants").select("*").order("full_name").range(from, to)),
     getBranchScope(),
+    isOwner(),
+    cardReady("id"),
+    cardReady("license"),
   ]);
 
   if (!types.length) {
@@ -115,7 +125,9 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         types={types}
         items={pieces}
         busy={busy}
-        tenants={tenants}
+        tenants={tenants.map(toPicker)}
+        owner={owner}
+        ready={{ id: idReady, license: licenseReady }}
         branches={branches.map((b) => ({ id: b.id, name: b.name }))}
         defaultUnitId={typeof sp.unit === "string" ? sp.unit : null}
         defaultTenantId={typeof sp.tenant === "string" ? sp.tenant : null}

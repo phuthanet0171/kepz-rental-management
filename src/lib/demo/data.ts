@@ -108,6 +108,9 @@ function build(t: string): DemoDb {
     { code: "CAM", name: "กล้องถ่ายรูป", kind: "storage", size_label: null, code_prefix: "C", default_monthly_price: 300, sort_order: 6, rate_period: "day", default_deposit: 3000, late_fee: 200 },
     // สถานที่รายวัน: แผงตลาด เก็บค่าเช่ารายวัน (สาขาแรกเท่านั้น)
     { code: "STALL", name: "แผงขายของ", kind: "storage", size_label: "2 × 2 ม.", code_prefix: "K", default_monthly_price: 250, sort_order: 7, rate_period: "day", category: "market" },
+    // รถ: ต้องแนบใบขับขี่ (รายวัน = จอง · รายเดือน = สัญญา)
+    { code: "MOTO", name: "มอเตอร์ไซค์ 125", kind: "storage", size_label: null, code_prefix: "B", default_monthly_price: 250, sort_order: 8, rate_period: "day", default_deposit: 2000, late_fee: 250, category: "vehicle" },
+    { code: "CAR", name: "รถเก๋ง", kind: "storage", size_label: null, code_prefix: "V", default_monthly_price: 12000, sort_order: 9, category: "vehicle" },
   ];
   const CAT: Record<string, string> = { PARKING: "parking", DRESS: "clothing", CAM: "equipment" };
   for (const ut of unit_types) {
@@ -165,7 +168,7 @@ function build(t: string): DemoDb {
   });
 
   // รายการเช่ารายวันในสาขาแรก
-  for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12]] as [string, number][]) {
+  for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12], ["MOTO", 3], ["CAR", 3]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
       un++;
       units.push({
@@ -207,6 +210,9 @@ function build(t: string): DemoDb {
       // เลขสมมติ (ขึ้นต้น 0 = ไม่ใช่เลขบัตรของบุคคลจริง) · บางรายยังไม่ได้กรอก แบบผู้เช่าเก่า
       id_number: tn % 5 === 0 ? null : demoThaiId(tn),
       id_card_path: tn % 5 === 0 || tn % 5 === 3 ? null : `demo/${tn}.jpg`,
+      // ใบขับขี่: บางรายมี บางรายหมดอายุแล้ว
+      license_path: tn % 4 === 1 || tn % 4 === 2 ? `demo/license-${tn}.jpg` : null,
+      license_expires_on: tn % 4 === 1 ? addMonths(t, 20) : tn % 4 === 2 ? addMonths(t, -2) : null,
       address: `${tn}/${(tn % 9) + 1} หมู่บ้านตัวอย่าง ถนนตัวอย่าง`,
       emergency_contact_name: tn % 3 === 0 ? `คุณ${FIRST[(tn * 5) % FIRST.length]}` : null,
       emergency_contact_phone: tn % 3 === 0 ? `08${(tn % 9) + 1}-000-${String(5000 + tn).slice(-4)}` : null,
@@ -224,7 +230,8 @@ function build(t: string): DemoDb {
     // ของเช่ารายวันใช้การจอง ไม่มีสัญญารายเดือน
     if (typeOf(u.unit_type_code as string).rate_period === "day") return;
     const roll = r();
-    if (roll > 0.76) return;
+    // V03 ว่างเสมอ: ลองทำสัญญาเช่ารถได้
+    if (roll > 0.76 || u.code === "V03") return;
     const tenant = newTenant(u.branch_id as string);
     cn++;
     const ageMonths = 2 + Math.floor(r() * 8); // เริ่มเช่ามาแล้ว 2–9 เดือน
@@ -247,7 +254,7 @@ function build(t: string): DemoDb {
       ended_on: null,
       end_reason: null,
       note: null,
-      purpose: type.kind === "parking" ? `กข ${1000 + cn} กรุงเทพมหานคร` : "เฟอร์นิเจอร์และของใช้ในบ้าน",
+      purpose: type.kind === "parking" ? `กข ${1000 + cn} กรุงเทพมหานคร` : type.category === "vehicle" ? "ใช้งานส่วนตัว" : "เฟอร์นิเจอร์และของใช้ในบ้าน",
       bill_date: null,
       cycle_day: null,
       created_at: ts(start),
@@ -672,9 +679,12 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       late_fee: 300, damage_fee: 500, refund_amount: 700,
     }],
     ["C02", 30, 78, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
+    ["B01", 3, 51, 8, "reserved", 500, 2500, {}],
+    ["B02", 5, 29, 7, "reserved", 250, 0, {}],
   ];
   return rows.map(([code, s, e, ti, status, rent, received, extra], i) => {
     const isCam = code.startsWith("C");
+    const isMoto = code.startsWith("B");
     return {
       ...base,
       id: uid("k0000001", i + 1),
@@ -684,10 +694,10 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       start_at: at(s),
       end_at: at(e),
       rate_period: "day",
-      rate: isCam ? 300 : 800,
+      rate: isMoto ? 250 : isCam ? 300 : 800,
       rent_amount: rent,
-      deposit_amount: isCam ? 3000 : 1500,
-      late_fee_rate: isCam ? 200 : 300,
+      deposit_amount: isMoto ? 2000 : isCam ? 3000 : 1500,
+      late_fee_rate: isMoto ? 250 : isCam ? 200 : 300,
       received_amount: received,
       status,
       created_at: at(Math.min(s, 0) - 24),

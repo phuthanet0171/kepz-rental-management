@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { bool, isDate, isMoney, num, reqStr, str } from "@/lib/form";
+import { docOfUnit } from "@/lib/rental-doc-server";
 import { createClient } from "@/lib/supabase/server";
+import { requireCard } from "@/lib/tenant-id-card";
 import { todayTH } from "@/lib/format";
 import { toRatePeriod } from "@/lib/bookings";
 import { rentLine } from "@/lib/due-date";
@@ -70,6 +72,10 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
   const supabase = await createClient();
   const daily = await dailyUnitError(supabase, unitId);
   if (daily) return { error: daily };
+  // เช่ารถต้องมีใบขับขี่ · ของอื่นต้องมีบัตรประชาชน (แนบมากับฟอร์มได้)
+  const doc = await docOfUnit(supabase, unitId);
+  const noCard = doc ? await requireCard(supabase, tenantId, doc, start, fd) : null;
+  if (noCard) return { error: noCard };
   const { data: id, error } = await supabase.rpc("create_contract", {
     p_unit_id: unitId,
     p_tenant_id: tenantId,

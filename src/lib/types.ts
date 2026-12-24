@@ -139,6 +139,9 @@ export interface Tenant {
   created_at: string;
   /** ไฟล์รูปบัตรประชาชน (ต้องรัน 0039 ก่อน · undefined = ยังไม่รัน · null = ยังไม่ได้แนบ) */
   id_card_path?: string | null;
+  /** ไฟล์รูปใบขับขี่ และวันหมดอายุ (ต้องรัน 0040 ก่อน · undefined = ยังไม่รัน) */
+  license_path?: string | null;
+  license_expires_on?: string | null;
   /** สาขาที่ผู้เช่าสังกัด (ต้องรัน 0017 ก่อน · ยังไม่รัน = ไม่มีค่า) */
   branch_id?: string | null;
 }

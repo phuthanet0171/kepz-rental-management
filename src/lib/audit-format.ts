@@ -111,6 +111,8 @@ const FIELDS: Record<string, { label: string; kind: FieldKind }> = {
   address: { label: "ที่อยู่", kind: "text" },
   id_number: { label: "เลขบัตร/เลขผู้เสียภาษี", kind: "text" },
   id_card_path: { label: "ไฟล์รูปบัตร", kind: "text" },
+  license_path: { label: "ไฟล์รูปใบขับขี่", kind: "text" },
+  license_expires_on: { label: "ใบขับขี่หมดอายุ", kind: "date" },
   emergency_contact_name: { label: "ผู้ติดต่อฉุกเฉิน", kind: "text" },
   emergency_contact_phone: { label: "โทรผู้ติดต่อฉุกเฉิน", kind: "text" },
   code: { label: "รหัส", kind: "text" },

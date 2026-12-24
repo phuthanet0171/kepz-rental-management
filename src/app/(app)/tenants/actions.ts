@@ -6,9 +6,10 @@ import { ownerOnlyError } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
 import { reqStr, str } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
-import { ID_CARD_SQL_TEXT, idCardReady, readIdCard, removeIdCard, signIdCard, uploadIdCard } from "@/lib/tenant-id-card";
+import { docLabel } from "@/lib/rental-docs";
+import { CARD, cardReady, cardSqlText, cardValues, readCard, readKind, removeCard, signCard, uploadCard } from "@/lib/tenant-id-card";
 import { formatPhone, passportError, thaiIdError } from "@/lib/thai-validate";
-import type { ActionState } from "@/lib/types";
+import type { ActionState, Tenant } from "@/lib/types";
 
 function readTenant(fd: FormData) {
   return {
@@ -65,16 +66,16 @@ export async function createTenant(_: ActionState, fd: FormData): Promise<Action
   const t = readTenant(fd);
   const err = validate(t, { needId: true, passport: fd.get("id_doc") === "passport" });
   if (err) return { error: err };
-  const card = readIdCard(fd);
+  const card = readCard(fd, "id");
   if (card.error) return { error: card.error };
   // บุคคลต้องแนบรูปบัตร · นิติบุคคลไม่บังคับ (ไม่มีบัตร) · ยังไม่รัน 0039 = เก็บรูปไม่ได้ จึงยังไม่บังคับ
-  if (!card.file && t.tenant_type === "individual" && (await idCardReady())) return { error: "กรุณาแนบรูปบัตรประชาชนหรือพาสปอร์ต" };
+  if (!card.file && t.tenant_type === "individual" && (await cardReady("id"))) return { error: "กรุณาแนบรูปบัตรประชาชนหรือพาสปอร์ต" };
   tidy(t);
 
   const supabase = await createClient();
   let cardPath: string | null = null;
   if (card.file) {
-    const up = await uploadIdCard(supabase, card.file);
+    const up = await uploadCard(supabase, card.file);
     if ("error" in up) return { error: up.error };
     cardPath = up.path;
   }
@@ -82,7 +83,7 @@ export async function createTenant(_: ActionState, fd: FormData): Promise<Action
   let { data, error } = await supabase.from("tenants").insert(row).select("id").single();
   if (missingBranchColumn(error)) ({ data, error } = await supabase.from("tenants").insert(withoutBranch(row)).select("id").single());
   if (error || !data) {
-    await removeIdCard(supabase, cardPath);
+    await removeCard(supabase, cardPath);
     return { error: thaiError(error, "บันทึกผู้เช่าไม่สำเร็จ") };
   }
 
@@ -110,28 +111,40 @@ export async function updateTenant(_: ActionState, fd: FormData): Promise<Action
   return { ok: true };
 }
 
-/** แนบหรือเปลี่ยนรูปบัตรของผู้เช่าที่มีอยู่แล้ว (เจ้าของเท่านั้น · รูปเก่าถูกลบ) */
+/** แถวผู้เช่า (select * : ยังไม่รัน SQL ของบัตรนั้น = ไม่มีคอลัมน์ ก็อ่านได้) */
+async function loadTenant(supabase: Awaited<ReturnType<typeof createClient>>, id: string) {
+  const { data } = await supabase.from("tenants").select("*").eq("id", id).maybeSingle();
+  return data as Tenant | null;
+}
+
+/** แนบหรือเปลี่ยนรูปบัตรประชาชน/ใบขับขี่ของผู้เช่าที่มีอยู่แล้ว (เจ้าของเท่านั้น · รูปเก่าถูกลบ) */
 export async function saveTenantIdCard(_: ActionState, fd: FormData): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
   const id = reqStr(fd, "id");
-  const card = readIdCard(fd);
+  const kind = readKind(fd.get("kind"));
+  const card = readCard(fd, kind);
   if (card.error) return { error: card.error };
   if (!card.file) return { error: "กรุณาเลือกรูปบัตร" };
-  if (!(await idCardReady())) return { error: ID_CARD_SQL_TEXT };
+  if (!(await cardReady(kind))) return { error: cardSqlText(kind) };
   const supabase = await createClient();
-  const { data: before } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
+  const before = await loadTenant(supabase, id);
   if (!before) return { error: "ไม่พบผู้เช่ารายนี้ อาจถูกลบไปแล้ว" };
-  const up = await uploadIdCard(supabase, card.file);
+  const up = await uploadCard(supabase, card.file);
   if ("error" in up) return { error: up.error };
-  const { error } = await supabase.from("tenants").update({ id_card_path: up.path }).eq("id", id);
+  const row = cardValues(fd, kind, up.path);
+  if ("error" in row) {
+    await removeCard(supabase, up.path);
+    return { error: row.error };
+  }
+  const { error } = await supabase.from("tenants").update(row.values).eq("id", id);
   if (error) {
-    await removeIdCard(supabase, up.path);
+    await removeCard(supabase, up.path);
     return { error: thaiError(error, "บันทึกรูปบัตรไม่สำเร็จ") };
   }
-  await removeIdCard(supabase, (before as { id_card_path: string | null }).id_card_path);
-  revalidatePath("/tenants", "layout");
-  return { ok: true, message: "บันทึกรูปบัตรแล้ว" };
+  await removeCard(supabase, before[CARD[kind].column]);
+  revalidatePath("/", "layout");
+  return { ok: true, message: `บันทึกรูป${kind === "license" ? docLabel(kind) : "บัตร"}แล้ว` };
 }
 
 /** ลบรูปบัตร (เจ้าของเท่านั้น) */
@@ -139,25 +152,28 @@ export async function deleteTenantIdCard(_: ActionState, fd: FormData): Promise<
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
   const id = reqStr(fd, "id");
+  const kind = readKind(fd.get("kind"));
   const supabase = await createClient();
-  const { data } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
-  const path = (data as { id_card_path: string | null } | null)?.id_card_path;
+  const path = (await loadTenant(supabase, id))?.[CARD[kind].column];
   if (!path) return { error: "ไม่มีรูปบัตรให้ลบ" };
-  const { error } = await supabase.from("tenants").update({ id_card_path: null }).eq("id", id);
+  const { error } = await supabase
+    .from("tenants")
+    .update(kind === "license" ? { license_path: null, license_expires_on: null } : { id_card_path: null })
+    .eq("id", id);
   if (error) return { error: thaiError(error, "ลบรูปบัตรไม่สำเร็จ") };
-  await removeIdCard(supabase, path);
-  revalidatePath("/tenants", "layout");
-  return { ok: true, message: "ลบรูปบัตรแล้ว" };
+  await removeCard(supabase, path);
+  revalidatePath("/", "layout");
+  return { ok: true, message: `ลบรูป${kind === "license" ? docLabel(kind) : "บัตร"}แล้ว` };
 }
 
 /** ขอลิงก์ดูรูปบัตรตอนกดดู (เจ้าของเท่านั้น · หมดอายุ 2 นาที) */
-export async function tenantIdCardUrl(id: string): Promise<{ url: string } | { error: string }> {
+export async function tenantIdCardUrl(id: string, which: string = "id"): Promise<{ url: string } | { error: string }> {
   const denied = await ownerOnlyError();
   if (denied) return { error: "ดูรูปบัตรได้เฉพาะเจ้าของกิจการ" };
+  const kind = readKind(which);
   const supabase = await createClient();
-  const { data } = await supabase.from("tenants").select("id_card_path").eq("id", id).maybeSingle();
-  const path = (data as { id_card_path: string | null } | null)?.id_card_path;
-  const url = path ? await signIdCard(supabase, path) : null;
+  const path = (await loadTenant(supabase, id))?.[CARD[kind].column];
+  const url = path ? await signCard(supabase, path, kind) : null;
   return url ? { url } : { error: "เปิดรูปบัตรไม่ได้ ลองรีเฟรชหน้าแล้วกดใหม่" };
 }
 

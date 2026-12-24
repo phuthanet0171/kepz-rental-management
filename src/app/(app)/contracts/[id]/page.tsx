@@ -3,6 +3,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MissingCardNote } from "@/components/missing-card-note";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { getCurrentUser } from "@/lib/auth";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
@@ -155,6 +156,8 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                 : "สร้างสัญญาเรียบร้อยแล้ว ขั้นต่อไปคือออกใบวางบิลรอบแรก"}
         </Alert>
       )}
+
+      {active && <MissingCardNote tenantId={c.tenant_id} unitId={c.unit_id} on={c.start_date} />}
 
       {sp.movedout === "1" && moveOut && (
         <Alert tone="ok" className="mb-4">

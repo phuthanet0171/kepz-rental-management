@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { ownerOnlyError } from "./auth";
 import { thaiError } from "./errors";
 import { reqStr } from "./form";
-import { removeIdCard } from "./tenant-id-card";
+import { removeCard } from "./tenant-id-card";
 import { createAdminClient, isAdminConfigured } from "./supabase/admin";
 import { createClient } from "./supabase/server";
-import type { ActionState } from "./types";
+import type { ActionState, Tenant } from "./types";
 
 /** ลบไฟล์สลิปที่ไม่มีข้อมูลอ้างอิงแล้ว (ต้องมี secret key; ถ้าไม่มีไฟล์จะค้างอยู่ใน storage แต่ไม่มีใครเปิดได้) */
 async function removeSlips(paths: string[] | null) {
@@ -59,7 +59,8 @@ export async function purgeTenant(_: ActionState, fd: FormData): Promise<ActionS
   const { data, error } = await supabase.rpc("purge_tenant", { p_tenant_id: id, p_confirm_name: confirm });
   if (error) return { error: thaiError(error, "ลบผู้เช่าไม่สำเร็จ") };
   await removeSlips([...((data as string[] | null) ?? []), ...notices]);
-  await removeIdCard(supabase, (card as { id_card_path?: string | null } | null)?.id_card_path);
+  const cards = card as Tenant | null;
+  await Promise.all([removeCard(supabase, cards?.id_card_path), removeCard(supabase, cards?.license_path)]);
 
   revalidatePath("/", "layout");
   redirect("/tenants");

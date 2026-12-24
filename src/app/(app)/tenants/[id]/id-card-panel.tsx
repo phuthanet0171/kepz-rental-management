@@ -9,37 +9,36 @@ import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { toast } from "@/components/ui/toast";
 import { actionErrorText } from "@/lib/client-errors";
 import { deleteTenantIdCard, saveTenantIdCard, tenantIdCardUrl } from "../actions";
-import { IdCardPicker } from "../id-card-picker";
+import { DocInputs } from "@/components/rental-doc-field";
+import type { DocKind } from "@/lib/rental-docs";
 
 /**
- * บัตรของผู้เช่า: เลข (ปิดไว้บางส่วน กดดูได้) + รูปบัตร
+ * รูปบัตร 1 ใบ (บัตรประชาชนหรือใบขับขี่): ดู แนบ เปลี่ยน ลบ
  * รูปไม่ถูกโหลดมากับหน้า: กดดูแล้วค่อยขอลิงก์ชั่วคราว คนที่ยืนข้างหลังจะไม่เห็นบัตรโดยไม่ตั้งใจ
- * state: has = มีรูป · none = ยังไม่แนบ · off = ยังไม่ได้รัน 0039
+ * state: has = มีรูป · none = ยังไม่แนบ · off = ยังไม่ได้รัน SQL ของบัตรนี้
  */
-export function IdCardPanel({
+export function CardPhoto({
   tenantId,
-  numberLabel,
-  number,
+  kind,
   photoLabel,
   state,
   owner,
 }: {
   tenantId: string;
-  numberLabel: string;
-  number: string | null;
+  kind: DocKind;
+  /** ชื่อเต็ม เช่น "รูปใบขับขี่" */
   photoLabel: string;
   state: "has" | "none" | "off";
   owner: boolean;
 }) {
   const router = useRouter();
-  const [show, setShow] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
   const open = () =>
     start(async () => {
       try {
-        const res = await tenantIdCardUrl(tenantId);
+        const res = await tenantIdCardUrl(tenantId, kind);
         if ("error" in res) toast(res.error, { tone: "bad" });
         else setUrl(res.url);
       } catch (e) {
@@ -51,6 +50,7 @@ export function IdCardPanel({
     start(async () => {
       const fd = new FormData();
       fd.set("id", tenantId);
+      fd.set("kind", kind);
       try {
         const res = await deleteTenantIdCard(null, fd);
         if (res?.error) return void toast(res.error, { tone: "bad" });
@@ -81,7 +81,8 @@ export function IdCardPanel({
           }}
         >
           <input type="hidden" name="id" value={tenantId} />
-          <IdCardPicker label={photoLabel} required />
+          <input type="hidden" name="kind" value={kind} />
+          <DocInputs kind={kind} label={photoLabel.replace(/^รูป/, "")} />
           <SubmitButton className="btn btn-primary w-full">บันทึกรูป</SubmitButton>
         </ActionForm>
       )}
@@ -89,32 +90,7 @@ export function IdCardPanel({
   );
 
   return (
-    <div className="space-y-3 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xs text-muted">{numberLabel}</div>
-          {number ? (
-            <div className="tabular mt-0.5 text-lg font-semibold tracking-wide whitespace-nowrap">{show ? number : mask(number)}</div>
-          ) : (
-            <div className="mt-0.5 text-sm font-medium text-warn">ยังไม่ได้กรอก · กด “แก้ไข” เพื่อเติม</div>
-          )}
-        </div>
-        {number && (
-          <div className="flex shrink-0">
-            <button
-              type="button"
-              onClick={() => setShow((v) => !v)}
-              className="grid size-10 place-items-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
-              aria-label={show ? "ซ่อนเลข" : "แสดงเลขเต็ม"}
-              title={show ? "ซ่อนเลข" : "แสดงเลขเต็ม"}
-            >
-              {show ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
-            </button>
-            <CopyButton text={number.replace(/-/g, "")} label="คัดลอกเลข" />
-          </div>
-        )}
-      </div>
-
+    <div className="space-y-3">
       {state === "has" &&
         (owner ? (
           <button
@@ -147,11 +123,42 @@ export function IdCardPanel({
       )}
 
       {state === "off" && owner && (
-        <p className="rounded-xl bg-warn-soft px-3.5 py-3 text-sm text-warn">เก็บรูปบัตรได้หลังรันไฟล์ 0039_tenant_id_card.sql ใน Supabase</p>
+        <p className="rounded-xl bg-warn-soft px-3.5 py-3 text-sm text-warn">เก็บ{photoLabel}ได้หลังรันไฟล์ {kind === "license" ? "0040_tenant_license.sql" : "0039_tenant_id_card.sql"} ใน Supabase</p>
       )}
       {state === "has" && owner && <div>{attach("เปลี่ยนรูป", "btn btn-outline btn-sm")}</div>}
 
       {url && createPortal(<Viewer url={url} label={photoLabel} busy={busy} onClose={() => setUrl(null)} onDelete={remove} />, document.body)}
+    </div>
+  );
+}
+
+/** เลขบัตร: ปิดไว้บางส่วน กดดูได้ คัดลอกได้ */
+export function IdNumberRow({ numberLabel, number }: { numberLabel: string; number: string | null }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <div className="text-xs text-muted">{numberLabel}</div>
+        {number ? (
+          <div className="tabular mt-0.5 text-lg font-semibold tracking-wide whitespace-nowrap">{show ? number : mask(number)}</div>
+        ) : (
+          <div className="mt-0.5 text-sm font-medium text-warn">ยังไม่ได้กรอก · กด “แก้ไข” เพื่อเติม</div>
+        )}
+      </div>
+      {number && (
+        <div className="flex shrink-0">
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            className="grid size-10 place-items-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
+            aria-label={show ? "ซ่อนเลข" : "แสดงเลขเต็ม"}
+            title={show ? "ซ่อนเลข" : "แสดงเลขเต็ม"}
+          >
+            {show ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
+          </button>
+          <CopyButton text={number.replace(/-/g, "")} label="คัดลอกเลข" />
+        </div>
+      )}
     </div>
   );
 }

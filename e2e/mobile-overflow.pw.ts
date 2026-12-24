@@ -78,6 +78,9 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: `/print/invoice/${id("i0000001", 92)}`, scope: "none" },
   { path: `/print/contract/${id("c0000001", 18)}`, scope: "none" },
   { path: `/print/booking/${id("k0000001", 1)}`, scope: "none" },
+  // เช่ารถ: มีสำเนาใบขับขี่แนบท้ายสัญญา · ผู้เช่าที่ยังไม่มีใบขับขี่ (มีแถบเตือน)
+  { path: `/print/booking/${id("k0000001", 8)}`, scope: "none" },
+  { path: `/bookings/${id("k0000001", 9)}` },
   { path: `/print/booking/${id("k0000001", 6)}/summary`, scope: "none" },
   // ใบเสร็จรายครั้ง: q…1 = รับเงินครั้งแรกของการจองที่ 1
   { path: `/print/booking/${id("k0000001", 1)}/receipt/${id("q0000001", 1)}`, scope: "none" },
