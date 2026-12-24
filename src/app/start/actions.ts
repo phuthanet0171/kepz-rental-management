@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "@/lib/auth";
 import { thaiError } from "@/lib/errors";
-import { type Category, isCategory } from "@/lib/categories";
+import { type Category, categorySql, isCategory } from "@/lib/categories";
 import {
   templateKey,
   type TemplatePeriod,
@@ -239,9 +239,9 @@ export async function finishOnboarding(
       })),
     ));
   }
-  // หมวดใหม่ (เสื้อผ้า/ชุด เครื่องประดับ) ต้องรัน 0032 ก่อน
+  // หมวดใหม่ต้องรัน SQL ก่อน: เสื้อผ้า/ชุด เครื่องประดับ = 0032 · อื่นๆ = 0041
   if (typeErr && /unit_types_category_check/.test(typeErr.message ?? ""))
-    return { error: "ฐานข้อมูลยังไม่รองรับหมวดเสื้อผ้า/ชุด และเครื่องประดับ กรุณารันไฟล์ 0032_places_things.sql ใน Supabase > SQL Editor ก่อน" };
+    return { error: `ฐานข้อมูลยังไม่รองรับหมวดที่เลือก กรุณารันไฟล์ ${categorySql(draft.groups.map((g) => g.category))} ใน Supabase > SQL Editor ก่อน` };
   if (typeErr)
     return { error: thaiError(typeErr, "บันทึกรายการเช่าไม่สำเร็จ") };
 

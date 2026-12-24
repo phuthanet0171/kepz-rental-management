@@ -111,6 +111,8 @@ function build(t: string): DemoDb {
     // รถ: ต้องแนบใบขับขี่ (รายวัน = จอง · รายเดือน = สัญญา)
     { code: "MOTO", name: "มอเตอร์ไซค์ 125", kind: "storage", size_label: null, code_prefix: "B", default_monthly_price: 250, sort_order: 8, rate_period: "day", default_deposit: 2000, late_fee: 250, category: "vehicle" },
     { code: "CAR", name: "รถเก๋ง", kind: "storage", size_label: null, code_prefix: "V", default_monthly_price: 12000, sort_order: 9, category: "vehicle" },
+    // หมวดอื่นๆ: ไม่ใช่ทั้งสถานที่และสิ่งของ ใช้งานเหมือนสิ่งของ (จอง)
+    { code: "BOOTH", name: "ตู้ถ่ายรูป", kind: "storage", size_label: null, code_prefix: "X", default_monthly_price: 1500, sort_order: 10, rate_period: "day", default_deposit: 2000, late_fee: 300, category: "misc" },
   ];
   const CAT: Record<string, string> = { PARKING: "parking", DRESS: "clothing", CAM: "equipment" };
   for (const ut of unit_types) {
@@ -171,7 +173,7 @@ function build(t: string): DemoDb {
   const LONG_CODE: Record<string, string> = { C02: "CAM-02", B03: "BIKE ทะเบียน กข1234", V02: "VIOS ทะเบียน กก5678" };
   const plain = (code: string, k: number) => `${typeOf(code).code_prefix}${String(k).padStart(2, "0")}`;
   // รายการเช่ารายวันในสาขาแรก
-  for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12], ["MOTO", 3], ["CAR", 3]] as [string, number][]) {
+  for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12], ["MOTO", 3], ["CAR", 3], ["BOOTH", 2]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
       un++;
       units.push({

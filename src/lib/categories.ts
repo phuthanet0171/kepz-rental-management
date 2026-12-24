@@ -3,17 +3,19 @@
  * หน้า "รายการเช่า" ผังสถานที่ และแม่แบบสัญญา แยกตามหมวด ไม่ปนกัน
  * ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์
  *
- * หมวดแบ่งเป็น 2 กลุ่ม:
+ * หมวดแบ่งเป็น 3 กลุ่ม:
  * - สถานที่ (place): หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด · มีผัง · รายเดือน = ทำสัญญา · รายวัน = เก็บค่าเช่ารายวัน (ไม่มีส่งของ/รับคืน)
  * - สิ่งของ (thing): รถ เสื้อผ้า/ชุด เครื่องประดับ อุปกรณ์ · ไม่มีผัง · รายวัน = จอง → ส่งของ → รับคืน
+ * - อื่นๆ (misc): สิ่งที่ไม่เข้า 2 กลุ่มแรก · วิธีเช่าเหมือนสิ่งของทุกอย่าง (ไม่มีผัง จอง/ทำสัญญา ใช้บัตรประชาชน)
  */
 import { toRatePeriod } from "./bookings";
 
-export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "clothing" | "jewelry" | "equipment" | "other";
+export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "clothing" | "jewelry" | "equipment" | "other" | "misc";
 
-/** กลุ่มของหมวด: สถานที่ / สิ่งของ */
-export type RentKind = "place" | "thing";
-export const KIND_LABEL: Record<RentKind, string> = { place: "สถานที่", thing: "สิ่งของ" };
+/** กลุ่มของหมวด: สถานที่ / สิ่งของ / อื่นๆ */
+export type RentKind = "place" | "thing" | "misc";
+export const RENT_KINDS: RentKind[] = ["place", "thing", "misc"];
+export const KIND_LABEL: Record<RentKind, string> = { place: "สถานที่", thing: "สิ่งของ", misc: "อื่นๆ" };
 
 export type CategoryInfo = {
   key: Category;
@@ -23,7 +25,7 @@ export type CategoryInfo = {
   unit: string;
   /** ของ 1 ชิ้นในหมวดนี้ เรียกว่าอะไรในสัญญา */
   thing: string;
-  /** สถานที่ หรือ สิ่งของ */
+  /** สถานที่ สิ่งของ หรืออื่นๆ */
   kind: RentKind;
 };
 
@@ -37,10 +39,16 @@ export const CATEGORIES: CategoryInfo[] = [
   { key: "clothing", label: "เสื้อผ้า / ชุด", unit: "ชุด", thing: "ชุด", kind: "thing" },
   { key: "jewelry", label: "เครื่องประดับ", unit: "ชิ้น", thing: "เครื่องประดับ", kind: "thing" },
   { key: "equipment", label: "อุปกรณ์", unit: "ชิ้น", thing: "อุปกรณ์", kind: "thing" },
+  { key: "misc", label: "อื่นๆ", unit: "รายการ", thing: "ทรัพย์สิน", kind: "misc" },
 ];
 
 /** หมวดใหม่ที่ต้องรัน 0032 ก่อน (ฐานข้อมูลเดิมยังไม่รับค่านี้) */
 export const NEEDS_0032 = new Set<Category>(["clothing", "jewelry"]);
+
+/** หมวดที่ฐานข้อมูลยังไม่รับ = ต้องรันไฟล์ไหนก่อน (ใช้ในข้อความแจ้งเตือนตอนบันทึก) */
+export function categorySql(list: Iterable<Category>): string {
+  return [...list].includes("misc") ? "0041_other_things.sql" : "0032_places_things.sql";
+}
 
 /** หมวดสถานที่ = มีผัง (ห้อง ช่องจอด แผง) · สิ่งของ (รถ ชุด เครื่องประดับ อุปกรณ์) ไม่ต้องจัดผัง เพิ่มเป็นรายการ */
 export const PLAN_CATEGORIES = new Set<Category>(CATEGORIES.filter((c) => c.kind === "place").map((c) => c.key));
@@ -48,9 +56,9 @@ export function hasFloorPlan(c: Category | null | undefined): boolean {
   return !c || PLAN_CATEGORIES.has(c);
 }
 
-/** สถานที่ หรือ สิ่งของ (ไม่รู้หมวด = สถานที่ แบบเดิม) */
+/** สถานที่ สิ่งของ หรืออื่นๆ (ไม่รู้หมวด = สถานที่ แบบเดิม) */
 export function kindOf(c: Category | string | null | undefined): RentKind {
-  return isCategory(c) && categoryInfo(c).kind === "thing" ? "thing" : "place";
+  return isCategory(c) ? categoryInfo(c).kind : "place";
 }
 
 /**

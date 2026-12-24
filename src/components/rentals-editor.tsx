@@ -5,9 +5,9 @@ import { ArrowLeft, ChevronDown, ChevronRight, Minus, Plus, Trash2 } from "lucid
 import { useState } from "react";
 import { CATEGORY_ICON } from "@/components/category-icon";
 import { Field } from "@/components/ui";
-import { CATEGORIES, type Category, categoryInfo, KIND_LABEL, kindOf, type RentKind } from "@/lib/categories";
+import { CATEGORIES, type Category, categoryInfo, KIND_LABEL, kindOf, RENT_KINDS } from "@/lib/categories";
 import { baht } from "@/lib/format";
-import { presetHint } from "@/lib/onboarding";
+import { MISC_HINT, presetHint } from "@/lib/onboarding";
 import {
   entryCodes,
   entryCount,
@@ -20,7 +20,6 @@ import {
   type RentalEntry,
 } from "@/lib/rental-entries";
 
-const KINDS: RentKind[] = ["place", "thing"];
 let seq = 0;
 const nextKey = () => `e${++seq}`;
 
@@ -88,10 +87,10 @@ export function RentalsEditor({
               </button>
             )}
           </div>
-          {KINDS.map((k) => (
+          {RENT_KINDS.map((k) => (
             <div key={k} className="mt-4">
-              <h3 className="mb-2 text-xs font-semibold text-muted">{KIND_LABEL[k]}</h3>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {k !== "misc" && <h3 className="mb-2 text-xs font-semibold text-muted">{KIND_LABEL[k]}</h3>}
+              <div className={clsx("grid gap-2", k !== "misc" && "grid-cols-3 sm:grid-cols-5")}>
                 {CATEGORIES.filter((c) => c.kind === k).map((c) => {
                   const Icon = CATEGORY_ICON[c.key];
                   const have = types.filter((t) => t.category === c.key).length;
@@ -100,12 +99,22 @@ export function RentalsEditor({
                       key={c.key}
                       type="button"
                       onClick={() => pickCategory(c.key)}
-                      className="relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-1.5 py-3 text-center text-sm leading-tight font-medium transition hover:border-ink/40 active:scale-[0.97]"
+                      className={clsx(
+                        "relative flex items-center gap-2 rounded-2xl border border-line bg-surface text-sm leading-tight font-medium transition hover:border-ink/40 active:scale-[0.97]",
+                        k === "misc" ? "min-h-16 px-3 py-2 text-left" : "min-h-24 flex-col justify-center px-1.5 py-3 text-center",
+                      )}
                     >
                       <span className="grid size-11 place-items-center rounded-xl bg-brand-soft">
-                        <Icon className="size-6" strokeWidth={1.7} />
+                        <Icon className={k === "misc" ? "size-9" : "size-6"} strokeWidth={1.7} />
                       </span>
-                      {c.label}
+                      {k === "misc" ? (
+                        <span>
+                          {c.label}
+                          <span className="mt-1 block text-xs font-normal text-muted">{MISC_HINT}</span>
+                        </span>
+                      ) : (
+                        c.label
+                      )}
                       {have > 0 && (
                         <span className="tabular absolute top-1.5 right-1.5 rounded-full bg-ink px-1.5 text-[0.6875rem] leading-5 font-semibold text-white" title={`มีอยู่แล้ว ${have} แบบ`}>
                           {have}

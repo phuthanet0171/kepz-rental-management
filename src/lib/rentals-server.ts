@@ -1,4 +1,5 @@
 import "server-only";
+import { categorySql } from "./categories";
 import { hasBookingTerms, type RentalEntry } from "./rental-entries";
 import { thaiError } from "./errors";
 import type { createClient } from "./supabase/server";
@@ -42,7 +43,7 @@ export async function ensureTypes(supabase: Db, entries: RentalEntry[]): Promise
     );
     if (insErr) {
       if (/unit_types_category_check|category/.test(insErr.message ?? "") && insErr.code !== "42501")
-        return { error: "ฐานข้อมูลยังไม่รองรับหมวดนี้ กรุณารันไฟล์ 0025 และ 0032_places_things.sql ใน Supabase > SQL Editor ก่อน" };
+        return { error: `ฐานข้อมูลยังไม่รองรับหมวดนี้ กรุณารันไฟล์ ${categorySql(fresh.map((e) => e.category))} ใน Supabase > SQL Editor ก่อน` };
       return { error: thaiError(insErr, "สร้างรายการใหม่ไม่สำเร็จ") };
     }
   }

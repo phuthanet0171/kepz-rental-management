@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { CatFace, DogFace } from "@/components/pets";
 import type { Category } from "@/lib/categories";
 
-/** ตัวการ์ตูนของหน้าตั้งค่าเสร็จ: ของเช่า 9 หมวด และไอคอนของสิ่งที่ต้องทำต่อ (ช่อง 64×64 · การขยับอยู่ใน globals.css) */
+/** ตัวการ์ตูนของหน้าตั้งค่าเสร็จ: ของเช่าทุกหมวด และไอคอนของสิ่งที่ต้องทำต่อ (ช่อง 64×64 · การขยับอยู่ใน globals.css) */
 const INK = "#111111";
 
 /** ตา 2 จุด + ปากยิ้ม */
@@ -135,6 +136,17 @@ export function RentalToon({ category, alt = 0 }: { category: Category; alt?: nu
             <path d="M32 6v-3M32 7l27 50H5z" fill={c("#fdba74")} />
           </Line>
           <Smile x1={25} x2={39} y={36} />
+        </>
+      );
+    case "misc":
+      return (
+        <>
+          <g transform="translate(24 1) scale(.4)">
+            <DogFace line={4.4} />
+          </g>
+          <g transform="translate(0 20) scale(.43)">
+            <CatFace line={4.1} />
+          </g>
         </>
       );
     default:

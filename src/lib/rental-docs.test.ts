@@ -8,7 +8,7 @@ describe("บัตรที่ต้องใช้เมื่อเช่า"
     expect(docFor("vehicle", "รถเก๋ง")).toBe("license");
     expect(docFor("vehicle", "จักรยานยนต์ 125")).toBe("license");
     expect(docFor("vehicle", "จักรยานเสือภูเขา")).toBe("id");
-    for (const c of ["clothing", "jewelry", "equipment"] as const) expect(docFor(c)).toBe("id");
+    for (const c of ["clothing", "jewelry", "equipment", "misc"] as const) expect(docFor(c)).toBe("id");
     for (const c of ["storage", "dorm", "parking", "market"] as const) expect(docFor(c)).toBeNull();
     expect(docFor(null)).toBeNull();
   });

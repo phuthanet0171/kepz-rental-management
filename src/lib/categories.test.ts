@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, flowOf, kindOf, PLAN_CATEGORIES } from "./categories";
+import { categoryOf, categorySql, flowOf, hasFloorPlan, kindOf, PLAN_CATEGORIES } from "./categories";
 import { draftFlows, draftMode, groupFlow } from "./onboarding";
+
+describe("categorySql", () => {
+  it("บอกไฟล์ SQL ที่ต้องรันตามหมวดที่ฐานข้อมูลยังไม่รับ", () => {
+    expect(categorySql(["dorm", "jewelry"])).toBe("0032_places_things.sql");
+    expect(categorySql(["dorm", "misc"])).toBe("0041_other_things.sql");
+  });
+});
 
 describe("kindOf", () => {
   it("สถานที่ / สิ่งของ", () => {
     expect(["dorm", "storage", "parking", "market", "other"].map((c) => kindOf(c as never))).toEqual(Array(5).fill("place"));
     expect(["vehicle", "clothing", "jewelry", "equipment"].map((c) => kindOf(c as never))).toEqual(Array(4).fill("thing"));
+    expect(kindOf("misc")).toBe("misc");
   });
   it("จัดผังได้เฉพาะสถานที่", () => {
     expect([...PLAN_CATEGORIES].every((c) => kindOf(c) === "place")).toBe(true);
@@ -26,6 +34,10 @@ describe("flowOf", () => {
     expect(flowOf({ category: "clothing", rate_period: "day" })).toBe("booking");
     expect(flowOf({ category: "jewelry", rate_period: "day" })).toBe("booking");
     expect(flowOf({ category: "equipment", rate_period: "day" })).toBe("booking");
+    // อื่นๆ ใช้งานเหมือนสิ่งของ: รายวัน = จอง · รายเดือน = สัญญา · ไม่มีผัง
+    expect(flowOf({ category: "misc", rate_period: "day" })).toBe("booking");
+    expect(flowOf({ category: "misc", rate_period: "month" })).toBe("month");
+    expect(hasFloorPlan("misc")).toBe(false);
   });
   it("ยังไม่มีหมวด: เดาจากชื่อ", () => {
     expect(flowOf({ name: "แผงขายของ", rate_period: "day" })).toBe("daily");

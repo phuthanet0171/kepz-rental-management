@@ -5,7 +5,7 @@ import type { Tenant } from "./types";
 /**
  * บัตรที่ต้องมีเมื่อเช่าสิ่งของ และแนบท้ายสัญญา
  * - รถ = ใบขับขี่ (จักรยานปั่นไม่ต้องใช้ใบขับขี่ = บัตรประชาชน)
- * - สิ่งของอื่น = บัตรประชาชน / พาสปอร์ต
+ * - สิ่งของอื่น และหมวดอื่นๆ = บัตรประชาชน / พาสปอร์ต
  * - สถานที่ (ห้อง ที่จอด แผง) = ไม่แนบในสัญญา (ขอบัตรตอนเพิ่มผู้เช่าอยู่แล้ว)
  */
 export type DocKind = "id" | "license";
@@ -14,7 +14,7 @@ export type DocKind = "id" | "license";
 export type TenantDocs = { company: boolean; passport: boolean; id: boolean; license: boolean; expires: string | null };
 
 export function docFor(category: Category | null | undefined, typeName = ""): DocKind | null {
-  if (kindOf(category) !== "thing") return null;
+  if (kindOf(category) === "place") return null;
   const pedal = /จักรยาน/.test(typeName) && !/จักรยานยนต์/.test(typeName);
   return category === "vehicle" && !pedal ? "license" : "id";
 }

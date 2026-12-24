@@ -33,7 +33,8 @@ export const getNavContext = cache(async (): Promise<NavContext> => {
     flows.booking = fl.has("booking");
     const ks = new Set(list.map((t) => kindOf(categoryOf(t))));
     kinds.place = ks.has("place");
-    kinds.thing = ks.has("thing");
+    // หมวดอื่นๆ ใช้งานเหมือนสิ่งของ (จอง/ทำสัญญา ไม่มีผัง) เมนูจึงนับรวมกัน
+    kinds.thing = ks.has("thing") || ks.has("misc");
     // short = มีการจองสิ่งของ · สถานที่รายวัน (แผงตลาด) ไม่ใช่การจอง
     mode = flows.booking ? (flows.month || flows.daily ? "both" : "short") : "month";
   }

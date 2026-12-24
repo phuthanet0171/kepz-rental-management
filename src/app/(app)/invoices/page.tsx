@@ -158,7 +158,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
   // การ์ดจดมิเตอร์: เฉพาะกิจการที่มีห้องเช่ารายเดือน (ร้านเช่าของรายวัน/ที่จอดรถอย่างเดียวไม่มีมิเตอร์น้ำไฟ)
   const hasMeterUnits = types.some(
-    (t) => t.rate_period === "month" && !["parking", "equipment", "vehicle"].includes(t.category),
+    (t) => t.rate_period === "month" && !["parking", "equipment", "vehicle", "misc"].includes(t.category),
   );
 
   return (

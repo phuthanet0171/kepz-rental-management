@@ -17,6 +17,7 @@ const BADGE: Record<Category, string> = {
   jewelry: "JEWELRY RENTAL AGREEMENT",
   equipment: "RENTAL AGREEMENT",
   other: "RENTAL AGREEMENT",
+  misc: "RENTAL AGREEMENT",
 };
 
 function Parts({ parts, preview }: { parts: Inline[]; preview?: boolean }) {

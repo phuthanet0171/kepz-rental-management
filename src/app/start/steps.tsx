@@ -23,6 +23,7 @@ import {
   cleanRate,
   groupFlow,
   isMulti,
+  MISC_HINT,
   money,
   parseRate,
   presetHint,
@@ -172,7 +173,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             ให้เช่าอะไรบ้าง{" "}
             <span className="font-normal text-muted">เลือกได้หลายอย่าง</span>
           </legend>
-          {/* 9 หมวดใน 3 แถว: เห็นครบในจอเดียวบนมือถือ */}
+          {/* 9 หมวดใน 3 แถว + อื่นๆ เต็มแถว: เห็นครบในจอเดียวบนมือถือ */}
           <div
             className="grid grid-cols-3 gap-2 outline-none sm:gap-2.5"
             aria-invalid={Boolean(errors["business.types"]) || undefined}
@@ -181,21 +182,28 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             {BUSINESS_TYPES.map(({ key, label }) => {
               const Icon = TYPE_ICON[key];
               const on = types.includes(key);
+              const wide = key === "misc";
               return (
                 <label
                   key={key}
                   className={clsx(
-                    "relative flex min-h-[5.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-2 text-center transition select-none has-focus-visible:ring-2 has-focus-visible:ring-brand sm:min-h-24",
+                    "relative flex cursor-pointer items-center rounded-2xl border-2 py-2 transition select-none has-focus-visible:ring-2 has-focus-visible:ring-brand",
+                    wide
+                      ? "col-span-3 min-h-15 gap-3 px-3 sm:px-4"
+                      : "min-h-[5.25rem] flex-col justify-center gap-1.5 px-1 text-center sm:min-h-24",
                     on ? "border-ink bg-brand-soft" : "border-line bg-white hover:border-ink/30",
                   )}
                 >
                   <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
                   <span
-                    className={clsx("grid size-9 place-items-center rounded-xl transition", on ? "bg-brand" : "bg-canvas text-ink-2")}
+                    className={clsx("grid shrink-0 place-items-center rounded-xl transition", wide ? "size-11" : "size-9", on ? "bg-brand" : "bg-canvas text-ink-2")}
                   >
-                    <Icon className="size-5" />
+                    <Icon className={wide ? "size-9" : "size-5"} />
                   </span>
-                  <span className="text-[13px] leading-tight font-semibold text-balance sm:text-[15px]">{label}</span>
+                  <span className="text-[13px] leading-tight font-semibold text-balance sm:text-[15px]">
+                    {label}
+                    {wide && <span className="mt-0.5 block text-xs font-normal text-muted">{MISC_HINT}</span>}
+                  </span>
                   {on && (
                     <span aria-hidden className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-ink text-brand">
                       <Check className="size-3" strokeWidth={3.5} />
@@ -428,6 +436,7 @@ export function UnitsStep({
         same?.period ??
         (category === "vehicle" ||
         category === "equipment" ||
+        category === "misc" ||
         category === "market"
           ? "day"
           : "month");

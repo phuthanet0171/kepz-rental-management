@@ -42,8 +42,8 @@ export type KnownType = {
 export const MAX_PER_ENTRY = 500;
 export const MAX_ENTRIES = 20;
 
-/** สิ่งของรายวัน = จอง ส่ง คืน จึงมีมัดจำและค่าปรับคืนช้า */
-export const hasBookingTerms = (e: Pick<RentalEntry, "category" | "period">) => e.period === "day" && kindOf(e.category) === "thing";
+/** สิ่งของ/อื่นๆ รายวัน = จอง ส่ง คืน จึงมีมัดจำและค่าปรับคืนช้า */
+export const hasBookingTerms = (e: Pick<RentalEntry, "category" | "period">) => e.period === "day" && kindOf(e.category) !== "place";
 
 export function newEntry(category: Category, usedPrefixes: Iterable<string>, key: string): RentalEntry {
   const g = presetGroups([category], new Set(usedPrefixes))[0];

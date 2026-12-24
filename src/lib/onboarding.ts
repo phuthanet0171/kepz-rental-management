@@ -89,7 +89,7 @@ export type Draft = {
 /** วิธีเช่าของแบบนี้: month = ทำสัญญา · daily = สถานที่รายวัน (เก็บค่าเช่ารายวัน) · booking = สิ่งของรายวัน (จอง ส่ง คืน) */
 export function groupFlow(g: Pick<RentalGroup, "period" | "category">): RentFlow {
   if (g.period === "month") return "month";
-  return kindOf(g.category) === "thing" ? "booking" : "daily";
+  return kindOf(g.category) === "place" ? "daily" : "booking";
 }
 
 /** มีของแต่ละวิธีเช่าไหม */
@@ -136,10 +136,13 @@ export const PERIOD_LABEL: Record<Period, string> = {
   day: "ต่อวัน",
 };
 
+/** คำอธิบายของหมวดอื่นๆ (ให้ไม่สับสนกับพื้นที่อื่นๆ) */
+export const MISC_HINT = "ของหรือบริการที่ไม่เข้าหมวดไหน";
+
 export const BUSINESS_TYPES: {
   key: BusinessType;
   label: string;
-  /** สถานที่ / สิ่งของ (ถามก่อนเลือกหมวด) */
+  /** สถานที่ / สิ่งของ / อื่นๆ (ถามก่อนเลือกหมวด) */
   kind: RentKind;
 }[] = [
   { key: "dorm", label: "หอพัก ห้องเช่า", kind: "place" },
@@ -151,6 +154,7 @@ export const BUSINESS_TYPES: {
   { key: "clothing", label: "เสื้อผ้า / ชุด", kind: "thing" },
   { key: "jewelry", label: "เครื่องประดับ", kind: "thing" },
   { key: "equipment", label: "อุปกรณ์", kind: "thing" },
+  { key: "misc", label: "อื่นๆ", kind: "misc" },
 ];
 
 /** รายการเช่าที่แนะนำตามประเภทกิจการ (ผู้ใช้แก้ได้ทั้งหมด) */
@@ -258,6 +262,16 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
       count: 5,
       price: 1000,
       period: "month",
+      size: "",
+    },
+  ],
+  misc: [
+    {
+      name: "ตู้ถ่ายรูป",
+      prefix: "X",
+      count: 2,
+      price: 1500,
+      period: "day",
       size: "",
     },
   ],

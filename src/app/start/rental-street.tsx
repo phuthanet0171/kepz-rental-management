@@ -16,6 +16,7 @@ const SHOPS: { key: Category; label: string; color: string; tall?: boolean }[] =
   { key: "parking", label: "ที่จอดรถ", color: "#ffd21f", tall: true },
   { key: "equipment", label: "อุปกรณ์", color: "#b6ecc0" },
   { key: "other", label: "พื้นที่เช่า", color: "#ffb27a", tall: true },
+  { key: "misc", label: "อื่นๆ", color: "#a5e3f7" },
 ];
 
 function Shop({ shop: { key, label, color, tall } }: { shop: (typeof SHOPS)[number] }) {

@@ -32,6 +32,7 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: `/bookings/${id("k0000001", 6)}` },
   { path: "/units" },
   { path: `/units/${id("u0000001", 1)}` },
+  { path: "/units?cat=misc" },
   { path: "/units/add" },
   { path: "/units/add", scope: "all" },
   { path: "/units/add?cat=storage" },
