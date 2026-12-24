@@ -1,5 +1,7 @@
 "use client";
 
+import { spanText } from "@/lib/date-span";
+
 import { useEffect, useState, type ReactNode } from "react";
 import { ItemsTable, TotalsBox } from "@/components/bill-parts";
 import { BrandHeader, DocFooter, SectionLabel, SignatureBoxes, type DocBusiness } from "@/components/print-kit";
@@ -23,7 +25,8 @@ export function QuotationDoc({ business, lessor, userId }: { business: DocBusine
   if (q === undefined) return <div className="h-96" />;
   if (!q) return <p className="py-20 text-center text-muted">ไม่พบข้อมูลใบเสนอราคา กลับไปกรอกที่หน้าใบเสนอราคาอีกครั้ง</p>;
 
-  const end = addMonths(q.startDate, q.months);
+  const end = q.endDate ?? addMonths(q.startDate, q.months);
+  const span = (q.endDate && spanText(q.startDate, q.endDate)) || `${q.months} เดือน`;
   // ใช้ตารางเอกสารชุดเดียวกับใบวางบิล: ยอดที่ต้องชำระวันทำสัญญา = ค่าเช่าเดือนแรก + เงินประกัน
   const items = [
     { id: "rent", description: `ค่าเช่า ${q.unitLabel} เดือนแรก`, quantity: 1, unit_price: q.monthlyRent, amount: q.monthlyRent, item_type: "rent" },
@@ -58,7 +61,7 @@ export function QuotationDoc({ business, lessor, userId }: { business: DocBusine
             <span className="text-[17px] font-bold">{q.unitLabel}</span>
           </Row>
           <Row label="สาขา">{q.branchName}</Row>
-          <Row label="ระยะสัญญา">{q.months} เดือน</Row>
+          <Row label="ระยะสัญญา">{span}</Row>
         </div>
       </div>
       <ItemsTable items={items} title="รายการที่ต้องชำระวันทำสัญญา" detailed={false} />
@@ -67,10 +70,10 @@ export function QuotationDoc({ business, lessor, userId }: { business: DocBusine
           <SectionLabel>เงื่อนไข</SectionLabel>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              ค่าเช่าเดือนละ <b>{money(q.monthlyRent)}</b> บาท ระยะสัญญา {q.months} เดือน
+              ค่าเช่าเดือนละ <b>{money(q.monthlyRent)}</b> บาท ระยะสัญญา {span}
             </li>
             <li>
-              เริ่มเช่า {thDateLong(q.startDate)} ถึงประมาณ {thDateLong(end)}
+              เริ่มเช่า {thDateLong(q.startDate)} {q.endDate ? "ถึง" : "ถึงประมาณ"} {thDateLong(end)}
             </li>
             <li>ราคานี้ยืนถึง {thDateLong(q.validUntil)}</li>
             {q.note && <li className="whitespace-pre-line">{q.note}</li>}

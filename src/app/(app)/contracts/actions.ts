@@ -103,7 +103,7 @@ export async function createContract(_: ActionState, fd: FormData): Promise<Acti
   const tax: TaxChoice | undefined = fd.has("vat")
     ? { vat: fd.get("vat") === "1", inclusive: fd.get("vat_inclusive") !== "0", wht: fd.get("wht") === "1" }
     : undefined;
-  const invoice = await createFirstInvoice(supabase, id as string, unitId, deposit, tax);
+  const invoice = await createFirstInvoice(supabase, id as string, unitId, deposit, tax, str(fd, "first_due"));
 
   revalidatePath("/", "layout");
   redirect(`/contracts/${id}?created=1${invoice ? `&invoice=${invoice}` : ""}`);
@@ -116,6 +116,8 @@ async function createFirstInvoice(
   unitId: string,
   deposit: number,
   tax?: TaxChoice,
+  /** วันครบกำหนดที่เลือกเอง (ไม่เลือก = วันนี้ หรือวันเริ่มสัญญาถ้าเริ่มในอนาคต) */
+  due?: string | null,
 ): Promise<string> {
   const [{ data: periods, error: pErr }, { data: c }, { data: u }] = await Promise.all([
     supabase.rpc("next_billing_period", { p_contract_id: contractId }),
@@ -161,7 +163,7 @@ async function createFirstInvoice(
     p_period_end: rentOk ? p.period_end : null,
     p_issue_date: today,
     // บิลแรก (ค่าเช่างวดแรก + เงินประกัน) ครบกำหนดวันทำสัญญา หรือวันเริ่มสัญญาถ้าเริ่มในอนาคต
-    p_due_date: rentOk && p.period_start > today ? p.period_start : today,
+    p_due_date: isDate(due ?? null) && due! >= today ? due! : rentOk && p.period_start > today ? p.period_start : today,
     p_items: items,
     p_note: deposit > 0 ? "ค่าเช่าล่วงหน้างวดแรกและเงินประกัน" : "ค่าเช่าล่วงหน้างวดแรก",
     // ไม่ส่ง = ตามใบล่าสุดของสัญญา (ออกบิลแรกใหม่หลังแก้สัญญา จะได้ภาษีเดิม)

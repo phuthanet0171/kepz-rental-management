@@ -1,3 +1,4 @@
+import { nextItemCodes } from "./categories";
 import { describe, expect, it } from "vitest";
 import { entryCodes, entryCount, entryError, entryFromType, newEntry, parseEntries, type RentalEntry } from "./rental-entries";
 
@@ -57,4 +58,10 @@ describe("อ่านค่าจากฟอร์ม", () => {
     const r = send(full({ prefix: "b", name: " ห้อง ", price: 99.999 }));
     expect(r).toMatchObject([{ prefix: "B", name: "ห้อง", price: 100, count: 3 }]);
   });
+});
+
+it("รหัสใหม่เขียนแบบเดียวกับของเดิมในสาขา (มี/ไม่มีขีด)", () => {
+  expect(nextItemCodes("S", ["S01", "S02", "SX9"], 2)).toEqual(["S03", "S04"]);
+  expect(nextItemCodes("S", ["S-09"], 1)).toEqual(["S-10"]);
+  expect(nextItemCodes("S", [], 1)).toEqual(["S-01"]);
 });

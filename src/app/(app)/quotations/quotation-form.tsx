@@ -3,7 +3,11 @@
 import { FileText, History } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Alert, Card, Field } from "@/components/ui";
-import { addDays, addMonths, money, thDate, todayTH } from "@/lib/format";
+import { ContractPeriod } from "@/components/contract-period";
+import { PickChips } from "@/components/ui/pick-chips";
+import { UnitPicker } from "@/components/unit-picker";
+import { endAfterMonths, spanOf } from "@/lib/date-span";
+import { addDays, money, thDate, todayTH } from "@/lib/format";
 import { quoteHistoryKey, quoteNo, readQuoteHistory, rememberQuote, subscribeQuoteHistory, type Quotation } from "@/lib/quotation";
 import { DateInput } from "@/components/ui/date-input";
 
@@ -19,8 +23,8 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
     customerPhone: "",
     monthlyRent: "",
     deposit: "",
-    months: "12",
     startDate: addDays(today, 7),
+    endDate: endAfterMonths(addDays(today, 7), 12),
     validUntil: addDays(today, 15),
     note: "",
   });
@@ -33,6 +37,8 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
     if (!f.customerName.trim()) return setErr("กรุณาใส่ชื่อผู้เช่า");
     if (!unitId) return setErr("กรุณาเลือกที่ว่าง");
     if (!(rent > 0)) return setErr("กรุณาใส่ค่าเช่าต่อเดือน");
+    const span = spanOf(f.startDate, f.endDate);
+    if (!span) return setErr("วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่ม");
     setErr(null);
     const u = units.find((x) => x.id === unitId)!;
     const q: Quotation = {
@@ -45,8 +51,9 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
       unitLabel: `${u.code} · ${u.unit_type_name}`,
       monthlyRent: rent,
       deposit: Number(f.deposit) || 0,
-      months: Math.max(1, Number(f.months) || 1),
+      months: Math.max(1, span.months),
       startDate: f.startDate,
+      endDate: f.endDate,
       note: f.note.trim(),
     };
     // ส่งข้อมูลไปหน้าเอกสารผ่านที่เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ใส่ชื่อ/เบอร์ผู้เช่าในที่อยู่เว็บ)
@@ -90,42 +97,38 @@ export function QuotationForm({ branches, units, userId }: { branches: { id: str
               ))}
             </select>
           </Field>
-          <Field label="เลือกที่ว่าง" required hint={branchUnits.length === 0 ? "สาขานี้ไม่มีที่ว่าง" : undefined}>
-            <select
-              className="input"
+          <div className="sm:col-span-2">
+            <UnitPicker
+              units={branchUnits}
               value={unitId}
-              onChange={(e) => {
-                setUnitId(e.target.value);
-                const u = units.find((x) => x.id === e.target.value);
+              onChange={(id) => {
+                setUnitId(id);
+                const u = units.find((x) => x.id === id);
                 if (u) set({ monthlyRent: String(u.effective_price), deposit: f.deposit || String(u.effective_price) });
               }}
-            >
-              <option value="">แตะเพื่อเลือก</option>
-              {branchUnits.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.code} · {u.unit_type_name} · {money(u.effective_price)}/เดือน
-                </option>
-              ))}
-            </select>
-          </Field>
+            />
+          </div>
           <Field label="ค่าเช่าต่อเดือน (บาท)" required>
             <input className="input tabular" inputMode="decimal" value={f.monthlyRent} onChange={(e) => set({ monthlyRent: e.target.value.replace(/[^\d.]/g, "") })} />
           </Field>
           <Field label="เงินประกัน (บาท)" hint="ไม่เก็บ ใส่ 0">
             <input className="input tabular" inputMode="decimal" value={f.deposit} onChange={(e) => set({ deposit: e.target.value.replace(/[^\d.]/g, "") })} />
           </Field>
-          <Field label="ระยะสัญญา (เดือน)">
-            <input className="input tabular" inputMode="numeric" value={f.months} onChange={(e) => set({ months: e.target.value.replace(/\D/g, "") })} />
-          </Field>
-          <Field label="เริ่มเช่าวันที่">
-            <DateInput className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
-          </Field>
-          <Field label="ยืนราคาถึงวันที่">
-            <DateInput className="input" min={today} value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
-          </Field>
-          <Field label="สิ้นสุดสัญญาประมาณ">
-            <DateInput className="input bg-canvas" readOnly value={f.startDate ? addMonths(f.startDate, Math.max(1, Number(f.months) || 1)) : ""} />
-          </Field>
+          <div className="sm:col-span-2">
+            <ContractPeriod today={today} start={f.startDate} end={f.endDate} onChange={(startDate, endDate) => set({ startDate, endDate })} />
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="ยืนราคาถึงวันที่" required>
+              <DateInput className="input" required min={today} aria-label="ยืนราคาถึงวันที่" value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
+            </Field>
+            <PickChips
+              label="ปุ่มลัดวันยืนราคา"
+              options={[7, 15, 30].map((n) => {
+                const iso = addDays(today, n);
+                return { key: String(n), label: `${n} วัน`, on: f.validUntil === iso, pick: () => set({ validUntil: iso }) };
+              })}
+            />
+          </div>
           <Field label="หมายเหตุ / เงื่อนไข" className="sm:col-span-2">
             <textarea className="input min-h-0" rows={2} placeholder="เช่น ราคานี้รวมค่าส่วนกลางแล้ว" value={f.note} onChange={(e) => set({ note: e.target.value })} />
           </Field>

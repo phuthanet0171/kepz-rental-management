@@ -1,4 +1,5 @@
-import { addDays, daysBetween, thDate } from "./format";
+import { spanOf } from "./date-span";
+import { addDays, addMonths, daysBetween, thDate } from "./format";
 import type { BillingCycle } from "./types";
 import { roundMoney } from "./money";
 
@@ -114,4 +115,21 @@ export function rentLine(p: RentPeriod): RentLine | null {
     amount: round2(days * perDay),
     perDay: true,
   };
+}
+
+/**
+ * ค่าเช่าของช่วงวันที่ที่ผู้ใช้เลือกเองในบิล: เดือนเต็มคิดเป็นเดือน เศษวันคิดตามจำนวนวันของรอบเดือนนั้น
+ * มีทั้งเดือนเต็มและเศษวัน = รวมเป็นรายการเดียว (จำนวน 1) บอกที่มาในรายละเอียด
+ */
+export function rentForRange(p: { unit_code: string; start: string; end: string; monthly_rent: number }): RentLine | null {
+  const s = spanOf(p.start, p.end);
+  if (!s) return null;
+  const rent = Number(p.monthly_rent);
+  const base = `ค่าเช่า ${p.unit_code} (${thDate(p.start)} – ${thDate(p.end)})`;
+  if (!s.days) return { description: base, quantity: s.months, unit_price: rent, amount: round2(rent * s.months), perDay: false };
+  const from = addMonths(p.start, s.months);
+  const perDay = round2(rent / cycleDays(from, dayOf(from)));
+  if (!s.months) return { description: `${base} คิด ${s.days} วัน`, quantity: s.days, unit_price: perDay, amount: round2(s.days * perDay), perDay: true };
+  const amount = round2(rent * s.months + s.days * perDay);
+  return { description: `${base} คิด ${s.months} เดือน ${s.days} วัน`, quantity: 1, unit_price: amount, amount, perDay: false };
 }

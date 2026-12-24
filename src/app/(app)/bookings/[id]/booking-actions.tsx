@@ -7,6 +7,7 @@ import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { toast } from "@/components/ui/toast";
 import { DateTimeInput } from "@/components/ui/date-input";
+import { PickChips } from "@/components/ui/pick-chips";
 import {
   addLocal,
   isLocalDateTime,
@@ -17,6 +18,8 @@ import {
   round2,
   settle,
   billablePeriods,
+  thDay,
+  thTime,
   type BookingView,
 } from "@/lib/bookings";
 import { baht } from "@/lib/format";
@@ -297,53 +300,106 @@ export function ReceiveButton({ b }: { b: BookingView }) {
   );
 }
 
+/** เปลี่ยนวันเวลา: ยังไม่ส่งของ = แก้ได้ทั้งวันรับและวันคืน · ส่งแล้ว = แก้วันคืน */
 export function ExtendButton({ b }: { b: BookingView }) {
-  const [end, setEnd] = useState(addLocal(isoToLocal(b.end_at), b.rate_period, 1));
-  const valid = isLocalDateTime(end) && Date.parse(localToIso(end)) > Date.parse(b.end_at);
-  const extraUnits = valid ? billablePeriods(b.end_at, localToIso(end), b.rate_period) : 0;
-  const [extraEdit, setExtraEdit] = useState<string | null>(null);
-  const extra = extraEdit ?? String(round2(extraUnits * Number(b.rate)));
+  const reserved = b.status === "reserved";
   return (
     <Sheet
       trigger={
         <>
-          <CalendarClock className="size-4" /> เช่าต่อ / เปลี่ยนเวลาคืน
+          <CalendarClock className="size-4" /> {reserved ? "เปลี่ยนวันรับ / คืน" : "เช่าต่อ / เปลี่ยนวันคืน"}
         </>
       }
-      title="เปลี่ยนเวลาคืน"
-      description="ระบบเช็กให้ว่าชิ้นนี้ไม่มีคิวจองต่อในช่วงที่ขยาย"
+      title={reserved ? "เปลี่ยนวันรับ / คืน" : "เช่าต่อ / เปลี่ยนวันคืน"}
+      description="ระบบเช็กให้ว่าชิ้นนี้ไม่ชนกับคิวจองอื่น"
     >
-      {(close) => (
-        <ActionForm action={extendBooking} onSuccess={close}>
-          <input type="hidden" name="id" value={b.id} />
-          <Field label="คืนของใหม่" required>
-            <DateTimeInput
-              name="end_local"
-              required
-              aria-label="คืนของใหม่"
-              value={end}
-              onChange={(e) => {
-                setEnd(e.target.value);
-                setExtraEdit(null);
-              }}
-            />
-          </Field>
-          <Field
-            label="ค่าเช่าเพิ่ม"
-            hint={extraUnits > 0 ? `เพิ่ม ${extraUnits} ${PERIOD_UNIT[b.rate_period]} × ${baht(b.rate)}` : "ใส่ 0 ถ้าไม่คิดเพิ่ม"}
-          >
-            <input
-              name="extra_rent"
-              inputMode="decimal"
-              className="input tabular"
-              value={extra}
-              onChange={(e) => setExtraEdit(e.target.value.replace(/[^\d.]/g, ""))}
-            />
-          </Field>
-          <SubmitButton className="btn btn-primary w-full">บันทึกเวลาคืนใหม่</SubmitButton>
-        </ActionForm>
-      )}
+      {(close) => <RescheduleForm b={b} reserved={reserved} onDone={close} />}
     </Sheet>
+  );
+}
+
+function RescheduleForm({ b, reserved, onDone }: { b: BookingView; reserved: boolean; onDone: () => void }) {
+  const unit = PERIOD_UNIT[b.rate_period];
+  const oldStart = isoToLocal(b.start_at);
+  const oldEnd = isoToLocal(b.end_at);
+  const [start, setStart] = useState(oldStart);
+  const [end, setEnd] = useState(reserved ? oldEnd : addLocal(oldEnd, b.rate_period, 1));
+  const [rentEdit, setRentEdit] = useState<string | null>(null);
+  const valid = isLocalDateTime(start) && isLocalDateTime(end) && end > start;
+  const before = billablePeriods(b.start_at, b.end_at, b.rate_period);
+  const now = valid ? billablePeriods(localToIso(start), localToIso(end), b.rate_period) : before;
+  const diff = now - before;
+  // คิดจากค่าเช่าเดิม ± วันที่เปลี่ยน (ส่วนลดที่ให้ไว้เดิมยังอยู่)
+  const auto = Math.max(0, round2(Number(b.rent_amount) + diff * Number(b.rate)));
+  const rent = rentEdit ?? String(auto);
+
+  const changeStart = (v: string) => {
+    if (isLocalDateTime(v) && valid) setEnd(isoToLocal(new Date(Date.parse(localToIso(v)) + Date.parse(localToIso(end)) - Date.parse(localToIso(start)))));
+    setStart(v);
+    setRentEdit(null);
+  };
+
+  return (
+    <ActionForm action={extendBooking} onSuccess={onDone}>
+      <input type="hidden" name="id" value={b.id} />
+      {reserved && (
+        <Field label="รับของ" required hint={start !== oldStart ? `เดิม ${thDay(b.start_at)} ${thTime(b.start_at)}` : undefined}>
+          <DateTimeInput name="start_local" required aria-label="รับของ" value={start} onChange={(e) => changeStart(e.target.value)} />
+        </Field>
+      )}
+      <div>
+        <Field label="คืนของ" required hint={end !== oldEnd ? `เดิม ${thDay(b.end_at)} ${thTime(b.end_at)}` : undefined}>
+          <DateTimeInput
+            name="end_local"
+            required
+            min={start}
+            aria-label="คืนของ"
+            value={end}
+            onChange={(e) => {
+              setEnd(e.target.value);
+              setRentEdit(null);
+            }}
+          />
+        </Field>
+        <PickChips
+          label="ปุ่มลัดวันคืน"
+          options={[1, 2, 3, 7].map((n) => {
+            const v = addLocal(oldEnd, b.rate_period, n);
+            return {
+              key: String(n),
+              label: `+${n} ${unit}`,
+              on: end === v,
+              pick: () => {
+                setEnd(v);
+                setRentEdit(null);
+              },
+            };
+          })}
+        />
+      </div>
+      <Field
+        label="ค่าเช่ารวม (บาท)"
+        required
+        hint={
+          diff === 0
+            ? `เช่า ${now} ${unit} เท่าเดิม`
+            : `เดิม ${baht(b.rent_amount)} · ${diff > 0 ? "เพิ่ม" : "ลด"} ${Math.abs(diff)} ${unit} × ${baht(b.rate)}`
+        }
+      >
+        <input
+          name="rent_amount"
+          inputMode="decimal"
+          required
+          className="input tabular"
+          value={rent}
+          onChange={(e) => setRentEdit(e.target.value.replace(/[^\d.]/g, ""))}
+        />
+      </Field>
+      {!valid && <p className="text-sm font-medium text-bad">เวลาคืนของต้องหลังเวลารับของ</p>}
+      <SubmitButton className="btn btn-primary w-full" disabled={!valid}>
+        บันทึกวันเวลาใหม่
+      </SubmitButton>
+    </ActionForm>
   );
 }
 

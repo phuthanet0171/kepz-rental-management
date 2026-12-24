@@ -73,7 +73,7 @@ function invalidMessage(el: Control) {
   const raw = el.closest("label")?.querySelector(".label")?.textContent ?? el.getAttribute("aria-label") ?? "";
   const name = raw.replace(/\*/g, "").trim();
   const v = el.validity;
-  const choose = el.tagName === "SELECT" || (el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio";
+  const choose = el.tagName === "SELECT" || (el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio" || name.startsWith("เลือก");
   if (v.valueMissing) {
     const verb = choose ? "เลือก" : (el as HTMLInputElement).type === "file" ? "แนบ" : "กรอก";
     // ชื่อช่องที่ขึ้นต้นด้วยคำกริยาอยู่แล้ว เช่น "เลือกผู้เช่า" ไม่ต้องเติมซ้ำ
@@ -225,6 +225,15 @@ export function ActionForm({
         if (!el.checkValidity()) markInvalid(el);
       }}
       onChangeCapture={(e) => clearInvalid(e.target as unknown as Control)}
+      // ปุ่มในฟอร์มเติมค่าให้ช่องอื่น (เลือกห้องแล้วได้ราคา, ปุ่มลัดวันที่): ช่องที่ครบแล้วเลิกแดง
+      onClick={(e) => {
+        const form = e.currentTarget;
+        setTimeout(() => {
+          form.querySelectorAll<Control>('[aria-invalid="true"]').forEach((el) => {
+            if (el.validity?.valid) clearInvalid(el);
+          });
+        }, 0);
+      }}
       // ส่งผ่าน onSubmit แทน action={...} เพื่อไม่ให้ React ล้างค่าที่กรอกไว้เมื่อบันทึกไม่สำเร็จ
       onSubmit={(e) => {
         // ไม่รับ submit ของฟอร์มอื่นที่ส่งต่อขึ้นมา (เช่น ฟอร์มในหน้าต่าง Sheet ที่อยู่ในฟอร์มนี้)

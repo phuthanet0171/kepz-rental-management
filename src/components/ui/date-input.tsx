@@ -543,7 +543,7 @@ export function DateTimeInput({
         aria-label={ariaLabel ? `${ariaLabel} วันที่` : "วันที่"}
       />
       <select
-        className="input w-[7.75rem] shrink-0"
+        className="input w-[7.75rem] shrink-0 max-[359px]:w-[6.5rem] max-[359px]:pr-7 max-[359px]:pl-2.5"
         value={time}
         required={required}
         onChange={(e) => emit(date, e.target.value)}

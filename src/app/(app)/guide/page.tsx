@@ -14,7 +14,7 @@ type Step = { title: string; desc: string; href?: string; cta?: string };
 function monthSteps(mode: RentalMode): Step[] {
   const where = mode === "both" ? "การเช่า › รายเดือน" : "สัญญาเช่า";
   return [
-    { title: "เพิ่มผู้เช่า", desc: "ชื่อ เบอร์โทร เลขบัตรประชาชน (ใช้ซ้ำได้ทุกสัญญา)", href: "/tenants/new", cta: "เพิ่มผู้เช่า" },
+    { title: "เพิ่มผู้เช่า", desc: "ชื่อ เบอร์โทร เลขบัตรประชาชน และรูปบัตร (ใช้ซ้ำได้ทุกสัญญา)", href: "/tenants/new", cta: "เพิ่มผู้เช่า" },
     {
       title: "ทำสัญญาเช่า",
       desc: `เลือกห้อง/ของ ค่าเช่า เงินประกัน และวันเริ่ม · พิมพ์สัญญาให้เซ็นได้เลย (เมนู ${where})`,

@@ -340,9 +340,11 @@ export async function receivePayment(_: ActionState, fd: FormData): Promise<Acti
 export async function extendBooking(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = reqStr(fd, "id");
   const end = str(fd, "end_local");
-  const extra = num(fd, "extra_rent");
+  const newStart = str(fd, "start_local");
+  const rent = num(fd, "rent_amount");
   if (!isLocalDateTime(end)) return { error: "กรุณาระบุเวลาคืนใหม่" };
-  if (!isMoney(extra)) return { error: "ค่าเช่าเพิ่มไม่ถูกต้อง" };
+  if (newStart && !isLocalDateTime(newStart)) return { error: "กรุณาระบุเวลารับของใหม่" };
+  if (!isMoney(rent)) return { error: "ค่าเช่าไม่ถูกต้อง" };
 
   const supabase = await createClient();
   const res = await loadBooking(supabase, id);
@@ -350,16 +352,18 @@ export async function extendBooking(_: ActionState, fd: FormData): Promise<Actio
   const b = res.booking;
   if (b.status !== "reserved" && b.status !== "out") return { error: "การจองนี้ปิดไปแล้ว" };
   const endIso = localToIso(end);
-  if (Date.parse(endIso) <= Date.parse(b.start_at)) return { error: "เวลาคืนต้องหลังเวลารับของ" };
-  const clash = await findClash(supabase, b.unit_id, b.start_at, endIso, id);
+  // เปลี่ยนวันรับได้เฉพาะตอนยังไม่ส่งของ (ฐานข้อมูลกันไว้อีกชั้น)
+  const startIso = newStart && b.status === "reserved" ? localToIso(newStart) : b.start_at;
+  if (Date.parse(endIso) <= Date.parse(startIso)) return { error: "เวลาคืนต้องหลังเวลารับของ" };
+  const clash = await findClash(supabase, b.unit_id, startIso, endIso, id);
   if (clash) return { error: clash };
 
   const { error } = await supabase
     .from("bookings")
-    .update({ end_at: endIso, rent_amount: round2(Number(b.rent_amount) + extra) })
+    .update({ start_at: startIso, end_at: endIso, rent_amount: round2(rent) })
     .eq("id", id);
-  if (error) return { error: bookingError(error, "เปลี่ยนเวลาคืนไม่สำเร็จ") };
-  return done(id, "เปลี่ยนเวลาคืนแล้ว");
+  if (error) return { error: bookingError(error, "เปลี่ยนวันเวลาไม่สำเร็จ") };
+  return done(id, "เปลี่ยนวันเวลาแล้ว");
 }
 
 /* ===== ยกเลิก (ก่อนส่งของเท่านั้น) ===== */

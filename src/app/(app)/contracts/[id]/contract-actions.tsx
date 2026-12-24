@@ -4,7 +4,9 @@ import { CalendarPlus, LogOut, Pencil, PiggyBank } from "lucide-react";
 import { useState } from "react";
 import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
-import { addDays, addMonths, baht, money, thDate } from "@/lib/format";
+import { PickChips } from "@/components/ui/pick-chips";
+import { endAfterMonths, spanText } from "@/lib/date-span";
+import { addDays, baht, money, thDate } from "@/lib/format";
 import type { ContractView, DepositTxnType } from "@/lib/types";
 import { purposeFieldOf } from "@/lib/categories";
 import { endContract, recordDeposit, renewContract, updateContractInfo } from "../actions";
@@ -30,26 +32,13 @@ export function RenewContractButton({ contract, triggerClassName = "btn btn-outl
 
 function RenewForm({ contract, onDone }: { contract: ContractView; onDone: () => void }) {
   const base = addDays(contract.end_date, 1);
-  const [end, setEnd] = useState(addDays(addMonths(base, 12), -1));
+  const [end, setEnd] = useState(endAfterMonths(base, 12));
   return (
     <ActionForm action={renewContract} onSuccess={onDone}>
       <input type="hidden" name="id" value={contract.id} />
-      <div className="flex flex-wrap gap-2">
-        {[3, 6, 12].map((m) => (
-          <button
-            key={m}
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => setEnd(addDays(addMonths(base, m), -1))}
-          >
-            +{m < 12 ? `${m} เดือน` : "1 ปี"}
-          </button>
-        ))}
-      </div>
-      <Field label="วันสิ้นสุดใหม่" required>
+      <Field label="วันสิ้นสุดใหม่" required hint={spanText(base, end) ? `ต่ออีก ${spanText(base, end)} (จาก ${thDate(contract.end_date)})` : undefined}>
         <DateInput
           name="new_end_date"
-         
           required
           min={base}
           value={end}
@@ -57,6 +46,14 @@ function RenewForm({ contract, onDone }: { contract: ContractView; onDone: () =>
           className="input"
         />
       </Field>
+      <PickChips
+        className="mt-0!"
+        label="ปุ่มลัดระยะที่ต่อ"
+        options={[1, 3, 6, 12, 24].map((m) => {
+          const iso = endAfterMonths(base, m);
+          return { key: String(m), label: m < 12 ? `+${m} เดือน` : `+${m / 12} ปี`, on: end === iso, pick: () => setEnd(iso) };
+        })}
+      />
       <Field label="ค่าเช่าต่อเดือน (บาท)" required hint="ค่าเช่าใหม่จะใช้กับใบวางบิลที่ออกหลังจากนี้">
         <input
           name="new_rent"

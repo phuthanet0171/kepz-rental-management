@@ -57,7 +57,7 @@ export function TenantPicker({
   return (
     <div className="relative">
       <input type="hidden" name={name} value={selected?.id ?? ""} />
-      <div className="relative">
+      <div data-field-box className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
         <input
           ref={inputRef}

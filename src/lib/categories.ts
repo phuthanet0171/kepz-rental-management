@@ -111,11 +111,17 @@ export function purposeFieldOf(category: string | null | undefined, isParking = 
   return { label: "ใช้เพื่อ", placeholder: "เช่น ใช้งานส่วนตัว" };
 }
 
-/** รหัสของชิ้นถัดไปต่อจากของเดิมในสาขา เช่น ตัวย่อ E มี E-01..E-10 → E-11, E-12 */
+/** รหัสของชิ้นถัดไปต่อจากของเดิมในสาขา เช่น ตัวย่อ E มี E-01..E-10 → E-11, E-12 (ของเดิมเขียนติดกันแบบ E10 → E11) */
 export function nextItemCodes(prefix: string, existing: Iterable<string>, count: number): string[] {
   const p = prefix.trim().toUpperCase() || "X";
-  const re = new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-?(\\d+)$`);
+  const re = new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(-?)(\\d+)$`);
   let n = 0;
-  for (const c of existing) n = Math.max(n, Number(c.toUpperCase().match(re)?.[1] ?? 0));
-  return Array.from({ length: count }, () => `${p}-${String(++n).padStart(2, "0")}`);
+  let dash = "-";
+  for (const c of existing) {
+    const m = c.toUpperCase().match(re);
+    if (!m || Number(m[2]) <= n) continue;
+    n = Number(m[2]);
+    dash = m[1];
+  }
+  return Array.from({ length: count }, () => `${p}${dash}${String(++n).padStart(2, "0")}`);
 }

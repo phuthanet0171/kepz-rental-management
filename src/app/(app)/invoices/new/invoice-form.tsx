@@ -6,8 +6,9 @@ import { useState } from "react";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
-import { ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
-import { dueDateFor, type DueRule, type RentLine } from "@/lib/due-date";
+import { PickChips } from "@/components/ui/pick-chips";
+import { addDays, ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
+import { dueDateFor, rentForRange, type DueRule, type RentLine } from "@/lib/due-date";
 import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
 import { createInvoice } from "../actions";
@@ -23,6 +24,10 @@ type Row = {
   unit_price: string;
   /** ค่าเช่าคิดรายวัน (รอบไม่เต็มเดือน) */
   perDay?: boolean;
+  /** ผู้ใช้แก้จำนวน/ราคาเองแล้ว = เปลี่ยนรอบบิลไม่คิดทับ */
+  edited?: boolean;
+  /** ยอดคิดใหม่ให้ตามรอบบิลที่เลือกเอง */
+  auto?: boolean;
   /** ค่าน้ำ/ค่าไฟ จากเลขมิเตอร์เหล่านี้ */
   meter_ids?: string[];
   /** ค่าปรับจ่ายช้าที่ระบบคิดให้ */
@@ -73,6 +78,11 @@ export function InvoiceForm({
   const [issue, setIssue] = useState(today);
   const defaultDue = nextPeriod ? dueDateFor(dueRule, nextPeriod.start, today) : today;
   const [due, setDue] = useState(defaultDue);
+  // เลื่อนวันออกบิลเลยวันครบกำหนด = ครบกำหนดเลื่อนตาม (ฐานข้อมูลไม่รับวันครบกำหนดก่อนวันออกบิล)
+  const changeIssue = (v: string) => {
+    setIssue(v);
+    if (v && due < v) setDue(v);
+  };
   const [tax, setTax] = useState<TaxChoice>(defaultTax);
   const rentDesc = (s: string, e: string) => `ค่าเช่า ${unitCode}${s && e ? ` (${thDate(s)} – ${thDate(e)})` : ""}`;
   const [rows, setRows] = useState<Row[]>(() => {
@@ -131,11 +141,20 @@ export function InvoiceForm({
     setRows((rs) => [...rs, r]);
   };
 
-  // เปลี่ยนรอบบิลแล้วให้คำอธิบายค่าเช่าเปลี่ยนตาม (เฉพาะรายการที่ยังเป็นข้อความอัตโนมัติ)
-  const syncRentDesc = (s: string, e: string) =>
+  // เปลี่ยนรอบบิลเอง: ค่าเช่าคิดใหม่ตามช่วงวันที่ให้ (เฉพาะรายการที่ยังไม่ได้แก้จำนวน/ราคาเอง)
+  const changePeriod = (s: string, e: string) => {
+    setPeriodStart(s);
+    setPeriodEnd(e);
+    const line = rentForRange({ unit_code: unitCode, start: s, end: e, monthly_rent: monthlyRent });
+    const auto = s === nextPeriod?.start && e === nextPeriod?.end && rent ? rent : line;
     setRows((rs) =>
-      rs.map((r) => (r.item_type === "rent" && r.description.startsWith(`ค่าเช่า ${unitCode}`) ? { ...r, description: rentDesc(s, e) } : r)),
+      rs.map((r) => {
+        if (r.item_type !== "rent" || !r.description.startsWith(`ค่าเช่า ${unitCode}`)) return r;
+        if (r.edited || !auto) return { ...r, description: rentDesc(s, e) };
+        return { ...r, description: auto.description, quantity: String(auto.quantity), unit_price: String(auto.unit_price), perDay: auto.perDay, auto: true };
+      }),
     );
+  };
   const update = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addRow = (item_type: ItemType) => {
     const description =
@@ -228,10 +247,7 @@ export function InvoiceForm({
                   min={contractStart}
                   max={contractEnd}
                   value={periodStart}
-                  onChange={(e) => {
-                    setPeriodStart(e.target.value);
-                    syncRentDesc(e.target.value, periodEnd);
-                  }}
+                  onChange={(e) => changePeriod(e.target.value, periodEnd)}
                   className="input"
                 />
               </Field>
@@ -243,10 +259,7 @@ export function InvoiceForm({
                   min={periodStart || contractStart}
                   max={contractEnd}
                   value={periodEnd}
-                  onChange={(e) => {
-                    setPeriodEnd(e.target.value);
-                    syncRentDesc(periodStart, e.target.value);
-                  }}
+                  onChange={(e) => changePeriod(periodStart, e.target.value)}
                   className="input"
                 />
               </Field>
@@ -254,11 +267,24 @@ export function InvoiceForm({
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="วันที่ออกบิล" required>
-              <DateInput name="issue_date" required value={issue} onChange={(e) => setIssue(e.target.value)} className="input" />
+              <DateInput name="issue_date" required value={issue} onChange={(e) => changeIssue(e.target.value)} className="input" />
             </Field>
-            <Field label="ครบกำหนดชำระ" required>
-              <DateInput name="due_date" required min={issue} value={due} onChange={(e) => setDue(e.target.value)} className="input" />
-            </Field>
+            <div>
+              <Field label="ครบกำหนดชำระ" required>
+                <DateInput name="due_date" required min={issue} value={due} onChange={(e) => setDue(e.target.value)} className="input" />
+              </Field>
+              {issue && (
+                <PickChips
+                  label="ปุ่มลัดวันครบกำหนด"
+                  options={[
+                    ...(defaultDue >= issue ? [{ key: "rule", label: "ตามที่ตั้งไว้", iso: defaultDue }] : []),
+                    ...[3, 7, 15].map((n) => ({ key: String(n), label: `${n} วัน`, iso: addDays(issue, n) })),
+                  ]
+                    .filter((o, i, all) => all.findIndex((x) => x.iso === o.iso) === i)
+                    .map((o) => ({ key: o.key, label: o.label, on: due === o.iso, pick: () => setDue(o.iso) }))}
+                />
+              )}
+            </div>
           </div>
         </div>
       </Card>
@@ -302,6 +328,7 @@ export function InvoiceForm({
                 className="input"
                 aria-label="รายละเอียด"
               />
+              {r.auto && <p className="text-xs text-muted">คิดค่าเช่าใหม่ตามวันที่เลือกให้แล้ว แก้ได้</p>}
               {r.late_ref && <p className="text-xs text-muted">ระบบคิดให้: {r.late_label} · ลบรายการนี้ = ยกเว้นค่าปรับช่วงนี้</p>}
               {r.meter_ids && <p className="text-xs text-muted">จากเลขมิเตอร์ที่จดไว้ · ลบรายการนี้ = เก็บไว้คิดในบิลถัดไป</p>}
               <div className="grid grid-cols-2 gap-3">
@@ -313,7 +340,7 @@ export function InvoiceForm({
                     step="0.01"
                     required
                     value={r.quantity}
-                    onChange={(e) => update(r.key, { quantity: e.target.value })}
+                    onChange={(e) => update(r.key, { quantity: e.target.value, edited: true, auto: false })}
                     className="input tabular"
                   />
                 </Field>
@@ -325,7 +352,7 @@ export function InvoiceForm({
                     step="0.01"
                     required
                     value={r.unit_price}
-                    onChange={(e) => update(r.key, { unit_price: e.target.value })}
+                    onChange={(e) => update(r.key, { unit_price: e.target.value, edited: true, auto: false })}
                     className="input tabular"
                   />
                 </Field>

@@ -11,6 +11,8 @@ export type Quotation = {
   deposit: number;
   months: number;
   startDate: string;
+  /** วันสิ้นสุดที่เลือกเอง (ใบเก่าไม่มี = คิดจาก months) */
+  endDate?: string;
   note: string;
 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractDueDay, cycleDays, dueDateFor, rentDueDate, rentLine, type RentPeriod } from "./due-date";
+import { contractDueDay, cycleDays, dueDateFor, rentDueDate, rentLine, type RentPeriod, rentForRange } from "./due-date";
 
 describe("rentDueDate", () => {
   it("วันที่ N แรกที่ไม่ก่อนวันเริ่มรอบ", () => {
@@ -97,5 +97,24 @@ describe("rentLine", () => {
 
   it("รายครึ่งปี/รายปีที่ไม่เต็มรอบ ให้ผู้ใช้ตรวจเอง (null)", () => {
     expect(rentLine({ ...base, billing_cycle: "annual", is_partial: true })).toBeNull();
+  });
+});
+
+describe("ค่าเช่าตามช่วงวันที่เลือกเอง", () => {
+  const f = (start: string, end: string) => rentForRange({ unit_code: "A01", start, end, monthly_rent: 3100 });
+  it("เดือนเต็ม", () => {
+    expect(f("2026-01-01", "2026-01-31")).toMatchObject({ quantity: 1, unit_price: 3100, amount: 3100, perDay: false });
+    expect(f("2026-01-15", "2026-04-14")).toMatchObject({ quantity: 3, amount: 9300, perDay: false });
+  });
+  it("ไม่ถึงเดือน = คิดรายวัน", () => {
+    expect(f("2026-01-01", "2026-01-10")).toMatchObject({ quantity: 10, unit_price: 100, amount: 1000, perDay: true });
+  });
+  it("เดือนเต็มกับเศษวัน = รวมรายการเดียว ยอดไม่ขาดเศษวัน", () => {
+    expect(f("2026-01-01", "2026-02-14")).toMatchObject({ quantity: 1, amount: 3100 + 14 * 110.71, perDay: false });
+    expect(f("2026-01-01", "2026-02-14")?.description).toContain("1 เดือน 14 วัน");
+  });
+  it("ช่วงไม่ถูกต้อง", () => {
+    expect(f("2026-02-01", "2026-01-10")).toBeNull();
+    expect(f("", "2026-01-10")).toBeNull();
   });
 });

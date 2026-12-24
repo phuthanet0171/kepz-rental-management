@@ -340,7 +340,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     className="btn btn-outline btn-sm"
                     title="บิลแยกสำหรับค่าน้ำ-ไฟ ค่าปรับ ค่าเสียหาย หรือค่าใช้จ่ายอื่นที่ไม่ใช่ค่าเช่า"
                   >
-                    <FilePlus2 className="size-3.5" /> บิล{EXTRA_BILL_LABEL}
+                    <FilePlus2 className="size-3.5 shrink-0" /> บิล{EXTRA_BILL_LABEL}
                   </Link>
                 )
               }

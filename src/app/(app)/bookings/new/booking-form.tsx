@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PayMethodField } from "@/components/pay-method-field";
-import { Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { PickChips } from "@/components/ui/pick-chips";
 import { DateTimeInput } from "@/components/ui/date-input";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import {
@@ -13,16 +14,16 @@ import {
   busyUntil,
   isLocalDateTime,
   isOverdueOut,
+  isoToLocal,
   localToIso,
   PERIOD_UNIT,
   RATE_PERIOD_LABEL,
   round2,
   thDay,
-  thRange,
   thTime,
   type ShortPeriod,
 } from "@/lib/bookings";
-import { baht } from "@/lib/format";
+import { addDays, baht, todayTH } from "@/lib/format";
 import { createBooking } from "../actions";
 import { TenantPicker } from "@/components/tenant-picker";
 
@@ -31,7 +32,7 @@ export type ItemOption = { id: string; code: string; branch_id: string; unit_typ
 export type BusySlot = { unit_id: string; start_at: string; end_at: string; booking_no: string; tenant_name: string; status: string };
 type TenantOption = { id: string; full_name: string; phone: string };
 
-const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7] };
+const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7, 14] };
 
 export function BookingForm({
   types,
@@ -55,14 +56,26 @@ export function BookingForm({
   const preset = items.find((i) => i.id === defaultUnitId);
   const [branchId, setBranchId] = useState(preset?.branch_id ?? branches[0]?.id ?? "");
   const [typeCode, setTypeCode] = useState(preset?.unit_type_code ?? types[0].code);
-  const type = types.find((t) => t.code === typeCode) ?? types[0];
+  // แสดงเฉพาะประเภทที่สาขานี้มีของ
+  const here = types.filter((t) => items.some((i) => i.branch_id === branchId && i.unit_type_code === t.code));
+  const type = here.find((t) => t.code === typeCode) ?? here[0] ?? types[0];
   const period = type.rate_period;
 
   const [start, setStart] = useState(defaultStart);
-  const [length, setLength] = useState<number | "custom">(1);
-  const [customEnd, setCustomEnd] = useState(addLocal(defaultStart, period, 1));
-  const end = length === "custom" ? customEnd : isLocalDateTime(start) ? addLocal(start, period, length) : "";
+  const [end, setEnd] = useState(addLocal(defaultStart, period, 1));
+  // เลือกวันคืนเองแล้ว = เปลี่ยนวันรับทีหลัง วันคืนคงเดิม (ยกเว้นตกก่อนวันรับ)
+  const [endPicked, setEndPicked] = useState(false);
+  const today = todayTH();
   const validTime = isLocalDateTime(start) && isLocalDateTime(end) && end > start;
+
+  /** เปลี่ยนเวลารับของ: ระยะเช่าเท่าเดิม เวลาคืนเลื่อนตาม */
+  const changeStart = (v: string) => {
+    setStart(v);
+    setRentEdit(null);
+    if (!isLocalDateTime(v) || !isLocalDateTime(end) || (endPicked && end > v)) return;
+    const length = isLocalDateTime(start) ? Date.parse(localToIso(end)) - Date.parse(localToIso(start)) : 0;
+    setEnd(length > 0 ? isoToLocal(new Date(Date.parse(localToIso(v)) + length)) : addLocal(v, period, 1));
+  };
 
   const [unitId, setUnitId] = useState(preset?.id ?? "");
   const [tenantId, setTenantId] = useState(defaultTenantId ?? "");
@@ -88,6 +101,7 @@ export function BookingForm({
   }, [busy, start, end, validTime]);
 
   const freePieces = pieces.filter((p) => !clashes.has(p.id));
+  const wanted = pieces.find((p) => p.id === unitId);
   // ชิ้นที่เลือกไว้ไม่ว่างแล้ว (เปลี่ยนเวลา/ประเภท): เลือกชิ้นว่างชิ้นแรกให้แทน
   const chosen = pieces.find((p) => p.id === unitId && !clashes.has(p.id)) ?? freePieces[0];
   const rate = chosen ? Number(chosen.effective_price) : 0;
@@ -95,8 +109,9 @@ export function BookingForm({
   const autoRent = round2(rate * periods);
   const rent = rentEdit ?? String(autoRent);
   const deposit = depositEdit ?? String(type.default_deposit);
-  const rentNum = Number(rent) || 0;
-  const depositNum = Number(deposit) || 0;
+  // ยังไม่มีชิ้นที่เลือกได้ = ยังไม่ขึ้นยอดเงิน
+  const rentNum = chosen ? Number(rent) || 0 : 0;
+  const depositNum = chosen ? Number(deposit) || 0 : 0;
   const total = round2(rentNum + depositNum);
   const received = payNow === "all" ? total : payNow === "deposit" ? depositNum : payNow === "custom" ? Number(payCustom) || 0 : 0;
 
@@ -131,7 +146,8 @@ export function BookingForm({
             </Field>
           )}
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="ประเภทของ">
-            {types.map((t) => (
+            {here.length === 0 && <p className="text-sm text-muted">สาขานี้ยังไม่มีของให้เช่ารายวัน</p>}
+            {here.map((t) => (
               <button
                 key={t.code}
                 type="button"
@@ -140,8 +156,6 @@ export function BookingForm({
                 onClick={() => {
                   setTypeCode(t.code);
                   setUnitId("");
-                  setLength(1);
-                  if (t.rate_period !== period) setCustomEnd(addLocal(start, t.rate_period, 1));
                   resetMoney();
                 }}
                 className={clsx(
@@ -161,73 +175,60 @@ export function BookingForm({
       <Card>
         <CardHeader title="2. รับของและคืนของเมื่อไร" />
         <div className="space-y-4 p-4 sm:p-5">
-          <Field label="รับของ" required hint={isLocalDateTime(start) ? `${thDay(localToIso(start))} ${thTime(localToIso(start))}` : undefined}>
-            <DateTimeInput
-              name="start_local"
-              required
-              aria-label="รับของ"
-              value={start}
-              onChange={(e) => {
-                setStart(e.target.value);
-                setRentEdit(null);
-              }}
-            />
-          </Field>
           <div>
-            <span className="label">เช่านาน</span>
-            <div className="flex flex-wrap gap-2">
-              {QUICK[period].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    setLength(n);
-                    setRentEdit(null);
-                  }}
-                  className={clsx(
-                    "h-10 min-w-[4.5rem] rounded-full border-2 px-3 text-sm font-semibold transition",
-                    length === n ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                  )}
-                >
-                  {n} {PERIOD_UNIT[period]}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  setLength("custom");
-                  if (isLocalDateTime(end)) setCustomEnd(end);
-                  setRentEdit(null);
-                }}
-                className={clsx(
-                  "h-10 rounded-full border-2 px-3 text-sm font-semibold transition",
-                  length === "custom" ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                )}
-              >
-                กำหนดเอง
-              </button>
-            </div>
+            <Field label="รับของ" required hint={isLocalDateTime(start) ? `${thDay(localToIso(start))} ${thTime(localToIso(start))}` : undefined}>
+              <DateTimeInput name="start_local" required aria-label="รับของ" value={start} onChange={(e) => changeStart(e.target.value)} />
+            </Field>
+            <PickChips
+              label="ปุ่มลัดวันรับของ"
+              options={[
+                { key: "today", label: "วันนี้", n: 0 },
+                { key: "tomorrow", label: "พรุ่งนี้", n: 1 },
+                { key: "after", label: "มะรืน", n: 2 },
+              ].map((o) => {
+                const day = addDays(today, o.n);
+                return { key: o.key, label: o.label, on: start.slice(0, 10) === day, pick: () => changeStart(`${day}T${start.slice(11, 16) || "09:00"}`) };
+              })}
+            />
           </div>
-          <Field label="คืนของ" required>
-            {length === "custom" ? (
+          <div>
+            <Field
+              label="คืนของ"
+              required
+              hint={validTime ? `${thDay(localToIso(end))} ${thTime(localToIso(end))} · เช่า ${periods} ${PERIOD_UNIT[period]}` : undefined}
+            >
               <DateTimeInput
                 name="end_local"
                 required
                 min={start}
                 aria-label="คืนของ"
-                value={customEnd}
+                value={end}
                 onChange={(e) => {
-                  setCustomEnd(e.target.value);
+                  setEnd(e.target.value);
+                  setEndPicked(true);
                   setRentEdit(null);
                 }}
               />
-            ) : (
-              <>
-                <input type="hidden" name="end_local" value={end} />
-                <div className="input bg-canvas">{validTime ? thRange(localToIso(start), localToIso(end)) : "-"}</div>
-              </>
+            </Field>
+            {isLocalDateTime(start) && (
+              <PickChips
+                label="ปุ่มลัดจำนวนวันเช่า"
+                options={QUICK[period].map((n) => {
+                  const v = addLocal(start, period, n);
+                  return {
+                    key: String(n),
+                    label: `${n} ${PERIOD_UNIT[period]}`,
+                    on: end === v,
+                    pick: () => {
+                      setEnd(v);
+                      setEndPicked(false);
+                      setRentEdit(null);
+                    },
+                  };
+                })}
+              />
             )}
-          </Field>
+          </div>
           {!validTime && <p className="text-sm font-medium text-bad">เวลาคืนของต้องหลังเวลารับของ</p>}
         </div>
       </Card>
@@ -240,6 +241,11 @@ export function BookingForm({
         />
         <div className="p-4 sm:p-5">
           <input type="hidden" name="unit_id" value={chosen?.id ?? ""} />
+          {wanted && chosen && wanted.id !== chosen.id && (
+            <Alert tone="warn" className="mb-3">
+              <b>{wanted.code}</b> ไม่ว่างในช่วงนี้ เลือก <b>{chosen.code}</b> ให้แทน · เปลี่ยนชิ้นหรือเปลี่ยนวันได้
+            </Alert>
+          )}
           {pieces.length === 0 ? (
             <p className="text-sm text-muted">สาขานี้ยังไม่มี{type.name}</p>
           ) : (
@@ -268,7 +274,7 @@ export function BookingForm({
                   >
                     <span className="block font-semibold">{p.code}</span>
                     <span className="block text-xs">
-                      {clash ? `${isOverdueOut(clash) ? "ยังไม่คืน" : "ไม่ว่าง"} · ${clash.tenant_name}` : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
+                      {clash ? (isOverdueOut(clash) ? `ยังไม่คืน · ${clash.tenant_name}` : `ติดจองถึง ${thDay(clash.end_at)} ${thTime(clash.end_at)}`) : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
                     </span>
                     {on && <Check className="absolute top-2.5 right-2.5 size-4" />}
                   </button>

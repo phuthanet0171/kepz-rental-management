@@ -8,7 +8,30 @@ import { todayTH } from "@/lib/format";
 import { rentalsLabel } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
-import { ContractForm, type TenantOption, type UnitOption } from "./contract-form";
+import { ContractForm, type ContractDraft, type TenantOption, type UnitOption } from "./contract-form";
+
+/** ค่าที่กรอกไว้ก่อนไปเพิ่มผู้เช่าใหม่ (อยู่ในที่อยู่เว็บ ตรวจรูปแบบก่อนใช้) */
+function readDraft(sp: Record<string, string | string[] | undefined>): ContractDraft {
+  const pick = (key: string, re: RegExp) => {
+    const v = sp[key];
+    return typeof v === "string" && re.test(v) ? v : undefined;
+  };
+  const day = (key: string) => {
+    const v = pick(key, /^\d{4}-\d{2}-\d{2}$/);
+    return v && !Number.isNaN(Date.parse(v)) ? v : undefined;
+  };
+  const money = /^\d{1,9}(\.\d{1,2})?$/;
+  const cut = pick("cut", /^\d{1,2}$/);
+  return {
+    start: day("start"),
+    end: day("end"),
+    rent: pick("rent", money),
+    deposit: pick("deposit", money),
+    cycle: pick("cycle", /^(monthly|semiannual|annual)$/) as ContractDraft["cycle"],
+    cut: cut === undefined || Number(cut) > 28 ? undefined : cut === "0" ? "" : cut,
+    due: day("due"),
+  };
+}
 
 export const metadata: Metadata = { title: "ทำสัญญาเช่า" };
 
@@ -85,6 +108,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         cycleDay={settings.bill_cycle_day}
         hasTaxId={Boolean(settings.tax_id)}
         vatInclusive={settings.vat_inclusive ?? true}
+        draft={readDraft(sp)}
       />
     </div>
   );
