@@ -1,4 +1,4 @@
-import { Paperclip, Phone, Printer, Send, StickyNote } from "lucide-react";
+import { FileText, Paperclip, Phone, Printer, ReceiptText, Send, StickyNote, Wallet } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
@@ -6,6 +6,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceStatusBadge } from "@/components/status";
 import { Alert, Badge, Card, CardHeader, FormActions, PageHeader } from "@/components/ui";
+import { IconSteps } from "@/components/ui/icon-steps";
+import { invoiceSteps } from "@/lib/progress-steps";
 import { EXTRA_BILL_LABEL, money, num, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
 import { lateFeesFor } from "@/lib/bill-extras";
 import { getSettings } from "@/lib/data";
@@ -19,6 +21,8 @@ import { getInvoiceNotices } from "@/lib/payment-notices";
 import { NoticesPanel, ShareBillLink } from "./notices";
 
 export const metadata: Metadata = { title: "ใบวางบิล" };
+
+const STEP_ICON = { bill: FileText, pay: Wallet, receipt: ReceiptText };
 
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -73,6 +77,14 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         ? "มีการรับชำระแล้ว เปลี่ยนภาษีไม่ได้ (ต้องยกเลิกใบเสร็จก่อน)"
         : null;
 
+  const steps = invoiceSteps({
+    status: inv.status,
+    outstanding: Number(inv.outstanding),
+    is_overdue: inv.is_overdue,
+    days_overdue: inv.days_overdue,
+    slips: notices.length,
+  });
+
   return (
     <>
       <PageHeader
@@ -119,6 +131,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
       {/* ข้อมูลหลักของบิล ไว้บนสุดให้เห็นทันทีที่เข้าหน้า */}
       <Card className="mb-4 overflow-hidden">
+        {steps && (
+          <div className="border-b border-line px-2 py-4">
+            <IconSteps steps={steps.map((s) => ({ ...s, icon: STEP_ICON[s.key] }))} className="mx-auto max-w-xl" />
+          </div>
+        )}
         <div className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
           <InfoTile label={inv.status === "void" ? "ยอดตามบิล" : "ยอดคงค้าง"} highlight={inv.status !== "void" && Number(inv.outstanding) > 0}>
             <span className="tabular">{money(inv.status === "void" ? inv.total : inv.outstanding)}</span>

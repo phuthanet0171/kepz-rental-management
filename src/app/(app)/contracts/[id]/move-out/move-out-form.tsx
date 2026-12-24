@@ -11,6 +11,7 @@ import { money, thDate } from "@/lib/format";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, utilityItem } from "@/lib/meter-calc";
 import { computeTax, type TaxChoice } from "@/lib/tax";
 import { moveOut } from "./actions";
+import { MoveOutSteps } from "./move-out-steps";
 import { DateInput } from "@/components/ui/date-input";
 import { roundMoney } from "@/lib/money";
 import { type OpenBill, settleOpenBills, splitRentCredit } from "@/lib/move-out";
@@ -139,8 +140,13 @@ export function MoveOutForm({
       <input type="hidden" name="contract_id" value={contract.id} />
       <input type="hidden" name="moved_out_on" value={date} />
 
+      <MoveOutSteps
+        ids={["mo-date", ...(unpaid.length > 0 ? ["mo-bills"] : []), "mo-costs", "mo-deposit", "mo-confirm"]}
+        badId={blocked ? "mo-costs" : null}
+      />
+
       {/* 1) วันที่และประเภท */}
-      <Card>
+      <Card id="mo-date" className="scroll-mt-40 lg:scroll-mt-28">
         <CardHeader title="1. วันย้ายออก" description="เปลี่ยนวันที่แล้ว ระบบคิดค่าเช่า ค่าปรับ และค่าน้ำไฟถึงวันนั้นให้ใหม่" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <Field label="วันที่ย้ายออก" required hint={`สัญญา ${thDate(contract.start_date)} – ${thDate(contract.end_date)}`}>
@@ -181,7 +187,7 @@ export function MoveOutForm({
 
       {/* 2) บิลที่ยังค้าง */}
       {unpaid.length > 0 && (
-        <Card>
+        <Card id="mo-bills" className="scroll-mt-40 lg:scroll-mt-28">
           <CardHeader title="2. บิลที่ยังค้างชำระ" description="ค้างอยู่ก่อนย้ายออก หักจากเงินประกันได้ในข้อ 4" />
           <ul className="divide-y divide-line text-sm">
             {open.bills.map((u) => (
@@ -211,7 +217,7 @@ export function MoveOutForm({
       )}
 
       {/* 3) ค่าใช้จ่ายตอนย้ายออก */}
-      <Card>
+      <Card id="mo-costs" className="scroll-mt-40 lg:scroll-mt-28">
         <CardHeader
           title={`${unpaid.length ? 3 : 2}. ค่าใช้จ่ายตอนย้ายออก`}
           description="ออกเป็นบิลสุดท้ายใบเดียว ติ๊กออกหรือแก้ยอดได้"
@@ -435,7 +441,7 @@ export function MoveOutForm({
       </Card>
 
       {/* 4) เงินประกัน */}
-      <Card>
+      <Card id="mo-deposit" className="scroll-mt-40 lg:scroll-mt-28">
         <CardHeader title={`${unpaid.length ? 4 : 3}. เงินประกันและเงินคืน`} />
         <div className="space-y-3 p-4 sm:p-5">
           <div className="flex justify-between gap-3 text-sm">
@@ -542,7 +548,7 @@ export function MoveOutForm({
 
       {anyBadMeter && <Alert tone="bad">แก้เลขมิเตอร์ที่ขึ้นสีแดงก่อนยืนยัน</Alert>}
       {creditBad && <Alert tone="bad">แก้ยอดค่าเช่าที่คืนก่อนยืนยัน</Alert>}
-      <Card className="space-y-3 p-4 sm:p-5">
+      <Card id="mo-confirm" className="scroll-mt-40 lg:scroll-mt-28 space-y-3 p-4 sm:p-5">
         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
           <input type="checkbox" name="confirm" value="1" required className="mt-0.5 size-4 accent-ink" />
           <span>

@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronDown, FilePlus2, LogOut, Phone, Printer, ReceiptText } from "lucide-react";
+import { CalendarClock, ChevronDown, FilePlus2, FileSignature, HandCoins, KeyRound, LogOut, Phone, PiggyBank, Printer, ReceiptText } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +7,8 @@ import { MissingCardNote } from "@/components/missing-card-note";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { getCurrentUser } from "@/lib/auth";
 import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
+import { IconSteps } from "@/components/ui/icon-steps";
+import { contractSteps } from "@/lib/progress-steps";
 import { BILLING_CYCLE_LABEL, daysBetween, EXTRA_BILL_LABEL, money, thDate, thDateTime, todayTH } from "@/lib/format";
 import { categoryInfo, categoryOf, purposeFieldOf } from "@/lib/categories";
 import { rentalsLabel } from "@/lib/nav";
@@ -25,6 +27,8 @@ import {
 import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "สัญญาเช่า" };
+
+const STEP_ICON = { sign: FileSignature, deposit: PiggyBank, rent: KeyRound, end: CalendarClock, refund: HandCoins };
 
 export default async function ContractPage({ params, searchParams }: PageProps<"/contracts/[id]">) {
   const { id } = await params;
@@ -105,6 +109,14 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
   const unitLabel = category ? categoryInfo(category).thing : isParking ? "ที่จอดรถ" : "ห้อง";
   // ใกล้หมดสัญญา (ยังไม่เลยวันสิ้นสุด): ถามให้ตัดสินใจ ต่อ หรือ ย้ายออก
   const askRenew = active && c.is_expiring && daysLeft >= 0;
+  const steps = contractSteps({
+    status: c.status,
+    deposit_amount: depositAmount,
+    deposit_balance: depositReceived,
+    is_expiring: c.is_expiring,
+    daysLeft,
+    daysToStart: daysBetween(today, c.start_date),
+  });
 
   return (
     <>
@@ -202,6 +214,9 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
       <div className="space-y-4">
           <Card>
             <CardHeader title="รายละเอียดสัญญา" />
+            <div className="border-b border-line px-1 py-4">
+              <IconSteps steps={steps.map((s) => ({ ...s, icon: STEP_ICON[s.key] }))} className="mx-auto max-w-2xl" />
+            </div>
             <div className="p-4 sm:p-5">
               <DefinitionList
                 items={[
