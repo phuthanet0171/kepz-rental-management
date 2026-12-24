@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Frame, type Page } from "@playwright/test";
 
 /**
  * ทุกหน้าต้องไม่ล้นจอมือถือ (กว้าง 375 และ 320px)
@@ -183,6 +183,34 @@ async function check(page: Page, width: number) {
   return (await page.evaluate(findOverflow)).map((s) => `[${width}px] ${s}`);
 }
 
+/**
+ * วัดทั้งสองความกว้าง · ผลใช้ได้เมื่อหน้าไม่ได้ย้ายระหว่างวัด
+ * บางหน้าพาไปหน้าอื่นหลังโหลดเสร็จ (เช่น /start เมื่อมีสาขาแล้ว → หน้าแรก): ย้ายกลางคัน = วัดใหม่ที่หน้าปลายทาง
+ */
+async function measure(page: Page) {
+  for (let tries = 1; ; tries++) {
+    let moved = false;
+    const onMove = (f: Frame) => {
+      if (f === page.mainFrame()) moved = true;
+    };
+    page.on("framenavigated", onMove);
+    let error: unknown;
+    try {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.waitForTimeout(600);
+      const problems = [...(await check(page, 375)), ...(await check(page, 320))];
+      if (!moved) return problems;
+    } catch (e) {
+      error = e;
+    } finally {
+      page.off("framenavigated", onMove);
+    }
+    // ลองครบแล้วยังวัดไม่ได้ = บัคจริง (เช่น หน้าพาไปมาวนซ้ำ)
+    if (tries >= 5) throw error ?? new Error(`หน้า ${page.url()} ย้ายไปมาไม่หยุด`);
+    await page.waitForLoadState("load");
+  }
+}
+
 for (const r of ROUTES) {
   const name = `${r.path}${r.scope === "all" ? " (ทุกสาขา)" : ""}`;
   test(`ไม่ล้นจอ ${name}`, async ({ page }) => {
@@ -191,8 +219,7 @@ for (const r of ROUTES) {
     if (r.scope === "all") await page.goto("/branch/all");
     const res = await page.goto(r.path, { waitUntil: "load" });
     expect(res?.status() ?? 200, "เปิดหน้าไม่ได้").toBeLessThan(500);
-    await page.waitForTimeout(600);
-    const problems = [...(await check(page, 375)), ...(await check(page, 320))];
+    const problems = await measure(page);
     expect(problems, `หน้า ${page.url()} มีส่วนล้นจอมือถือ`).toEqual([]);
   });
 }
