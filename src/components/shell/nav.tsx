@@ -4,7 +4,6 @@ import clsx from "clsx";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
 import { activeHref, type Nav, type NavItem } from "@/lib/nav";
 import { NAV_ICON } from "./nav-icons";
 
@@ -54,42 +53,37 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
   );
 }
 
-export function BottomNav({ items, action }: { items: NavItem[]; action?: ReactNode }) {
-  return <BottomNavView pathname={usePathname()} items={items} action={action} />;
+export function BottomNav({ items }: { items: NavItem[] }) {
+  return <BottomNavView pathname={usePathname()} items={items} />;
 }
 
-/** action = ปุ่ม + ทำรายการใหม่ อยู่กลางแถบ (เดิมลอยอยู่เหนือเนื้อหา บังยอดเงินและปุ่มท้ายแถว) */
-export function BottomNavView({ pathname, items, action }: { pathname: string; items: NavItem[] | null; action?: ReactNode }) {
+export function BottomNavView({ pathname, items }: { pathname: string; items: NavItem[] | null }) {
   // หน้าจัดผังมีแถบปุ่มของตัวเองด้านล่าง
   if (!items || pathname.includes("/floor-plan")) return null;
   // หน้าที่ไม่อยู่ในแถบล่าง (เช่น ตั้งค่า รายงาน) = อยู่ใต้ "เมนู"
   const active = activeHref(pathname, items) ?? (pathname ? "/menu" : null);
-  const cols = items.length + (action ? 1 : 0);
-  const six = cols > 5;
-  const middle = Math.ceil(items.length / 2);
+  const six = items.length > 5;
   return (
     <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 bg-ink lg:hidden">
-      <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {items.map(({ href, label, icon }, i) => {
+      <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map(({ href, label, icon }) => {
           const Icon = NAV_ICON[icon];
           const on = active === href;
           return (
-            <Fragment key={href}>
-              {i === middle && action}
-              <Link
-                href={href}
-                className={clsx(
-                  "flex min-w-0 flex-col items-center gap-1 pt-2 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
-                  six ? "text-[11px]" : "text-xs",
-                  on ? "text-brand" : "text-white/60",
-                )}
-              >
-                <span className={clsx("grid h-7 place-items-center rounded-full transition", six ? "w-11" : "w-12", on && "bg-brand text-ink")}>
-                  <Icon className="size-5" strokeWidth={on ? 2.25 : 1.75} />
-                </span>
-                {label}
-              </Link>
-            </Fragment>
+            <Link
+              key={href}
+              href={href}
+              className={clsx(
+                "flex min-w-0 flex-col items-center gap-1 pt-2 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
+                six ? "text-[11px]" : "text-xs",
+                on ? "text-brand" : "text-white/60",
+              )}
+            >
+              <span className={clsx("grid h-7 place-items-center rounded-full transition", six ? "w-11" : "w-12", on && "bg-brand text-ink")}>
+                <Icon className="size-5" strokeWidth={on ? 2.25 : 1.75} />
+              </span>
+              {label}
+            </Link>
           );
         })}
       </div>
