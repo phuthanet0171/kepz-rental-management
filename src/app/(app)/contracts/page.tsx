@@ -148,7 +148,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                     key={c.id}
                     className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 hover:bg-canvas/60 sm:px-5 md:grid-cols-[auto_minmax(0,1fr)_8.5rem_7rem_6.5rem] md:gap-x-4 md:py-3.5"
                   >
-                    <CodeTile code={c.unit_code} className="row-span-3 self-start max-md:mt-0.5 md:row-span-2 md:self-center" />
+                    <CodeTile code={c.unit_code} className="row-span-3 self-start max-md:mt-0.5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-center" />
                     <Link
                       href={`/contracts/${c.id}`}
                       className="line-clamp-2 font-semibold break-words after:absolute after:inset-0 hover:underline md:col-start-2 md:row-start-1 md:self-end"
@@ -163,7 +163,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                         <Badge tone={left < 0 ? "bad" : "warn"}>{left < 0 ? `เลยกำหนด ${-left} วัน` : left === 0 ? "หมดวันนี้" : `เหลือ ${left} วัน`}</Badge>
                       ) : null /* แท็บ "ใช้งานอยู่" บอกแล้ว ไม่ติดป้ายซ้ำทุกแถว: เหลือป้ายเฉพาะที่ต้องสนใจ */}
                     </div>
-                    <div className="col-span-2 col-start-2 text-xs text-muted md:col-span-1 md:row-start-2 md:self-start md:text-sm">
+                    {/* md:col-start-2 ต้องระบุซ้ำ: md:col-span-1 ล้างคอลัมน์เริ่มเดิม วันที่จะไปอยู่คอลัมน์รหัสและบังชื่อผู้เช่า */}
+                    <div className="col-span-2 col-start-2 text-xs text-muted md:col-span-1 md:col-start-2 md:row-start-2 md:self-start md:text-sm">
                       {isLongCode(c.unit_code) && <span className="block truncate">{c.unit_code}</span>}
                       {/* {" "} นอก span: ขึ้นบรรทัดใหม่ระหว่างข้อมูลได้ */}
                       <span className="whitespace-nowrap">

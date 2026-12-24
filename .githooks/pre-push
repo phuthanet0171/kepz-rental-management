@@ -1,5 +1,6 @@
 #!/bin/sh
 # ตรวจหน้าจอมือถือ (ล้นจอ/ถูกตัด ที่ 375 และ 320px) ก่อน push ทุกครั้ง
+# และรายการบนแท็บเล็ต/คอมไม่ทับกัน (e2e/wide-layout.pw.ts)
 # ไม่ผ่าน = ไม่ push · ดูรายละเอียดใน e2e/mobile-overflow.pw.ts
 # ติดตั้ง hook: npm install (สคริปต์ prepare ตั้ง core.hooksPath ให้) หรือ git config core.hooksPath .githooks
 echo "ตรวจหน้าจอมือถือก่อน push (ประมาณ 2 นาที)..."
@@ -7,6 +8,6 @@ npm run --silent check:mobile
 status=$?
 if [ $status -ne 0 ]; then
   echo ""
-  echo "มีหน้าที่ล้นจอมือถือ ยังไม่ push · แก้ตามรายการด้านบนแล้ว push ใหม่"
+  echo "มีหน้าที่แสดงผลไม่ถูกต้อง ยังไม่ push · แก้ตามรายการด้านบนแล้ว push ใหม่"
 fi
 exit $status

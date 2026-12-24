@@ -1,3 +1,4 @@
+import { OtherBranchNote } from "@/components/branch-note";
 import { FileText, Paperclip, Phone, Printer, ReceiptText, Send, StickyNote, Wallet } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
@@ -87,6 +88,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <OtherBranchNote branchId={inv.branch_id} here={`/invoices/${inv.id}`} />
       <PageHeader
         back={{ href: `/contracts/${inv.contract_id}`, label: inv.contract_no }}
         title={
@@ -160,7 +162,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               {inv.tenant_name}
             </Link>
             <span className="flex flex-wrap items-center gap-0.5">
-              <a href={`tel:${inv.tenant_phone}`} className="tabular inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-ink-2 underline-offset-2 hover:underline">
+              <a href={`tel:${inv.tenant_phone}`} className="tap tabular gap-1 text-sm font-medium whitespace-nowrap text-ink-2 underline-offset-2 hover:underline">
                 <Phone className="size-3.5 shrink-0" /> {formatPhone(inv.tenant_phone)}
               </a>
               <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8 max-sm:hidden" />

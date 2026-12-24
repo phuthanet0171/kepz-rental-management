@@ -348,7 +348,8 @@ function Change({ value, small, sameDays, className }: { value: number | null; s
       className={clsx(
         "inline-flex items-center gap-0.5 font-semibold",
         small ? "text-xs" : "text-xs sm:text-sm",
-        up ? "text-ok" : "text-bad",
+        // ตัวใหญ่อยู่บนการ์ดเหลือง: ใช้เขียว/แดงเข้มกว่าปกติ ให้อ่านชัด
+        small ? (up ? "text-ok" : "text-bad") : up ? "text-[#0b5a29]" : "text-[#8f1414]",
         className,
       )}
     >

@@ -165,7 +165,7 @@ export function BillingForm({ s }: { s: Settings }) {
         <div className="border-b border-line bg-canvas/60 px-4 py-2.5">
           <div className="text-sm font-semibold">ค่าน้ำ ค่าไฟ</div>
           <div className="text-xs text-muted">
-            คิดจากเลขมิเตอร์ที่จดในหน้า วางบิล → จดมิเตอร์ · เว้นว่าง = ไม่คิด · สาขาที่ราคาต่างกัน ตั้งได้ที่หน้าสาขา → แก้ไข
+            คิดจากเลขมิเตอร์ที่จดในเมนู การเงิน → ถึงเวลาออกบิล → จดมิเตอร์ · เว้นว่าง = ไม่คิด · สาขาที่ราคาต่างกัน ตั้งได้ที่หน้าสาขา → แก้ไข
           </div>
         </div>
         <div className="grid gap-4 p-4 sm:grid-cols-2">

@@ -60,7 +60,7 @@ export function BranchSwitcher({
         className={clsx(
           "flex items-center gap-2 text-left transition",
           compact
-            ? "w-full max-w-[11rem] rounded-full bg-white/10 py-1.5 pr-2.5 pl-3 text-xs font-semibold text-white active:bg-white/20"
+            ? "w-full max-w-[11rem] min-h-10 rounded-full bg-white/10 py-1.5 pr-2.5 pl-3 text-xs font-semibold text-white active:bg-white/20"
             : "w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 hover:bg-white/10",
         )}
       >

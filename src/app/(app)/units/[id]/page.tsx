@@ -1,3 +1,4 @@
+import { OtherBranchNote } from "@/components/branch-note";
 import { CalendarPlus, ChevronRight, FilePlus2, FileSignature, Phone, Store, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -115,6 +116,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
 
   return (
     <>
+      <OtherBranchNote branchId={unit.branch_id} here={`/units/${unit.id}`} />
       <PageHeader
         back={{ href: backHref, label: cat ? categoryInfo(cat).label : w.units }}
         title={
@@ -212,12 +214,12 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               <div className="p-4 sm:p-5">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <Link href={`/tenants/${current.tenant_id}`} className="text-xl font-semibold hover:underline">
+                    <Link href={`/tenants/${current.tenant_id}`} className="-my-1 inline-block py-2 text-xl font-semibold hover:underline">
                       {current.tenant_name}
                     </Link>
                     <a
                       href={`tel:${current.tenant_phone}`}
-                      className="mt-0.5 flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+                      className="tap mt-0! flex w-fit gap-1.5 text-sm text-muted hover:text-ink"
                     >
                       <Phone className="size-3.5" /> {formatPhone(current.tenant_phone)}
                     </a>

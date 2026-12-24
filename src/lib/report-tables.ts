@@ -57,7 +57,23 @@ export function parseYear(raw: string | null | undefined) {
   return raw && /^\d{4}$/.test(raw) ? Number(raw) : Number(todayTH().slice(0, 4));
 }
 
-export async function buildReport(kind: string, year: number): Promise<ReportTable | null> {
+/** ค่า ?branch= ของลิงก์รายงาน · ไม่ใช่รหัสสาขา = ทุกสาขา */
+export function parseBranch(raw: string | null | undefined) {
+  return raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : null;
+}
+
+/** branchId = เฉพาะสาขานั้น (ผู้เช่าไม่แยกสาขา จึงได้ครบทุกคนเสมอ) */
+export async function buildReport(kind: string, year: number, branchId: string | null = null): Promise<ReportTable | null> {
+  const report = await buildTable(kind, year, branchId);
+  if (!report || !branchId || kind === "tenants") return report;
+  const supabase = await createClient();
+  const { data } = await supabase.from("branches").select("name").eq("id", branchId).maybeSingle();
+  // ชื่อสาขาอยู่บนหัวเอกสาร: รู้ว่าไม่ใช่ยอดของทั้งกิจการ
+  return data ? { ...report, scope: `${(data as { name: string }).name} · ${report.scope}`, fileBase: `${report.fileBase}-branch` } : report;
+}
+
+async function buildTable(kind: string, year: number, branchId: string | null): Promise<ReportTable | null> {
+  const mine = (id: string) => !branchId || id === branchId;
   const supabase = await createClient();
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;
@@ -66,7 +82,7 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
 
   switch (kind) {
     case "payments": {
-      const ps = await getPaymentsInRange(from, to);
+      const ps = (await getPaymentsInRange(from, to)).filter((p) => mine(p.invoices.contracts.units.branch_id));
       // แยกเงินประกัน (ต้องคืนผู้เช่า) ออกจากค่าเช่าและรายการอื่น ให้นำไปลงบัญชีได้ตรง
       const share = await depositShares(ps.filter((p) => !p.is_void));
       const columns = [
@@ -114,7 +130,7 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       };
     }
     case "invoices": {
-      const inv = await getInvoicesInRange(from, to);
+      const inv = (await getInvoicesInRange(from, to)).filter((i) => mine(i.branch_id));
       const depInv = await depositByInvoice(inv.map((i) => i.id));
       const columns = [
         col("เลขที่"),
@@ -164,7 +180,7 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       };
     }
     case "outstanding": {
-      const inv = await getOutstanding();
+      const inv = (await getOutstanding()).filter((i) => mine(i.branch_id));
       const columns = [
         col("เลขที่"),
         col("ครบกำหนด", "date"),
@@ -201,7 +217,7 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       };
     }
     case "contracts": {
-      const cs = await fetchAll<ContractView>((a, b) => supabase.from("v_contracts").select("*").order("contract_no").range(a, b));
+      const cs = (await fetchAll<ContractView>((a, b) => supabase.from("v_contracts").select("*").order("contract_no").range(a, b))).filter((c) => mine(c.branch_id));
       const columns = [
         col("เลขที่สัญญา"),
         col("สาขา"),
@@ -274,9 +290,9 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       return { title: "รายชื่อผู้เช่า", scope: `ณ วันที่ ${thDate(today)}`, fileBase: `kepz-tenants-${today}`, columns, rows };
     }
     case "units": {
-      const us = await fetchAll<UnitView>((a, b) =>
-        supabase.from("v_units").select("*").order("branch_name").order("type_sort").order("code").range(a, b),
-      );
+      const us = (
+        await fetchAll<UnitView>((a, b) => supabase.from("v_units").select("*").order("branch_name").order("type_sort").order("code").range(a, b))
+      ).filter((u) => mine(u.branch_id));
       const columns = [
         col("สาขา"),
         col("รหัส"),
@@ -309,9 +325,9 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
       };
     }
     case "expenses": {
-      // รายจ่ายทุกรายการของปี (ทุกสาขา) · ห้องว่าง = ค่าใช้จ่ายรวมของสาขา
+      // รายจ่ายทุกรายการของปี · ห้องว่าง = ค่าใช้จ่ายรวมของสาขา
       const [ex, us, bs] = await Promise.all([
-        getExpenses({ from, to }),
+        getExpenses({ from, to, branchId }),
         fetchAll<{ id: string; code: string }>((a, b) => supabase.from("v_units").select("id, code").order("id").range(a, b)),
         fetchAll<{ id: string; name: string }>((a, b) => supabase.from("branches").select("id, name").order("id").range(a, b)),
       ]);
@@ -341,13 +357,14 @@ export async function buildReport(kind: string, year: number): Promise<ReportTab
     }
     case "profit": {
       // กำไรแยกห้อง: รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน) − รายจ่ายที่ระบุห้อง · ค่าใช้จ่ายรวมของสาขาแยกเป็นแถวของสาขา
-      const [income, ex, us] = await Promise.all([
+      const [allIncome, ex, us] = await Promise.all([
         getIncomeRows(from, to),
-        getExpenses({ from, to }),
+        getExpenses({ from, to, branchId }),
         fetchAll<{ id: string; code: string; branch_id: string; branch_name: string; unit_type_name: string; type_sort: number }>((a, b) =>
           supabase.from("v_units").select("id, code, branch_id, branch_name, unit_type_name, type_sort").order("id").range(a, b),
         ),
       ]);
+      const income = allIncome.filter((r) => mine(r.branch_id));
       const inc = sumBy(income, (r) => r.unit_id, (r) => r.amount);
       const out = sumBy(ex.rows, (e) => e.unit_id ?? `branch:${e.branch_id}`, (e) => Number(e.amount));
       const names = new Map(us.map((u) => [u.branch_id, u.branch_name]));

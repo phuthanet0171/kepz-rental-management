@@ -9,7 +9,7 @@ import { baht, thDate } from "@/lib/format";
 import type { FloorPlan, Placement, PlanObject, PlanUnit } from "@/lib/types";
 import { CATEGORY_ICON } from "@/components/category-icon";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
-import { fitFont, tileName, tileText } from "@/lib/plan-text";
+import { fitFont, isTight, tileName, tileText } from "@/lib/plan-text";
 import { usePinchZoom, ZoomBar } from "./zoom-controls";
 import {
   BASE_CELL,
@@ -145,14 +145,16 @@ type Filter = TileState | "pending";
 const isPending = (u: PlanUnit) => tileState(u) !== "overdue" && !!u.has_unpaid && u.status === "occupied";
 
 /** ขนาดช่องที่อ่านรหัสได้และแตะด้วยนิ้วได้ (px) · คอมใช้เมาส์ ช่องเล็กกว่าได้ เห็นผังมากขึ้น */
+/** ขอบผังที่แสดง: เผื่อ 1 ช่องจากห้องสุดท้าย · ห้องที่เลยขนาดผังที่ตั้งไว้ก็ต้องเห็นครบ ไม่ถูกตัด */
+const lastCol = (size: number, end: number) => Math.max(end, Math.min(size, end + 1));
 const TAP = 44;
 const CLICK = 30;
-const MIN_ZOOM = 0.3;
+const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.25;
 
 /**
  * ผังสถานที่แบบดูอย่างเดียว: เห็นหน้างานจริง แตะห้องแล้วทำงานต่อได้ทันที
- * - เปิดมาช่องใหญ่พอแตะได้ (ผังกว้างกว่าจอ = เลื่อนดู มีเงาบอกว่ายังมีต่อ) · "ทั้งผัง" ย่อให้เห็นครบ
+ * - เปิดมาเห็นทั้งผังพอดีจอ · "ขยาย" = ช่องใหญ่พอแตะ (ผังกว้างกว่าจอ = เลื่อนดู มีเงาบอกว่ายังมีต่อ)
  * - ชิปสถานะ (นับจากผังนี้) แตะเพื่อเน้นเฉพาะห้องสถานะนั้น เช่น หาห้องว่างเร็วๆ
  * - ผังเป็นของสาขา มีได้หลายหมวด (ห้องเก็บของ + ที่จอดรถ): ชิปหมวดกรองดู หมวดอื่นจางแต่ยังแตะได้
  * - แตะห้อง: มือถือ = แผ่นข้อมูลจากด้านล่าง · คอม = แผงด้านขวา พร้อมปุ่มตามประเภทการเช่า
@@ -194,8 +196,8 @@ export function FloorPlanViewer({
   const boxes = [...placements, ...objects];
   const offX = boxes.length ? Math.max(0, Math.min(...boxes.map((b) => b.x)) - 1) : 0;
   const offY = boxes.length ? Math.max(0, Math.min(...boxes.map((b) => b.y)) - 1) : 0;
-  const viewCols = boxes.length ? Math.min(plan.cols, Math.max(...boxes.map((b) => b.x + b.w)) + 1) - offX : plan.cols;
-  const viewRows = boxes.length ? Math.min(plan.rows, Math.max(...boxes.map((b) => b.y + b.h)) + 1) - offY : plan.rows;
+  const viewCols = boxes.length ? lastCol(plan.cols, Math.max(...boxes.map((b) => b.x + b.w))) - offX : plan.cols;
+  const viewRows = boxes.length ? lastCol(plan.rows, Math.max(...boxes.map((b) => b.y + b.h))) - offY : plan.rows;
 
   // หมวดบนผังนี้: มีมากกว่า 1 หมวด = แสดงชิปหมวด · เปิดมาเน้นหมวดที่เข้ามาดู
   const placedAll = placements.map((p) => units.get(p.unit_id)).filter((u): u is PlanUnit => !!u);
@@ -238,7 +240,7 @@ export function FloorPlanViewer({
     });
   };
 
-  /** เริ่มต้น: พอดีความกว้าง ถ้าทำแล้วช่องเล็กเกินแตะ ให้ขยายจนแตะได้แล้วเลื่อนดูแทน */
+  /** ขยาย: ช่องใหญ่พอแตะ (อย่างน้อยพอดีความกว้าง) แล้วเลื่อนดู */
   const fit = () => {
     const el = wrapRef.current;
     if (!el) return;
@@ -270,16 +272,16 @@ export function FloorPlanViewer({
   };
   const zoomedOut = widthFit > 0 && zoom <= widthFit + 0.01;
 
-  // ครั้งแรกที่เปิดผังแต่ละแผ่น
+  // ครั้งแรกที่เปิดผังแต่ละแผ่น: เห็นทั้งผังพอดีจอก่อน (ไม่ถูกตัดขอบ) · อยากดูใกล้กด "ขยาย" หรือใช้ 2 นิ้ว
   useLayoutEffect(() => {
     if (fitted.current === plan.id) return;
     fitted.current = plan.id;
-    fit();
+    fitAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.id]);
 
   useEffect(() => {
-    const onResize = () => fit();
+    const onResize = () => fitAll();
     window.addEventListener("orientationchange", onResize);
     return () => window.removeEventListener("orientationchange", onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -446,8 +448,9 @@ export function FloorPlanViewer({
                     data-cat={u.category ?? undefined}
                     title={`${u.code} · ${u.tenant_name ?? TILE_LABEL[state]}${state === "overdue" ? " · ค้างชำระเกินกำหนด" : u.has_unpaid ? " · วันวางบิล" : ""}`}
                     className={clsx(
-                      "absolute flex flex-col items-center justify-center border-2 text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
-                      p.shape === "circle" ? "rounded-full" : "rounded-md",
+                      "absolute flex flex-col items-center justify-center text-center leading-snug transition hover:z-10 hover:brightness-95 active:scale-[0.97]",
+                      isTight(w) ? "border" : "border-2",
+                      p.shape === "circle" ? "rounded-full" : isTight(w) ? "rounded" : "rounded-md",
                       mode === "status" && TILE_CLASS[state],
                       other ? "opacity-25 grayscale" : dim && "opacity-20 saturate-50",
                       sel && "z-20 ring-4 ring-ink ring-offset-1",
@@ -462,7 +465,7 @@ export function FloorPlanViewer({
                   >
                     {text.code ? (
                       <span
-                        className={clsx("max-w-full px-0.5 font-bold", back)}
+                        className={clsx("font-bold", !isTight(w) && "max-w-full px-0.5", back)}
                         style={labelStyle(text.code, h, (text.name ?? 0) * 1.4 + (text.exp ?? 0) * 1.4)}
                       >
                         {u.code}

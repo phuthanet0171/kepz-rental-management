@@ -19,6 +19,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
+import { getBranchScope, pageBranch } from "@/lib/branch-scope";
 import { fetchAll, getBranches, getParkingTypeCodes } from "@/lib/data";
 import { getExpenses, getIncomeRows, sumBy } from "@/lib/expenses-server";
 import { baht, money, thDate, thMonth, todayTH } from "@/lib/format";
@@ -48,7 +49,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;
 
-  const [nav, branches, payments, invoices, outstanding, allUnits, incomeRows, expenseRes] = await Promise.all([
+  const [nav, allBranches, payRows, invRows, outRows, unitRows, incRows, expenseRes, scope, asked] = await Promise.all([
     getNavContext(),
     getBranches(),
     getPaymentsInRange(from, to),
@@ -66,9 +67,30 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     // รายรับ (ไม่รวมเงินประกัน รวมเช่ารายวัน) และรายจ่าย ของทั้งปี: ใช้คิดกำไร
     getIncomeRows(from, to),
     getExpenses({ from, to }),
+    getBranchScope(),
+    pageBranch(sp.branch),
   ]);
+  // สาขาที่ดู: เปิดมาตามสาขาที่ทำงานอยู่ (ตรงกับชื่อด้านบน) · ?branch=all = ทุกสาขา · ไฟล์ PDF/CSV ใช้สาขาเดียวกัน
+  const branchId = sp.branch === "all" || !allBranches.some((b) => b.id === asked) ? null : asked;
+  const branchName = branchId ? allBranches.find((b) => b.id === branchId)?.name : null;
+  const mine = (id: string) => !branchId || id === branchId;
+  const branches = allBranches.filter((b) => mine(b.id));
+  const payments = payRows.filter((p) => mine(p.invoices.contracts.units.branch_id));
+  const invoices = invRows.filter((i) => mine(i.branch_id));
+  const outstanding = outRows.filter((i) => mine(i.branch_id));
+  const allUnits = unitRows.filter((u) => mine(u.branch_id));
+  const incomeRows = incRows.filter((r) => mine(r.branch_id));
   const units = allUnits.filter((u) => u.status !== "inactive");
-  const expenses = expenseRes.rows;
+  const expenses = expenseRes.rows.filter((e) => mine(e.branch_id));
+  /** ลิงก์เปลี่ยนปี/สาขา: เก็บตัวเลือกอีกอันไว้ */
+  const hrefOf = (p: { year?: number; branch?: string | null }) => {
+    const u = new URLSearchParams();
+    const y = p.year ?? year;
+    const b = p.branch === undefined ? branchId : p.branch;
+    if (y !== currentYear) u.set("year", String(y));
+    if (b !== scope.id) u.set("branch", b ?? "all");
+    return u.size ? `/reports?${u}` : "/reports";
+  };
 
   const activePayments = payments.filter((p) => !p.is_void);
   const validInvoices = invoices.filter((i) => i.status !== "void");
@@ -184,17 +206,35 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <div className="print-report">
       {/* เมนูของตัวเองในกลุ่ม "หลังบ้าน" */}
-      <PageHeader title="รายงาน" subtitle="รายรับ รายจ่าย ยอดค้าง และการเช่า ดูตามช่วงเวลาและสาขา" />
+      <PageHeader title="รายงาน" subtitle={allBranches.length > 1 ? `ตัวเลขของ${branchName ?? "ทุกสาขารวมกัน"}` : "รายรับ รายจ่าย ยอดค้าง และการเช่า"} />
       <p className="mb-4 hidden text-sm text-muted print:block">
-        ปี พ.ศ. {be} · พิมพ์เมื่อ {thDate(today)}
+        {branchName ? `${branchName} · ` : ""}ปี พ.ศ. {be} · พิมพ์เมื่อ {thDate(today)}
       </p>
 
-      {/* เลือกปี: แตะแล้วเปลี่ยนทันที ไม่ต้องกดปุ่มแสดง */}
-      <div className="no-print no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      {/* เลือกสาขาและปี: แตะแล้วเปลี่ยนทันที ไม่ต้องกดปุ่มแสดง */}
+      {allBranches.length > 1 && (
+        <nav className="no-print no-scrollbar -mx-4 mb-2 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
+          {[{ id: null as string | null, name: "ทุกสาขา" }, ...allBranches].map((b) => (
+            <Link
+              key={b.id ?? "all"}
+              href={hrefOf({ branch: b.id })}
+              aria-current={b.id === branchId ? "true" : undefined}
+              className={clsx(
+                "inline-flex items-center min-h-10 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition",
+                b.id === branchId ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+              )}
+            >
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <nav className="no-print no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="เลือกปี">
         {years.map((y) => (
           <Link
             key={y}
-            href={y === currentYear ? "/reports" : `/reports?year=${y}`}
+            href={hrefOf({ year: y })}
+              aria-current={y === year ? "true" : undefined}
             className={clsx(
               "inline-flex items-center min-h-10 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition",
               y === year ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
@@ -203,7 +243,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             พ.ศ. {y + 543}
           </Link>
         ))}
-      </div>
+      </nav>
 
       {/* รายรับทั้งปี (ไม่รวมเงินประกัน) · เงินประกันแสดงแยก เพราะต้องคืนผู้เช่า */}
       <section className="mb-3 overflow-hidden rounded-card bg-ink text-white" aria-label="รายรับทั้งปี">
@@ -303,7 +343,14 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         {expenseRes.missing ? (
           <p className="border-t border-line px-4 py-4 text-sm text-muted sm:px-5">ยังไม่มีตารางรายจ่าย กรุณารันไฟล์ 0027_expenses.sql ใน Supabase ก่อน</p>
         ) : (
-          <div className="table-wrap mx-0 border-t border-line">
+          <>
+          <MoneyList
+            className="border-t border-line"
+            empty={`ยังไม่มีรายรับหรือรายจ่ายในปี ${be}`}
+            rows={profitTable.map((m) => ({ key: m.month, name: thMonth(m.month), income: m.income, expense: m.expense }))}
+            total={{ income: yearIncome, expense: yearExpense }}
+          />
+          <div className="table-wrap mx-0 border-t border-line max-sm:hidden print:block!">
             <table className="table">
               <thead>
                 <tr>
@@ -338,6 +385,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
 
@@ -345,9 +393,25 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       <Section
         icon={<LayoutGrid className="size-4" />}
         title="รับชำระรายเดือน"
-        action={<ExportLinks kind="payments" year={year} />}
+        action={<ExportLinks kind="payments" year={year} branch={branchId} />}
       >
-        <div className="table-wrap mx-0">
+        {/* มือถือ: เดือนละแถว (ยอดรวม + ค่าเช่า/เงินประกัน) ไม่ต้องเลื่อนตารางไปทางขวา */}
+        <ul className="divide-y divide-line sm:hidden print:hidden">
+          {tableMonths.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">ยังไม่มีการรับชำระในปี {be}</li>}
+          {[...tableMonths, ...(tableMonths.length ? [null] : [])].map((m) => (
+            <li key={m?.month ?? "total"} className={clsx("px-4 py-3", !m && "bg-canvas")}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold">{m ? thMonth(m.month) : "รวม"}</span>
+                <span className="tabular font-bold">{money(m ? m.received : sum("received"))}</span>
+              </div>
+              <div className="tabular mt-0.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+                <span>ค่าเช่า {money(m ? m.rent : sum("rent"))}</span>
+                <span>เงินประกัน {money(m ? m.deposit : sum("deposit"))}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="table-wrap mx-0 max-sm:hidden print:block!">
           <table className="table">
             <thead>
               <tr>
@@ -404,12 +468,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         )}
       </Section>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className={clsx("mb-4 grid gap-4", !branchId && "lg:grid-cols-2")}>
         {/* ค้างชำระตามอายุหนี้ */}
         <Section
           icon={<Hourglass className="size-4" />}
           title="ยอดค้างชำระตามอายุหนี้"
-          action={<ExportLinks kind="outstanding" />}
+          action={<ExportLinks kind="outstanding" branch={branchId} />}
           className="mb-0"
         >
           <ul className="divide-y divide-line">
@@ -431,8 +495,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </ul>
         </Section>
 
-        {/* แยกตามสาขา: รายรับ รายจ่าย กำไร */}
-        <Section icon={<Building2 className="size-4" />} title={`กำไรแยกตามสาขา (ปี ${be})`} className="mb-0">
+        {/* แยกตามสาขา: รายรับ รายจ่าย กำไร (ดูทุกสาขาอยู่เท่านั้น) */}
+        {!branchId && <Section icon={<Building2 className="size-4" />} title={`กำไรแยกตามสาขา (ปี ${be})`} className="mb-0">
           <ul className="divide-y divide-line">
             {byBranch.map((b) => (
               <li key={b.id}>
@@ -456,16 +520,34 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               </li>
             ))}
           </ul>
-        </Section>
+        </Section>}
       </div>
 
       {/* แยกตามห้อง: เฉพาะห้องที่มีรายรับหรือรายจ่ายในปีนี้ · เลื่อนดูในกรอบ (พิมพ์ออกมาครบทุกแถว) */}
       <Section
         icon={<Wallet className="size-4" />}
         title={`รายรับ–รายจ่ายแยก${unitWord} (ปี ${be})`}
-        action={<ExportLinks kind="profit" year={year} />}
+        action={<ExportLinks kind="profit" year={year} branch={branchId} />}
       >
-        <div className="table-wrap mx-0 max-h-[26rem] overflow-y-auto print:max-h-none print:overflow-visible">
+        <div className="max-h-[26rem] overflow-y-auto sm:hidden print:hidden">
+          {byBranch.every((b) => b.unitRows.length === 0 && b.shared === 0) && (
+            <p className="px-4 py-8 text-center text-sm text-muted">ยังไม่มีรายรับหรือรายจ่ายในปี {be}</p>
+          )}
+          {byBranch
+            .filter((b) => b.unitRows.length > 0 || b.shared > 0)
+            .map((b) => (
+              <div key={b.id}>
+                {!branchId && <div className="sticky top-0 bg-canvas px-4 py-1.5 text-xs font-semibold text-ink-2">{b.name}</div>}
+                <MoneyList
+                  rows={[
+                    ...b.unitRows.map((u) => ({ key: u.id, name: u.code, href: `/units/${u.id}`, income: u.income, expense: u.expense })),
+                    ...(b.shared > 0 ? [{ key: "shared", name: "ค่าใช้จ่ายรวมสาขา", income: 0, expense: b.shared }] : []),
+                  ]}
+                />
+              </div>
+            ))}
+        </div>
+        <div className="table-wrap mx-0 max-h-[26rem] overflow-y-auto max-sm:hidden print:block! print:max-h-none print:overflow-visible">
           <table className="table">
             <thead className="sticky top-0 z-[1] bg-surface">
               <tr>
@@ -497,7 +579,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       <Section
         icon={<Warehouse className="size-4" />}
         title="อัตราการเช่าตามประเภทห้อง (ตอนนี้)"
-        action={<ExportLinks kind="units" />}
+        action={<ExportLinks kind="units" branch={branchId} />}
       >
         <div className="border-b border-line px-4 py-3 text-sm sm:px-5">
           ค่าเช่าตามสัญญาตอนนี้ <b className="tabular">{baht(rentNow)}</b> / เดือน จากเต็มศักยภาพ{" "}
@@ -532,10 +614,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       </Section>
 
       {/* ส่งออก */}
-      <Section icon={<FileSpreadsheet className="size-4" />} title="ดาวน์โหลดเอกสาร (PDF / Excel)" className="no-print">
+      <Section icon={<FileSpreadsheet className="size-4" />} title={`ดาวน์โหลดเอกสาร (PDF / Excel)${branchName ? ` · ${branchName}` : ""}`} className="no-print">
         <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
           <ExportTile
             kind="payments"
+            branch={branchId}
             year={year}
             icon={<ReceiptText className="size-4" />}
             title={`ใบเสร็จ ปี ${be}`}
@@ -543,6 +626,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           />
           <ExportTile
             kind="invoices"
+            branch={branchId}
             year={year}
             icon={<FileText className="size-4" />}
             title={`ใบวางบิล ปี ${be}`}
@@ -550,6 +634,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           />
           <ExportTile
             kind="expenses"
+            branch={branchId}
             year={year}
             icon={<Wallet className="size-4" />}
             title={`รายจ่าย ปี ${be}`}
@@ -557,15 +642,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           />
           <ExportTile
             kind="profit"
+            branch={branchId}
             year={year}
             icon={<Coins className="size-4" />}
             title={`กำไรแยก${unitWord} ปี ${be}`}
             desc="รายรับ รายจ่าย กำไร ของแต่ละห้อง"
           />
-          <ExportTile kind="outstanding" icon={<Hourglass className="size-4" />} title="ยอดค้างชำระ" desc="ทุกบิลที่ยังไม่ได้รับเงิน" />
-          <ExportTile kind="contracts" icon={<FileText className="size-4" />} title="สัญญาเช่า" desc="ทุกสัญญา พร้อมเงินประกันคงเหลือ" />
-          <ExportTile kind="tenants" icon={<Users className="size-4" />} title="ผู้เช่า" desc="รายชื่อและข้อมูลติดต่อ" />
-          <ExportTile kind="units" icon={<Warehouse className="size-4" />} title="ห้องและที่จอด" desc="สถานะและราคาทุกห้อง" />
+          <ExportTile kind="outstanding" branch={branchId} icon={<Hourglass className="size-4" />} title="ยอดค้างชำระ" desc="ทุกบิลที่ยังไม่ได้รับเงิน" />
+          <ExportTile kind="contracts" branch={branchId} icon={<FileText className="size-4" />} title="สัญญาเช่า" desc="ทุกสัญญา พร้อมเงินประกันคงเหลือ" />
+          <ExportTile kind="tenants" icon={<Users className="size-4" />} title="ผู้เช่า" desc={branchId ? "รายชื่อทั้งกิจการ (ผู้เช่าไม่แยกสาขา)" : "รายชื่อและข้อมูลติดต่อ"} />
+          <ExportTile kind="units" branch={branchId} icon={<Warehouse className="size-4" />} title="ห้องและที่จอด" desc="สถานะและราคาทุกห้อง" />
         </div>
       </Section>
     </div>
@@ -575,6 +661,47 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 /** จำนวนเงินมีเครื่องหมายลบ (ขาดทุน) */
 function signed(n: number) {
   return `${n < 0 ? "−" : ""}${money(Math.abs(n))}`;
+}
+
+type MoneyRow = { key: string; name: string; href?: string; income: number; expense: number };
+
+/** มือถือ: รายการละแถว ชื่อ + กำไร แล้วรายรับ/รายจ่ายอยู่บรรทัดล่าง (แทนตาราง 4 คอลัมน์ที่ต้องเลื่อนไปทางขวา) */
+function MoneyList({ rows, total, empty, className }: { rows: MoneyRow[]; total?: { income: number; expense: number }; empty?: string; className?: string }) {
+  const all: MoneyRow[] = [...rows, ...(total && rows.length ? [{ key: "total", name: "รวม", ...total }] : [])];
+  return (
+    <ul className={clsx("divide-y divide-line sm:hidden print:hidden", className)}>
+      {!rows.length && empty && <li className="px-4 py-8 text-center text-sm text-muted">{empty}</li>}
+      {all.map((r) => {
+        const net = r.income - r.expense;
+        const body = (
+          <>
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold">{r.name}</span>
+              <span className={clsx("tabular font-bold", net < 0 && "text-bad")}>
+                <span className="mr-1.5 text-xs font-normal text-muted">กำไร</span>
+                {signed(net)}
+              </span>
+            </span>
+            <span className="tabular mt-0.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+              <span>รายรับ {money(r.income)}</span>
+              <span>รายจ่าย {money(r.expense)}</span>
+            </span>
+          </>
+        );
+        return (
+          <li key={r.key} className={clsx(r.key === "total" && "bg-canvas")}>
+            {r.href ? (
+              <Link href={r.href} className="block px-4 py-3 active:bg-canvas">
+                {body}
+              </Link>
+            ) : (
+              <div className="px-4 py-3">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /** แถวของสาขาหนึ่งในตารางแยกห้อง: หัวสาขา → ห้อง → ค่าใช้จ่ายรวมของสาขา */
@@ -671,13 +798,13 @@ function Section({
 }
 
 /** ลิงก์เอกสาร: PDF = หน้าเอกสาร A4 (เปิดหน้าต่างบันทึก PDF ให้ทันที) · CSV = ไฟล์เปิดด้วย Excel */
-function exportHrefs(kind: string, year?: number) {
-  const q = year ? `year=${year}` : "";
+function exportHrefs(kind: string, year?: number, branch?: string | null) {
+  const q = new URLSearchParams({ ...(year ? { year: String(year) } : {}), ...(branch ? { branch } : {}) }).toString();
   return { pdf: `/print/report/${kind}${q ? `?${q}` : ""}`, csv: `/api/export/${kind}${q ? `?${q}` : ""}` };
 }
 
-function ExportLinks({ kind, year, full }: { kind: string; year?: number; full?: boolean }) {
-  const h = exportHrefs(kind, year);
+function ExportLinks({ kind, year, branch, full }: { kind: string; year?: number; branch?: string | null; full?: boolean }) {
+  const h = exportHrefs(kind, year, branch);
   const btn = clsx("btn btn-outline btn-sm", full && "w-full");
   return (
     <div className={clsx("no-print shrink-0 gap-1.5", full ? "mt-2.5 grid grid-cols-2" : "flex")}>
@@ -691,7 +818,7 @@ function ExportLinks({ kind, year, full }: { kind: string; year?: number; full?:
   );
 }
 
-function ExportTile({ kind, year, icon, title, desc }: { kind: string; year?: number; icon: ReactNode; title: string; desc: string }) {
+function ExportTile({ kind, year, branch, icon, title, desc }: { kind: string; year?: number; branch?: string | null; icon: ReactNode; title: string; desc: string }) {
   return (
     <div className="rounded-xl border border-line p-3">
       <div className="flex items-center gap-3">
@@ -701,7 +828,7 @@ function ExportTile({ kind, year, icon, title, desc }: { kind: string; year?: nu
           <span className="block text-xs text-muted">{desc}</span>
         </span>
       </div>
-      <ExportLinks kind={kind} year={year} full />
+      <ExportLinks kind={kind} year={year} branch={branch} full />
     </div>
   );
 }

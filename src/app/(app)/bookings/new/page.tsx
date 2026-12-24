@@ -1,5 +1,5 @@
 import { getBranchScope } from "@/lib/branch-scope";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, MapPin, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -117,6 +117,54 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   const activeBranch = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
   const pieces = items.filter((i) => activeBranch.has(i.branch_id)).sort((a, b) => collator.compare(a.code, b.code));
+
+  // สาขานี้ไม่มีของให้จองเลย: บอกตรงๆ พร้อมทางไปต่อ แทนฟอร์มยาวที่กรอกต่อไม่ได้
+  if (!pieces.length) {
+    const others = allBranches
+      .filter((b) => !activeBranch.has(b.id))
+      .map((b) => ({ id: b.id, name: b.name, count: items.filter((i) => i.branch_id === b.id).length }))
+      .filter((b) => b.count > 0);
+    const keep = new URLSearchParams();
+    for (const k of ["unit", "tenant"]) if (typeof sp[k] === "string") keep.set(k, sp[k]);
+    const next = encodeURIComponent(`/bookings/new${keep.size ? `?${keep}` : ""}`);
+    return (
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่าของรายวัน" }} />
+        <Card>
+          <EmptyState
+            icon={<CalendarPlus className="size-6" />}
+            title={`${scope.branch?.name ?? "ตอนนี้"}ยังไม่มีของให้จอง`}
+            description={
+              others.length
+                ? owner
+                  ? "เพิ่มของที่สาขานี้ หรือสลับไปสาขาที่มีของ"
+                  : "สลับไปสาขาที่มีของเพื่อจอง"
+                : owner
+                  ? "เพิ่มของชิ้นแรก แล้วกลับมาจองได้เลย"
+                  : "ให้เจ้าของกิจการเพิ่มของก่อน แล้วกลับมาจองได้เลย"
+            }
+            action={
+              <div className="flex w-full flex-col gap-2 sm:w-72">
+                {owner && (
+                  <Link href={scope.id ? `/units/add?branch=${scope.id}` : "/units/add"} className="btn btn-brand w-full">
+                    <Plus className="size-4" /> เพิ่มของให้เช่า
+                  </Link>
+                )}
+                {others.map((b) => (
+                  // <a> ไม่ใช่ Link: สลับสาขาต้องโหลดหน้าใหม่ทั้งหน้า
+                  <a key={b.id} href={`/branch/${b.id}?next=${next}`} className="btn btn-outline w-full">
+                    <MapPin className="size-4 shrink-0" />
+                    <span className="truncate">ไป{b.name}</span>
+                    <span className="shrink-0 font-normal text-muted">{b.count} ชิ้น</span>
+                  </a>
+                ))}
+              </div>
+            }
+          />
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl">

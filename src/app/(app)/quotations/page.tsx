@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { getBranchScope } from "@/lib/branch-scope";
 import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { rentalsLabel } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "ใบเสนอราคา" };
 /** ทำใบเสนอราคาค่าเช่าให้ผู้เช่าใหม่ (ยังไม่ทำสัญญา) */
 export default async function QuotationsPage() {
   const supabase = await createClient();
-  const [me, branches, allUnits, monthly] = await Promise.all([
+  const [me, branches, allUnits, monthly, scope] = await Promise.all([
     getCurrentUser(),
     getBranches({ activeOnly: true }),
     fetchAll<Pick<UnitView, "id" | "code" | "branch_id" | "unit_type_code" | "unit_type_name" | "effective_price">>((a, b) =>
@@ -25,6 +26,7 @@ export default async function QuotationsPage() {
         .range(a, b),
     ),
     getMonthlyTypeCodes(),
+    getBranchScope(),
   ]);
   // ใบเสนอราคาค่าเช่ารายเดือน: ของรายวันใช้การจองแทน
   const units = allUnits.filter((u) => !monthly || monthly.has(u.unit_type_code));
@@ -36,7 +38,14 @@ export default async function QuotationsPage() {
         title="ใบเสนอราคา"
         subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
       />
-      <QuotationForm branches={branches.map((b) => ({ id: b.id, name: b.name }))} units={units} userId={me?.id ?? ""} />
+      {/* เปิดมาเป็นสาขาที่ทำงานอยู่ (ด้านบน) ไม่ใช่สาขาแรกในรายการ */}
+      <QuotationForm
+        key={scope.id ?? "all"}
+        branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+        defaultBranchId={scope.id}
+        units={units}
+        userId={me?.id ?? ""}
+      />
     </div>
   );
 }

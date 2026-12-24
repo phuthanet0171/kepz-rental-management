@@ -145,14 +145,6 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       <PageHeader
         title="การเงิน"
         subtitle={`ใบเสร็จเดือน ${thMonth(month)}`}
-        actions={
-          // เลือกเดือนเป็นภาษาไทย ย้อนหลัง 24 เดือน (เลือกแล้วแสดงทันที ไม่ต้องกดปุ่ม)
-          <MonthPicker
-            value={month}
-            basePath="/payments"
-            options={Array.from({ length: 24 }, (_, i) => addMonths(`${todayTH().slice(0, 7)}-01`, -i).slice(0, 7))}
-          />
-        }
       />
       <MoneySwitch active="receipts" owner />
 
@@ -173,6 +165,30 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           ))}
         </nav>
       )}
+
+      {/* ค้นหา + เดือน: ตำแหน่งเดียวกับแท็บใบวางบิล (สลับแท็บแล้วปุ่มไม่ย้ายที่) · เลือกเดือนแล้วแสดงทันที */}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <form className="relative flex-1" action="/payments">
+          <input type="hidden" name="month" value={month} />
+          {branch && <input type="hidden" name="branch" value={branch} />}
+          {method && <input type="hidden" name="method" value={method} />}
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
+            aria-label="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
+            className="input pl-10"
+            type="search"
+            enterKeyHint="search"
+          />
+        </form>
+        <MonthPicker
+          value={month}
+          basePath="/payments"
+          options={Array.from({ length: 24 }, (_, i) => addMonths(`${todayTH().slice(0, 7)}-01`, -i).slice(0, 7))}
+        />
+      </div>
 
       {/* รายได้เดือนนี้ = ใบเสร็จ − ส่วนที่เป็นเงินประกัน + เงินจากการจอง (ตรงกับหน้าภาพรวมและรายงาน) */}
       <Card className="mb-3 p-4">
@@ -211,21 +227,6 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         </div>
       </div>
 
-      <form className="relative mb-4" action="/payments">
-        <input type="hidden" name="month" value={month} />
-        {branch && <input type="hidden" name="branch" value={branch} />}
-        {method && <input type="hidden" name="method" value={method} />}
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-        <input
-          name="q"
-          defaultValue={q}
-          placeholder="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
-          aria-label="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
-          className="input pl-10"
-          type="search"
-          enterKeyHint="search"
-        />
-      </form>
       {filtered && (
         <p className="mb-3 text-sm text-muted">
           พบ {shown.length} ใบเสร็จ รวม <b className="tabular text-ink">{baht(total)}</b> ·{" "}

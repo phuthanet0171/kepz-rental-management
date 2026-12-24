@@ -14,9 +14,20 @@ import { DateInput } from "@/components/ui/date-input";
 type UnitOption = { id: string; code: string; branch_id: string; unit_type_name: string; effective_price: number };
 
 /** ฟอร์มใบเสนอราคา: เลือกสาขาและห้องว่าง ราคาเติมให้จากราคาห้อง แก้ได้ */
-export function QuotationForm({ branches, units, userId }: { branches: { id: string; name: string }[]; units: UnitOption[]; userId: string }) {
+export function QuotationForm({
+  branches,
+  defaultBranchId,
+  units,
+  userId,
+}: {
+  branches: { id: string; name: string }[];
+  /** สาขาที่เลือกทำงานอยู่ · null = ดูทุกสาขา (เริ่มที่สาขาแรก) */
+  defaultBranchId: string | null;
+  units: UnitOption[];
+  userId: string;
+}) {
   const today = todayTH();
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const [branchId, setBranchId] = useState(defaultBranchId ?? branches[0]?.id ?? "");
   const [unitId, setUnitId] = useState("");
   const [f, setF] = useState({
     customerName: "",

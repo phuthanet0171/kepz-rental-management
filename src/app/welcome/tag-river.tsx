@@ -148,7 +148,7 @@ function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
           <div className="flex items-center gap-1 text-[11px] leading-[1.2] md:mt-1 md:gap-1.5 md:text-xs md:leading-normal">
             <span aria-hidden className={clsx("size-1.5 shrink-0 rounded-full md:size-[7px]", DOT[tag.tone])} />
             <span className={clsx("font-semibold", WORD[tag.tone])}>{tag.badge}</span>
-            <span className="tabular text-ink/55">· {tag.detail}</span>
+            <span className="tabular text-ink/70">· {tag.detail}</span>
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { codeMax, fitFont } from "@/lib/plan-text";
+import { codeMax, fitFont, isTight, textRoom } from "@/lib/plan-text";
 import clsx from "clsx";
 import { periodSuffix } from "@/lib/bookings";
 import { safeAction } from "@/lib/client-errors";
@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   Redo2,
+  RotateCcw,
   RotateCw,
   Save,
   SlidersHorizontal,
@@ -118,6 +119,9 @@ function successor(code: string, used: Set<string>, fallback: () => string) {
   return fallback();
 }
 
+/** ซูมออกได้เล็กสุดเท่านี้ (ผังกว้างบนมือถือต้องเห็นครบทั้งผังได้) */
+const MIN_ZOOM = 0.25;
+
 export function FloorPlanEditor({
   plan,
   placements,
@@ -196,7 +200,7 @@ export function FloorPlanEditor({
 
   // เปิดมาให้ซูมพอดีส่วนที่มีห้อง ทั้งกว้างและสูง (ไม่มีห้องโดนตัดขอบ ไม่ต้องเลื่อนหาห้อง)
   // คอม: ย่อเฉพาะเมื่อผังใหญ่กว่าจอ (ไม่ขยายเกิน 100%) · มือถือ: ขยายได้ถึง 160% ให้กดง่าย
-  const fitToContent = (least = 0.4) => {
+  const fitToContent = (least = MIN_ZOOM) => {
     const el = scrollRef.current;
     const list = Object.values(docRef.current.items);
     if (!el || !list.length) return;
@@ -205,7 +209,7 @@ export function FloorPlanEditor({
     const byW = el.clientWidth / (maxX * BASE_CELL);
     const byH = el.clientHeight > 160 ? el.clientHeight / (maxY * BASE_CELL) : Infinity;
     const top = window.innerWidth >= 1024 ? 1 : 1.6;
-    setZoom(Math.floor(Math.min(top, Math.max(least, Math.min(byW, byH))) * 10) / 10);
+    setZoom(Math.floor(Math.min(top, Math.max(least, Math.min(byW, byH))) * 20) / 20);
   };
   useLayoutEffect(() => {
     if (zoomFitted.current) return;
@@ -213,8 +217,8 @@ export function FloorPlanEditor({
     // จดว่าปรับแล้วเมื่อปรับจริงเท่านั้น (หน้าวาดซ้ำก่อนถึงเฟรมนี้ = งานถูกยกเลิก ต้องได้ปรับใหม่)
     const id = requestAnimationFrame(() => {
       zoomFitted.current = true;
-      // มือถือ: ตอนเปิดไม่ย่อจนช่องเล็กเกินแตะ (ผังกว้าง = เลื่อนดู) · ปุ่ม "พอดีจอ" ยังย่อดูทั้งผังได้
-      fitToContent(window.innerWidth < 1024 ? 0.7 : undefined);
+      // เปิดมาเห็นทั้งผังก่อนเสมอ (ไม่มีห้องโดนตัดขอบ) · จะแก้ห้องไหนค่อยซูมเข้า (2 นิ้ว หรือปุ่ม +)
+      fitToContent();
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -302,7 +306,7 @@ export function FloorPlanEditor({
     dragRef.current = drag;
   }, [drag]);
   usePinchZoom(scrollRef, zoom, setZoom, {
-    min: 0.4,
+    min: MIN_ZOOM,
     max: 2.5,
     onPinchStart: () => {
       const d = dragRef.current;
@@ -1098,17 +1102,17 @@ export function FloorPlanEditor({
 
       <div className="min-w-0 space-y-3 max-lg:order-1">
         {/* แถบเครื่องมือ */}
-        <div className="card z-20 flex flex-wrap items-center gap-2 p-2.5 max-lg:hidden">
+        <div className="card z-20 flex flex-wrap items-center gap-1 p-2.5 max-lg:hidden">
           <button type="button" className="btn btn-primary max-sm:flex-1" onClick={() => addShape("rect")}>
             <Square className="size-4" /> สี่เหลี่ยม
           </button>
           <button type="button" className="btn btn-primary max-sm:flex-1" onClick={() => addShape("circle")}>
             <Circle className="size-4" /> วงกลม
           </button>
-          <span className="mx-1 hidden h-7 w-px bg-line sm:block" />
+          <span className="mx-0.5 h-7 w-px bg-line max-[1439px]:hidden" />
           <button
             type="button"
-            className="btn btn-ghost size-11 p-0"
+            className="btn btn-ghost size-10 p-0"
             onClick={undo}
             disabled={!past.length}
             title="ย้อนกลับ (Ctrl+Z)"
@@ -1118,7 +1122,7 @@ export function FloorPlanEditor({
           </button>
           <button
             type="button"
-            className="btn btn-ghost size-11 p-0"
+            className="btn btn-ghost size-10 p-0"
             onClick={redo}
             disabled={!future.length}
             title="ทำซ้ำ (Ctrl+Y)"
@@ -1126,45 +1130,47 @@ export function FloorPlanEditor({
           >
             <Redo2 className="size-4" />
           </button>
-          <span className="mx-1 hidden h-7 w-px bg-line sm:block" />
+          <span className="mx-0.5 h-7 w-px bg-line max-[1439px]:hidden" />
           <button
             type="button"
-            className="btn btn-ghost size-11 p-0"
+            className="btn btn-ghost size-10 p-0"
             aria-label="ย่อ"
-            onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.2).toFixed(1)))}
+            onClick={() => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.2).toFixed(1)))}
           >
             <Minus className="size-4" />
           </button>
-          <span className="tabular w-10 text-center text-xs text-muted">{Math.round(zoom * 100)}%</span>
+          <span className="tabular w-10 text-center max-[1439px]:hidden text-xs text-muted">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
-            className="btn btn-ghost size-11 p-0"
+            className="btn btn-ghost size-10 p-0"
             aria-label="ขยาย"
             onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(1)))}
           >
             <Plus className="size-4" />
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fitToContent()} title="ซูมให้เห็นทุกห้องพอดีจอ">
-            <Maximize2 className="size-4" /> พอดีจอ
+          <button type="button" className="btn btn-ghost size-10 p-0" onClick={() => fitToContent()} title="ซูมให้เห็นทุกห้องพอดีจอ" aria-label="พอดีจอ">
+            <Maximize2 className="size-4" />
           </button>
 
           <div className="ml-auto flex items-center gap-2">
             {dirty && (
               <button
                 type="button"
-                className="btn btn-ghost max-sm:hidden"
+                className="btn btn-ghost size-10 p-0"
+                title="ยกเลิกที่แก้ทั้งหมด"
+                aria-label="ยกเลิกที่แก้ทั้งหมด"
                 onClick={() => {
                   commit(() => initial);
                   setSel(null);
                   setMessage(null);
                 }}
               >
-                ยกเลิกที่แก้
+                <RotateCcw className="size-4" />
               </button>
             )}
             <button type="button" className="btn btn-brand" disabled={saving || resync || !dirty} onClick={save}>
               {saving ? <span className="size-4 animate-spin rounded-full border-2 border-current/25 border-t-current" /> : <Save className="size-4" />}
-              {saving ? "กำลังบันทึก…" : dirty ? (newCount ? `บันทึกผัง (+${newCount} ห้องใหม่)` : "บันทึกผัง") : "บันทึกแล้ว"}
+              {saving ? "กำลังบันทึก…" : dirty ? (newCount ? `บันทึก (+${newCount})` : "บันทึกผัง") : "บันทึกแล้ว"}
             </button>
           </div>
         </div>
@@ -1259,7 +1265,7 @@ export function FloorPlanEditor({
             zoom={zoom}
             hint={pending ? "แตะบนผังตรงที่จะวางห้อง" : sel ? "ลากย้าย · ลากมุมปรับขนาด" : "แตะห้องเพื่อเลือก · 2 นิ้วซูม"}
             onIn={() => setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(1)))}
-            onOut={() => setZoom((z) => Math.max(0.4, +(z - 0.2).toFixed(1)))}
+            onOut={() => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.2).toFixed(1)))}
             onFit={() => fitToContent()}
           />
         </div>
@@ -1392,7 +1398,7 @@ function ItemBox({
   const h = item.h * cell - 2;
   const reserve = badge && item.h * cell >= 44 ? 18 : 0;
   // ขนาดเดียวกับหน้าดูผัง · ตอนจัดผังต้องเห็นชื่อเสมอ ช่องเล็กจึงย่อได้ถึง 9
-  const font = fitFont(item.name, w - 8, h - 6 - reserve, textOnly ? 20 : codeMax(w, h)) ?? 9;
+  const font = fitFont(item.name, textRoom(w), h - (isTight(w) ? 2 : 6) - reserve, textOnly ? 20 : codeMax(w, h)) ?? 9;
   return (
     <div
       data-item={id}
@@ -1402,8 +1408,9 @@ function ItemBox({
         onPointerDown(e);
       }}
       className={clsx(
-        "absolute flex cursor-grab flex-col items-center justify-center border-2 text-center leading-tight active:cursor-grabbing",
-        item.shape === "circle" ? "rounded-full" : "rounded-md",
+        "absolute flex cursor-grab flex-col items-center justify-center text-center leading-tight active:cursor-grabbing",
+        isTight(w) ? "border" : "border-2",
+        item.shape === "circle" ? "rounded-full" : isTight(w) ? "rounded" : "rounded-md",
         item.use ? "z-[2]" : "z-[1]",
         textOnly && "!border-dashed !border-[#cfcfcf]",
         bad && "!border-bad ring-2 ring-bad/40",
@@ -1419,7 +1426,7 @@ function ItemBox({
       }}
     >
       <span
-        className={clsx("max-w-full px-0.5", item.use ? "font-bold" : "font-semibold")}
+        className={clsx(!isTight(w) && "max-w-full px-0.5", item.use ? "font-bold" : "font-semibold")}
         style={labelStyle(font, h, reserve)}
       >
         {item.name || (item.use ? "" : "…")}

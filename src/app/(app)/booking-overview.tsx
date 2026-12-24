@@ -116,7 +116,7 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
             <div className="text-xs font-semibold text-ink/75 sm:text-sm">รายได้ {thMonth(month)}</div>
             <div className="tabular mt-0.5 text-3xl font-bold tracking-tight sm:text-[2rem]">{baht(income)}</div>
             {pct !== null && (
-              <span className={clsx("inline-flex items-center gap-0.5 text-sm font-semibold", pct >= 0 ? "text-ok" : "text-bad")}>
+              <span className={clsx("inline-flex items-center gap-0.5 text-sm font-semibold", pct >= 0 ? "text-[#0b5a29]" : "text-[#8f1414]")}>
                 {pct >= 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
                 {pct >= 0 ? "+" : ""}
                 {pct.toFixed(1)}% จากเดือนก่อน

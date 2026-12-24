@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { OtherBranchNote } from "@/components/branch-note";
 import { FileText, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -65,6 +66,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="mx-auto max-w-3xl">
+      <OtherBranchNote branchId={b.branch_id} here={`/bookings/${b.id}`} />
       <PageHeader
         back={{ href: "/bookings", label: "เช่าของรายวัน" }}
         title={

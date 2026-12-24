@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitFont, MIN_CODE, tileName, tileText, visibleLength } from "./plan-text";
+import { fitFont, isTight, MIN_CODE, MIN_TIGHT, tileName, tileText, visibleLength } from "./plan-text";
 
 const both = { name: true, exp: true };
 
@@ -16,12 +16,15 @@ describe("ตัวหนังสือบนช่องของผัง", (
   it("ย่อดูทั้งผัง (ช่อง 20px): ไม่แสดงตัวหนังสือจิ๋ว", () => {
     expect(tileText("S01", 20, 20, both)).toEqual({ code: null, name: null, exp: null });
   });
+  it("ดูทั้งผังบนมือถือ 375px (ช่อง 22px): รหัสสั้นยังเห็น", () => {
+    expect(tileText("S01", 21.8, 21.8, both).code).toBeGreaterThanOrEqual(MIN_TIGHT);
+  });
   it("ไม่เคยเล็กกว่าขนาดที่อ่านออก ทุกขนาดช่อง", () => {
     for (let w = 10; w < 200; w += 3)
       for (let h = 10; h < 200; h += 7)
         for (const c of ["1", "S01", "A-101", "ห้อง 101", "แผงหน้าตลาด 12"]) {
           const t = tileText(c, w, h, both);
-          if (t.code !== null) expect(t.code).toBeGreaterThanOrEqual(MIN_CODE);
+          if (t.code !== null) expect(t.code).toBeGreaterThanOrEqual(isTight(w) ? MIN_TIGHT : MIN_CODE);
           if (t.name !== null) expect(t.code).not.toBeNull();
         }
   });

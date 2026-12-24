@@ -263,7 +263,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                         key={i.id}
                         title={`${i.tenant_name} · ${i.invoice_no}`}
                         actions={actions}
-                        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 sm:py-4"
+                        className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/60 sm:px-5 md:py-4"
                       >
                         <span className="grid h-11 min-w-14 shrink-0 place-items-center rounded-xl bg-canvas px-2 text-[15px] font-bold whitespace-nowrap">
                           {i.unit_code}
@@ -275,21 +275,21 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                           >
                             {i.tenant_name}
                           </Link>
-                          {/* ไม่ตัดข้อความ: มือถือวันครบกำหนดขึ้นบรรทัดของตัวเอง · จอกว้างช่องแคบ ตกบรรทัดทีละช่วง (เคยตัดเป็น "ครบกำหนด 20 พ…") */}
+                          {/* ไม่ตัดข้อความ: จอไม่ถึง 1280px วันครบกำหนดขึ้นบรรทัดของตัวเอง และไม่แสดงรอบบิล (เคยทับยอดเงินกับปุ่มรับเงินบนแท็บเล็ต) */}
                           <div className="mt-0.5 text-xs text-muted sm:text-sm">
                             <span className="whitespace-nowrap">{i.invoice_no}</span>
                             {i.period_start && (
-                              <span className="whitespace-nowrap max-sm:hidden">
+                              <span className="whitespace-nowrap max-xl:hidden">
                                 {" "}
                                 · รอบ {thDate(i.period_start)} – {thDate(i.period_end)}
                               </span>
                             )}
-                            <span className="whitespace-nowrap max-sm:block">
-                              <span className="max-sm:hidden"> · </span>ครบกำหนด {thDate(i.due_date)}
+                            <span className="whitespace-nowrap max-xl:block">
+                              <span className="max-xl:hidden"> · </span>ครบกำหนด {thDate(i.due_date)}
                             </span>
                           </div>
                         </div>
-                        <div className="text-right max-sm:ml-auto">
+                        <div className="text-right max-md:ml-auto">
                           <div className={`tabular text-sm font-semibold whitespace-nowrap sm:text-base ${owe ? "text-bad" : ""}`}>
                             {voided ? "-" : money(tab === "unpaid" ? i.outstanding : i.total)}
                           </div>
@@ -297,7 +297,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                             <div className="tabular text-xs whitespace-nowrap text-bad">ค้าง {money(i.outstanding)}</div>
                           )}
                         </div>
-                        <div className="relative z-10 flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:min-w-64 sm:shrink-0 sm:justify-end">
+                        <div className="relative z-10 flex items-center gap-2 max-md:w-full max-md:justify-between md:min-w-64 md:shrink-0 md:justify-end">
                           <InvoiceStatusBadge status={i.status} overdue={i.is_overdue} days={i.days_overdue} />
                           <span className="flex items-center gap-1">
                             {payable(i) && <QuickActions i={i} />}

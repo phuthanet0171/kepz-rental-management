@@ -6,6 +6,8 @@
 
 /** เล็กสุดที่ยอมให้แสดง */
 export const MIN_CODE = 11;
+/** ช่องแคบตอนดูทั้งผังบนมือถือ: รหัสสั้นยอมลงถึงขนาดนี้ ดีกว่าช่องเปล่าไม่รู้ว่าห้องไหน (กด "ขยาย" ได้) */
+export const MIN_TIGHT = 10;
 /** ชื่อผู้เช่า / วันหมดสัญญา */
 const SUB = 12;
 const LINE = 1.2;
@@ -39,9 +41,14 @@ export const codeMax = (w: number, h: number) => Math.max(MIN_CODE, Math.min(18,
 
 export type TileText = { code: number | null; name: number | null; exp: number | null };
 
+/** ช่องแคบ (ย่อดูทั้งผังบนมือถือ): ขอบบางลงและไม่เว้นข้าง ให้รหัสยังอ่านได้ */
+export const isTight = (w: number) => w < 34;
+/** ความกว้างที่เหลือให้ตัวหนังสือ หลังหักขอบช่องและที่ว่างข้าง */
+export const textRoom = (w: number) => w - (isTight(w) ? 2 : 8);
+
 /** ข้อความที่ลงในช่องได้ (w×h = ขนาดช่องรวมขอบ) */
 export function tileText(code: string, w: number, h: number, has: { name: boolean; exp: boolean }): TileText {
-  const iw = w - 8;
+  const iw = textRoom(w);
   const ih = h - 6;
   const sub = SUB * 1.4;
   // ชื่อ: กว้างพออ่านได้อย่างน้อยชื่อหน้า · วันหมดสัญญา: "Exp 20 ต.ค. 70" ต้องไม่ถูกตัด
@@ -52,7 +59,10 @@ export function tileText(code: string, w: number, h: number, has: { name: boolea
   const full = fitFont(code, iw, ih - (name ? sub : 0) - (exp ? sub : 0), max);
   if (full) return { code: full, name: name ? SUB : null, exp: exp ? SUB : null };
   // รหัสยาวจนไม่เหลือที่ให้ชื่อ: รหัสมาก่อนเสมอ
-  return { code: fitFont(code, iw, ih, max), name: null, exp: null };
+  const code1 = fitFont(code, iw, ih, max);
+  if (code1 || !isTight(w)) return { code: code1, name: null, exp: null };
+  const tiny = Math.floor(Math.min(MIN_CODE, iw / (visibleLength(code.trim()) * CHAR), ih / LINE) * 2) / 2;
+  return { code: tiny >= MIN_TIGHT ? tiny : null, name: null, exp: null };
 }
 
 /** ชื่อบนช่องแคบ: ตัดคำนำหน้า "คุณ" ออก เหลือที่ให้ชื่อจริง */

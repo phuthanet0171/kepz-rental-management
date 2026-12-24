@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { NAV_ICON } from "@/components/shell/nav-icons";
-import { buildNav, flowsOf, NAV_GROUP_LABEL, wordsOf, type NavItem, type RentalMode } from "@/lib/nav";
+import { buildNav, flowsOf, NAV_GROUP_LABEL, wordsOf, type Flows, type NavItem, type RentalMode } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 
 export const metadata: Metadata = { title: "วิธีใช้งาน" };
@@ -99,10 +99,17 @@ function daySteps(owner: boolean): Step[] {
 }
 
 /** สิ่งที่แต่ละเมนูไว้ทำ (อธิบายเมนูจริงที่ผู้ใช้คนนี้เห็น) */
-const MENU_DESC: Record<string, (mode: RentalMode) => string> = {
+const MENU_DESC: Record<string, (mode: RentalMode, flows: Flows) => string> = {
   "/": () => "งานวันนี้ ยอดเงินเดือนนี้ และห้อง/ของที่ว่าง ดูได้ในหน้าเดียว",
-  "/contracts": (mode) =>
-    mode === "month" ? "สัญญาที่ยังเช่าอยู่ ใกล้หมด และสิ้นสุดแล้ว" : "แท็บ “สถานที่” = สัญญารายเดือน/เก็บค่าที่รายวัน · แท็บ “สิ่งของ” = จอง ส่งของ รับคืน",
+  "/contracts": (mode, flows) => {
+    const place = flows.month && flows.daily;
+    const month = "สัญญาที่ยังเช่าอยู่ ใกล้หมด และสิ้นสุดแล้ว";
+    // ชื่อแท็บต้องตรงกับที่เห็นจริงในหน้าการเช่า (RentalSwitch)
+    if (mode === "month") return place ? `แท็บ “สัญญารายเดือน” = ${month} · แท็บ “เก็บค่าที่รายวัน” = เก็บเงินแล้วออกใบเสร็จ` : month;
+    return place
+      ? "แท็บ “รายเดือน” = สัญญา · “ค่าที่รายวัน” = เก็บเงินรายวัน · “สิ่งของ” = จอง ส่งของ รับคืน"
+      : `แท็บ “สถานที่” = ${flows.month ? "สัญญารายเดือน" : "เก็บค่าที่รายวัน"} · แท็บ “สิ่งของ” = จอง ส่งของ รับคืน`;
+  },
   "/bookings": () => "เช่าสิ่งของ: จอง ส่งของ รับคืน และปฏิทินว่างของแต่ละชิ้น",
   "/daily": () => "เก็บค่าเช่าสถานที่รายวัน (แผงตลาด ฯลฯ) ออกใบเสร็จทันที",
   "/payments": () => "เงินที่รับเข้าทั้งหมด แยกตามวิธีรับเงิน รวมค่าเช่ารายวัน",
@@ -168,8 +175,8 @@ export default async function GuidePage() {
         <Card>
           <CardHeader title="เมนูแต่ละอันไว้ทำอะไร" description="งานของสาขา = ใช้ทุกวัน (เฉพาะสาขาที่เลือกด้านบน) · ทั้งกิจการ = ภาพรวม รายงาน และตั้งค่า" />
           <div className="grid gap-x-6 px-4 pb-4 sm:grid-cols-2 sm:px-5">
-            <MenuGroup title={NAV_GROUP_LABEL.work} items={nav.work} mode={mode} />
-            {nav.manage.length > 0 && <MenuGroup title={NAV_GROUP_LABEL.manage} items={nav.manage} mode={mode} />}
+            <MenuGroup title={NAV_GROUP_LABEL.work} items={nav.work} mode={mode} flows={flows} />
+            {nav.manage.length > 0 && <MenuGroup title={NAV_GROUP_LABEL.manage} items={nav.manage} mode={mode} flows={flows} />}
           </div>
         </Card>
 
@@ -232,7 +239,7 @@ function Flow({ icon: Icon, title, desc, steps }: { icon: LucideIcon; title: str
   );
 }
 
-function MenuGroup({ title, items, mode }: { title: string; items: NavItem[]; mode: RentalMode }) {
+function MenuGroup({ title, items, mode, flows }: { title: string; items: NavItem[]; mode: RentalMode; flows: Flows }) {
   return (
     <section className="mt-2">
       <h3 className="mb-1 text-xs font-semibold text-muted">{title}</h3>
@@ -245,7 +252,7 @@ function MenuGroup({ title, items, mode }: { title: string; items: NavItem[]; mo
                 <Icon className="mt-0.5 size-[18px] shrink-0" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className="block text-xs text-muted">{MENU_DESC[href]?.(mode)}</span>
+                  <span className="block text-xs text-muted">{MENU_DESC[href]?.(mode, flows)}</span>
                 </span>
               </Link>
             </li>

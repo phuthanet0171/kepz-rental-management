@@ -9,6 +9,7 @@ import { BranchSwitcher } from "@/components/shell/branch-switcher";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { PullToRefresh } from "@/components/shell/pull-refresh";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
+import { SidebarScroll } from "@/components/shell/sidebar-scroll";
 import { NavTrail } from "@/components/shell/nav-trail";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
@@ -109,17 +110,17 @@ async function SidebarMenu() {
   return (
     <>
       <SidebarQuickActions mode={ctx.mode} flows={ctx.flows} />
-      <div className="sidebar-scroll -mr-2 flex-1 overflow-y-auto pr-2">
+      <SidebarScroll>
         <SidebarNav nav={buildNav(ctx)} />
-      </div>
+      </SidebarScroll>
       <Link
         href="/guide"
-        className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-white/60 transition hover:bg-white/10 hover:text-white"
+        className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium short:mt-1 short:py-1.5 text-white/60 transition hover:bg-white/10 hover:text-white"
       >
         <CircleHelp className="size-[18px]" /> วิธีใช้งาน
       </Link>
       {user && (
-        <Link href="/account" className="mt-1 block rounded-xl px-3 py-2 transition hover:bg-white/10">
+        <Link href="/account" className="mt-1 block rounded-xl px-3 py-2 transition hover:bg-white/10 short:mt-0 short:flex short:items-baseline short:gap-2 short:py-1.5">
           <div className="truncate text-sm font-medium text-white">{user.display_name || user.email}</div>
           <div className="text-xs text-white/50">{ROLE_LABEL[user.role]}</div>
         </Link>
@@ -131,8 +132,8 @@ async function SidebarMenu() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh lg:pl-64">
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink px-3 py-5 lg:flex">
-        <div className="mb-6 flex items-start justify-between gap-2 px-3">
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink px-3 py-5 short:py-3 lg:flex">
+        <div className="mb-6 flex items-start justify-between gap-2 px-3 short:mb-3">
           <Link href="/">
             <LogoPlay className="text-3xl" />
           </Link>
@@ -140,11 +141,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <NotificationBell />
           </Suspense>
         </div>
-        <div className="mb-3">
+        <div className="mb-3 short:mb-2">
           <GlobalSearch variant="bar" />
         </div>
         <Suspense fallback={null}>
-          <div className="mb-4 empty:hidden">
+          <div className="mb-4 empty:hidden short:mb-2">
             <BranchPicker />
           </div>
         </Suspense>
@@ -157,8 +158,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         >
           <SidebarMenu />
         </Suspense>
-        <form action={signOut} className="border-t border-white/10 pt-3">
-          <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/60 transition hover:bg-white/10 hover:text-white">
+        <form action={signOut} className="border-t border-white/10 pt-3 short:pt-1">
+          <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium short:py-1.5 text-white/60 transition hover:bg-white/10 hover:text-white">
             <LogOut className="size-[18px]" />
             ออกจากระบบ
           </button>

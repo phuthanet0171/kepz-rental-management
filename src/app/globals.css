@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./logo-play.css";
 
+/* จอคอมเตี้ย (โน้ตบุ๊ก 768px): เมนูซ้ายชิดกันขึ้น ให้เห็นเมนูครบโดยไม่ต้องเลื่อน */
+@custom-variant short (@media (max-height: 859px));
+
 @theme {
   --font-sans: var(--font-thai), ui-sans-serif, system-ui, sans-serif;
 
@@ -56,12 +59,12 @@ body {
 
 /* อยู่ใน layer components เพื่อให้ utility เช่น pl-10, w-24 ใช้ทับได้ */
 @layer components {
-/* ช่องกรอกข้อมูล: ใช้ font-size 16px บนมือถือเพื่อไม่ให้ iOS ซูมอัตโนมัติ */
+/* ช่องกรอกข้อมูล: จอสัมผัสทุกขนาด (มือถือแนวตั้ง/แนวนอน iPad) ใช้ 16px ไม่ให้ iOS ซูมเองตอนแตะ · เล็กลงเฉพาะคอมที่ใช้เมาส์ */
 .input {
   @apply block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink
     placeholder:text-muted outline-none transition
     focus:border-ink focus:ring-2 focus:ring-brand/60
-    disabled:bg-canvas disabled:text-muted sm:text-sm;
+    disabled:bg-canvas disabled:text-muted sm:pointer-fine:text-sm;
 }
 .input[aria-invalid="true"] {
   @apply border-bad bg-bad-soft/40 ring-2 ring-bad/25;
@@ -75,6 +78,10 @@ textarea.input {
   @apply min-h-24;
 }
 
+/* ลิงก์ในบรรทัด (เบอร์โทร ชื่อผู้เช่า): พื้นที่แตะสูง 44px โดยแถวไม่สูงขึ้น */
+.tap {
+  @apply -my-3 inline-flex min-h-11 items-center;
+}
 .btn {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold
     transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50

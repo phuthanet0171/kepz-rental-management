@@ -187,14 +187,18 @@ export function SignupForm() {
               accepted ? "bg-ok-soft/60 ring-ok/30" : tried ? "bg-bad-soft ring-bad/40" : "bg-canvas ring-line",
             )}
           >
+            {/* พื้นที่แตะรอบช่องติ๊ก 44px */}
+            <label className="-m-3 grid size-11 shrink-0 cursor-pointer place-items-center">
             <input
               id="su-accept"
               name="accept_privacy"
               type="checkbox"
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}
-              className="mt-0.5 size-5 shrink-0 accent-ink"
+              aria-label="ยอมรับนโยบายความเป็นส่วนตัว"
+              className="size-5 shrink-0 accent-ink"
             />
+            </label>
             <p className="text-sm leading-relaxed">
               <label htmlFor="su-accept" className="cursor-pointer">
                 ฉันอ่านและยอมรับ

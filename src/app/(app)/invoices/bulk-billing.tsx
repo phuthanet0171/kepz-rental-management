@@ -50,7 +50,7 @@ export function BulkBilling({
   return (
     <ActionForm action={createInvoicesBulk} onSuccess={() => setSelected(new Set())} className="space-y-0">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-        <label className="flex items-center gap-3 text-sm font-medium">
+        <label className="-my-2 flex min-h-11 cursor-pointer items-center gap-3 pr-3 text-sm font-medium">
           <input
             type="checkbox"
             className="size-5 accent-ink"

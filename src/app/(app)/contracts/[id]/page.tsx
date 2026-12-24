@@ -1,3 +1,4 @@
+import { OtherBranchNote } from "@/components/branch-note";
 import { CalendarClock, ChevronDown, FilePlus2, FileSignature, HandCoins, KeyRound, LogOut, Phone, PiggyBank, Printer, ReceiptText } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { Metadata } from "next";
@@ -120,6 +121,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
 
   return (
     <>
+      <OtherBranchNote branchId={c.branch_id} here={`/contracts/${c.id}`} />
       <PageHeader
         back={{ href: "/contracts", label: backLabel }}
         title={
@@ -223,7 +225,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                   {
                     label: "ผู้เช่า",
                     value: (
-                      <Link href={`/tenants/${c.tenant_id}`} className="underline">
+                      <Link href={`/tenants/${c.tenant_id}`} className="tap underline">
                         {c.tenant_name}
                       </Link>
                     ),
@@ -233,7 +235,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                     value: (
                       // ช่องแคบบนมือถือ: เบอร์ไม่ขาดกลางบรรทัด ปุ่มคัดลอกลงบรรทัดใหม่แทนถ้าไม่พอ
                       <span className="inline-flex flex-wrap items-center gap-x-1">
-                        <a href={`tel:${c.tenant_phone}`} className="tabular inline-flex items-center gap-1 whitespace-nowrap underline">
+                        <a href={`tel:${c.tenant_phone}`} className="tap tabular gap-1 whitespace-nowrap underline">
                           <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
                         </a>
                         <CopyButton text={c.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8 max-sm:hidden" />

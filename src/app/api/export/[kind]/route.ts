@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { buildReport, parseYear, type Cell, type ReportColumn } from "@/lib/report-tables";
+import { buildReport, parseBranch, parseYear, type Cell, type ReportColumn } from "@/lib/report-tables";
 
 function csv(rows: Cell[][]) {
   const esc = (v: Cell) => {
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/export/[kind
   let body: string;
   let filename: string;
   try {
-    const report = await buildReport(kind, parseYear(req.nextUrl.searchParams.get("year")));
+    const report = await buildReport(kind, parseYear(req.nextUrl.searchParams.get("year")), parseBranch(req.nextUrl.searchParams.get("branch")));
     if (!report) return NextResponse.json({ error: "ไม่พบรายงาน" }, { status: 404 });
     const { columns, rows, totals } = report;
     body = csv([

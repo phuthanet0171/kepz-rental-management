@@ -21,12 +21,12 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
   ];
   const active = activeHref(pathname, [...nav.work, ...nav.manage]);
   return (
-    <nav className="space-y-4">
+    <nav className="space-y-4 short:space-y-2">
       {groups.map((g) =>
         g.items.length ? (
           <div key={g.key}>
-            <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-white/60">{g.label}</div>
-            <div className="space-y-0.5">
+            <div className="mb-1.5 px-3 text-xs short:mb-0.5 font-semibold tracking-wide text-white/60">{g.label}</div>
+            <div className="space-y-0.5 short:space-y-0">
               {g.items.map(({ href, label, icon }) => {
                 const Icon = NAV_ICON[icon];
                 // สลับสาขา (/branch/...) ต้องโหลดหน้าใหม่ทั้งหน้า: ใช้ <a> แทน Link ที่อาจแสดงหน้าเดิมจากแคช
@@ -36,7 +36,7 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
                     key={href}
                     href={href}
                     className={clsx(
-                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition short:py-1.5",
                       active === href ? "bg-brand text-ink" : "text-white/70 hover:bg-white/10 hover:text-white",
                     )}
                   >

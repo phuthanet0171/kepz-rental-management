@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Eye, FileText, PencilLine, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ClauseEditor } from "@/components/clause-editor";
+import { PaperPreview } from "@/components/paper-preview";
 import { ContractDocument, type ContractBusiness } from "@/components/contract-document";
 import { Card } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
@@ -103,8 +104,8 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
       )}
       <p className="text-sm text-muted">{tab.hint}</p>
 
-      {/* มือถือ: สลับแก้ไข / ดูสัญญา */}
-      <div className="grid grid-cols-2 gap-2 lg:hidden">
+      {/* มือถือ: สลับแก้ไข / ดูสัญญา · แท็บเล็ตและจอไม่ถึง 1280px ก็สลับ (แบ่งครึ่งแล้วแคบทั้งสองฝั่ง) */}
+      <div className="grid grid-cols-2 gap-2 xl:hidden">
         <button type="button" onClick={() => setMobileView("edit")} className={clsx("btn", mobileView === "edit" ? "btn-primary" : "btn-outline")}>
           <PencilLine className="size-4" /> เลือกข้อ
         </button>
@@ -113,8 +114,8 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className={clsx("space-y-4", mobileView !== "edit" && "max-lg:hidden")}>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className={clsx("space-y-4", mobileView !== "edit" && "max-xl:hidden")}>
           <Card className="p-3 sm:p-5">
             <ActionForm
               action={saveContractTemplate}
@@ -165,12 +166,12 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
           </Card>
         </div>
 
-        <div className={clsx(mobileView !== "preview" && "max-lg:hidden")}>
-          <div className="lg:sticky lg:top-4">
+        <div className={clsx(mobileView !== "preview" && "max-xl:hidden")}>
+          <div className="xl:sticky xl:top-4">
             <div className="mb-2 flex items-center gap-2 text-xs text-muted">
               <Eye className="size-3.5" /> ตัวอย่าง: {tab.preview.label}
             </div>
-            <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-line bg-white p-4 text-ink shadow-sm sm:p-8">
+            <PaperPreview key={tab.key} className="max-h-[calc(100dvh-7rem)]">
               <ContractDocument
                 blocks={blocks}
                 fields={tab.preview.fields}
@@ -182,7 +183,7 @@ export function TemplateEditor({ tabs, business }: { tabs: TemplateTab[]; busine
                 tenantName={tab.preview.tenantName}
                 preview
               />
-            </div>
+            </PaperPreview>
             <p className="mt-2 text-xs text-muted">
               <span className="rounded bg-brand-soft px-1">ไฮไลต์เหลือง</span> = ข้อมูลที่ระบบเติมให้ · จุดไข่ปลา = ยังไม่มีข้อมูล เว้นให้เขียนด้วยมือ
             </p>

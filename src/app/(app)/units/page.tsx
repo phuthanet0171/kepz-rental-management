@@ -391,9 +391,12 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
                   <Pencil className="size-4" /> จัดผัง
                 </Link>
               )}
-              <Link href={addHref} className={clsx("btn btn-brand", !noPlan && "max-lg:hidden")}>
-                <Plus className="size-4" /> เพิ่ม{group !== "misc" && unitWord === "รายการ" ? "ห้อง / ช่อง" : unitWord}
-              </Link>
+              {/* ยังไม่มีของ: ปุ่มเพิ่มอยู่กลางหน้าแล้ว ไม่ต้องมีซ้ำ */}
+              {!(noPlan && all.length === 0) && (
+                <Link href={addHref} className={clsx("btn btn-brand", !noPlan && "max-lg:hidden")}>
+                  <Plus className="size-4" /> เพิ่ม{group !== "misc" && unitWord === "รายการ" ? "ห้อง / ช่อง" : unitWord}
+                </Link>
+              )}
             </>
           )
         }
@@ -514,6 +517,8 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               </div>
             </div>
           )}
+          {all.length > 0 && (
+          <>
           <form className="relative mb-3" action="/units">
             <input type="hidden" name="branch" value={branchId} />
             <input type="hidden" name="view" value="list" />
@@ -557,8 +562,26 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               {dailyCat ? <UnitLegend fees /> : shortCat ? <UnitLegend items /> : <UnitLegend withOverdue />}
             </div>
           )}
+          </>
+          )}
 
-          {units.length === 0 ? (
+          {all.length === 0 ? (
+            // ยังไม่มีของในหมวดนี้เลย (ไม่ใช่กรองแล้วไม่เจอ): ชวนเพิ่ม ไม่ต้องมีช่องค้นหาและตัวกรอง
+            <Card>
+              <EmptyState
+                icon={<Plus className="size-6" />}
+                title={`${branches.length > 1 ? (branches.find((b) => b.id === branchId)?.name ?? "") : ""}ยังไม่มีของในหมวด${groupLabel}`}
+                description={owner ? "เพิ่มชิ้นแรก แล้วจะขึ้นที่นี่ พร้อมทำสัญญาหรือจองได้ทันที" : "ให้เจ้าของกิจการเพิ่มก่อน แล้วจะขึ้นที่นี่"}
+                action={
+                  owner ? (
+                    <Link href={addHref} className="btn btn-brand">
+                      <Plus className="size-4" /> เพิ่ม{unitWord === "รายการ" ? "ของให้เช่า" : unitWord}
+                    </Link>
+                  ) : undefined
+                }
+              />
+            </Card>
+          ) : units.length === 0 ? (
             <Card>
               <EmptyState title="ไม่พบตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
             </Card>

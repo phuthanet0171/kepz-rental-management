@@ -286,7 +286,7 @@ export function ClauseEditor({
                     <select
                       value=""
                       onChange={(e) => e.target.value && insertField(c, e.target.value)}
-                      className="input h-10 w-auto min-w-0 flex-1 py-0 text-sm sm:flex-none"
+                      className="input h-10 w-auto min-w-0 flex-1 py-0 sm:flex-none"
                       aria-label="แทรกข้อมูลที่ระบบเติมให้"
                     >
                       <option value="">+ แทรกข้อมูลอัตโนมัติ (เช่น ชื่อผู้เช่า)</option>

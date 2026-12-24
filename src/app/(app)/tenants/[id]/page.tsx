@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OtherBranchNote } from "@/components/branch-note";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PurgeButton, type PurgePreview } from "@/components/purge-button";
@@ -115,6 +116,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
 
   return (
     <>
+      <OtherBranchNote branchId={t.branch_id} here={`/tenants/${t.id}`} />
       <PageHeader
         back={{ href: "/tenants", label: wordsOf(nav).people }}
         title="ข้อมูลผู้เช่า"
@@ -186,7 +188,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
             <CardHeader title="ข้อมูลติดต่อ" />
             <ul className="divide-y divide-line">
               <InfoRow icon={Phone} label="เบอร์โทร" copy={t.phone}>
-                <a href={`tel:${t.phone}`} className="tabular underline-offset-2 hover:underline">
+                <a href={`tel:${t.phone}`} className="tap tabular underline-offset-2 hover:underline">
                   {formatPhone(t.phone)}
                 </a>
               </InfoRow>
@@ -211,7 +213,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
                 <InfoRow icon={UsersRound} label={company ? "ผู้ติดต่อ" : "ผู้ติดต่อฉุกเฉิน"} copy={t.emergency_contact_phone}>
                   {t.emergency_contact_name}
                   {t.emergency_contact_phone && (
-                    <a href={`tel:${t.emergency_contact_phone}`} className="tabular block text-sm font-normal text-muted underline-offset-2 hover:underline">
+                    <a href={`tel:${t.emergency_contact_phone}`} className="tap mt-0! flex w-fit tabular text-sm font-normal text-muted underline-offset-2 hover:underline">
                       {formatPhone(t.emergency_contact_phone)}
                     </a>
                   )}

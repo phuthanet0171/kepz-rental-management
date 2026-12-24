@@ -6,7 +6,7 @@ import { Brand } from "@/components/print-kit";
 import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { money, thDate, todayTH } from "@/lib/format";
-import { buildReport, parseYear, REPORT_KINDS, YEAR_KINDS, type Cell, type ReportColumn } from "@/lib/report-tables";
+import { buildReport, parseBranch, parseYear, REPORT_KINDS, YEAR_KINDS, type Cell, type ReportColumn } from "@/lib/report-tables";
 import { FIT_BOX, FIT_PAPER, FIT_SCRIPT } from "../../fit-classes";
 import { PaperFit } from "../../paper-fit";
 import { PrintToolbar } from "../../print-toolbar";
@@ -48,7 +48,7 @@ export default async function PrintReportPage({ params, searchParams }: PageProp
   if (!(REPORT_KINDS as readonly string[]).includes(kind)) notFound();
   const sp = await searchParams;
   const year = parseYear(typeof sp.year === "string" ? sp.year : null);
-  const [report, settings] = await Promise.all([buildReport(kind, year), getSettings()]);
+  const [report, settings] = await Promise.all([buildReport(kind, year, parseBranch(typeof sp.branch === "string" ? sp.branch : null)), getSettings()]);
   if (!report) notFound();
 
   // คอลัมน์ที่ยาว/ไม่จำเป็นบนกระดาษมีเฉพาะใน CSV
