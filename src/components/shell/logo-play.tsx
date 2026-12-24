@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CatFace, DogFace, Paw } from "@/components/pets";
 
 /** เล่นซ้ำเองทุกกี่วินาที (เฉพาะตอนเปิดหน้าอยู่) · เล่น 1 รอบราว 6 วินาที */
-const AGAIN = 45;
+const AGAIN = 20;
 
 function Paws({ pet }: { pet: "cat" | "dog" }) {
   return (
@@ -32,7 +32,7 @@ function Pet({ pet }: { pet: "cat" | "dog" }) {
 
 /**
  * โลโก้มุมบนของแอป: จุดเหลืองเด้งบนตัวอักษร แมวกับหมาโผล่มาโหม่งส่งกันไปมา แล้วเด้งกลับที่เดิม
- * เล่นตอนเปิดแอป ตอนแตะโลโก้ และทุก 45 วินาที · ปิดภาพเคลื่อนไหวในเครื่อง = โลโก้นิ่ง
+ * เล่นตอนเปิดแอป ตอนแตะโลโก้ และทุก 20 วินาที · ปิดภาพเคลื่อนไหวในเครื่อง = โลโก้นิ่ง
  * จังหวะและตำแหน่งทั้งหมดอยู่ใน src/app/logo-play.css (หน่วย em ใช้ได้ทุกขนาด)
  */
 export function LogoPlay({ className }: { className?: string }) {
