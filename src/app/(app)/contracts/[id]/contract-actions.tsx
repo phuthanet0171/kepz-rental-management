@@ -1,5 +1,6 @@
 "use client";
 
+import { PayMethodField } from "@/components/pay-method-field";
 import { CalendarPlus, LogOut, Pencil, PiggyBank } from "lucide-react";
 import { useState } from "react";
 import { Alert, Field } from "@/components/ui";
@@ -191,14 +192,8 @@ function DepositForm({
         </Field>
       </div>
       {type !== "deduct" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="ช่องทาง" required>
-            <select name="method" className="input" defaultValue="transfer">
-              <option value="transfer">โอนเงิน / พร้อมเพย์</option>
-              <option value="cash">เงินสด</option>
-              <option value="credit_card">บัตรเครดิต</option>
-            </select>
-          </Field>
+        <div className="space-y-4">
+          <PayMethodField label="ช่องทาง" />
           <Field label="เลขอ้างอิง">
             <input name="reference" className="input" />
           </Field>

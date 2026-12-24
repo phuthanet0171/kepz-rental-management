@@ -1,29 +1,30 @@
 "use client";
 
-import { CalendarPlus, FilePlus2, FileSignature, FileText, HandCoins, Plus, Store, UserPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
+import { ArtIcon } from "@/components/art-icon";
 import { Sheet } from "@/components/ui/client";
 import { flowsOf, words, type Flows, type RentalMode } from "@/lib/nav";
 
 /** งานที่ทำบ่อย ตามสิ่งที่กิจการปล่อยเช่า · มีคำอธิบายสั้นๆ ว่าใช้ตอนไหน (ผู้ใช้ใหม่ไม่ต้องเดา) */
 function actionsFor(mode: RentalMode, flows?: Flows) {
   const f = flowsOf({ mode, flows });
-  const daily = { href: "/daily", label: "เก็บค่าที่รายวัน", desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ", icon: Store };
-  const book = { href: "/bookings/new", label: "เช่าของรายวัน (จองใหม่)", desc: "จองไว้ แล้วส่งของ รับคืน", icon: CalendarPlus };
+  const daily = { href: "/daily", label: "เก็บค่าที่รายวัน", desc: "เลือกแผง ใส่ชื่อคนเช่า รับเงิน ได้ใบเสร็จ", icon: "stall" as const, tint: "#ffd9d3" };
+  const book = { href: "/bookings/new", label: "เช่าของรายวัน (จองใหม่)", desc: "จองไว้ แล้วส่งของ รับคืน", icon: "book" as const, tint: "#ffe3c9" };
   const contract = {
     href: "/contracts/new",
     label: f.daily || f.booking ? "เช่ารายเดือน (ทำสัญญา)" : "ทำสัญญาเช่า",
     desc: "ผู้เช่าเข้าอยู่ ระบบออกบิลให้ทุกรอบ",
-    icon: FileSignature,
+    icon: "contract" as const, tint: "#e5dafd",
   };
   // ใบเสนอราคาค่าเช่ารายเดือน (ของรายวันใช้การจองแทน)
-  const quote = { href: "/quotations", label: "ออกใบเสนอราคา", desc: "เสนอราคาค่าเช่าให้คนที่สนใจ ก่อนทำสัญญา", icon: FileText };
-  const bill = { href: "/invoices?tab=due", label: "ออกใบวางบิล", desc: "บิลของสัญญาที่ถึงรอบแล้ว", icon: FilePlus2 };
-  const pay = { href: "/invoices?tab=unpaid", label: "รับเงิน", desc: "บันทึกเงินที่ผู้เช่าจ่ายบิลค้าง", icon: HandCoins };
-  const person = { href: "/tenants/new", label: `เพิ่ม${words(mode).people}`, desc: "ชื่อ เบอร์โทร เลขบัตร", icon: UserPlus };
+  const quote = { href: "/quotations", label: "ออกใบเสนอราคา", desc: "เสนอราคาค่าเช่าให้คนที่สนใจ ก่อนทำสัญญา", icon: "quote" as const, tint: "#ffd9e2" };
+  const bill = { href: "/invoices?tab=due", label: "ออกใบวางบิล", desc: "บิลของสัญญาที่ถึงรอบแล้ว", icon: "bill" as const, tint: "#fff0b8" };
+  const pay = { href: "/invoices?tab=unpaid", label: "รับเงิน", desc: "บันทึกเงินที่ผู้เช่าจ่ายบิลค้าง", icon: "pay" as const, tint: "#c9f2dc" };
+  const person = { href: "/tenants/new", label: `เพิ่ม${words(mode).people}`, desc: "ชื่อ เบอร์โทร เลขบัตร", icon: "person" as const, tint: "#cfeaff" };
   return [
     ...(f.daily ? [daily] : []),
     ...(f.month ? [contract, quote] : []),
@@ -36,11 +37,11 @@ function actionsFor(mode: RentalMode, flows?: Flows) {
 function ActionList({ mode, flows, close }: { mode: RentalMode; flows?: Flows; close: () => void }) {
   return (
     <ul className="-mx-2 space-y-1">
-      {actionsFor(mode, flows).map(({ href, label, desc, icon: Icon }) => (
+      {actionsFor(mode, flows).map(({ href, label, desc, icon, tint }) => (
         <li key={href}>
           <Link href={href} onClick={close} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-canvas active:bg-canvas">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft">
-              <Icon className="size-5" />
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl" style={{ background: tint }}>
+              <ArtIcon name={icon} className="size-8" />
             </span>
             <span className="min-w-0">
               <span className="block font-semibold">{label}</span>

@@ -1,7 +1,7 @@
 import { MonthPicker } from "@/components/dashboard-overview";
 import { requireOwner } from "@/lib/auth";
 import clsx from "clsx";
-import { CalendarCheck, ChevronDown, FileText, Printer, Search, Store, Wallet } from "lucide-react";
+import { CalendarCheck, ChevronDown, FileText, Printer, Search, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MoneySwitch } from "@/components/money-switch";
@@ -239,7 +239,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       <Card className="overflow-hidden">
         {shown.length === 0 ? (
           <EmptyState
-            icon={<Wallet className="size-6" />}
+            scene={filtered ? "find" : "calendar"}
             title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ไม่มีการรับชำระในเดือนนี้"}
             description={filtered ? undefined : "พอกด “รับเงิน” จากบิลหรือการจอง Kepz ออกใบเสร็จให้เอง แล้วจะขึ้นที่นี่"}
           />

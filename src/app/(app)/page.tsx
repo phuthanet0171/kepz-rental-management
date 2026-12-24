@@ -468,7 +468,7 @@ function Welcome({ owner }: { owner: boolean }) {
       <h1 className="mb-5 text-2xl font-bold tracking-tight sm:text-[1.75rem]">ภาพรวมธุรกิจ</h1>
       <Card>
         <EmptyState
-          icon={<Warehouse className="size-6" />}
+          scene="vacant"
           title="ยินดีต้อนรับสู่ Kepz Management"
           description={
             owner

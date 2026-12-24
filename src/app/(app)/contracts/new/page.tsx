@@ -1,5 +1,5 @@
 import { getBranchScope } from "@/lib/branch-scope";
-import { Building2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
@@ -85,7 +85,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
         <PageHeader title="ทำสัญญาเช่า" back={back} />
         <Card>
           <EmptyState
-            icon={<Building2 className="size-6" />}
+            scene="vacant"
             title="ยังไม่มีสาขาที่เปิดใช้งาน"
             action={
               <Link href="/branches/new" className="btn btn-primary">

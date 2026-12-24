@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, Truck, ReceiptText, Store, Undo2, type LucideIcon } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { ArtIcon, type ArtName } from "@/components/art-icon";
 import type { RentalMode } from "@/lib/nav";
 import { getBranchScope } from "@/lib/branch-scope";
 import { getDailyFees } from "@/lib/daily-fees";
@@ -15,7 +16,7 @@ type Tile = {
   label: string;
   n: number;
   href: string;
-  icon: LucideIcon;
+  icon: ArtName;
   tone: "bad" | "warn" | "brand";
   /** ช่องบอกยอด (ไม่ใช่งานค้าง): ไม่นับรวมใน "เรื่องรอทำ" และไม่จางเมื่อเป็น 0 */
   info?: boolean;
@@ -48,22 +49,22 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
             label: "สลิปรอตรวจ",
             n: count("notices"),
             href: groups.find((g) => g.key === "notices")!.href,
-            icon: ReceiptText,
+            icon: "slip" as const,
             tone: "brand" as const,
           },
         ]
       : []),
     ...(mode !== "short"
       ? [
-          { key: "overdue", label: "บิลเกินกำหนด", n: count("overdue"), href: "/invoices?tab=unpaid", icon: AlertTriangle, tone: "bad" as const },
-          { key: "due", label: "ถึงเวลาออกบิล", n: count("due"), href: "/invoices?tab=due", icon: FilePlus2, tone: "brand" as const },
+          { key: "overdue", label: "บิลเกินกำหนด", n: count("overdue"), href: "/invoices?tab=unpaid", icon: "late" as const, tone: "bad" as const },
+          { key: "due", label: "ถึงเวลาออกบิล", n: count("due"), href: "/invoices?tab=due", icon: "bill" as const, tone: "brand" as const },
         ]
       : []),
     ...(day
       ? [
-          { key: "late", label: "คืนช้า", n: day.overdue.length, href: "/bookings", icon: Undo2, tone: "bad" as const },
-          { key: "out", label: "ส่งของวันนี้", n: day.toHandOut.length, href: "/bookings", icon: Truck, tone: "brand" as const },
-          { key: "back", label: "รับคืนวันนี้", n: day.toReturn.length, href: "/bookings", icon: PackageCheck, tone: "brand" as const },
+          { key: "late", label: "คืนช้า", n: day.overdue.length, href: "/bookings", icon: "backLate" as const, tone: "bad" as const },
+          { key: "out", label: "ส่งของวันนี้", n: day.toHandOut.length, href: "/bookings", icon: "out" as const, tone: "brand" as const },
+          { key: "back", label: "รับคืนวันนี้", n: day.toReturn.length, href: "/bookings", icon: "back" as const, tone: "brand" as const },
         ]
       : []),
     ...(fees && !fees.missing
@@ -73,18 +74,18 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
             label: paidTotal ? `เก็บรายวันแล้ว · ${baht(paidTotal)}` : "เก็บค่าที่รายวัน",
             n: paidStalls,
             href: "/daily",
-            icon: Store,
+            icon: "stall" as const,
             tone: "brand" as const,
             info: true,
           },
         ]
       : []),
     ...(mode !== "short"
-      ? [{ key: "expiring", label: "ใกล้หมดสัญญา", n: count("expiring"), href: "/contracts?tab=expiring", icon: CalendarClock, tone: "warn" as const }]
+      ? [{ key: "expiring", label: "ใกล้หมดสัญญา", n: count("expiring"), href: "/contracts?tab=expiring", icon: "expiring" as const, tone: "warn" as const }]
       : []),
     // รายจ่ายถึงกำหนด: มีเฉพาะเจ้าของ (กลุ่มนี้ว่างสำหรับพนักงาน) · ไม่มีงาน = ไม่ต้องโชว์ช่อง
     ...(count("expenses") > 0
-      ? [{ key: "expenses", label: "รายจ่ายถึงกำหนด", n: count("expenses"), href: "/expenses", icon: HandCoins, tone: "warn" as const }]
+      ? [{ key: "expenses", label: "รายจ่ายถึงกำหนด", n: count("expenses"), href: "/expenses", icon: "expense" as const, tone: "warn" as const }]
       : []),
   ];
   const total = tiles.reduce((a, t) => a + (t.info ? 0 : t.n), 0);
@@ -108,7 +109,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
           style={cols}
           className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(var(--cs),minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(var(--cl),minmax(0,1fr))]"
         >
-          {todo.map(({ key, label, n, href, icon: Icon, tone, info }) => (
+          {todo.map(({ key, label, n, href, icon, tone, info }) => (
             <Link
               key={key}
               href={href}
@@ -117,14 +118,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
                 tone === "bad" && n > 0 && "border-bad/40",
               )}
             >
-              <span
-                className={clsx(
-                  "grid size-9 shrink-0 place-items-center rounded-xl",
-                  info ? "bg-brand-soft" : tone === "bad" ? "bg-bad-soft text-bad" : tone === "warn" ? "bg-warn-soft text-warn" : "bg-brand-soft",
-                )}
-              >
-                <Icon className="size-4" />
-              </span>
+              <ArtIcon name={icon} className="size-9 shrink-0" />
               <span className="min-w-0">
                 {info ? (
                   <span className="block text-sm leading-tight font-bold">ยังไม่ได้เก็บ</span>

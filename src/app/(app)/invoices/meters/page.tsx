@@ -1,5 +1,4 @@
 import { pageBranch } from "@/lib/branch-scope";
-import { Gauge } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -133,7 +132,7 @@ export default async function MetersPage({ searchParams }: PageProps<"/invoices/
       />
       {list.length === 0 ? (
         <EmptyState
-          icon={<Gauge className="size-6" />}
+          scene="vacant"
           title="ยังไม่มีห้องที่มีผู้เช่า"
           description="หน้านี้แสดงห้องพัก ห้องเก็บของ และแผงที่มีสัญญาเช่าอยู่ ทำสัญญาก่อนแล้วค่อยมาจดมิเตอร์"
         />
@@ -141,7 +140,7 @@ export default async function MetersPage({ searchParams }: PageProps<"/invoices/
         // ยังไม่ได้ตั้งราคาและไม่เคยจดเลย: ให้ตั้งราคาก่อน ไม่เปิดช่องว่างยาวๆ ที่กรอกแล้วไม่คิดเงิน
         <Card>
           <EmptyState
-            icon={<Gauge className="size-6" />}
+            scene="meter"
             title="ตั้งราคาค่าน้ำ / ค่าไฟก่อน"
             description={
               owner

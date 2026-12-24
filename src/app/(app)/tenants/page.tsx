@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { RowMenuButton, SwipeRow, type RowAction } from "@/components/ui/swipe-row";
-import { Phone, Plus, Search, Users, Wallet } from "lucide-react";
+import { Phone, Plus, Search, Wallet } from "lucide-react";
 import { words, wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import type { Metadata } from "next";
@@ -150,7 +150,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
       <Card>
         {tenants.length === 0 ? (
           <EmptyState
-            icon={<Users className="size-6" />}
+            scene={q || show !== "all" || branch ? "find" : "vacant"}
             title={q || show !== "all" || branch ? `ไม่พบ${who}ในรายการนี้` : `ยังไม่มี${who}`}
             description={
               q

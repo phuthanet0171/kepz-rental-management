@@ -1,3 +1,4 @@
+import { EmptyScene, type EmptySceneKey } from "@/components/empty-scene";
 import clsx from "clsx";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
@@ -146,20 +147,21 @@ export function Field({
   );
 }
 
+/** หน้าหรือรายการที่ยังไม่มีข้อมูล · scene = ภาพหมาแมวที่ตรงกับเรื่อง (components/empty-scene.tsx) */
 export function EmptyState({
-  icon,
+  scene,
   title,
   description,
   action,
 }: {
-  icon?: ReactNode;
+  scene: EmptySceneKey;
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
-      {icon && <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-brand-soft text-ink">{icon}</div>}
+    <div className="flex flex-col items-center px-6 py-8 text-center">
+      <EmptyScene name={scene} />
       <p className="font-semibold">{title}</p>
       {description && <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}

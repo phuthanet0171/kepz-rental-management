@@ -2,7 +2,7 @@ import { ArrowRight, Bell, CalendarDays, FileSignature, Plus, Store, type Lucide
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
-import { NAV_ICON } from "@/components/shell/nav-icons";
+import { ArtIcon } from "@/components/art-icon";
 import { buildNav, flowsOf, NAV_GROUP_LABEL, wordsOf, type Flows, type NavItem, type RentalMode } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 
@@ -245,11 +245,10 @@ function MenuGroup({ title, items, mode, flows }: { title: string; items: NavIte
       <h3 className="mb-1 text-xs font-semibold text-muted">{title}</h3>
       <ul className="divide-y divide-line">
         {items.map(({ href, label, icon }) => {
-          const Icon = NAV_ICON[icon];
           return (
             <li key={href}>
-              <Link href={href} className="flex gap-3 py-2.5 hover:opacity-80">
-                <Icon className="mt-0.5 size-[18px] shrink-0" />
+              <Link href={href} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+                <ArtIcon name={icon} className="size-8 shrink-0" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{label}</span>
                   <span className="block text-xs text-muted">{MENU_DESC[href]?.(mode, flows)}</span>

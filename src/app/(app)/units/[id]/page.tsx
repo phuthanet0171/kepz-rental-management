@@ -7,7 +7,7 @@ import { BookingStatusBadge } from "../../bookings/booking-parts";
 import { ContractStatusBadge, UnitStatusBadge } from "@/components/status";
 import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { categoryInfo, flowOf } from "@/lib/categories";
+import { categoryInfo, flowOf, kindOf } from "@/lib/categories";
 import { DAILY_MISSING_TEXT, getDailyFees } from "@/lib/daily-fees";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { addDays, baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
@@ -278,7 +278,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
           ) : (
             <Card className="max-lg:order-1">
               <EmptyState
-                icon={<FileSignature className="size-6" />}
+                scene={unit.status !== "available" ? "lock" : cat && kindOf(cat) === "place" ? "vacant" : "contract"}
                 title={unit.status === "available" ? "ว่าง พร้อมให้เช่า" : `${noun}ยังไม่พร้อมให้เช่า`}
                 description={
                   unit.status === "available"

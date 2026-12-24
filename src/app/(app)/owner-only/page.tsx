@@ -1,4 +1,3 @@
-import { LockKeyhole } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, EmptyState } from "@/components/ui";
@@ -10,7 +9,7 @@ export default function OwnerOnlyPage() {
   return (
     <Card className="mx-auto mt-6 max-w-lg">
       <EmptyState
-        icon={<LockKeyhole className="size-6" />}
+        scene="lock"
         title="หน้านี้เฉพาะเจ้าของกิจการ"
         description="บัญชีพนักงานเปิดหน้านี้ไม่ได้ ถ้าต้องใช้ ขอให้เจ้าของกิจการทำให้ หรือเปลี่ยนสิทธิ์บัญชีที่เมนู พนักงาน → บัญชีเข้าระบบ"
         action={

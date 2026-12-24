@@ -1,0 +1,143 @@
+/* หน้าที่ยังไม่มีข้อมูล (components/empty-scene.tsx) และไอคอนเมนูล่างตอนเปลี่ยนหน้า (components/shell/nav.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .es-breathe {
+    transform-origin: 50px 90px;
+    animation: es-breathe 3s ease-in-out infinite;
+  }
+  .es-zz {
+    animation: es-zz 3s ease-in-out infinite;
+  }
+  .es-sway {
+    animation: es-sway 2.8s ease-in-out infinite;
+  }
+  .es-peek {
+    animation: es-peek 4s ease-in-out infinite;
+  }
+  .es-pop {
+    animation: es-pop 4s ease-in-out infinite;
+  }
+  .es-ink {
+    stroke-dasharray: 1;
+    animation: es-ink 3.6s ease-in-out infinite;
+  }
+  .es-pen {
+    animation: es-pen 3.6s ease-in-out infinite;
+  }
+  .es-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: es-pulse 1.8s ease-in-out infinite;
+  }
+  .es-drop {
+    animation: es-drop 3.2s ease-in-out infinite;
+  }
+  .es-needle {
+    animation: es-needle 3s ease-in-out infinite;
+  }
+  .nav-hop {
+    animation: nav-hop 0.45s ease-out;
+  }
+}
+@keyframes es-breathe {
+  50% {
+    transform: scale(1.035, 0.97);
+  }
+}
+@keyframes es-zz {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  40%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes es-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes es-peek {
+  0%,
+  12%,
+  100% {
+    transform: translateY(90px);
+  }
+  30%,
+  85% {
+    transform: none;
+  }
+}
+@keyframes es-pop {
+  0%,
+  8%,
+  100% {
+    transform: translateY(46px);
+  }
+  28%,
+  85% {
+    transform: none;
+  }
+}
+@keyframes es-ink {
+  0%,
+  100% {
+    stroke-dashoffset: 1;
+  }
+  55%,
+  90% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes es-pen {
+  0%,
+  100% {
+    transform: translate(-44px, 4px);
+  }
+  55%,
+  90% {
+    transform: none;
+  }
+}
+@keyframes es-pulse {
+  50% {
+    transform: scale(1.25);
+  }
+}
+@keyframes es-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  25%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes es-needle {
+  0%,
+  100% {
+    transform: rotate(-52deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes nav-hop {
+  40% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}

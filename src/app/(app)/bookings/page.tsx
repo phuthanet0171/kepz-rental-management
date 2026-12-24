@@ -118,7 +118,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         {header}
         <Card>
           <EmptyState
-            icon={<CalendarPlus className="size-6" />}
+            scene="box"
             title="ยังไม่มีของให้เช่ารายวัน"
             description={
               owner

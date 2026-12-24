@@ -1,4 +1,4 @@
-import { FileSignature, FileText, Plus, Search } from "lucide-react";
+import { FileText, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BranchChip } from "@/components/branch-chip";
@@ -121,7 +121,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           everything.length === 0 ? (
             // ยังไม่เคยทำสัญญา: บอกว่าสัญญาใช้ทำอะไร พร้อมปุ่มเริ่ม
             <EmptyState
-              icon={<FileSignature className="size-6" />}
+              scene="contract"
               title="ยังไม่มีสัญญาเช่า"
               description="ทำสัญญาเมื่อมีคนมาเช่าเป็นรายเดือน แล้ว Kepz จะออกบิลให้ทุกเดือน และเตือนก่อนสัญญาหมด"
               action={
@@ -131,7 +131,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
               }
             />
           ) : (
-            <EmptyState icon={<FileSignature className="size-6" />} title={q ? "ไม่พบสัญญาที่ค้นหา" : "ไม่มีสัญญาในรายการนี้"} />
+            <EmptyState scene={q ? "find" : "contract"} title={q ? "ไม่พบสัญญาที่ค้นหา" : "ไม่มีสัญญาในรายการนี้"} />
           )
         ) : (
           <>

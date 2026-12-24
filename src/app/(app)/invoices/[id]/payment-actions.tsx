@@ -1,5 +1,6 @@
 "use client";
 
+import { PayMethodField, type PayMethod } from "@/components/pay-method-field";
 import { Ban, Camera, CheckCircle2, ChevronDown, Loader2, Wallet, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -96,41 +97,15 @@ function SlipUpload({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** ช่องทางรับเงิน 3 แบบ (ค่าที่ส่ง = ค่าที่ฐานข้อมูลรับ) */
-const METHODS = [
-  ["transfer", "โอน/พร้อมเพย์"],
-  ["cash", "เงินสด"],
-  ["credit_card", "บัตรเครดิต"],
-] as const;
-type Method = (typeof METHODS)[number][0];
-
 /**
  * ช่องทาง + รายละเอียดที่ไม่บังคับ (พับไว้): ชื่อช่องเลขอ้างอิงเปลี่ยนตามช่องทาง · เงินสดไม่มีช่องนี้
  * (เดิมช่องเดียว "เลขอ้างอิง / 4 หลักท้ายบัตร" ขึ้นทุกช่องทาง และทุกช่องวางเรียงกันจนดูเหมือนต้องกรอกหมด)
  */
 function MethodAndDetails({ invoiceId }: { invoiceId: string }) {
-  const [method, setMethod] = useState<Method>("transfer");
+  const [method, setMethod] = useState<PayMethod>("transfer");
   return (
     <>
-      <Field label="ช่องทาง" required>
-        <div className="grid grid-cols-3 gap-2">
-          {METHODS.map(([v, label]) => (
-            <label key={v} className="flex cursor-pointer">
-              <input
-                type="radio"
-                name="method"
-                value={v}
-                checked={method === v}
-                onChange={() => setMethod(v)}
-                className="peer sr-only"
-              />
-              <span className="flex w-full items-center justify-center rounded-xl border-2 border-line px-1.5 py-2.5 text-center text-[13px] font-medium whitespace-nowrap transition max-[360px]:whitespace-normal sm:px-3 sm:text-sm peer-checked:border-ink peer-checked:bg-brand-soft peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
-                {label}
-              </span>
-            </label>
-          ))}
-        </div>
-      </Field>
+      <PayMethodField label="ช่องทาง" value={method} onChange={setMethod} />
       <details className="group rounded-xl border border-line">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 text-sm font-medium text-ink/80 [&::-webkit-details-marker]:hidden">
           เพิ่มรายละเอียด (ไม่บังคับ)

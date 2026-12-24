@@ -6,7 +6,7 @@ import { billDueUnitIds } from "@/lib/floor-plans";
 import { words, type NavContext } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { Building2, ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search, Store } from "lucide-react";
+import { ChevronRight, LayoutGrid, Map as MapIcon, Pencil, Plus, Search, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -99,7 +99,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         <PageHeader title={w.units} />
         <Card>
           <EmptyState
-            icon={<Building2 className="size-6" />}
+            scene="vacant"
             title="ยังไม่มีสาขา"
             description="เพิ่มสาขาและระบุจำนวนห้องก่อน แล้วผังห้องจะแสดงที่นี่"
             action={
@@ -129,7 +129,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         <PageHeader title={w.units} />
         <Card>
           <EmptyState
-            icon={<LayoutGrid className="size-6" />}
+            scene="box"
             title="ยังไม่มีรายการเช่า"
             description="เพิ่มห้อง ช่องจอด รถ หรือสิ่งของที่ให้เช่า แล้วจะแยกเป็นหมวดให้เลือกที่นี่"
             action={
@@ -569,7 +569,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             // ยังไม่มีของในหมวดนี้เลย (ไม่ใช่กรองแล้วไม่เจอ): ชวนเพิ่ม ไม่ต้องมีช่องค้นหาและตัวกรอง
             <Card>
               <EmptyState
-                icon={<Plus className="size-6" />}
+                scene="box"
                 title={`${branches.length > 1 ? (branches.find((b) => b.id === branchId)?.name ?? "") : ""}ยังไม่มีของในหมวด${groupLabel}`}
                 description={owner ? "เพิ่มชิ้นแรก แล้วจะขึ้นที่นี่ พร้อมทำสัญญาหรือจองได้ทันที" : "ให้เจ้าของกิจการเพิ่มก่อน แล้วจะขึ้นที่นี่"}
                 action={
@@ -583,7 +583,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
             </Card>
           ) : units.length === 0 ? (
             <Card>
-              <EmptyState title="ไม่พบตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
+              <EmptyState scene="find" title="ไม่พบตามเงื่อนไข" description="ลองเปลี่ยนตัวกรองหรือคำค้นหา" />
             </Card>
           ) : noPlan ? (
             <div className="space-y-6">
@@ -679,7 +679,7 @@ async function PlanView({
     return (
       <Card>
         <EmptyState
-          icon={<MapIcon className="size-6" />}
+          scene="plan"
           title="ยังไม่ได้จัดผังสถานที่ของสาขานี้"
           description={`สร้างผังแต่ละชั้นหรือโซน แล้วลาก${unitWord}ไปวางตามตำแหน่งจริง ผังจะแสดงสถานะแบบเรียลไทม์`}
           action={

@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -100,7 +100,7 @@ async function AuditContent({ searchParams }: { searchParams: PageProps<"/settin
         <Card className="p-5 text-sm text-bad">โหลดประวัติไม่สำเร็จ กรุณาลองใหม่</Card>
       ) : rows.length === 0 ? (
         <Card>
-          <EmptyState icon={<History className="size-6" />} title="ยังไม่มีประวัติในหมวดนี้" />
+          <EmptyState scene="find" title="ยังไม่มีประวัติในหมวดนี้" />
         </Card>
       ) : (
         <Card>

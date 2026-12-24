@@ -1,5 +1,6 @@
 "use client";
 
+import { ArtIcon } from "@/components/art-icon";
 import clsx from "clsx";
 import { CalendarDays, Droplets, LogOut, Plus, Trash2, Zap } from "lucide-react";
 import Link from "next/link";
@@ -516,11 +517,11 @@ export function MoveOutForm({
               <div className="grid gap-2 sm:grid-cols-3">
                 {(
                   [
-                    ["transfer", "โอนคืนแล้ว"],
-                    ["cash", "คืนเงินสดแล้ว"],
-                    ["", "ยังไม่คืน (คืนทีหลัง)"],
+                    ["transfer", "โอนคืนแล้ว", "transfer"],
+                    ["cash", "คืนเงินสดแล้ว", "cash"],
+                    ["", "ยังไม่คืน (คืนทีหลัง)", "expiring"],
                   ] as const
-                ).map(([v, label]) => (
+                ).map(([v, label, art]) => (
                   <label
                     key={v || "later"}
                     className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm has-checked:border-ink has-checked:bg-brand-soft"
@@ -531,8 +532,9 @@ export function MoveOutForm({
                       value={v}
                       checked={refund === v}
                       onChange={() => setRefund(v)}
-                      className="size-4 accent-ink"
+                      className="size-4 shrink-0 accent-ink"
                     />
+                    <ArtIcon name={art} className="size-7 shrink-0" />
                     {label}
                   </label>
                 ))}

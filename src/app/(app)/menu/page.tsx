@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
-import { NAV_ICON } from "@/components/shell/nav-icons";
+import { ArtIcon } from "@/components/art-icon";
 import { Card, PageHeader } from "@/components/ui";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
 import { buildNav, type NavItem } from "@/lib/nav";
@@ -60,15 +60,12 @@ function Group({ title, items }: { title?: string; items: NavItem[] }) {
       <Card>
         <ul className="divide-y divide-line">
           {items.map(({ href, label, icon }) => {
-            const Icon = NAV_ICON[icon];
             // สลับสาขา (/branch/...) ต้องโหลดหน้าใหม่ทั้งหน้า
             const Go = href.startsWith("/branch/") ? "a" : Link;
             return (
               <li key={href}>
                 <Go href={href} className="flex items-center gap-3 px-4 py-3 active:bg-canvas">
-                  <span className="grid size-9 place-items-center rounded-xl bg-brand-soft">
-                    <Icon className="size-[18px]" />
-                  </span>
+                  <ArtIcon name={icon} className="size-9 shrink-0" />
                   <span className="flex-1 font-medium">{label}</span>
                   <ChevronRight className="size-4 text-muted" />
                 </Go>

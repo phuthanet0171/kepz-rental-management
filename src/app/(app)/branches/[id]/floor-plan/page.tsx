@@ -2,7 +2,7 @@ import { requireOwner } from "@/lib/auth";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { ChevronLeft, Map as MapIcon } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,7 +58,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
         {header}
         <Card>
           <EmptyState
-            icon={<MapIcon className="size-6" />}
+            scene="plan"
             title="ยังไม่มีผังของสาขานี้"
             description={`สร้างผังสำหรับแต่ละชั้นหรือโซน แล้ววาด${unitWord}และสัญลักษณ์ลงไปตามตำแหน่งจริง ${placeCats.length > 1 ? "ผังเดียววางได้ทุกหมวด" : ""}`}
             action={<FirstPlanForm branchId={id} />}

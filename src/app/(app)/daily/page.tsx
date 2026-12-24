@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ReceiptText, Store } from "lucide-react";
+import { ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RentalSwitch } from "@/components/money-switch";
@@ -72,7 +72,7 @@ export default async function DailyFeesPage({ searchParams }: PageProps<"/daily"
         {header}
         <Card>
           <EmptyState
-            icon={<Store className="size-6" />}
+            scene="box"
             title="ยังไม่มีสถานที่ที่ให้เช่ารายวัน"
             description="เพิ่มแผงหรือที่จอดที่คิดราคาต่อวัน ในหน้าสถานที่ให้เช่า แล้วกลับมาเก็บค่าเช่าที่นี่"
             action={

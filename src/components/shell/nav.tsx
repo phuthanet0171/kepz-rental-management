@@ -5,8 +5,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeHref, type Nav, type NavItem } from "@/lib/nav";
-import { NAV_ICON } from "./nav-icons";
-
+import { ArtIcon } from "@/components/art-icon";
 
 export function SidebarNav({ nav }: { nav: Nav }) {
   return <SidebarNavView pathname={usePathname()} nav={nav} />;
@@ -28,7 +27,6 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
             <div className="mb-1.5 px-3 text-xs short:mb-0.5 font-semibold tracking-wide text-white/60">{g.label}</div>
             <div className="space-y-0.5 short:space-y-0">
               {g.items.map(({ href, label, icon }) => {
-                const Icon = NAV_ICON[icon];
                 // สลับสาขา (/branch/...) ต้องโหลดหน้าใหม่ทั้งหน้า: ใช้ <a> แทน Link ที่อาจแสดงหน้าเดิมจากแคช
                 const Go = href.startsWith("/branch/") ? "a" : Link;
                 return (
@@ -36,11 +34,13 @@ export function SidebarNavView({ pathname, nav }: { pathname: string; nav: Nav |
                     key={href}
                     href={href}
                     className={clsx(
-                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition short:py-1.5",
+                      "flex items-center gap-3 rounded-xl px-2 py-1 text-sm font-medium transition short:py-0.5",
                       active === href ? "bg-brand text-ink" : "text-white/70 hover:bg-white/10 hover:text-white",
                     )}
                   >
-                    <Icon className="size-[18px]" strokeWidth={2} />
+                    <span className={clsx("grid size-[30px] shrink-0 place-items-center rounded-lg short:size-7", active !== href && "bg-white/12")}>
+                      <ArtIcon name={icon} plain className="size-[22px]" />
+                    </span>
                     {label}
                   </Go>
                 );
@@ -67,20 +67,19 @@ export function BottomNavView({ pathname, items }: { pathname: string; items: Na
     <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 bg-ink lg:hidden">
       <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(({ href, label, icon }) => {
-          const Icon = NAV_ICON[icon];
           const on = active === href;
           return (
             <Link
               key={href}
               href={href}
               className={clsx(
-                "flex min-w-0 flex-col items-center gap-1 pt-2 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
+                "flex min-w-0 flex-col items-center gap-1 pt-1.5 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
                 six ? "text-[11px]" : "text-xs",
                 on ? "text-brand" : "text-white/60",
               )}
             >
-              <span className={clsx("grid h-7 place-items-center rounded-full transition", six ? "w-11" : "w-12", on && "bg-brand text-ink")}>
-                <Icon className="size-5" strokeWidth={on ? 2.25 : 1.75} />
+              <span className={clsx("grid h-[30px] place-items-center rounded-[10px] transition", six ? "w-10" : "w-11", on ? "nav-hop bg-brand" : "bg-white/12")}>
+                <ArtIcon name={icon} plain className="size-6" />
               </span>
               {label}
             </Link>

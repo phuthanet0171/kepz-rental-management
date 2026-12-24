@@ -1,5 +1,5 @@
 import { requireOwner } from "@/lib/auth";
-import { Building2, ChevronRight, MapPin, Phone, Plus } from "lucide-react";
+import { ChevronRight, MapPin, Phone, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -69,7 +69,7 @@ export default async function BranchesPage() {
       {branches.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<Building2 className="size-6" />}
+            scene="vacant"
             title="ยังไม่มีสาขา"
             description="เริ่มต้นด้วยการเพิ่มสาขาแรก และระบุจำนวนห้องแต่ละไซส์กับที่จอดรถ ระบบจะสร้างรหัสห้องให้อัตโนมัติ"
             action={

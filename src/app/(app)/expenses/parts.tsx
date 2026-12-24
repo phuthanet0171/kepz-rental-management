@@ -1,6 +1,6 @@
 /** ส่วนแสดงผลรายจ่ายที่ใช้ทั้งหน้า "รายจ่าย" และหน้าสาขา */
 import clsx from "clsx";
-import { CalendarClock, Receipt, Repeat } from "lucide-react";
+import { CalendarClock, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
 import { HideIfDeleting } from "@/components/ui/toast";
@@ -142,7 +142,7 @@ export function ExpenseList({
     <Card className="mb-4 overflow-hidden">
       <CardHeader title={title} description={rows.length ? `${rows.length} รายการ · แตะเพื่อแก้ไข` : undefined} action={action} />
       {rows.length === 0 ? (
-        <EmptyState icon={<Receipt className="size-6" />} title={empty ?? "ยังไม่มีรายจ่าย"} description="กด “เพิ่มรายจ่าย” เพื่อบันทึกเงินที่จ่ายออก" />
+        <EmptyState scene="paid" title={empty ?? "ยังไม่มีรายจ่าย"} description="กด “เพิ่มรายจ่าย” เพื่อบันทึกเงินที่จ่ายออก" />
       ) : (
         <ul className="divide-y divide-line">
           {rows.map((e) => (

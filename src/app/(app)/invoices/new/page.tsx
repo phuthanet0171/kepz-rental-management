@@ -1,4 +1,4 @@
-import { ChevronRight, FileSignature, Printer, Search } from "lucide-react";
+import { ChevronRight, Printer, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -56,7 +56,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
         <Card className="overflow-hidden">
           {list.length === 0 ? (
             <EmptyState
-              icon={<FileSignature className="size-6" />}
+              scene={q ? "find" : "contract"}
               title={q ? "ไม่พบสัญญาที่ค้นหา" : branch ? "สาขานี้ยังไม่มีสัญญาที่ใช้งานอยู่" : "ยังไม่มีสัญญาที่ใช้งานอยู่"}
               description={q ? `ลองค้นหาด้วยรหัสห้องหรือชื่อผู้เช่า${branch ? " หรือเปลี่ยนสาขาด้านบน" : ""}` : "ทำสัญญาเช่าก่อน แล้วจึงออกใบวางบิลได้"}
               action={
@@ -170,7 +170,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
       />
       {c.status === "cancelled" ? (
         <Card>
-          <EmptyState title="สัญญานี้ถูกยกเลิกแล้ว" description="ไม่สามารถออกใบวางบิลให้สัญญาที่ยกเลิกได้" />
+          <EmptyState scene="lock" title="สัญญานี้ถูกยกเลิกแล้ว" description="ไม่สามารถออกใบวางบิลให้สัญญาที่ยกเลิกได้" />
         </Card>
       ) : (
         <>

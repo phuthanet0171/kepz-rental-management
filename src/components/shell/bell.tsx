@@ -5,6 +5,7 @@ import { Bell, CheckCircle2, ChevronRight, Phone, Wallet, X } from "lucide-react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ArtIcon, type ArtName } from "@/components/art-icon";
 import type { TaskGroup, TaskTone } from "@/lib/tasks";
 
 const PILL: Record<TaskTone, string> = {
@@ -12,7 +13,8 @@ const PILL: Record<TaskTone, string> = {
   warn: "bg-warn-soft text-warn",
   brand: "bg-brand text-ink",
 };
-const DOT: Record<TaskTone, string> = { bad: "bg-bad", warn: "bg-warn", brand: "bg-brand-strong" };
+/** รูปของแต่ละกลุ่มงาน (key จาก lib/tasks.ts) */
+const ART: Record<string, ArtName> = { notices: "slip", overdue: "late", bookings: "back", due: "bill", expenses: "expense", expiring: "expiring" };
 
 /** กระดิ่งแจ้งเตือน: จุดแดงเมื่อมีงานค้าง กดแล้วเห็นรายการ ค้างชำระ / การจอง / ถึงวันวางบิล / รายจ่าย / สัญญาใกล้หมด · มีปุ่มรับเงินและโทรในแถว */
 export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boolean }) {
@@ -97,15 +99,15 @@ export function BellButton({ groups, dark }: { groups: TaskGroup[]; dark?: boole
               .map((g) => (
                 <section key={g.key} className="border-b border-line last:border-0">
                   <Link href={g.href} className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-sm font-semibold hover:underline">
-                    <span className={clsx("size-2 rounded-full", DOT[g.tone])} />
+                    <ArtIcon name={ART[g.key] ?? "today"} className="size-7 shrink-0" />
                     {g.title}
-                    <span className="tabular ml-auto text-xs text-muted">ดูทั้งหมด {g.count}</span>
+                    <span className="tabular ml-auto shrink-0 text-xs whitespace-nowrap text-muted">ดูทั้งหมด {g.count}</span>
                   </Link>
                   <ul>
                     {g.items.map((r) => (
                       <li key={r.key} className="flex items-center pr-2 hover:bg-canvas">
                         <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4">
-                          <span className="grid h-9 w-16 shrink-0 place-items-center rounded-lg bg-canvas px-1 text-xs font-bold">
+                          <span className="grid h-9 w-16 shrink-0 grid-cols-1 items-center rounded-lg text-center bg-canvas px-1 text-xs font-bold">
                             <span className="truncate">{r.code}</span>
                           </span>
                           <span className="min-w-0 flex-1">

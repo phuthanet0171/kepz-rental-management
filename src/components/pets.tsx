@@ -5,7 +5,17 @@
  */
 const INK = "#2b1b12";
 
-export function Eyes({ x1, x2, y }: { x1: number; x2: number; y: number }) {
+/** สีหน้า: ปกติตาโต · happy = ตายิ้ม · sleep = หลับ */
+type Mood = "happy" | "sleep";
+
+export function Eyes({ x1, x2, y, mood }: { x1: number; x2: number; y: number; mood?: Mood }) {
+  if (mood) {
+    const curve = mood === "happy" ? "q8-11 16 0" : "q8 8 16 0";
+    const top = mood === "happy" ? y + 3 : y;
+    return (
+      <path d={`M${x1 - 8} ${top}${curve}M${x2 - 8} ${top}${curve}`} fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" />
+    );
+  }
   return (
     <>
       <g className="pet-look">
@@ -46,7 +56,7 @@ export function Cheeks({ x1, x2, y }: { x1: number; x2: number; y: number }) {
   );
 }
 
-export function CatFace({ line = 0 }: { line?: number }) {
+export function CatFace({ line = 0, mood }: { line?: number; mood?: Mood }) {
   const shape = (
     <>
       <path d="M11 50L13 13q1-9 9-4l22 14h12L78 9q8-5 9 4l2 37z" />
@@ -65,7 +75,7 @@ export function CatFace({ line = 0 }: { line?: number }) {
       <path d="M50 23v11M39 25l2 8M61 25l-2 8" stroke="#e27a1c" strokeWidth="5" strokeLinecap="round" />
       <path d="M50 58c-7 0-24 6-24 18 0 9 12 15 24 15s24-6 24-15c0-12-17-18-24-18z" fill="#fff4e2" />
       <Cheeks x1={17} x2={83} y={66} />
-      <Eyes x1={31} x2={69} y={53} />
+      <Eyes x1={31} x2={69} y={53} mood={mood} />
       <path d="M46 63h8l-4 4.5z" fill="#f0705f" stroke="#f0705f" strokeWidth="2" strokeLinejoin="round" />
       <Mouth />
     </>
@@ -77,7 +87,7 @@ const EARS = [
   "M75 15c15-2 25 13 23 31-1 13-9 20-16 16-8-5-6-20-9-29-2-7-5-16 2-18z",
 ];
 
-export function DogFace({ line = 0 }: { line?: number }) {
+export function DogFace({ line = 0, mood }: { line?: number; mood?: Mood }) {
   return (
     <>
       {line > 0 && (
@@ -94,7 +104,7 @@ export function DogFace({ line = 0 }: { line?: number }) {
         <path key={d} d={d} fill="#a8622f" />
       ))}
       <Cheeks x1={23} x2={77} y={67} />
-      <Eyes x1={33} x2={67} y={50} />
+      <Eyes x1={33} x2={67} y={50} mood={mood} />
       <path d="M45 73h10v6a5 5 0 0 1-10 0z" fill="#ff7f86" />
       <Mouth />
       <ellipse cx="50" cy="62.5" rx="6.5" ry="4.8" fill={INK} />

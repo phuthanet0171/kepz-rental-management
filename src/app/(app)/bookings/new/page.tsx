@@ -1,5 +1,5 @@
 import { getBranchScope } from "@/lib/branch-scope";
-import { CalendarPlus, MapPin, Plus } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -98,7 +98,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่าของรายวัน" }} />
         <Card>
           <EmptyState
-            icon={<CalendarPlus className="size-6" />}
+            scene="box"
             title="ยังไม่มีของให้เช่ารายวัน"
             description="ตั้งว่าของประเภทไหนเช่ารายวัน ที่ ตั้งค่า › สาขาและแบบเช่า"
             action={
@@ -132,7 +132,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
         <PageHeader title="จองใหม่" back={{ href: "/bookings", label: "เช่าของรายวัน" }} />
         <Card>
           <EmptyState
-            icon={<CalendarPlus className="size-6" />}
+            scene="box"
             title={`${scope.branch?.name ?? "ตอนนี้"}ยังไม่มีของให้จอง`}
             description={
               others.length
