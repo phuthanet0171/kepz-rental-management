@@ -6,7 +6,6 @@ import { Reveal } from "@/components/motion/reveal";
 import { gridBackground, TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { OverdueBadge } from "@/components/floor-plan/viewer";
 import { SIGNUP_OPEN } from "@/lib/features";
-import { Eyebrow } from "./eyebrow";
 import { Phrases } from "./phrases";
 import type { ArtKey } from "./rental-art";
 import { StartButton } from "./start-button";
@@ -51,8 +50,7 @@ export function StartSteps() {
     >
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-16 pb-20 sm:pt-24 sm:pb-28 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
         <Reveal className="lg:col-start-1 lg:row-start-1">
-          <Eyebrow>เริ่มใช้ยังไง</Eyebrow>
-          <h2 id="start-title" className="mt-5 text-3xl leading-[1.2] font-bold tracking-tight sm:text-[2.6rem]">
+          <h2 id="start-title" className="text-3xl leading-[1.2] font-bold tracking-tight sm:text-[2.6rem]">
             {SIGNUP_OPEN ? "เริ่มใช้ฟรี" : "เริ่มใช้ได้"}
             <span className="inline-block">ใน 3 ขั้นตอน</span>
           </h2>
