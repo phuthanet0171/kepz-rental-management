@@ -9,6 +9,7 @@ import { baht, thDate } from "@/lib/format";
 import type { FloorPlan, Placement, PlanObject, PlanUnit } from "@/lib/types";
 import { CATEGORY_ICON } from "@/components/category-icon";
 import { type Category, categoryInfo, sortCategories } from "@/lib/categories";
+import { fitFont, tileName, tileText } from "@/lib/plan-text";
 import { usePinchZoom, ZoomBar } from "./zoom-controls";
 import {
   BASE_CELL,
@@ -114,6 +115,8 @@ export function PlanObjectBox({
   o: Pick<PlanObject, "label" | "shape" | "color" | "x" | "y" | "w" | "h">;
   cell: number;
 }) {
+  // ข้อความลงไม่ได้ (ย่อดูทั้งผัง) = ไม่แสดง ไม่ย่อจนอ่านไม่ออก
+  const font = fitFont(o.label ?? "", o.w * cell - 8, o.h * cell - 6, o.color === "none" ? 20 : 15);
   return (
     <div
       className={clsx(
@@ -126,10 +129,11 @@ export function PlanObjectBox({
         top: o.y * cell + 1,
         width: o.w * cell - 2,
         height: o.h * cell - 2,
-        fontSize: Math.max(8, Math.min(o.color === "none" ? 20 : 13, cell * (o.color === "none" ? 0.7 : 0.5))),
+        fontSize: font ?? undefined,
       }}
+      title={o.label ?? undefined}
     >
-      <span className="px-0.5">{o.label}</span>
+      {font && <span className="px-0.5">{o.label}</span>}
     </div>
   );
 }
@@ -309,6 +313,10 @@ export function FloorPlanViewer({
   usePinchZoom(wrapRef, zoom, setZoom, { min: MIN_ZOOM, max: 3 });
 
   const cell = BASE_CELL * zoom;
+  // ย่อจนช่องส่วนใหญ่ใส่รหัสที่อ่านออกไม่ได้: บอกให้ขยาย
+  const hideCodes =
+    placements.filter((p) => !tileText(units.get(p.unit_id)?.code ?? "", p.w * cell - 2, p.h * cell - 2, { name: false, exp: false }).code).length >
+    placements.length / 2;
   const zoomIn = () => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)));
   const zoomOut = () => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.15).toFixed(2)));
   const colorToggle = (
@@ -413,20 +421,17 @@ export function FloorPlanViewer({
                 const u = units.get(p.unit_id);
                 if (!u) return null;
                 const state = tileState(u);
-                const small = Math.min(p.w, p.h) * cell < 44;
-                const codeFont = Math.max(9, Math.min(16, cell * 0.55));
-                const nameFont = Math.max(8, Math.min(12, cell * 0.4));
-                const showName = !small && !!u.tenant_name;
-                // Exp วันสิ้นสุดสัญญา: ขึ้นเมื่อช่องสูงพอ (ช่องเล็กดูได้ในแผงข้อมูลห้อง)
-                const showExp =
-                  !small &&
-                  u.status === "occupied" &&
-                  !!u.contract_end_date &&
-                  p.h * cell - 2 >= codeFont * 1.2 + nameFont * 1.5 * (showName ? 2 : 1) + 6;
+                const w = p.w * cell - 2;
+                const h = p.h * cell - 2;
+                // ข้อความขึ้นเท่าที่อ่านออก (ช่องเล็กเหลือแค่รหัส · ชื่อและวันหมดสัญญาดูได้เมื่อขยาย หรือแตะช่อง)
+                const text = tileText(u.code, w, h, { name: !!u.tenant_name, exp: u.status === "occupied" && !!u.contract_end_date });
+                // มีผู้เช่า = เส้นแดงทแยง: รองพื้นหลังข้อความ เส้นจึงไม่ทับตัวหนังสือ
+                const back = mode === "status" && state === "occupied" && "rounded bg-ok-soft";
                 const dim = !matches(u);
                 const other = !inCat(u);
                 const sel = picked === u.id;
-                const badge = Math.max(14, Math.min(22, cell * 0.8));
+                // ช่องจิ๋ว: ป้ายไม่บังทั้งช่อง (แดงบอกค้างชำระอยู่แล้ว)
+                const badge = Math.max(Math.min(w, h) < 30 ? 10 : 16, Math.min(22, cell * 0.8));
                 return (
                   <Link
                     key={p.unit_id}
@@ -450,23 +455,34 @@ export function FloorPlanViewer({
                     style={{
                       left: (p.x - offX) * cell + 1,
                       top: (p.y - offY) * cell + 1,
-                      width: p.w * cell - 2,
-                      height: p.h * cell - 2,
+                      width: w,
+                      height: h,
                       ...(mode === "plan" ? colorStyle(p.color ?? defaultUnitColor(u.unit_type_code)) : {}),
                     }}
                   >
-                    <span
-                      className="max-w-full px-0.5 font-bold"
-                      style={labelStyle(codeFont, p.h * cell - 2, (showName ? nameFont * 1.4 : 0) + (showExp ? nameFont * 1.5 : 0))}
-                    >
-                      {u.code}
-                    </span>
-                    {showName && (
-                      <span className="w-full truncate px-1" style={{ fontSize: nameFont }}>
-                        {u.tenant_name}
+                    {text.code ? (
+                      <span
+                        className={clsx("max-w-full px-0.5 font-bold", back)}
+                        style={labelStyle(text.code, h, (text.name ?? 0) * 1.4 + (text.exp ?? 0) * 1.4)}
+                      >
+                        {u.code}
+                      </span>
+                    ) : (
+                      <span className="sr-only">{u.code}</span>
+                    )}
+                    {text.name && (
+                      <span className={clsx("max-w-full truncate px-0.5", back)} style={{ fontSize: text.name }}>
+                        {tileName(u.tenant_name ?? "")}
                       </span>
                     )}
-                    {showExp && <ExpTag end={u.contract_end_date!} expiring={u.is_expiring} className="mt-px" style={{ fontSize: nameFont * 0.9 }} />}
+                    {text.exp && (
+                      <ExpTag
+                        end={u.contract_end_date!}
+                        expiring={u.is_expiring}
+                        className={clsx(back && !u.is_expiring && "rounded bg-ok-soft px-0.5 !opacity-100")}
+                        style={{ fontSize: text.exp }}
+                      />
+                    )}
                     {isPending(u) && (
                       <PendingBadge
                         size={badge}
@@ -496,7 +512,7 @@ export function FloorPlanViewer({
           <ZoomBar
             className="min-w-0 flex-1"
             zoom={zoom}
-            hint={edge.r || edge.b ? "เลื่อนดูต่อ" : `แตะ${word}ดูข้อมูล`}
+            hint={hideCodes ? "ขยายดูเลข" : edge.r || edge.b ? "เลื่อนดูต่อ" : `แตะ${word}ดูข้อมูล`}
             fitLabel={zoomedOut ? "ขยาย" : "ทั้งผัง"}
             onIn={zoomIn}
             onOut={zoomOut}

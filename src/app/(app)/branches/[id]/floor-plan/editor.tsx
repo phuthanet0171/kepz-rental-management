@@ -1,5 +1,6 @@
 "use client";
 
+import { codeMax, fitFont } from "@/lib/plan-text";
 import clsx from "clsx";
 import { periodSuffix } from "@/lib/bookings";
 import { safeAction } from "@/lib/client-errors";
@@ -195,7 +196,7 @@ export function FloorPlanEditor({
 
   // เปิดมาให้ซูมพอดีส่วนที่มีห้อง ทั้งกว้างและสูง (ไม่มีห้องโดนตัดขอบ ไม่ต้องเลื่อนหาห้อง)
   // คอม: ย่อเฉพาะเมื่อผังใหญ่กว่าจอ (ไม่ขยายเกิน 100%) · มือถือ: ขยายได้ถึง 160% ให้กดง่าย
-  const fitToContent = () => {
+  const fitToContent = (least = 0.4) => {
     const el = scrollRef.current;
     const list = Object.values(docRef.current.items);
     if (!el || !list.length) return;
@@ -204,13 +205,17 @@ export function FloorPlanEditor({
     const byW = el.clientWidth / (maxX * BASE_CELL);
     const byH = el.clientHeight > 160 ? el.clientHeight / (maxY * BASE_CELL) : Infinity;
     const top = window.innerWidth >= 1024 ? 1 : 1.6;
-    setZoom(Math.floor(Math.min(top, Math.max(0.4, Math.min(byW, byH))) * 10) / 10);
+    setZoom(Math.floor(Math.min(top, Math.max(least, Math.min(byW, byH))) * 10) / 10);
   };
   useLayoutEffect(() => {
     if (zoomFitted.current) return;
-    zoomFitted.current = true;
     // รอให้ความสูงของพื้นที่ผังบนมือถือคำนวณเสร็จก่อน
-    const id = requestAnimationFrame(fitToContent);
+    // จดว่าปรับแล้วเมื่อปรับจริงเท่านั้น (หน้าวาดซ้ำก่อนถึงเฟรมนี้ = งานถูกยกเลิก ต้องได้ปรับใหม่)
+    const id = requestAnimationFrame(() => {
+      zoomFitted.current = true;
+      // มือถือ: ตอนเปิดไม่ย่อจนช่องเล็กเกินแตะ (ผังกว้าง = เลื่อนดู) · ปุ่ม "พอดีจอ" ยังย่อดูทั้งผังได้
+      fitToContent(window.innerWidth < 1024 ? 0.7 : undefined);
+    });
     return () => cancelAnimationFrame(id);
   }, []);
 
@@ -1139,7 +1144,7 @@ export function FloorPlanEditor({
           >
             <Plus className="size-4" />
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={fitToContent} title="ซูมให้เห็นทุกห้องพอดีจอ">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fitToContent()} title="ซูมให้เห็นทุกห้องพอดีจอ">
             <Maximize2 className="size-4" /> พอดีจอ
           </button>
 
@@ -1255,7 +1260,7 @@ export function FloorPlanEditor({
             hint={pending ? "แตะบนผังตรงที่จะวางห้อง" : sel ? "ลากย้าย · ลากมุมปรับขนาด" : "แตะห้องเพื่อเลือก · 2 นิ้วซูม"}
             onIn={() => setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(1)))}
             onOut={() => setZoom((z) => Math.max(0.4, +(z - 0.2).toFixed(1)))}
-            onFit={fitToContent}
+            onFit={() => fitToContent()}
           />
         </div>
         <p className="text-xs text-muted max-lg:hidden">
@@ -1383,6 +1388,11 @@ function ItemBox({
   onResizeDown: (e: RPointerEvent) => void;
 }) {
   const textOnly = item.color === "none";
+  const w = item.w * cell - 2;
+  const h = item.h * cell - 2;
+  const reserve = badge && item.h * cell >= 44 ? 18 : 0;
+  // ขนาดเดียวกับหน้าดูผัง · ตอนจัดผังต้องเห็นชื่อเสมอ ช่องเล็กจึงย่อได้ถึง 9
+  const font = fitFont(item.name, w - 8, h - 6 - reserve, textOnly ? 20 : codeMax(w, h)) ?? 9;
   return (
     <div
       data-item={id}
@@ -1410,16 +1420,12 @@ function ItemBox({
     >
       <span
         className={clsx("max-w-full px-0.5", item.use ? "font-bold" : "font-semibold")}
-        style={labelStyle(
-          Math.max(9, Math.min(textOnly ? 20 : 16, cell * (textOnly ? 0.7 : 0.55))),
-          item.h * cell - 2,
-          badge && item.h * cell >= 44 ? 18 : 0,
-        )}
+        style={labelStyle(font, h, reserve)}
       >
         {item.name || (item.use ? "" : "…")}
       </span>
       {badge && item.h * cell >= 44 && (
-        <span className="rounded bg-white/80 px-1 text-[10px] leading-4 font-semibold text-ink">{badge}</span>
+        <span className="rounded bg-white/80 px-1 text-[11px] leading-4 font-semibold text-ink">{badge}</span>
       )}
       {selected && (
         <span
