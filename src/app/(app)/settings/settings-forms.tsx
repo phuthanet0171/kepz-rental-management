@@ -246,7 +246,7 @@ export function ContractSettingsForm({ s, bare }: { s: Settings; bare?: boolean 
   // รัน 0028 แล้ว: วันชำระและค่าปรับย้ายไปตั้งในหน้า "การออกบิล" (ใช้ทั้งออกบิลและพิมพ์ในสัญญา)
   const billingPage = s.bill_cycle_day !== undefined;
   return (
-    <Section bare={bare} icon={FileSignature} title="ข้อตกลงในสัญญา">
+    <Section bare={bare} icon={FileSignature} title="ผู้ให้เช่าและเงินประกัน">
       <ActionForm action={saveContractSettings} resetOnSuccess={false}>
         <p className="mb-4 rounded-xl bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-2 sm:text-sm">
           ค่าเหล่านี้เติมลงในสัญญาใหม่ทุกสาขาให้เอง · สาขาไหนต่างไป ตั้งเฉพาะสาขาได้ที่หน้าสาขา
@@ -286,9 +286,9 @@ export function ContractSettingsForm({ s, bare }: { s: Settings; bare?: boolean 
         )}
         <SaveBar>
           <Link href="/settings/contract-template" className="btn btn-outline mr-auto w-full sm:w-auto">
-            <FilePen className="size-4" /> แก้ไขเนื้อหาสัญญา
+            <FilePen className="size-4" /> แก้ข้อความในสัญญา
           </Link>
-          <SubmitButton className={SAVE_CLASS}>บันทึกข้อตกลงในสัญญา</SubmitButton>
+          <SubmitButton className={SAVE_CLASS}>บันทึก</SubmitButton>
         </SaveBar>
       </ActionForm>
     </Section>

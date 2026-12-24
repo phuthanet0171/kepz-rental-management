@@ -273,14 +273,14 @@ export function ExpenseRow({ ctx, expense, children }: { ctx: ExpenseFormCtx; ex
   );
 }
 
-/** รายจ่ายประจำที่ถึงกำหนด: "จ่ายแล้ว" = บันทึกรายจ่ายของเดือนนั้น (แก้ยอด/วันที่ได้ก่อนบันทึก) */
+/** รายจ่ายประจำที่ถึงกำหนด: ปุ่ม "จ่าย" (เดิม "จ่ายแล้ว" อ่านเหมือนจ่ายไปแล้ว) = บันทึกรายจ่ายของเดือนนั้น (แก้ยอด/วันที่ได้ก่อนบันทึก) */
 export function PayPlanButton({ ctx, plan, period, dueOn }: { ctx: ExpenseFormCtx; plan: ExpensePlan; period: string; dueOn: string }) {
   return (
     <Sheet
       title={`จ่าย${plan.category}`}
       description={`รอบ${thMonthLong(period)} · กำหนดจ่าย ${thDate(dueOn)}`}
       triggerClassName="btn btn-brand btn-sm shrink-0"
-      trigger="จ่ายแล้ว"
+      trigger="จ่าย"
     >
       {(close) => (
         <ActionForm

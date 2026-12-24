@@ -182,14 +182,13 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   return { labels, work, manage, bottom, more };
 }
 
-/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จและรายจ่ายนับเป็นส่วนของ "การเงิน" */
+/** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จนับเป็นส่วนของ "การเงิน" */
 export function activeHref(pathname: string, items: NavItem[]): string | null {
   const has = (href: string) => items.some((i) => i.href === href);
   let path = pathname.startsWith("/payments") && has("/invoices") ? "/invoices" : pathname;
-  // ใบวางบิล/รายจ่ายอยู่ใต้ "การเงิน" ที่เปิดหน้าใบเสร็จ (กิจการที่ไม่มีสัญญารายเดือน)
-  if ((path.startsWith("/invoices") || path.startsWith("/expenses")) && has("/payments") && !has("/expenses")) path = "/payments";
-  // รายจ่ายอยู่ใต้ "การเงิน" เมื่อไม่มีเมนูรายจ่ายแยก
-  if (path.startsWith("/expenses") && !has("/expenses") && has("/invoices")) path = "/invoices";
+  // ใบวางบิลอยู่ใต้ "การเงิน" ที่เปิดหน้าใบเสร็จ (กิจการที่ไม่มีสัญญารายเดือน)
+  // รายจ่ายเป็นเมนูของตัวเอง: บนมือถือเปิดจาก "เมนู" จึงไม่ไฮไลต์ "การเงิน" (กดการเงินแล้วหารายจ่ายไม่เจอ)
+  if (path.startsWith("/invoices") && has("/payments")) path = "/payments";
   // บัญชีผู้ใช้อยู่ใต้ "พนักงาน" · ใบเสนอราคาเปิดจากหน้าการเช่า/สัญญา
   if (path.startsWith("/users") && has("/staff")) path = "/staff";
   if (path.startsWith("/quotations")) path = "/contracts";

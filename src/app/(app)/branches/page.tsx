@@ -7,7 +7,8 @@ import { fetchAll, getBranches, getMonthlyTypeCodes } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { monthRange } from "@/lib/expenses";
 import { getExpenses, getIncomeByBranch } from "@/lib/expenses-server";
-import { baht, thMonthLong, todayTH } from "@/lib/format";
+import { getDailyFees } from "@/lib/daily-fees";
+import { addDays, baht, thMonthLong, todayTH } from "@/lib/format";
 import type { UnitView } from "@/lib/types";
 import { formatPhone } from "@/lib/thai-validate";
 
@@ -18,15 +19,19 @@ export default async function BranchesPage() {
   const supabase = await createClient();
   const month = todayTH().slice(0, 7);
   const { from: mFrom, to: mTo } = monthRange(month);
-  const [branches, units, income, expenses, monthlyTypes] = await Promise.all([
+  const [branches, units, income, expenses, monthlyTypes, outRows, feesToday] = await Promise.all([
     getBranches(),
-    fetchAll<Pick<UnitView, "branch_id" | "status" | "kind" | "unit_type_code">>((from, to) =>
-      supabase.from("v_units").select("branch_id, status, kind, unit_type_code").neq("status", "inactive").order("id").range(from, to),
+    fetchAll<Pick<UnitView, "id" | "branch_id" | "status" | "kind" | "unit_type_code">>((from, to) =>
+      supabase.from("v_units").select("id, branch_id, status, kind, unit_type_code").neq("status", "inactive").order("id").range(from, to),
     ),
     getIncomeByBranch(mFrom, mTo),
     getExpenses({ from: mFrom, to: mTo }),
     getMonthlyTypeCodes(),
+    // ของรายวันที่ไม่ว่างตอนนี้: ส่งให้ผู้เช่าไปแล้ว หรือเก็บค่าที่ของวันนี้แล้ว (สถานะของชิ้นเองเป็น "ว่าง" เสมอ)
+    supabase.from("v_bookings").select("unit_id").eq("status", "out"),
+    getDailyFees({ from: todayTH(), to: addDays(todayTH(), 1) }),
   ]);
+  const busyNow = new Set([...((outRows.data ?? []) as { unit_id: string }[]), ...feesToday.rows].map((r) => r.unit_id));
   // อัตราการเช่านับเฉพาะของรายเดือน (ตรงกับหน้าภาพรวม) · ของรายวันแสดงแยกบรรทัดเดียว
   // กิจการที่มีแต่รายวัน (ไม่มีประเภทรายเดือน) = นับทุกชิ้น
   const isDaily = (code: string) => Boolean(monthlyTypes?.size) && !monthlyTypes!.has(code);
@@ -40,7 +45,7 @@ export default async function BranchesPage() {
     stats.set(u.branch_id, s);
     if (isDaily(u.unit_type_code)) {
       s.daily++;
-      if (u.status === "available") s.dailyFree++;
+      if (u.status === "available" && !busyNow.has(u.id)) s.dailyFree++;
       continue;
     }
     s.total++;
@@ -124,7 +129,7 @@ export default async function BranchesPage() {
                   </div>
                   {s.daily > 0 && (
                     <p className="mt-1.5 text-xs text-muted">
-                      ของเช่ารายวัน {s.daily} ชิ้น · ว่าง {s.dailyFree}
+                      เช่ารายวัน {s.daily} รายการ · ว่าง {s.dailyFree}
                     </p>
                   )}
                 </div>

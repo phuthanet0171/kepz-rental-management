@@ -95,8 +95,8 @@ const SECTIONS: Record<string, Section> = {
   },
   contract: {
     key: "contract",
-    label: "ข้อตกลงในสัญญา",
-    desc: "ชื่อผู้ให้เช่า เก็บเงินประกันกี่เดือน และค่าปรับเมื่อไม่ย้ายออก",
+    label: "ผู้ให้เช่าและเงินประกัน",
+    desc: "ชื่อผู้ให้เช่าในสัญญา เก็บเงินประกันกี่เดือน และค่าปรับเมื่อไม่ย้ายออก",
     icon: FileSignature,
     show: monthly,
     status: ({ s }) => [
@@ -168,7 +168,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         { section: "contract" },
         {
           href: "/settings/contract-template",
-          label: "เนื้อหาสัญญา",
+          label: "ข้อความในสัญญา",
           desc: "แก้ข้อความในสัญญาแต่ละหมวด เหมือนพิมพ์เอกสาร",
           icon: FilePen,
         },

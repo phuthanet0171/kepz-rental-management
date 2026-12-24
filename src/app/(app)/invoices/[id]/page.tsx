@@ -86,14 +86,14 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <InvoiceStatusBadge status={inv.status} overdue={inv.is_overdue} days={inv.days_overdue} />
           </span>
         }
-        subtitle={inv.unit_code}
+        subtitle={`${inv.unit_code} · ${inv.tenant_name}`}
         actions={
           lastReceipt && (
             <>
-              <Link href={`/print/receipt/${lastReceipt.id}`} target="_blank" className={`btn ${canPay ? "btn-outline" : "btn-brand"}`}>
+              <Link href={`/print/receipt/${lastReceipt.id}`} className={`btn ${canPay ? "btn-outline" : "btn-brand"}`}>
                 <Printer className="size-4" /> {payments.filter((p) => !p.is_void).length > 1 ? "ใบเสร็จล่าสุด" : "พิมพ์ใบเสร็จ"}
               </Link>
-              <Link href={`/print/invoice/${inv.id}`} target="_blank" className="btn btn-outline">
+              <Link href={`/print/invoice/${inv.id}`} className="btn btn-outline">
                 <Send className="size-4" /> ใบวางบิล
               </Link>
             </>
@@ -146,7 +146,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               <a href={`tel:${inv.tenant_phone}`} className="tabular inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-ink-2 underline-offset-2 hover:underline">
                 <Phone className="size-3.5 shrink-0" /> {formatPhone(inv.tenant_phone)}
               </a>
-              <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />
+              <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8 max-sm:hidden" />
             </span>
             {tenantAddress && (
               <span className="mt-1 block text-xs leading-snug font-normal whitespace-pre-line text-muted">
@@ -168,7 +168,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* มือถือ: รายการ → พิมพ์/รับชำระ → ประวัติใบเสร็จ · คอม: ซ้าย 2 ส่วน ขวา 1 ส่วน */}
-        <div className="space-y-4 max-lg:contents lg:col-span-2">
+        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
           <Card className="overflow-hidden max-lg:order-1">
             <CardHeader title="รายการ" />
             <ul className="divide-y divide-line">
@@ -259,7 +259,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {!p.is_void && (
-                        <Link href={`/print/receipt/${p.id}`} target="_blank" className="btn btn-outline btn-sm">
+                        <Link href={`/print/receipt/${p.id}`} className="btn btn-outline btn-sm">
                           <Printer className="size-3.5" /> ใบเสร็จ
                         </Link>
                       )}
@@ -277,7 +277,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </Card>
         </div>
 
-        {/* มือถือ: แยกการ์ดในคอลัมน์ขวาออกมาเรียงเอง · ภาษีที่ยังแก้ได้ขึ้นไปก่อนรายการ (เห็นก่อนกดส่งบิลที่แถบล่าง) */}
+        {/* มือถือ: แยกการ์ดในคอลัมน์ขวาออกมาเรียงเอง · ภาษีพับเป็นบรรทัดเดียวใต้รายการ (ส่วนใหญ่ไม่ใช้) */}
         <div className="max-lg:contents lg:space-y-4">
           {link && (
             <div className="max-lg:order-2">
@@ -287,7 +287,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               />
             </div>
           )}
-          <div className={taxLocked ? "max-lg:order-2" : "max-lg:order-first"}>
+          <div className="max-lg:order-2">
           <InvoiceTaxPanel
             key={`${inv.vat_rate}-${inv.vat_inclusive}-${inv.wht_rate}`}
             invoiceId={inv.id}
@@ -297,6 +297,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             lockedReason={taxLocked}
             hasTaxId={Boolean(settings.tax_id)}
             mobileBar={!taxLocked && canPay}
+            paid={inv.status === "paid"}
             payButton={
               inv.status !== "void" && (
                 <RecordPaymentButton
@@ -319,7 +320,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         </div>
       </div>
 
-      {/* มือถือ: การ์ดภาษีอยู่บน จึงย้ายปุ่มยกเลิกบิลมาไว้ท้ายหน้า (เงื่อนไขเดียวกับ mobileBar ของการ์ดภาษี) */}
+      {/* มือถือ: ปุ่มยกเลิกบิลอยู่ท้ายหน้า ไม่ปนกับการ์ดภาษี (เงื่อนไขเดียวกับ mobileBar ของการ์ดภาษี) */}
       {!taxLocked && canPay && (
         <div className="mt-4 lg:hidden">
           <VoidInvoiceButton invoiceId={inv.id} triggerClassName="btn btn-danger w-full" />
@@ -338,7 +339,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           }
         >
           {canPay && (
-            <Link href={`/print/invoice/${inv.id}`} target="_blank" className="btn btn-outline max-lg:flex-none!">
+            <Link href={`/print/invoice/${inv.id}`} className="btn btn-outline max-lg:flex-none!">
               <Send className="size-4" /> ส่งบิล
             </Link>
           )}

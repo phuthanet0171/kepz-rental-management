@@ -109,7 +109,7 @@ export function UnitPhotos({
       <label
         className={clsx(
           "cursor-pointer",
-          big ? "btn btn-brand" : "btn btn-sm absolute right-3 bottom-3 bg-white/95 shadow",
+          big ? "btn btn-outline" : "btn btn-sm absolute right-3 bottom-3 bg-white/95 shadow",
           busy && "pointer-events-none opacity-70",
         )}
       >
@@ -131,13 +131,16 @@ export function UnitPhotos({
   if (!photos.length) {
     if (!canEdit) return null;
     return (
-      <div className="card flex items-center gap-4 p-4 sm:p-5">
-        <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-brand/20 text-ink">
-          <Icon className="size-7" strokeWidth={1.6} />
+      // ยังไม่มีรูป = แถบเตี้ยๆ ไม่แย่งที่คิวจอง
+      <div className="card flex items-center gap-3 px-4 py-3 sm:px-5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-ink">
+          <Icon className="size-5.5" strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">ยังไม่มีรูป</p>
-          <p className="text-sm text-muted">ถ่ายหรือเลือกได้หลายรูป เห็นสภาพของจริง หยิบถูกชิ้น</p>
+          <p className="text-sm font-semibold">ยังไม่มีรูป</p>
+          <p className="text-xs text-muted">
+            ถ่ายไว้ หยิบถูกชิ้น<span className="max-sm:hidden"> เห็นสภาพของจริง เลือกได้หลายรูป</span>
+          </p>
         </div>
         <div className="shrink-0">{addButton(true)}</div>
       </div>

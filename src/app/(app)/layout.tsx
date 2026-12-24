@@ -9,6 +9,7 @@ import { BranchSwitcher } from "@/components/shell/branch-switcher";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { PullToRefresh } from "@/components/shell/pull-refresh";
 import { BottomNav, BottomNavView, SidebarNav, SidebarNavView } from "@/components/shell/nav";
+import { NavTrail } from "@/components/shell/nav-trail";
 import { NavPending } from "@/components/shell/nav-pending";
 import { QuickActions, SidebarQuickActions } from "@/components/shell/quick-actions";
 import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
@@ -208,6 +209,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <Suspense fallback={null}>
         <NavPending />
+      </Suspense>
+      <Suspense fallback={null}>
+        <NavTrail />
       </Suspense>
     </div>
   );

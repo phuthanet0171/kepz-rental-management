@@ -366,11 +366,12 @@ function QuickActions({ i, className, compact }: { i: InvoiceView; className?: s
   return (
     <div className={clsx("flex gap-2", className)}>
       <Link href={`/invoices/${i.id}?pay=1`} className={clsx("btn btn-brand", size)} aria-label={`รับเงิน ${i.invoice_no}`} title="รับเงิน">
-        <Wallet className="size-4" /> {!compact && "รับเงิน"}
+        <Wallet className={clsx("size-4", !compact && "max-[359px]:hidden")} /> {!compact && "รับเงิน"}
       </Link>
       {i.tenant_phone && (
         <a href={`tel:${i.tenant_phone}`} className={clsx("btn btn-outline", size)} aria-label={`โทรหา ${i.tenant_name}`} title={`โทร ${i.tenant_phone}`}>
-          <Phone className="size-4" /> {!compact && "โทร"}
+          {/* จอ 320px: เหลือแค่ไอคอน ไม่ให้ปุ่ม ⋯ ท้ายแถวหลุดขอบจอ */}
+          <Phone className="size-4" /> {!compact && <span className="max-[359px]:hidden">โทร</span>}
         </a>
       )}
     </div>

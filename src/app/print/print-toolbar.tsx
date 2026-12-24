@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ImageDown, Printer, Send, X } from "lucide-react";
+import { Check, ChevronLeft, ImageDown, Printer, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** ชื่อไฟล์ที่ปลอดภัยทุกระบบ */
@@ -37,6 +37,19 @@ function download(url: string, title: string) {
   a.click();
 }
 
+/**
+ * ออกจากเอกสาร: กลับหน้าที่กดมา · เปิดเป็นแท็บใหม่ = ปิดแท็บ
+ * บางเบราว์เซอร์ไม่ให้เว็บปิดแท็บเอง (Safari): พากลับหน้าที่เปิดเอกสารนี้แทน ไม่ให้กดแล้วเงียบ
+ */
+function leave() {
+  if (window.history.length > 1) return window.history.back();
+  window.close();
+  setTimeout(() => {
+    const from = document.referrer;
+    window.location.replace(from.startsWith(window.location.origin) ? from : "/");
+  }, 300);
+}
+
 /** shareText = มีปุ่ม "ส่งให้ผู้เช่า" (เอกสารที่ส่งถึงผู้เช่า) · ไม่ใส่ = ไม่มีปุ่ม (เช่น รายงาน) */
 export function PrintToolbar({ title, shareText }: { title: string; shareText?: string }) {
   return (
@@ -48,10 +61,10 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
           <button
             type="button"
             className="btn btn-outline btn-sm mr-auto sm:mr-0"
-            aria-label="ปิด"
-            onClick={() => (window.history.length > 1 ? window.history.back() : window.close())}
+            aria-label="กลับ"
+            onClick={leave}
           >
-            <X className="size-3.5" /> <span className="max-sm:sr-only">ปิด</span>
+            <ChevronLeft className="-ml-0.5 size-3.5" /> <span className="max-[360px]:sr-only">กลับ</span>
           </button>
           <SaveImageButton title={title} />
           {/* พิมพ์กับบันทึก PDF คือหน้าต่างเดียวกันของเครื่อง (เลือกปลายทาง "บันทึกเป็น PDF") จึงรวมเป็นปุ่มเดียว

@@ -27,7 +27,16 @@ export function RentalTypesButton({
   const list = variant === "fees" ? types.filter((t) => t.rate_period !== "month") : types;
   return (
     <Sheet
-      trigger={variant === "fees" ? "มัดจำและค่าปรับ" : "เลือกแบบเช่า"}
+      trigger={
+        variant === "fees" ? (
+          <span>
+            มัดจำ<span className="max-sm:hidden">และ</span>
+            <span className="sm:hidden">/</span>ค่าปรับ
+          </span>
+        ) : (
+          "เลือกแบบเช่า"
+        )
+      }
       triggerClassName={triggerClassName}
       title={variant === "fees" ? "มัดจำและค่าปรับของเช่ารายวัน" : "แต่ละประเภทเช่าแบบไหน"}
       description={

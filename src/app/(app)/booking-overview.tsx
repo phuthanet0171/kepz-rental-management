@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, PackageCheck, PackageOpen, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, PackageCheck, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MonthPicker } from "@/components/dashboard-overview";
@@ -46,7 +46,7 @@ function revenue(list: BookingView[]) {
 function TodayTasks({ t }: { t: Awaited<ReturnType<typeof loadToday>> }) {
   return (
     <section className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="งานวันนี้">
-      <Task href="/bookings" label="ต้องส่งของ" n={t.toHandOut.length} icon={<PackageOpen className="size-4" />} />
+      <Task href="/bookings" label="ต้องส่งของ" n={t.toHandOut.length} icon={<Truck className="size-4" />} />
       <Task href="/bookings" label="ต้องรับคืน" n={t.toReturn.length} icon={<PackageCheck className="size-4" />} />
       <Task href="/bookings" label="คืนช้า" n={t.overdue.length} icon={<AlertTriangle className="size-4" />} bad={t.overdue.length > 0} />
     </section>

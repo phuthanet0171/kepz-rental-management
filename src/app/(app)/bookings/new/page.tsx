@@ -3,9 +3,9 @@ import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
-import { hoursAgoIso, isShortPeriod, nextHourLocal } from "@/lib/bookings";
+import { hoursAgoIso, nextHourLocal } from "@/lib/bookings";
 import { isOwner } from "@/lib/auth";
-import { categoryOf } from "@/lib/categories";
+import { categoryOf, flowOf } from "@/lib/categories";
 import { fetchAll, getBranches } from "@/lib/data";
 import { toPicker } from "@/lib/rental-doc-server";
 import { docFor } from "@/lib/rental-docs";
@@ -36,7 +36,8 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   }
 
   const types: RentalTypeOption[] = ((typeRows ?? []) as (Omit<RentalTypeOption, "rate_period"> & { rate_period: string; category?: string | null; kind?: string })[])
-    .filter((t) => isShortPeriod(t.rate_period))
+    // แผงตลาด/ที่รายวันเก็บเงินที่หน้า "เก็บค่าที่รายวัน" ไม่ใช่การจอง: ไม่ให้เลือกตรงนี้
+    .filter((t) => flowOf(t) === "booking")
     .map((t) => ({
       code: t.code,
       name: t.name,

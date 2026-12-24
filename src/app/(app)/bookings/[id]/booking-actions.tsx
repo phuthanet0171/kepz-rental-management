@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CalendarClock, Loader2, PackageCheck, PackageOpen, Wallet, X, XCircle } from "lucide-react";
+import { Camera, CalendarClock, Loader2, PackageCheck, Truck, Wallet, X, XCircle } from "lucide-react";
 import { useState } from "react";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Alert, Field } from "@/components/ui";
@@ -131,7 +131,7 @@ export function HandOverButton({ b }: { b: BookingView }) {
     <Sheet
       trigger={
         <>
-          <PackageOpen className="size-4" /> ส่งของให้ผู้เช่า
+          <Truck className="size-4" /> ส่งของให้ผู้เช่า
         </>
       }
       triggerClassName="btn btn-primary"
@@ -276,7 +276,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ReceiveButton({ b }: { b: BookingView }) {
+export function ReceiveButton({ b, triggerClassName }: { b: BookingView; triggerClassName?: string }) {
   const due = Number(b.due_amount);
   return (
     <Sheet
@@ -285,6 +285,7 @@ export function ReceiveButton({ b }: { b: BookingView }) {
           <Wallet className="size-4" /> รับเงิน
         </>
       }
+      triggerClassName={triggerClassName}
       title="รับเงินจากผู้เช่า"
       description={`ค้างรับ ${baht(due)}`}
     >
@@ -301,15 +302,16 @@ export function ReceiveButton({ b }: { b: BookingView }) {
 }
 
 /** เปลี่ยนวันเวลา: ยังไม่ส่งของ = แก้ได้ทั้งวันรับและวันคืน · ส่งแล้ว = แก้วันคืน */
-export function ExtendButton({ b }: { b: BookingView }) {
+export function ExtendButton({ b, triggerClassName }: { b: BookingView; triggerClassName?: string }) {
   const reserved = b.status === "reserved";
   return (
     <Sheet
       trigger={
         <>
-          <CalendarClock className="size-4" /> {reserved ? "เปลี่ยนวันรับ / คืน" : "เช่าต่อ / เปลี่ยนวันคืน"}
+          <CalendarClock className="size-4" /> {reserved ? "เปลี่ยนวัน" : "เช่าต่อ"}
         </>
       }
+      triggerClassName={triggerClassName}
       title={reserved ? "เปลี่ยนวันรับ / คืน" : "เช่าต่อ / เปลี่ยนวันคืน"}
       description="ระบบเช็กให้ว่าชิ้นนี้ไม่ชนกับคิวจองอื่น"
     >

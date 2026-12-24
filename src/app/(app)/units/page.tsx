@@ -54,7 +54,7 @@ const STATUS_FILTERS = [
 const ITEM_FILTERS = [
   { key: "all", label: "ทั้งหมด" },
   { key: "available", label: "ว่าง" },
-  { key: "occupied", label: "อยู่กับผู้เช่า" },
+  { key: "occupied", label: "กำลังเช่า" },
   { key: "maintenance", label: "ปิดปรับปรุง" },
 ];
 
@@ -860,7 +860,7 @@ async function CategoryPicker({
 
       <ul className="grid max-w-4xl grid-cols-2 gap-3 sm:gap-4">
         {cards.map(({ c, info, total, busy, free, fix, warn, short, daily, inBranches, place, states, mini, photos }) => {
-          const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "อยู่กับผู้เช่า" : "มีผู้เช่า";
+          const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "กำลังเช่า" : "มีผู้เช่า";
           const Icon = c === "place" ? MapIcon : Package;
           const pct = total ? Math.round((busy / total) * 100) : 0;
           const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });

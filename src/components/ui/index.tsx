@@ -1,34 +1,29 @@
 import clsx from "clsx";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { BackLink } from "./back-link";
 import { Help } from "./help";
+import { Tabs } from "./tabs";
 
-export { Help };
+export { Help, Tabs };
 
 export function PageHeader({
   title,
   subtitle,
   actions,
   back,
+  inlineActions,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** ปุ่มอยู่บรรทัดเดียวกับชื่อหน้าบนมือถือด้วย (ชื่อสั้น ปุ่มสั้น) · รายการข้างล่างขึ้นมาสูงขึ้น 1 แถว */
+  inlineActions?: boolean;
   back?: { href: string; label: string };
 }) {
   return (
     <header className="mb-5 sm:mb-6">
-      {back && (
-        <Link
-          href={back.href}
-          // พื้นที่กดสูง 44px ตามขนาดนิ้ว (ตัวอักษรเท่าเดิม)
-          className="-mt-2.5 -ml-2 mb-0 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm text-muted hover:text-ink active:bg-line/50"
-        >
-          <ChevronLeft className="size-4" />
-          {back.label}
-        </Link>
-      )}
+      {back && <BackLink href={back.href} label={back.label} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
@@ -36,7 +31,16 @@ export function PageHeader({
           {subtitle && <div className="mt-2 text-sm text-muted">{subtitle}</div>}
         </div>
         {/* มือถือ: ปุ่มเต็มความกว้าง กดง่าย */}
-        {actions && <div className="flex w-full flex-wrap gap-2 *:min-w-[9.5rem] *:flex-1 *:whitespace-nowrap sm:w-auto sm:*:min-w-0 sm:*:flex-none">{actions}</div>}
+        {actions && (
+          <div
+            className={clsx(
+              "flex gap-2 *:whitespace-nowrap",
+              !inlineActions && "w-full flex-wrap *:min-w-[9.5rem] *:flex-1 sm:w-auto sm:*:min-w-0 sm:*:flex-none",
+            )}
+          >
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );
@@ -251,36 +255,4 @@ export function Alert({
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={clsx("animate-pulse rounded-xl bg-line/70", className)} />;
-}
-
-export function Tabs({ items }: { items: { href: string; label: ReactNode; active: boolean; count?: number }[] }) {
-  return (
-    <nav className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <div className="inline-flex gap-1 rounded-xl bg-line/50 p-1">
-        {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            className={clsx(
-              // สูง 40px ให้นิ้วกดง่ายบนมือถือ (เดิม 32px)
-              "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition",
-              it.active ? "bg-ink text-white shadow-sm" : "text-muted hover:text-ink",
-            )}
-          >
-            {it.label}
-            {it.count !== undefined && it.count > 0 && (
-              <span
-                className={clsx(
-                  "tabular rounded-full px-1.5 text-xs",
-                  it.active ? "bg-brand text-ink" : "bg-surface text-ink-2",
-                )}
-              >
-                {it.count}
-              </span>
-            )}
-          </Link>
-        ))}
-      </div>
-    </nav>
-  );
 }

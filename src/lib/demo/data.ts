@@ -167,6 +167,9 @@ function build(t: string): DemoDb {
     }
   });
 
+  // ลูกค้าจริงตั้งรหัสเป็นข้อความยาวได้ (รุ่น + ทะเบียน): มีตัวอย่างไว้ตรวจว่าหน้าจอไม่ล้น
+  const LONG_CODE: Record<string, string> = { C02: "CAM-02", B03: "BIKE ทะเบียน กข1234", V02: "VIOS ทะเบียน กก5678" };
+  const plain = (code: string, k: number) => `${typeOf(code).code_prefix}${String(k).padStart(2, "0")}`;
   // รายการเช่ารายวันในสาขาแรก
   for (const [code, n] of [["DRESS", 6], ["CAM", 3], ["STALL", 12], ["MOTO", 3], ["CAR", 3]] as [string, number][]) {
     for (let k = 1; k <= n; k++) {
@@ -175,7 +178,7 @@ function build(t: string): DemoDb {
         id: uid("u0000001", un),
         branch_id: branches[0].id,
         unit_type_code: code,
-        code: `${typeOf(code).code_prefix}${String(k).padStart(2, "0")}`,
+        code: LONG_CODE[plain(code, k)] ?? plain(code, k),
         monthly_price: null,
         is_maintenance: false,
         is_active: true,
@@ -678,9 +681,11 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
       picked_up_at: at(-170), returned_at: at(-110), out_condition: "ครบชุด", in_condition: "มีคราบไวน์ที่ชายกระโปรง",
       late_fee: 300, damage_fee: 500, refund_amount: 700,
     }],
-    ["C02", 30, 78, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
+    ["CAM-02", 30, 78, 6, "cancelled", 600, 600, { cancelled_at: at(-5), cancel_reason: "ผู้เช่าเลื่อนงาน", refund_amount: 600 }],
     ["B01", 3, 51, 8, "reserved", 500, 2500, {}],
     ["B02", 5, 29, 7, "reserved", 250, 0, {}],
+    ["BIKE ทะเบียน กข1234", -170, -98, 9, "out", 750, 2750, { picked_up_at: at(-170), out_condition: "น้ำมันเต็มถัง มีรอยขีดข่วนด้านซ้าย" }],
+    ["CAM-02", -300, -276, 4, "returned", 300, 3300, { picked_up_at: at(-300), returned_at: at(-277), in_condition: "ครบชุด", refund_amount: 3000 }],
   ];
   return rows.map(([code, s, e, ti, status, rent, received, extra], i) => {
     const isCam = code.startsWith("C");

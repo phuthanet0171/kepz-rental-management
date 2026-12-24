@@ -148,7 +148,7 @@ export function UnitLegend({
         {[
           { cls: "border-ok bg-ok-soft", label: "ว่าง" },
           { cls: "border-info bg-info-soft", label: "จองไว้ รอส่งของ" },
-          { cls: "border-ink bg-ink", label: "อยู่กับผู้เช่า" },
+          { cls: "border-ink bg-ink", label: "กำลังเช่า" },
           { cls: "border-muted/40 bg-line", label: "ปิดปรับปรุง" },
         ].map((i) => (
           <span key={i.label} className="inline-flex items-center gap-1.5">

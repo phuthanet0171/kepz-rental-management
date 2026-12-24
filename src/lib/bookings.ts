@@ -329,7 +329,9 @@ export function addLocal(v: string, period: BookingPeriod, n: number) {
 }
 
 const timeFmt = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", { timeZone: "Asia/Bangkok", weekday: "short", day: "numeric", month: "short" });
+const dayFmt = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" });
+/** ย่อวันเอง: ของเบราว์เซอร์ได้ "พฤหัส" "อาทิตย์" ยาวจนช่วงวันตกบรรทัดบนมือถือ */
+const DOW = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
 /** "10:00" */
 export function thTime(iso: string) {
@@ -338,15 +340,17 @@ export function thTime(iso: string) {
 
 /** "ศ. 5 ธ.ค." */
 export function thDay(iso: string) {
-  return dayFmt.format(new Date(iso));
+  return `${DOW[new Date(`${isoToLocal(iso).slice(0, 10)}T00:00:00Z`).getUTCDay()]} ${dayFmt.format(new Date(iso))}`;
 }
 
 /** ช่วงเวลาแบบอ่านง่าย: วันเดียวกันไม่ซ้ำวันที่ */
-export function thRange(startIso: string, endIso: string) {
+export function thRange(startIso: string, endIso: string, { dow = true }: { dow?: boolean } = {}) {
   const sameDay = isoToLocal(startIso).slice(0, 10) === isoToLocal(endIso).slice(0, 10);
+  // แถวรายการบนมือถือ: ไม่ใส่ชื่อวัน ให้ช่วงเวลาอยู่ในบรรทัดเดียว
+  const dayOf = (iso: string) => (dow ? thDay(iso) : dayFmt.format(new Date(iso)));
   return sameDay
-    ? `${thDay(startIso)} ${thTime(startIso)}–${thTime(endIso)}`
-    : `${thDay(startIso)} ${thTime(startIso)} → ${thDay(endIso)} ${thTime(endIso)}`;
+    ? `${dayOf(startIso)} ${thTime(startIso)}–${thTime(endIso)}`
+    : `${dayOf(startIso)} ${thTime(startIso)} → ${dayOf(endIso)} ${thTime(endIso)}`;
 }
 
 /** ระยะเวลา เช่น "3 วัน" (การจองรายชั่วโมงเก่า "5 ชั่วโมง") */

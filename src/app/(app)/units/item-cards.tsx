@@ -26,7 +26,7 @@ export type ItemInfo = {
 const PILL: Record<ItemState, { label: string; cls: string }> = {
   available: { label: "ว่าง", cls: "bg-ok text-white" },
   reserved: { label: "จองไว้ รอส่ง", cls: "bg-info text-white" },
-  out: { label: "อยู่กับผู้เช่า", cls: "bg-ink text-white" },
+  out: { label: "กำลังเช่า", cls: "bg-ink text-white" },
   late: { label: "คืนช้า", cls: "bg-bad text-white" },
   maintenance: { label: "ปิดปรับปรุง", cls: "bg-line text-muted" },
 };
@@ -40,7 +40,7 @@ function detail(i: ItemInfo): { who?: string; when: string; tone: string } {
     case "late":
       return { who: i.who ?? "ผู้เช่า", when: i.dueAt ? `เลยกำหนดคืน ${shortDate(i.dueAt)}` : "เลยกำหนดคืน", tone: "font-medium text-bad" };
     case "out":
-      return { who: i.who ?? "ผู้เช่า", when: i.dueAt ? `คืน ${shortDate(i.dueAt)}` : "อยู่กับผู้เช่า", tone: "text-ink-2" };
+      return { who: i.who ?? "ผู้เช่า", when: i.dueAt ? `คืน ${shortDate(i.dueAt)}` : "กำลังเช่า", tone: "text-ink-2" };
     case "reserved":
       return { who: i.who ?? "ผู้จอง", when: "ถึงวันรับแล้ว รอส่งของ", tone: "text-info" };
     case "maintenance":
@@ -104,8 +104,9 @@ export function ItemCards({
               )}
             </div>
             <div className="flex flex-1 flex-col p-3 sm:p-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-bold">{u.code}</span>
+              {/* รหัสยาว (รุ่น + ทะเบียน) ได้เต็มบรรทัด ราคาลงบรรทัดถัดไป ไม่ตัดเป็น "BIKE ทะ…" */}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="max-w-full font-bold break-words">{u.code}</span>
                 <span className="tabular shrink-0 text-sm font-semibold">
                   {baht(u.effective_price).replace(".00", "")}
                   <span className="text-xs font-normal text-muted">{periodSuffix(periodOf(u.unit_type_code))}</span>

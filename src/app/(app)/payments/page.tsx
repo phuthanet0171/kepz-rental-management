@@ -9,7 +9,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { BOOKING_STATUS_LABEL, type BookingStatus } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
 import { bookingIncome, getIncomeRows } from "@/lib/expenses-server";
-import { PAYMENT_METHOD_LABEL, addMonths, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { PAYMENT_METHOD_LABEL, addMonths, baht, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
 import { getBranchScope, pageBranchInfo } from "@/lib/branch-scope";
 import { getDailyFees } from "@/lib/daily-fees";
 import { createClient } from "@/lib/supabase/server";
@@ -190,18 +190,13 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       </Card>
 
       {/* มือถือ: ยอดแยกวิธีรับเงินเป็นแถวปัดซ้าย-ขวา ไม่ดันรายการใบเสร็จลงไปไกล */}
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="col-span-2 bg-ink px-4 py-3 text-white sm:col-span-1 sm:p-4">
-          <div className="text-sm text-white/60">รับชำระรวม{method ? ` · ${PAYMENT_METHOD_LABEL[method]}` : ""}</div>
-          <div className="tabular mt-1 text-2xl font-bold">{money(total)}</div>
-          <div className="text-xs text-white/50">{active.filter((r) => !method || r.method === method).length} ใบเสร็จ</div>
-        </Card>
-        <div className="no-scrollbar col-span-2 -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:contents">
+      <div className="mb-4">
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-3 sm:px-0.5">
           {byMethod.map((b) => (
             <Link
               key={b.key}
               href={href({ method: method === b.key ? null : b.key })}
-              aria-pressed={method === b.key}
+              aria-current={method === b.key ? "true" : undefined}
               className={clsx(
                 "card block shrink-0 px-3.5 py-2.5 transition hover:border-ink/30 max-sm:min-w-[8.5rem] sm:p-4",
                 method === b.key && "ring-2 ring-ink",
@@ -233,7 +228,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       </form>
       {filtered && (
         <p className="mb-3 text-sm text-muted">
-          พบ {shown.length} ใบเสร็จ ·{" "}
+          พบ {shown.length} ใบเสร็จ รวม <b className="tabular text-ink">{baht(total)}</b> ·{" "}
           <Link href={href({ q: null, method: null })} className="font-medium text-ink underline underline-offset-2">
             ล้างตัวกรอง
           </Link>

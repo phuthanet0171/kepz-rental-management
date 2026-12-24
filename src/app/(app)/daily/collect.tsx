@@ -147,7 +147,7 @@ function Done({ id, message, close }: { id: string; message: string; close: () =
         <div className="text-sm text-muted">{message}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Link href={`/print/daily/${id}`} target="_blank" className="btn btn-outline">
+        <Link href={`/print/daily/${id}`} className="btn btn-outline">
           <Printer className="size-4" /> ใบเสร็จ
         </Link>
         <button type="button" className="btn btn-primary" onClick={close}>
@@ -180,7 +180,7 @@ function PaidView({ stall, date, owner, close }: { stall: Stall; date: string; o
               <div className="font-bold tabular-nums">{baht(f.amount)}</div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href={`/print/daily/${f.id}`} target="_blank" className="btn btn-outline btn-sm">
+              <Link href={`/print/daily/${f.id}`} className="btn btn-outline btn-sm">
                 <ReceiptText className="size-4" /> ใบเสร็จ
               </Link>
               {owner && voiding !== f.id && (

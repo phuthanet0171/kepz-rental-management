@@ -122,11 +122,11 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         subtitle={`${c.unit_code} · ${c.unit_type_name} · ${c.branch_name}`}
         actions={
           <>
-            <Link href={`/print/contract/${c.id}`} target="_blank" className="btn btn-outline">
+            <Link href={`/print/contract/${c.id}`} className="btn btn-outline">
               <Printer className="size-4" /> พิมพ์สัญญา
             </Link>
             {moveOut && (
-              <Link href={`/print/move-out/${c.id}`} target="_blank" className="btn btn-outline">
+              <Link href={`/print/move-out/${c.id}`} className="btn btn-outline">
                 <Printer className="size-4" /> ใบสรุปย้ายออก
               </Link>
             )}
@@ -165,7 +165,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
           {Number(moveOut.settled) > 0 && ` · หักเงินประกัน ${money(moveOut.settled)} บาท`}
           {Number(moveOut.refund) > 0 && ` · คืนผู้เช่า ${money(moveOut.refund)} บาท`}
           {Number(moveOut.still_owed) > 0 && ` · ผู้เช่ายังค้าง ${money(moveOut.still_owed)} บาท`}{" "}
-          <Link href={`/print/move-out/${c.id}`} target="_blank" className="font-semibold underline underline-offset-2">
+          <Link href={`/print/move-out/${c.id}`} className="font-semibold underline underline-offset-2">
             พิมพ์ใบสรุปย้ายออกให้ผู้เช่าเซ็น
           </Link>
         </Alert>
@@ -221,7 +221,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                         <a href={`tel:${c.tenant_phone}`} className="tabular inline-flex items-center gap-1 whitespace-nowrap underline">
                           <Phone className="size-3.5" /> {formatPhone(c.tenant_phone)}
                         </a>
-                        <CopyButton text={c.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8" />
+                        <CopyButton text={c.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8 max-sm:hidden" />
                       </span>
                     ),
                   },
@@ -340,10 +340,11 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
                 nextBill || c.status === "cancelled" ? undefined : (
                   <Link
                     href={`/invoices/new?contract=${c.id}`}
-                    className="btn btn-outline btn-sm"
+                    className="btn btn-outline btn-sm shrink-0"
                     title="บิลแยกสำหรับค่าน้ำ-ไฟ ค่าปรับ ค่าเสียหาย หรือค่าใช้จ่ายอื่นที่ไม่ใช่ค่าเช่า"
                   >
-                    <FilePlus2 className="size-3.5 shrink-0" /> บิล{EXTRA_BILL_LABEL}
+                    <FilePlus2 className="size-3.5 shrink-0" /> <span className="sm:hidden">บิลอื่นๆ</span>
+                    <span className="max-sm:hidden">บิล{EXTRA_BILL_LABEL}</span>
                   </Link>
                 )
               }

@@ -166,7 +166,7 @@ export default async function DailyFeesPage({ searchParams }: PageProps<"/daily"
           <ul className="divide-y divide-line">
             {fees.rows.map((f) => (
               <li key={f.id}>
-                <Link href={`/print/daily/${f.id}`} target="_blank" className="flex items-center gap-3 px-4 py-3 hover:bg-canvas sm:px-5">
+                <Link href={`/print/daily/${f.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-canvas sm:px-5">
                   <ReceiptText className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">

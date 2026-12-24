@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, PackageOpen, ReceiptText, Store, Undo2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, FilePlus2, HandCoins, PackageCheck, Truck, ReceiptText, Store, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { RentalMode } from "@/lib/nav";
@@ -62,7 +62,7 @@ export async function TodayWork({ mode }: { mode: RentalMode }) {
     ...(day
       ? [
           { key: "late", label: "คืนช้า", n: day.overdue.length, href: "/bookings", icon: Undo2, tone: "bad" as const },
-          { key: "out", label: "ส่งของวันนี้", n: day.toHandOut.length, href: "/bookings", icon: PackageOpen, tone: "brand" as const },
+          { key: "out", label: "ส่งของวันนี้", n: day.toHandOut.length, href: "/bookings", icon: Truck, tone: "brand" as const },
           { key: "back", label: "รับคืนวันนี้", n: day.toReturn.length, href: "/bookings", icon: PackageCheck, tone: "brand" as const },
         ]
       : []),

@@ -85,6 +85,7 @@ export function MeterSheet({
     const q = new URLSearchParams();
     if (d !== today) q.set("date", d);
     if (b) q.set("branch", b);
+    if (!hasRates) q.set("all", "1"); // จดเก็บไว้ก่อนโดยยังไม่ตั้งราคา: เปลี่ยนวัน/สาขาแล้วยังอยู่หน้าเดิม
     startNav(() => router.push(`/invoices/meters${q.size ? `?${q}` : ""}`));
   };
 

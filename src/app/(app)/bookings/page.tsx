@@ -3,11 +3,12 @@ import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RentalSwitch } from "@/components/money-switch";
-import { Alert, Card, CardHeader, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { Alert, Badge, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { isoToLocal, isShortPeriod, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { isoToLocal, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { pageBranch } from "@/lib/branch-scope";
-import { fetchAll, getBranches } from "@/lib/data";
+import { flowOf } from "@/lib/categories";
+import { fetchAll, getBranches, getTypeCategories } from "@/lib/data";
 import { addDays, todayTH } from "@/lib/format";
 import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -26,13 +27,14 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "today";
   const supabase = await createClient();
   // รอบแรก (พร้อมกัน): สิทธิ์ · ประเภท · สาขาที่เลือกด้านบน · เมนู · สาขาทั้งหมด (เดิมรอทีละอย่าง)
-  const [owner, { data: typeRows, error: typeErr }, branch, nav, allBranches] = await Promise.all([
+  const [owner, { data: typeRows, error: typeErr }, branch, nav, allBranches, cats] = await Promise.all([
     isOwner(),
     supabase.from("unit_types").select("code, name, rate_period, default_deposit, late_fee, sort_order").order("sort_order"),
     // สาขาที่เลือกด้านบน: แสดงเฉพาะการจองของสาขานั้น
     pageBranch(sp.branch),
     getNavContext(),
     getBranches({ activeOnly: true }),
+    getTypeCategories(),
   ]);
 
   if (typeErr) {
@@ -51,7 +53,9 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     default_deposit: Number(t.default_deposit),
     late_fee: Number(t.late_fee),
   }));
-  const shortTypes = types.filter((t) => isShortPeriod(t.rate_period));
+  // แผงตลาด/ที่รายวันเก็บเงินที่หน้า "เก็บค่าที่รายวัน": ไม่อยู่ในตารางว่างและค่ามัดจำของการจอง
+  const bookable = new Set(cats.filter((t) => flowOf(t) === "booking").map((t) => t.code));
+  const shortTypes = types.filter((t) => bookable.has(t.code));
 
   const [open, done] = await Promise.all([
     fetchAll<BookingView>((from, to) => {
@@ -85,11 +89,16 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
     <>
     <PageHeader
       title={both ? "การเช่า" : "เช่าของรายวัน"}
-      subtitle="เช่าสิ่งของ: จองไว้ → ส่งของ → รับคืน"
+      subtitle={<span className="max-sm:hidden">เช่าสิ่งของ: จองไว้ → ส่งของ → รับคืน</span>}
+      inlineActions
       actions={
         <>
           {owner && shortTypes.length > 0 && (
-            <RentalTypesButton variant="fees" types={types.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} />
+            <RentalTypesButton
+              variant="fees"
+              types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))}
+              triggerClassName="btn btn-outline max-sm:px-3"
+            />
           )}
           {shortTypes.length > 0 && (
             <Link href="/bookings/new" className="btn btn-primary">
@@ -138,7 +147,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         items={[
           { href: tab("today"), label: "วันนี้", active: view === "today", count: overdue.length + toHandOut.length + toReturn.length },
           { href: tab("calendar"), label: "ตารางว่าง", active: view === "calendar" },
-          { href: tab("upcoming"), label: "จองล่วงหน้า", active: view === "upcoming", count: upcoming.length },
+          { href: tab("upcoming"), label: "ล่วงหน้า", active: view === "upcoming", count: upcoming.length },
           { href: tab("out"), label: "กำลังเช่า", active: view === "out", count: out.length },
           { href: tab("done"), label: "เสร็จแล้ว", active: view === "done" },
         ]}
@@ -185,10 +194,19 @@ function Section({
 }) {
   return (
     <Card className={clsx(tone === "bad" && "border-bad/40")}>
-      <CardHeader title={<span className={clsx(tone === "bad" && "text-bad")}>{title}</span>} description={description ?? `${list.length} รายการ`} />
-      {list.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">{empty}</p>
-      ) : (
+      {/* ไม่มีรายการ = การ์ดเตี้ยบรรทัดเดียว ไม่กินที่ */}
+      <div className={clsx("flex items-center justify-between gap-3 px-4 py-3 sm:px-5", list.length > 0 && "border-b border-line")}>
+        <div className="min-w-0">
+          <h2 className={clsx("font-semibold", tone === "bad" && "text-bad")}>{title}</h2>
+          {(description || list.length === 0) && <p className="mt-0.5 text-xs text-muted">{description ?? empty}</p>}
+        </div>
+        {list.length > 0 && (
+          <Badge tone={tone ?? "neutral"} className="tabular">
+            {list.length} รายการ
+          </Badge>
+        )}
+      </div>
+      {list.length > 0 && (
         <ul className="divide-y divide-line">
           {list.map((b) => (
             <BookingRow key={b.id} b={b} showBranch={multi} />
@@ -262,7 +280,7 @@ async function Calendar({
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 text-xs text-muted sm:px-5">
         <Legend cls="bg-ok-soft" label="ว่าง" />
         <Legend cls="bg-info/70" label="จองไว้" />
-        <Legend cls="bg-ink" label="อยู่กับผู้เช่า" />
+        <Legend cls="bg-ink" label="กำลังเช่า" />
         <Legend cls="bg-bad" label="คืนช้า" />
         <Legend cls="bg-bad/35" label="ยังไม่คืน จองไม่ได้จนกว่าจะรับคืน" />
         <span>แตะชื่อชิ้นเพื่อจอง · แตะช่องสีเพื่อดูการจอง</span>

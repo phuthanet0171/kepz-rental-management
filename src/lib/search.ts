@@ -42,6 +42,12 @@ export async function searchAll(raw: string): Promise<SearchResult> {
   type U = { id: string; code: string; branch_name: string; status: string; tenant_name: string | null };
   type I = { id: string; invoice_no: string; tenant_name: string; unit_code: string; outstanding: number; status: string };
   type C = { id: string; contract_no: string; tenant_name: string; unit_code: string };
+  // ของรายวันที่ส่งให้ผู้เช่าไปแล้ว: ต้องไม่ขึ้นว่า "ว่าง"
+  const freeIds = ((units.data ?? []) as U[]).filter((u) => u.status === "available").map((u) => u.id);
+  const { data: outRows } = freeIds.length
+    ? await supabase.from("v_bookings").select("unit_id, tenant_name").eq("status", "out").in("unit_id", freeIds)
+    : { data: null };
+  const outNow = new Map(((outRows ?? []) as { unit_id: string; tenant_name: string }[]).map((b) => [b.unit_id, `กำลังเช่า · ${b.tenant_name}`]));
   const rows = <R,>(r: { data: unknown }) => ((r.data ?? []) as R[]);
 
   return {
@@ -49,7 +55,7 @@ export async function searchAll(raw: string): Promise<SearchResult> {
     units: rows<U>(units).map((u) => ({
       href: `/units/${u.id}`,
       title: u.code,
-      detail: [u.tenant_name ?? STATUS[u.status] ?? "", u.branch_name].filter(Boolean).join(" · "),
+      detail: [u.tenant_name ?? outNow.get(u.id) ?? STATUS[u.status] ?? "", u.branch_name].filter(Boolean).join(" · "),
     })),
     invoices: rows<I>(invoices).map((i) => ({
       href: `/invoices/${i.id}`,

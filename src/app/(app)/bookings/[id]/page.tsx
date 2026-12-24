@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, FileText, Phone, Printer, ReceiptText } from "lucide-react";
+import { FileText, Phone, Printer, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,13 +15,16 @@ import {
   latePeriods,
   PERIOD_UNIT,
   round2,
-  thRange,
+  thDay,
+  thTime,
   type BookingMoneyRow,
   type BookingView,
 } from "@/lib/bookings";
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { ACTION_TILE, ACTION_TILES } from "@/components/ui/action-tile";
 import { BookingStatusBadge } from "../booking-parts";
+import { BookingSteps } from "./booking-steps";
 import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
 import { formatPhone } from "@/lib/thai-validate";
 
@@ -65,9 +68,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       <PageHeader
         back={{ href: "/bookings", label: "เช่าของรายวัน" }}
         title={
-          <span className="flex flex-wrap items-center gap-2">
-            {/* รหัสชิ้น + ชื่อผู้เช่า: คนส่วนใหญ่จำการจองจากชื่อลูกค้า */}
-            {b.unit_code} · {b.tenant_name} <BookingStatusBadge b={b} />
+          // ชื่อผู้เช่าอยู่ในการ์ดแรกข้างล่าง: หัวเรื่องสั้น ไม่ตกบรรทัด ป้ายสถานะอยู่ข้างชื่อเสมอ
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="min-w-0 break-words">{b.unit_code}</span> <BookingStatusBadge b={b} />
           </span>
         }
         subtitle={`${b.booking_no} · ${b.unit_type_name} · ${b.branch_name}`}
@@ -75,69 +78,86 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
       {sp.created === "1" && (
         <Alert tone="ok" className="mb-4">
-          บันทึกการจองแล้ว{receiptHref && " · กดปุ่มใบเสร็จด้านล่างเมื่อต้องการเปิด"}
+          บันทึกการจองแล้ว{receiptHref && " · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด"}
         </Alert>
       )}
-      {b.is_overdue && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-bad-soft px-4 py-3 text-bad">
-          <div className="min-w-[14rem] flex-1">
-            <div className="font-semibold">
-              คืนช้า {lateUnits > 0 ? `${lateUnits} ${PERIOD_UNIT[b.rate_period]}` : "แล้ว"}
-              {lateFeeNow > 0 && ` · ค่าปรับตอนนี้ ${baht(lateFeeNow)}`}
+      {open && <MissingCardNote tenantId={b.tenant_id} unitId={b.unit_id} on={isoToLocal(b.start_at)} />}
+
+      {/* การ์ดเดียวจบ: ใครเช่า · รับ/คืนเมื่อไหร่ · ถึงขั้นไหน · ต้องกดอะไรต่อ */}
+      <Card className="mb-4 overflow-hidden">
+        {b.is_overdue && (
+          <div role="alert" className="bg-bad-soft px-4 py-3 text-bad sm:px-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+              <span>คืนช้า {lateUnits > 0 ? `${lateUnits} ${PERIOD_UNIT[b.rate_period]}` : "แล้ว"}</span>
+              {lateFeeNow > 0 && <span className="tabular">ค่าปรับตอนนี้ {baht(lateFeeNow)}</span>}
             </div>
-            <div className="text-sm">ต้องคืน {thDateTime(b.end_at)} · ค่าปรับคิดให้อัตโนมัติตอนกด “รับของคืน”</div>
+            {lateFeeNow > 0 && <p className="text-xs">คิดค่าปรับให้อัตโนมัติตอนกด “รับของคืน”</p>}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 px-4 pt-4 sm:px-5">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted">ผู้เช่า</div>
+            <Link href={`/tenants/${b.tenant_id}`} className="block text-lg leading-snug font-semibold break-words hover:underline">
+              {b.tenant_name}
+            </Link>
+            {b.tenant_phone && <div className="tabular text-sm text-muted">{formatPhone(b.tenant_phone)}</div>}
           </div>
           {b.tenant_phone && (
-            <a href={`tel:${b.tenant_phone}`} className="btn btn-danger max-sm:w-full">
-              <Phone className="size-4" /> โทรหาผู้เช่า
+            <a href={`tel:${b.tenant_phone}`} className={clsx("btn shrink-0", b.is_overdue ? "btn-danger" : "btn-outline")}>
+              <Phone className="size-4" /> โทร
             </a>
           )}
         </div>
-      )}
 
-      {open && <MissingCardNote tenantId={b.tenant_id} unitId={b.unit_id} on={isoToLocal(b.start_at)} />}
-
-      <BookingSteps status={b.status} />
-
-      {open && (
-        <div className="mb-4 flex flex-wrap gap-2 *:whitespace-nowrap">
-          {/* ขั้นถัดไปเป็นปุ่มหลักปุ่มเดียว · อย่างอื่นเป็นปุ่มรอง · ยกเลิกอยู่ท้ายสุดแบบไม่เด่น */}
-          <div className="w-full sm:w-auto [&>button]:w-full sm:[&>button]:w-auto">
-            {b.status === "reserved" && <HandOverButton b={b} />}
-            {b.status === "out" && <ReturnButton b={b} nowLocal={isoToLocal(new Date())} />}
+        <dl className="mx-4 mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl bg-canvas px-3.5 py-3 sm:mx-5">
+          <When label="รับของ" iso={b.start_at} />
+          <div className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold whitespace-nowrap ring-1 ring-line">
+            <dt className="sr-only">ระยะเวลา</dt>
+            <dd>{durationText(b.start_at, b.end_at, b.rate_period)}</dd>
           </div>
-          {due > 0 && <ReceiveButton b={b} />}
-          <ExtendButton b={b} />
-          {receiptHref && (
-            <Link href={receiptHref} target="_blank" className="btn btn-outline">
-              <ReceiptText className="size-4" /> {receiptLabel}
-            </Link>
+          <When label="คืนของ" iso={b.end_at} end bad={b.is_overdue} />
+        </dl>
+
+        <div className="p-4 sm:p-5">
+          <BookingSteps status={b.status} late={b.is_overdue} />
+
+          {open && due > 0 && (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm font-semibold text-warn">
+              <span>ยังค้างรับ</span>
+              <span className="tabular text-base">{baht(due)}</span>
+            </div>
           )}
-          <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
-            <Printer className="size-4" /> พิมพ์ใบสัญญา
-          </Link>
+
+          {/* ขั้นถัดไปเป็นปุ่มหลักปุ่มเดียวเต็มความกว้าง · อย่างอื่นเป็นปุ่มรองช่องเท่ากัน · ยกเลิกอยู่ท้ายหน้าแบบไม่เด่น */}
+          {open && (
+            <div className="mb-2 [&>button]:min-h-12 [&>button]:w-full [&>button]:text-base">
+              {b.status === "reserved" && <HandOverButton b={b} />}
+              {b.status === "out" && <ReturnButton b={b} nowLocal={isoToLocal(new Date())} />}
+            </div>
+          )}
+          <div className={ACTION_TILES}>
+            {open && due > 0 && <ReceiveButton b={b} triggerClassName={ACTION_TILE} />}
+            {open && <ExtendButton b={b} triggerClassName={ACTION_TILE} />}
+            {receiptHref && (
+              <Link href={receiptHref} className={ACTION_TILE}>
+                <ReceiptText /> {receiptLabel}
+              </Link>
+            )}
+            {/* ใบสรุปการเช่า: ยอดทั้งหมด รับ เก็บเพิ่ม คืนมัดจำ ส่งให้ลูกค้าตอนจบงาน */}
+            {!open && hasSummary && receiptHref !== summaryHref && (
+              <Link href={summaryHref} className={ACTION_TILE}>
+                <FileText /> ใบสรุป
+              </Link>
+            )}
+            {b.status !== "cancelled" && (
+              <Link href={`/print/booking/${b.id}`} className={ACTION_TILE}>
+                <Printer /> ใบสัญญา
+              </Link>
+            )}
+          </div>
         </div>
-      )}
-      {!open && (receiptHref || hasSummary || b.status !== "cancelled") && (
-        <div className="mb-4 flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap sm:*:flex-none">
-          {receiptHref && (
-            <Link href={receiptHref} target="_blank" className="btn btn-brand">
-              <ReceiptText className="size-4" /> {receipts.length > 1 ? "ใบเสร็จล่าสุด" : "พิมพ์ใบเสร็จ"}
-            </Link>
-          )}
-          {/* ใบสรุปการเช่า: ยอดทั้งหมด รับ เก็บเพิ่ม คืนมัดจำ ส่งให้ลูกค้าตอนจบงาน */}
-          {hasSummary && receiptHref !== summaryHref && (
-            <Link href={summaryHref} target="_blank" className="btn btn-outline">
-              <FileText className="size-4" /> ใบสรุปการเช่า
-            </Link>
-          )}
-          {b.status !== "cancelled" && (
-            <Link href={`/print/booking/${b.id}`} target="_blank" className="btn btn-outline">
-              <Printer className="size-4" /> พิมพ์ใบสัญญาเช่า
-            </Link>
-          )}
-        </div>
-      )}
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -146,23 +166,14 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             <DefinitionList
               items={[
                 {
-                  label: "ผู้เช่า",
+                  label: "ของที่เช่า",
                   value: (
-                    <Link href={`/tenants/${b.tenant_id}`} className="underline underline-offset-2">
-                      {b.tenant_name}
+                    <Link href={`/units/${b.unit_id}`} className="underline underline-offset-2">
+                      {b.unit_code}
                     </Link>
                   ),
+                  full: true,
                 },
-                {
-                  label: "เบอร์โทร",
-                  value: (
-                    <a href={`tel:${b.tenant_phone}`} className="tabular inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-2">
-                      <Phone className="size-3.5" /> {formatPhone(b.tenant_phone)}
-                    </a>
-                  ),
-                },
-                { label: "ช่วงเวลา", value: thRange(b.start_at, b.end_at), full: true },
-                { label: "ระยะเวลา", value: durationText(b.start_at, b.end_at, b.rate_period) },
                 { label: "ราคา", value: `${baht(b.rate)} ${BOOKING_RATE_LABEL[b.rate_period]}` },
                 {
                   label: "คืนช้า ปรับ",
@@ -239,7 +250,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                             {amount}
                           </div>
                         ) : (
-                          <Link href={receiptOf(m)} target="_blank" className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-canvas">
+                          <Link href={receiptOf(m)} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-canvas">
                             {head}
                             {amount}
                           </Link>
@@ -283,39 +294,25 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   );
 }
 
+/** วันเวลารับ/คืนของ: วันที่เด่น เวลาอยู่บรรทัดล่าง */
+function When({ label, iso, end, bad }: { label: string; iso: string; end?: boolean; bad?: boolean }) {
+  return (
+    <div className={clsx("min-w-0", end && "text-right")}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={clsx("font-semibold", bad && "text-bad")}>
+        <span className="block text-sm sm:text-base">{thDay(iso)}</span>
+        <span className="tabular block text-xs font-medium">{thTime(iso)} น.</span>
+      </dd>
+    </div>
+  );
+}
+
 function Line({ label, value, strong }: { label: string; value: ReactNode; strong?: boolean }) {
   return (
     <div className="flex justify-between gap-3">
       <span className="text-muted">{label}</span>
       <span className={strong ? "tabular font-semibold" : "tabular"}>{value}</span>
     </div>
-  );
-}
-
-/** ขั้นของการเช่ารายวัน: จองไว้ → ส่งของแล้ว → รับคืนแล้ว (บอกว่าตอนนี้อยู่ตรงไหน ขั้นต่อไปคืออะไร) */
-function BookingSteps({ status }: { status: BookingView["status"] }) {
-  if (status === "cancelled") return null;
-  const steps = ["จองไว้", "ส่งของแล้ว", "รับคืนแล้ว"];
-  const at = status === "reserved" ? 0 : status === "out" ? 1 : 2;
-  return (
-    <ol aria-label="ขั้นตอน" className="mb-4 flex items-center gap-2 text-sm">
-      {steps.map((label, i) => (
-        <li key={label} className="flex min-w-0 flex-1 items-center gap-2">
-          <span
-            className={clsx(
-              "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold",
-              i <= at ? "bg-ink text-white" : "border-2 border-line text-muted",
-            )}
-          >
-            {i < at || at === 2 ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
-          </span>
-          <span className={clsx("truncate", i === at ? "font-semibold" : "text-muted")} aria-current={i === at ? "step" : undefined}>
-            {label}
-          </span>
-          {i < steps.length - 1 && <span aria-hidden className={clsx("h-px flex-1", i < at ? "bg-ink" : "bg-line")} />}
-        </li>
-      ))}
-    </ol>
   );
 }
 
