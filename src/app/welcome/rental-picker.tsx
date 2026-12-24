@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { Check } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { CATEGORY_ICON, KIND_TINT } from "@/components/category-icon";
 import { TILE_CLASS, type TileState } from "@/components/floor-plan/shared";
 import { type Category, kindOf } from "@/lib/categories";
@@ -16,24 +16,24 @@ import { Phrases } from "./phrases";
  * - booking: สิ่งของและอื่นๆ = ปฏิทินจอง → ส่งของ (บัตร + ประกัน) → รับคืน (ค่าปรับ)
  * ข้อมูลทั้งหมดสมมติ · ยอดรวมคำนวณจากตัวเลขในตาราง ตัวเลขจึงตรงกันเสมอ
  */
-type Month = { flow: "month"; unit: string; codes: string[]; rent: number; extra: [string, number]; count: number };
+type Month = { flow: "month"; unit: string; codes: string[]; rent: number; extra: [string, number] };
 type Daily = { flow: "daily"; codes: string[]; rent: number };
-type Booking = { flow: "booking"; items: [string, string, string]; who: string; doc: string; rent: number; deposit: number; fine: number };
+type Booking = { flow: "booking"; items: [string, string, string]; who: string; doc: string; deposit: number; fine: number };
 type Sample = { key: Category; label: string } & (Month | Daily | Booking);
 
 const ID_CARD = "บัตรประชาชน";
 /** 10 หมวด (แถวละ 5) · ไม่มี "พื้นที่อื่นๆ" เพราะครบแถวพอดี และคล้ายหมวดสถานที่อื่น */
 const SAMPLES: Sample[] = [
-  { key: "dorm", label: "หอพัก", flow: "month", unit: "ห้อง", codes: ["101", "102", "103", "104", "201", "202", "203", "204"], rent: 3500, extra: ["ค่าน้ำไฟ", 640], count: 12 },
-  { key: "office", label: "ออฟฟิศ", flow: "month", unit: "ห้อง", codes: ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"], rent: 8000, extra: ["ค่าน้ำไฟ", 1250], count: 6 },
-  { key: "storage", label: "ห้องเก็บของ", flow: "month", unit: "ห้อง", codes: ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"], rent: 1600, extra: ["ค่าไฟ", 120], count: 8 },
-  { key: "parking", label: "ที่จอดรถ", flow: "month", unit: "ช่อง", codes: ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08"], rent: 990, extra: ["ค่าบัตรผ่าน", 50], count: 20 },
+  { key: "dorm", label: "หอพัก", flow: "month", unit: "ห้อง", codes: ["101", "102", "103", "104", "201", "202", "203", "204"], rent: 3500, extra: ["ค่าน้ำไฟ", 640] },
+  { key: "office", label: "ออฟฟิศ", flow: "month", unit: "ห้อง", codes: ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"], rent: 8000, extra: ["ค่าน้ำไฟ", 1250] },
+  { key: "storage", label: "ห้องเก็บของ", flow: "month", unit: "ห้อง", codes: ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"], rent: 1600, extra: ["ค่าไฟ", 120] },
+  { key: "parking", label: "ที่จอดรถ", flow: "month", unit: "ช่อง", codes: ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08"], rent: 990, extra: ["ค่าบัตรผ่าน", 50] },
   { key: "market", label: "แผงตลาด", flow: "daily", codes: ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"], rent: 250 },
-  { key: "vehicle", label: "รถเช่า", flow: "booking", items: ["Yaris", "City", "Click 125"], who: "คุณเมย์", doc: "ใบขับขี่", rent: 1200, deposit: 5000, fine: 500 },
-  { key: "clothing", label: "ชุด", flow: "booking", items: ["ราตรีแดง M", "สูทดำ L", "ไทยจักรี S"], who: "คุณแพร", doc: ID_CARD, rent: 800, deposit: 2000, fine: 200 },
-  { key: "jewelry", label: "เครื่องประดับ", flow: "booking", items: ["แหวน R-02", "สร้อย N-01", "มงกุฎ C-05"], who: "คุณฝน", doc: ID_CARD, rent: 1500, deposit: 10000, fine: 500 },
-  { key: "equipment", label: "อุปกรณ์", flow: "booking", items: ["เต็นท์ 3×3", "โต๊ะจัดเลี้ยง", "กล้อง A7 IV"], who: "คุณบอล", doc: ID_CARD, rent: 900, deposit: 3000, fine: 300 },
-  { key: "misc", label: "อื่นๆ", flow: "booking", items: ["ตู้ถ่ายรูป", "ตู้คีบตุ๊กตา", "มาสคอตหมี"], who: "คุณเจน", doc: ID_CARD, rent: 1500, deposit: 3000, fine: 300 },
+  { key: "vehicle", label: "รถเช่า", flow: "booking", items: ["Yaris", "City", "Click 125"], who: "คุณเมย์", doc: "ใบขับขี่", deposit: 5000, fine: 500 },
+  { key: "clothing", label: "ชุด", flow: "booking", items: ["ราตรีแดง M", "สูทดำ L", "ไทยจักรี S"], who: "คุณแพร", doc: ID_CARD, deposit: 2000, fine: 200 },
+  { key: "jewelry", label: "เครื่องประดับ", flow: "booking", items: ["แหวน R-02", "สร้อย N-01", "มงกุฎ C-05"], who: "คุณฝน", doc: ID_CARD, deposit: 10000, fine: 500 },
+  { key: "equipment", label: "อุปกรณ์", flow: "booking", items: ["เต็นท์ 3×3", "โต๊ะจัดเลี้ยง", "กล้อง A7 IV"], who: "คุณบอล", doc: ID_CARD, deposit: 3000, fine: 300 },
+  { key: "misc", label: "อื่นๆ", flow: "booking", items: ["ตู้ถ่ายรูป", "ตู้คีบตุ๊กตา", "มาสคอตหมี"], who: "คุณเจน", doc: ID_CARD, deposit: 3000, fine: 300 },
 ];
 
 const SUMMARY: Record<Sample["flow"], string> = {
@@ -105,9 +105,9 @@ export function RentalPicker() {
             </div>
           </div>
           <div className="grid gap-3 md:grid-cols-3 md:gap-4">
-            {s.flow === "month" && <MonthCards s={s} />}
-            {s.flow === "daily" && <DailyCards s={s} />}
-            {s.flow === "booking" && <BookingCards s={s} />}
+            {s.flow === "month" && <MonthCards key={s.key} s={s} />}
+            {s.flow === "daily" && <DailyCards key={s.key} s={s} />}
+            {s.flow === "booking" && <BookingCards key={s.key} s={s} />}
           </div>
         </div>
       </div>
@@ -115,14 +115,19 @@ export function RentalPicker() {
   );
 }
 
+/** สถานะของ 8 ช่องในผัง · จำนวนห้องและแผงในการ์ดถัดไปนับจากชุดนี้ เลขจึงตรงกับผังเสมอ */
+const MONTH_STATES: TileState[] = ["occupied", "available", "occupied", "expiring", "overdue", "occupied", "available", "occupied"];
+const DAILY_STATES: TileState[] = ["occupied", "occupied", "available", "occupied", "occupied", "available", "occupied", "occupied"];
+
 function MonthCards({ s }: { s: Month }) {
   const total = s.rent + s.extra[1];
+  const rented = s.codes.filter((_, i) => MONTH_STATES[i] !== "available");
   return (
     <>
       <Card title={`${s.unit}ไหนว่าง เห็นจากผัง`}>
         <Plan
           codes={s.codes}
-          states={["occupied", "available", "occupied", "expiring", "overdue", "occupied", "available", "occupied"]}
+          states={MONTH_STATES}
           legend={[
             ["available", "ว่าง"],
             ["occupied", "มีผู้เช่า"],
@@ -131,42 +136,68 @@ function MonthCards({ s }: { s: Month }) {
           ]}
         />
       </Card>
-      <Card title="ออกบิลครบ ในครั้งเดียว" action={`ออกบิล ${s.count} ${s.unit} ฿${num(total * s.count)}`}>
-        <Row label="ค่าเช่า" value={num(s.rent)} />
-        <Row label={s.extra[0]} value={num(s.extra[1])} />
-        <Row label={`รวมต่อ${s.unit}`} value={`฿${num(total)}`} sum />
+      <Card title={`ออกบิลทุก${s.unit} ในครั้งเดียว`} say={`ออกบิลให้ครบทั้ง ${rented.length} ${s.unit}ที่มีผู้เช่า`}>
+        <TickIn>
+          <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 pt-1.5 pr-1.5">
+            {rented.map((code, i) => (
+              <span
+                key={code}
+                className="relative grid justify-items-center rounded-t-[10px] rounded-b-[3px] border-2 border-ink bg-[#fffdf4] px-0.5 pt-1.5 pb-2 leading-tight [border-bottom-style:dashed]"
+              >
+                <b className="tabular">{code}</b>
+                <span className="tabular text-xs text-ink/65">฿{num(total)}</span>
+                <Tick i={i} className="absolute -top-2 -right-2" />
+              </span>
+            ))}
+          </div>
+        </TickIn>
       </Card>
       <Card title="รับเงิน ได้ใบเสร็จทันที" done="รับเงินแล้ว ออกใบเสร็จให้">
-        <Row label={`${s.unit} ${s.codes[0]}`} value={`฿${num(total)}`} />
-        <Row label="ชำระผ่าน" value="QR พร้อมเพย์" />
+        <Row label={`ค่าเช่า${s.unit} ${rented[0]}`} value={num(s.rent)} />
+        <Row label={s.extra[0]} value={num(s.extra[1])} />
+        <Row label="รับผ่าน QR พร้อมเพย์" value={`฿${num(total)}`} sum />
       </Card>
     </>
   );
 }
 
 function DailyCards({ s }: { s: Daily }) {
-  const states: TileState[] = ["occupied", "occupied", "available", "occupied", "occupied", "available", "occupied", "occupied"];
-  const taken = states.filter((x) => x === "occupied").length;
+  const taken = DAILY_STATES.filter((x) => x === "occupied").length;
+  const paid = [
+    ["A1", "ร้านป้าแดง"],
+    ["A2", "ร้านน้ำปั่น"],
+    ["A4", "ลูกชิ้นลุงชัย"],
+  ];
   return (
     <>
       <Card title="แผงไหนว่าง เห็นจากผัง">
         <Plan
           codes={s.codes}
-          states={states}
+          states={DAILY_STATES}
           legend={[
             ["available", "ว่าง"],
             ["occupied", "มีคนขาย"],
           ]}
         />
       </Card>
-      <Card title="เดินเก็บ แตะทีละแผง" action={`เก็บค่าที่ B1 ฿${num(s.rent)}`}>
-        {["A1 ร้านป้าแดง", "A2 ร้านน้ำปั่น", "A4 ลูกชิ้นลุงชัย"].map((who) => (
-          <Row key={who} label={who} value={`✓ ฿${num(s.rent)}`} ok />
-        ))}
+      <Card title="เดินเก็บ แตะทีละแผง" say={`เก็บแล้ว ${paid.length} จาก ${taken} แผง`}>
+        <TickIn>
+          {paid.map(([code, who], i) => (
+            <p key={code} className="flex items-center gap-2.5 py-1.5 text-sm font-medium">
+              <b className="tabular rounded-md bg-canvas px-2 py-0.5 text-xs">{code}</b>
+              {who}
+              <b className="tabular ml-auto">฿{num(s.rent)}</b>
+              <Tick i={i} />
+            </p>
+          ))}
+        </TickIn>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-ok" style={{ width: `${(paid.length / taken) * 100}%` }} />
+        </div>
       </Card>
       <Card title="จบวัน รู้ยอดเลย" done="มีใบเสร็จรายวันให้ทุกแผง">
         <Row label="เก็บแล้ว" value={`${taken} แผง`} />
-        <Row label="ว่าง" value={`${states.length - taken} แผง`} />
+        <Row label="ว่าง" value={`${DAILY_STATES.length - taken} แผง`} />
         <Row label="ยอดวันนี้" value={`฿${num(taken * s.rent)}`} sum />
       </Card>
     </>
@@ -209,23 +240,20 @@ function BookingCards({ s }: { s: Booking }) {
           </div>
         ))}
       </Card>
-      <Card title="ส่งของ มีบัตรและเงินประกัน" action="ส่งของแล้ว">
-        <div className="mb-1.5 flex items-center gap-3">
-          <span aria-hidden className="flex h-12 w-[4.6rem] shrink-0 items-center gap-1.5 rounded-lg border-2 border-ink bg-[#d3edfb] px-1.5">
-            <i className="h-7 w-5 rounded bg-[#ffb27a]" />
-            <span className="flex-1 space-y-1">
-              <i className="block h-1 rounded bg-ink/35" />
-              <i className="block h-1 rounded bg-ink/35" />
-              <i className="block h-1 rounded bg-ink/35" />
-            </span>
-          </span>
-          <span>
-            <b className="block text-[15px] leading-snug">{s.who}</b>
-            <span className="text-[13px] font-semibold text-ok">✓ {s.doc}</span>
-          </span>
-        </div>
-        <Row label={`${s.items[0]} ต่อวัน`} value={`฿${num(s.rent)}`} />
-        <Row label="เงินประกัน" value={`฿${num(s.deposit)}`} />
+      <Card title="ก่อนส่งของ เช็กให้ครบ" say="ครบทุกอย่าง ส่งของเรียบร้อย">
+        <TickIn>
+          {[
+            [`ถ่ายรูป${s.doc}`, ""],
+            ["รับเงินประกัน", `฿${num(s.deposit)}`],
+            [`ส่ง ${s.items[0]} ให้${s.who}`, ""],
+          ].map(([what, amount], i) => (
+            <p key={what} className="flex items-center gap-2.5 py-2 text-sm font-medium">
+              <Tick i={i} />
+              {what}
+              {amount && <b className="tabular ml-auto">{amount}</b>}
+            </p>
+          ))}
+        </TickIn>
       </Card>
       <Card title="คืนช้า คิดค่าปรับให้เอง" done="รับของคืนแล้ว">
         <Row label="เงินประกัน" value={`฿${num(s.deposit)}`} />
@@ -236,15 +264,19 @@ function BookingCards({ s }: { s: Booking }) {
   );
 }
 
-/** การ์ดงาน 1 อย่าง · action = ปุ่มเหลืองตัวอย่าง (กดไม่ได้) · done = แถบเขียวบอกผล */
-function Card({ title, action, done, children }: { title: string; action?: string; done?: string; children: ReactNode }) {
+/** การ์ดงาน 1 อย่าง · say = ประโยคสรุปผล · done = แถบเขียวบอกผล · ไม่มีปุ่มจำลอง เพราะคนนึกว่ากดได้ */
+function Card({ title, say, done, children }: { title: string; say?: string; done?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col rounded-[1.25rem] bg-white p-4 md:min-h-72 lg:p-5">
       <h4 className="mb-2.5 text-[17px] leading-snug font-bold">
         <Phrases text={title} />
       </h4>
-      <div className={clsx((action || done) && "mb-3")}>{children}</div>
-      {action && <p className="mt-auto rounded-xl bg-brand px-2 py-2.5 text-center text-[15px] font-bold text-balance">{action}</p>}
+      <div className={clsx((say || done) && "mb-3")}>{children}</div>
+      {say && (
+        <p className="mt-auto text-sm font-semibold text-ok">
+          <Phrases text={say} />
+        </p>
+      )}
       {done && (
         <p className="mt-auto flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2.5 text-sm font-semibold text-ok">
           <Check className="size-4 shrink-0" strokeWidth={3} /> {done}
@@ -254,11 +286,35 @@ function Card({ title, action, done, children }: { title: string; action?: strin
   );
 }
 
-function Row({ label, value, sum, ok }: { label: string; value: string; sum?: boolean; ok?: boolean }) {
+/** ติ๊กถูกข้างในขึ้นทีละอันเมื่อเลื่อนมาเห็น (.tick-in ใน globals.css) · เปลี่ยนหมวดแล้วเล่นใหม่เพราะ key ของการ์ดเปลี่ยน */
+function TickIn({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.6 });
+    io.observe(box.current!);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={box} className={clsx("tick-in", seen && "is-seen")}>
+      {children}
+    </div>
+  );
+}
+
+function Tick({ i, className }: { i: number; className?: string }) {
+  return (
+    <span className={clsx("tick grid size-5 shrink-0 place-items-center rounded-full bg-ok text-white", className)} style={{ "--i": i } as CSSProperties}>
+      <Check className="size-3" strokeWidth={4} />
+    </span>
+  );
+}
+
+function Row({ label, value, sum }: { label: string; value: string; sum?: boolean }) {
   return (
     <p className={clsx("flex items-baseline justify-between gap-3 border-b border-line py-[7px] last:border-0", sum ? "text-base" : "text-sm")}>
       <span className={sum ? "font-semibold" : "text-ink/65"}>{label}</span>
-      <b className={clsx("tabular whitespace-nowrap", ok && "text-ok")}>{value}</b>
+      <b className="tabular whitespace-nowrap">{value}</b>
     </p>
   );
 }

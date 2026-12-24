@@ -1265,6 +1265,13 @@ dialog::backdrop {
   .cat-toon .toon-blink {
     animation: none;
   }
+  /* หน้าแรก: ติ๊กถูกขึ้นทีละอันเมื่อเลื่อนมาเห็น (welcome/rental-picker.tsx) */
+  .tick-in .tick {
+    transform: scale(0);
+  }
+  .tick-in.is-seen .tick {
+    animation: tick-pop 0.4s calc(var(--i) * 0.22s + 0.25s) cubic-bezier(0.3, 1.7, 0.5, 1) forwards;
+  }
   /* หน้าแรก: ตัวการ์ตูนกระโดดเข้ามาเมื่อแตะเลือกหมวด (welcome/rental-picker.tsx) */
   .toon-enter {
     transform-origin: 50% 100%;
@@ -1340,6 +1347,11 @@ dialog::backdrop {
   .street-hop {
     transform-origin: 50% 100%;
     animation: street-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+@keyframes tick-pop {
+  to {
+    transform: scale(1);
   }
 }
 @keyframes toon-enter {

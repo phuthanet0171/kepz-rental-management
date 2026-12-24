@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Category, RentKind } from "@/lib/categories";
 import { CatFace, DogFace } from "./pets";
-import { RentalToon } from "./toons";
+import { RentalToon } from "./rental-toon";
 
 /** สีฉากของแต่ละกลุ่ม · off = เวลาเหลื่อม (วินาที) การ์ดหลายใบจะได้ไม่กระโดดพร้อมกัน */
 const SCENE: Record<RentKind, { sky: string; ring: string; dot: string; off: number }> = {
