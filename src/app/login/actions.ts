@@ -3,13 +3,14 @@
 import { redirect } from "next/navigation";
 import { thaiError } from "@/lib/errors";
 import { STAFF_ACCOUNTS } from "@/lib/features";
+import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
 export async function signIn(_: ActionState, formData: FormData): Promise<ActionState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const next = String(formData.get("next") ?? "/");
+  const next = safeNext(formData.get("next"));
 
   if (!email || !password) return { error: "กรุณากรอกอีเมลและรหัสผ่าน" };
 
@@ -36,6 +37,5 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
     return { error: user ? "บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อเจ้าของกิจการ" : "บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบ Kepz" };
   }
 
-  // อนุญาตให้กลับไปเฉพาะหน้าภายในระบบ
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(next);
 }

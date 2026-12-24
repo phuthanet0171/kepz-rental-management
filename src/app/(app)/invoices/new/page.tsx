@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
+import { getBranchScope } from "@/lib/branch-scope";
 import { getSettings } from "@/lib/data";
 import { extrasFor, lateFeeItem } from "@/lib/bill-extras";
 import { rentLine } from "@/lib/due-date";
@@ -21,13 +22,15 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
   if (!contractId) {
     // ยังไม่ได้เลือกสัญญา: ให้เลือกสัญญาที่ใช้งานอยู่จากหน้านี้ได้เลย (ไม่ต้องย้อนไปหน้าสัญญา)
     const q = typeof sp.q === "string" ? sp.q.trim() : "";
-    const supabase = await createClient();
+    // เลือกสาขาไว้ด้านบน: เห็นเฉพาะสัญญาของสาขานั้น (รหัสห้องซ้ำกันข้ามสาขาได้ กันออกบิลผิดคน)
+    const [supabase, { id: branch, branch: picked }] = await Promise.all([createClient(), getBranchScope()]);
     let query = supabase
       .from("v_contracts")
       .select("id, contract_no, unit_code, tenant_name, branch_name, monthly_rent")
       .eq("status", "active")
       .order("unit_code")
       .limit(100);
+    if (branch) query = query.eq("branch_id", branch);
     if (q) {
       const like = `%${q.replace(/[%,()]/g, " ")}%`;
       query = query.or(`unit_code.ilike.${like},tenant_name.ilike.${like},contract_no.ilike.${like}`);
@@ -36,7 +39,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     const list = (data ?? []) as Pick<ContractView, "id" | "contract_no" | "unit_code" | "tenant_name" | "branch_name" | "monthly_rent">[];
     return (
       <div className="mx-auto max-w-2xl">
-        <PageHeader title="ออกใบวางบิล" subtitle="เลือกสัญญาที่ต้องการออกบิล" back={{ href: "/invoices", label: "การเงิน" }} />
+        <PageHeader title="ออกใบวางบิล" subtitle={branch && picked ? `เลือกสัญญาที่ต้องการออกบิล · ${picked.name}` : "เลือกสัญญาที่ต้องการออกบิล"} back={{ href: "/invoices", label: "การเงิน" }} />
         <form action="/invoices/new" className="relative mb-3">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
           <input
@@ -53,8 +56,8 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
           {list.length === 0 ? (
             <EmptyState
               icon={<FileSignature className="size-6" />}
-              title={q ? "ไม่พบสัญญาที่ค้นหา" : "ยังไม่มีสัญญาที่ใช้งานอยู่"}
-              description={q ? "ลองค้นหาด้วยรหัสห้องหรือชื่อผู้เช่า" : "ทำสัญญาเช่าก่อน แล้วจึงออกใบวางบิลได้"}
+              title={q ? "ไม่พบสัญญาที่ค้นหา" : branch ? "สาขานี้ยังไม่มีสัญญาที่ใช้งานอยู่" : "ยังไม่มีสัญญาที่ใช้งานอยู่"}
+              description={q ? `ลองค้นหาด้วยรหัสห้องหรือชื่อผู้เช่า${branch ? " หรือเปลี่ยนสาขาด้านบน" : ""}` : "ทำสัญญาเช่าก่อน แล้วจึงออกใบวางบิลได้"}
               action={
                 q ? undefined : (
                   <Link href="/contracts/new" className="btn btn-primary">

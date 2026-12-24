@@ -89,18 +89,10 @@ async function ctxOrDefault() {
   return (await safely("ข้อมูลเมนู", getNavContext)) ?? { role: "staff" as const, mode: "month" as const, branchCount: 1, setupDone: true };
 }
 
-/** เมนูตามสิ่งที่กิจการปล่อยเช่า */
-async function navOrDefault() {
-  return buildNav(await ctxOrDefault());
-}
-
+/** แถบเมนูล่าง: เมนูตามสิ่งที่กิจการปล่อยเช่า + ปุ่มทำรายการใหม่ตรงกลาง */
 async function MobileNav() {
-  return <BottomNav items={(await navOrDefault()).bottom} />;
-}
-
-async function MobileQuickActions() {
-  const ctx = await safely("ข้อมูลเมนู", getNavContext);
-  return <QuickActions mode={ctx?.mode ?? "month"} flows={ctx?.flows} />;
+  const ctx = await ctxOrDefault();
+  return <BottomNav items={buildNav(ctx).bottom} action={<QuickActions mode={ctx.mode} flows={ctx.flows} />} />;
 }
 
 async function SidebarMenu() {
@@ -199,9 +191,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <PullToRefresh />
       <Suspense fallback={<BottomNavView pathname="" items={null} />}>
         <MobileNav />
-      </Suspense>
-      <Suspense fallback={null}>
-        <MobileQuickActions />
       </Suspense>
       <Suspense fallback={null}>
         <MemberGate />

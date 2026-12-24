@@ -2,9 +2,6 @@
 
 import { CalendarPlus, FilePlus2, FileSignature, FileText, HandCoins, Plus, Store, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import clsx from "clsx";
 import { Sheet } from "@/components/ui/client";
 import { flowsOf, words, type Flows, type RentalMode } from "@/lib/nav";
 
@@ -53,62 +50,27 @@ function ActionList({ mode, flows, close }: { mode: RentalMode; flows?: Flows; c
   );
 }
 
-/**
- * แสดงปุ่ม + เฉพาะหน้ารายการหลัก (ภาพรวม การเช่า ผู้เช่า การเงิน)
- * หน้ารายละเอียด/ฟอร์ม/ตั้งค่ามีปุ่มของตัวเองแล้ว ปุ่มลอยจะบังยอดเงินหรือปุ่มอื่นเปล่าๆ
- */
-const SHOW = [/^\/$/, /^\/bookings$/, /^\/tenants$/, /^\/invoices$/, /^\/contracts$/, /^\/payments$/];
-
-/** ปุ่ม + ลอยมุมขวาล่างบนมือถือ/แท็บเล็ต สำหรับงานที่ทำบ่อย */
+/** ปุ่ม + กลางแถบเมนูล่างบนมือถือ/แท็บเล็ต สำหรับงานที่ทำบ่อย (อยู่ในแถบ ไม่ลอยทับเนื้อหา) */
 export function QuickActions({ mode, flows }: { mode: RentalMode; flows?: Flows }) {
-  const pathname = usePathname();
-  const hidden = useHideOnScrollDown();
-  if (!SHOW.some((r) => r.test(pathname))) return null;
   return (
-    <div
-      className={clsx(
-        "no-print fixed right-4 z-40 transition-[transform,opacity] duration-200 lg:hidden",
-        hidden && "pointer-events-none translate-y-24 opacity-0",
-      )}
-      style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}
+    <Sheet
+      title="ทำรายการใหม่"
+      triggerClassName="grid min-w-0 place-items-center transition active:scale-95"
+      trigger={
+        <>
+          <span className="grid size-11 place-items-center rounded-full bg-brand text-ink">
+            <Plus className="size-6" strokeWidth={2.5} />
+          </span>
+          <span className="sr-only">ทำรายการใหม่</span>
+        </>
+      }
     >
-      <Sheet
-        title="ทำรายการใหม่"
-        triggerClassName="grid size-14 place-items-center rounded-full bg-brand text-ink shadow-lg ring-1 ring-ink/10 transition active:scale-95"
-        trigger={
-          <>
-            <Plus className="size-7" strokeWidth={2.5} />
-            <span className="sr-only">ทำรายการใหม่</span>
-          </>
-        }
-      >
-        {(close) => <ActionList mode={mode} flows={flows} close={close} />}
-      </Sheet>
-    </div>
+      {(close) => <ActionList mode={mode} flows={flows} close={close} />}
+    </Sheet>
   );
 }
 
-/**
- * ซ่อนปุ่มลอยตอนเลื่อนหน้าลง (กำลังอ่าน ไม่ให้บังตัวเลข) · เลื่อนขึ้นหรือถึงท้ายหน้าแล้วโผล่กลับ
- */
-function useHideOnScrollDown() {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
-      if (Math.abs(y - last) < 6) return;
-      setHidden(y > last && y > 80 && !atEnd);
-      last = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return hidden;
-}
-
-/** ปุ่ม "ทำรายการใหม่" บนสุดของแถบซ้ายบนคอม (งานเดียวกับปุ่มลอยบนมือถือ กดได้จากทุกหน้า) */
+/** ปุ่ม "ทำรายการใหม่" บนสุดของแถบซ้ายบนคอม (งานเดียวกับปุ่ม + ในแถบล่างบนมือถือ กดได้จากทุกหน้า) */
 export function SidebarQuickActions({ mode, flows }: { mode: RentalMode; flows?: Flows }) {
   return (
     <Sheet

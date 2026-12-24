@@ -189,15 +189,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <>
           {/* เงินเข้าของเดือนที่เลือก: รายได้รวม = ค่าเช่า + เงินประกันรับ */}
           <section
-            className="mb-3 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-3"
+            // มือถือ: รายได้รวมเต็มแถว อีก 2 ใบแบ่งครึ่ง (3 ใบเรียงกัน ยอดหลักแสนล้นการ์ด)
+            className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3"
             aria-label="รายได้"
           >
-            <div className="flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:px-4 sm:py-3.5">
+            <div className="col-span-2 flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:col-span-1 sm:px-4 sm:py-3.5">
               <div className="text-xs leading-tight font-semibold text-ink/80 sm:text-sm">
                 รายได้รวม{active.length > 1 ? <span className="max-sm:hidden">ทุกสาขา</span> : null}
                 <span className="block text-[11px] font-medium text-ink/65 sm:inline sm:text-xs"> (รวมเงินประกัน)</span>
               </div>
-              <div className="tabular mt-0.5 text-[1.3rem] leading-tight font-bold tracking-tight sm:text-3xl lg:text-[2rem]">{baht(totalNow)}</div>
+              <div className="tabular mt-0.5 text-[1.7rem] leading-tight font-bold tracking-tight sm:text-2xl md:text-[1.7rem] xl:text-[2rem]">{baht(totalNow)}</div>
               <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
             </div>
             <MoneyCard
@@ -367,7 +368,7 @@ function MoneyCard({ icon, label, value, sub, title }: { icon: ReactNode; label:
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-ink">{icon}</span>
         {label}
       </div>
-      <div className="tabular mt-1 text-[15px] font-bold tracking-tight sm:mt-1.5 sm:text-2xl">{baht(value)}</div>
+      <div className="tabular mt-1 text-lg font-bold tracking-tight sm:mt-1.5 md:text-xl xl:text-2xl">{baht(value)}</div>
       {sub && <div className="tabular mt-0.5 text-xs leading-tight text-white/70">{sub}</div>}
     </div>
   );

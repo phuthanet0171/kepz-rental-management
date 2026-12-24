@@ -146,12 +146,12 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                         {c.tenant_name}
                       </Link>
                       <div className="mt-0.5 text-xs text-muted sm:text-sm">
-                        <span className="whitespace-nowrap">
-                          {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
-                        </span>
-                        {c.billing_cycle !== "monthly" && <span className="whitespace-nowrap"> · {BILLING_CYCLE_LABEL[c.billing_cycle]}</span>}
-                        {showBranch && <span className="whitespace-nowrap"> · {c.branch_name}</span>}
-                        <span className="whitespace-nowrap max-sm:hidden"> · {c.contract_no}</span>
+                        {/* {" "} นอก span: ขึ้นบรรทัดใหม่ระหว่างข้อมูลได้ (ไม่มี = ทั้งแถวเป็นบรรทัดเดียว ล้นไปทับราคา) */}
+                        <span className="whitespace-nowrap">{thDate(c.start_date)} –</span>{" "}
+                        <span className="whitespace-nowrap">{thDate(c.ended_on ?? c.end_date)}</span>
+                        {c.billing_cycle !== "monthly" && <> <span className="whitespace-nowrap">· {BILLING_CYCLE_LABEL[c.billing_cycle]}</span></>}
+                        {showBranch && <> <span className="whitespace-nowrap">· {c.branch_name}</span></>}{" "}
+                        <span className="whitespace-nowrap max-sm:hidden">· {c.contract_no}</span>
                       </div>
                     </div>
                     <div className="text-right max-sm:ml-auto">
@@ -161,8 +161,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
                       </div>
                       {owe && <div className="tabular text-xs font-medium whitespace-nowrap text-bad">ค้าง {money(c.outstanding)}</div>}
                     </div>
-                    {/* มือถือ: สถานะ (และปุ่มต่อสัญญา) อยู่บรรทัดล่างเสมอ ชื่อผู้เช่าไม่ถูกตัด และทุกแถวหน้าตาเหมือนกัน */}
-                    <div className="relative z-10 flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:w-60 sm:justify-end">
+                    {/* จอแคบกว่า 768: สถานะ (และปุ่มต่อสัญญา) อยู่บรรทัดล่างเสมอ ชื่อผู้เช่าไม่ถูกตัด และทุกแถวหน้าตาเหมือนกัน */}
+                    <div className="relative z-10 flex items-center gap-2 max-md:w-full max-md:justify-between md:w-60 md:justify-end">
                       <ContractStatusBadge status={c.status} expiring={c.is_expiring} />
                       {renewable(c) && <RenewContractButton contract={c} triggerClassName="btn btn-outline btn-sm" />}
                     </div>

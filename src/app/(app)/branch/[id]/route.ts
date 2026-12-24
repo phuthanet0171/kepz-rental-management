@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { BRANCH_COOKIE } from "@/lib/branch-scope";
 import { getBranches } from "@/lib/data";
+import { safeNext } from "@/lib/safe-next";
 
 /**
  * สลับสาขา: /branch/<id> = ทำงานในสาขานั้น · /branch/all = ภาพรวมทุกสาขา
@@ -8,8 +9,7 @@ import { getBranches } from "@/lib/data";
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/branch/[id]">) {
   const { id } = await ctx.params;
-  const next = request.nextUrl.searchParams.get("next") ?? "/";
-  const to = new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/", request.url);
+  const to = new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url);
   const res = NextResponse.redirect(to);
 
   if (id === "all") {
