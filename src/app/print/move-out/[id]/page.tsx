@@ -130,8 +130,16 @@ export default async function PrintMoveOutPage({ params }: PageProps<"/print/mov
             <tbody>
               {unpaid.map((u) => (
                 <tr key={u.invoice_no} className="border-b border-ink/10">
-                  <td className="py-1.5">{u.invoice_no}</td>
-                  <td className="tabular py-1.5 text-right font-medium">{money(u.outstanding)}</td>
+                  <td className="py-1.5">
+                    {u.invoice_no}
+                    {u.waived ? <span className="block text-[13px] text-muted">ไม่เก็บเงินประกันที่ยังไม่จ่าย</span> : null}
+                    {u.credit ? <span className="block text-[13px] text-muted">หักค่าเช่าหลังวันย้ายออก</span> : null}
+                  </td>
+                  <td className="tabular py-1.5 text-right font-medium">
+                    {money(u.outstanding)}
+                    {u.waived ? <span className="block text-[13px] font-normal text-muted">−{money(u.waived)}</span> : null}
+                    {u.credit ? <span className="block text-[13px] font-normal text-muted">−{money(u.credit)}</span> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

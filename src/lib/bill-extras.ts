@@ -3,6 +3,8 @@ import { daysBetween, money } from "./format";
 import { fetchAll } from "./data";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, usesMeter, utilityItem } from "./meter-calc";
 import type { createClient } from "./supabase/server";
+import { VAT_RATE } from "./tax";
+import type { OpenBill } from "./move-out";
 import { roundMoney } from "./money";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -253,6 +255,50 @@ export async function markReadingsBilled(supabase: Supa, readingIds: string[], i
   if (!readingIds.length) return;
   const { error } = await supabase.from("meter_readings").update({ invoice_id: invoiceId }).in("id", readingIds);
   if (error) console.error("meter_readings link", error.message);
+}
+
+/** บิลที่ยังค้างของสัญญา พร้อมยอดเงินประกัน/รายการอื่นในใบ (ใช้คิดยอดค้างจริงตอนย้ายออก) */
+export async function openBillsFor(supabase: Supa, contractId: string): Promise<{ bills: OpenBill[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from("v_invoices")
+    .select("id, invoice_no, due_date, paid_amount, outstanding, vat_rate, vat_inclusive, wht_rate")
+    .eq("contract_id", contractId)
+    .in("status", ["unpaid", "partial"])
+    .order("due_date");
+  if (error) return { bills: [], error: error.message };
+  const rows = (data ?? []) as {
+    id: string;
+    invoice_no: string;
+    due_date: string;
+    paid_amount: number;
+    outstanding: number;
+    vat_rate: number;
+    vat_inclusive: boolean;
+    wht_rate: number | null;
+  }[];
+  if (!rows.length) return { bills: [], error: null };
+  const { data: itemData, error: itemErr } = await supabase
+    .from("invoice_items")
+    .select("invoice_id, item_type, amount")
+    .in("invoice_id", rows.map((r) => r.id));
+  if (itemErr) return { bills: [], error: itemErr.message };
+  const items = (itemData ?? []) as { invoice_id: string; item_type: string; amount: number }[];
+  const sum = (id: string, deposit: boolean) =>
+    roundMoney(items.filter((it) => it.invoice_id === id && (it.item_type === "deposit") === deposit).reduce((a, it) => a + Number(it.amount), 0));
+  return {
+    bills: rows.map((r) => ({
+      id: r.id,
+      invoice_no: r.invoice_no,
+      due_date: r.due_date,
+      outstanding: Number(r.outstanding),
+      paid: Number(r.paid_amount),
+      deposit: sum(r.id, true),
+      taxable: sum(r.id, false),
+      tax: { vat: Number(r.vat_rate) > 0, inclusive: Boolean(r.vat_inclusive), wht: Number(r.wht_rate ?? 0) > 0 },
+      vatRate: Number(r.vat_rate) || VAT_RATE,
+    })),
+    error: null,
+  };
 }
 
 /** วันแรกที่ใช้หาเลขมิเตอร์ (ย้อนหลัง 24 เดือน) */

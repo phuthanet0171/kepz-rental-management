@@ -13,7 +13,7 @@ import { computeTax, type TaxChoice } from "@/lib/tax";
 import { moveOut } from "./actions";
 import { DateInput } from "@/components/ui/date-input";
 import { roundMoney } from "@/lib/money";
-import { splitRentCredit } from "@/lib/move-out";
+import { type OpenBill, settleOpenBills, splitRentCredit } from "@/lib/move-out";
 
 export type MoveOutMeter = {
   kind: MeterKind;
@@ -59,7 +59,7 @@ export function MoveOutForm({
   date: string;
   maxDate: string;
   today: string;
-  unpaid: { id: string; invoice_no: string; due_date: string; outstanding: number; hasDeposit: boolean }[];
+  unpaid: OpenBill[];
   rent: { description: string; amount: number } | null;
   /** ออกบิลค่าเช่าเลยวันย้ายออกไปแล้ว: ค่าเช่าส่วนที่เกิน (คืนให้ผู้เช่า) */
   credit: { amount: number; billedUntil: string; months: number; days: number } | null;
@@ -107,19 +107,21 @@ export function MoveOutForm({
   const extraValues = extras.map((e) => ({ ...e, n: toNum(e.amount) }));
   const extraTotal = r2(extraValues.reduce((a, e) => a + (e.n && e.n > 0 ? e.n : 0), 0));
   const charges = r2(rentValue + lateTotal + meterTotal + extraTotal);
-  // ค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่าย ส่วนที่เกินคืนเป็นเงินพร้อมเงินประกัน (เซิร์ฟเวอร์คิดซ้ำแบบเดียวกัน)
+  // ค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่าย ส่วนที่เกินลดบิลที่ยังค้างก่อน
+  // เหลือจึงคืนเป็นเงินพร้อมเงินประกัน (เซิร์ฟเวอร์คิดซ้ำแบบเดียวกัน)
   const creditValue = creditOn ? (toNum(creditAmount) ?? 0) : 0;
   const creditBad = creditOn && credit !== null && (Number.isNaN(creditValue) || creditValue < 0 || creditValue > credit.amount);
   const split = splitRentCredit(creditBad ? 0 : creditValue, charges);
   const itemsSum = r2(charges - split.discount);
   const finalTotal = itemsSum > 0 ? computeTax(itemsSum, tax, vatRate).total : 0;
   const taxed = tax.vat || tax.wht;
-  const creditCash = split.extra > 0 ? (taxed ? computeTax(split.extra, tax, vatRate).total : split.extra) : 0;
+  const open = settleOpenBills(unpaid, split.extra);
+  const creditCash = open.cash > 0 ? (taxed ? computeTax(open.cash, tax, vatRate).total : open.cash) : 0;
+  const creditOnBills = r2(open.bills.reduce((a, b) => a + b.creditTotal, 0));
 
   // ---- เงินประกัน ----
-  const oldAll = r2(unpaid.reduce((a, u) => a + u.outstanding, 0));
-  const oldDeductible = r2(unpaid.filter((u) => !u.hasDeposit).reduce((a, u) => a + u.outstanding, 0));
-  const settle = useDeposit ? Math.min(balance, r2(oldDeductible + finalTotal)) : 0;
+  const oldAll = r2(open.bills.reduce((a, u) => a + u.owed, 0));
+  const settle = useDeposit ? Math.min(balance, r2(oldAll + finalTotal)) : 0;
   const leftover = r2(balance - settle);
   const owed = r2(oldAll + finalTotal - settle);
   const anyBadMeter = meterInfo.some((x) => x.bad);
@@ -182,7 +184,7 @@ export function MoveOutForm({
         <Card>
           <CardHeader title="2. บิลที่ยังค้างชำระ" description="ค้างอยู่ก่อนย้ายออก หักจากเงินประกันได้ในข้อ 4" />
           <ul className="divide-y divide-line text-sm">
-            {unpaid.map((u) => (
+            {open.bills.map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
                 <span className="min-w-0">
                   <Link href={`/invoices/${u.id}`} className="font-medium underline underline-offset-2">
@@ -190,10 +192,14 @@ export function MoveOutForm({
                   </Link>
                   <span className="block text-xs text-muted">
                     ครบกำหนด {thDate(u.due_date)}
-                    {u.hasDeposit && " · มีเงินประกันในบิล (ไม่หักจากเงินประกัน)"}
                   </span>
+                  {u.waived > 0 && <span className="block text-xs text-ok">ไม่เก็บเงินประกันที่ยังไม่จ่าย −{money(u.waived)}</span>}
+                  {u.creditTotal > 0 && <span className="block text-xs text-ok">หักค่าเช่าหลังวันย้ายออก −{money(u.creditTotal)}</span>}
                 </span>
-                <span className="tabular shrink-0 font-semibold text-bad">{money(u.outstanding)}</span>
+                <span className="shrink-0 text-right">
+                  {u.owed !== u.outstanding && <span className="tabular block text-xs text-muted line-through">{money(u.outstanding)}</span>}
+                  <span className={clsx("tabular font-semibold", u.owed > 0 ? "text-bad" : "text-ok")}>{money(u.owed)}</span>
+                </span>
               </li>
             ))}
             <li className="flex justify-between gap-3 bg-canvas/60 px-4 py-2.5 font-semibold sm:px-5">
@@ -259,7 +265,7 @@ export function MoveOutForm({
                   className="mt-0.5 size-4 accent-ink"
                 />
                 <span className="min-w-0 flex-1 text-sm">
-                  <b>คืนค่าเช่าส่วนที่จ่ายเกิน</b>
+                  <b>คืนค่าเช่าหลังวันย้ายออก</b>
                   <span className="block text-xs text-muted">
                     ออกบิลค่าเช่าถึง {thDate(credit.billedUntil)} แล้ว · เกินวันย้ายออก{" "}
                     {[credit.months && `${credit.months} เดือน`, credit.days && `${credit.days} วัน`].filter(Boolean).join(" ")}
@@ -289,11 +295,13 @@ export function MoveOutForm({
                   <p className={clsx("mt-1 pl-6.5 text-xs", creditBad ? "font-medium text-bad" : "text-muted")}>
                     {creditBad
                       ? `ใส่ 0 – ${money(credit.amount)} บาท`
-                      : split.extra > 0
-                        ? split.discount > 0
-                          ? `หักในบิลสุดท้าย ${money(split.discount)} · อีก ${money(creditCash)} คืนเป็นเงินพร้อมเงินประกัน`
-                          : `ไม่มีค่าใช้จ่ายให้หัก คืนเป็นเงิน ${money(creditCash)} พร้อมเงินประกัน`
-                        : "หักออกจากบิลสุดท้าย"}
+                      : [
+                          split.discount > 0 && `หักในบิลสุดท้าย ${money(split.discount)}`,
+                          creditOnBills > 0 && `หักจากบิลที่ค้าง ${money(creditOnBills)}`,
+                          creditCash > 0 && `คืนเป็นเงิน ${money(creditCash)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                   </p>
                 </>
               )}
@@ -487,7 +495,6 @@ export function MoveOutForm({
           {owed > 0 && (
             <p className="text-xs text-muted">
               บิลที่ยังค้างจะอยู่ในระบบต่อ รับเงินได้ที่หน้าบิลตามปกติ
-              {creditCash > 0 && ` · ค่าเช่าส่วนที่จ่ายเกิน ${money(creditCash)} บาท คืนให้ผู้เช่าแยกต่างหาก (หรือหักกับยอดค้างเอง)`}
             </p>
           )}
 

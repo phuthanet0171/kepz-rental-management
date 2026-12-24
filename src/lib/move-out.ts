@@ -2,6 +2,7 @@
 import { cycleDays } from "./due-date";
 import { addDays, daysBetween, thDate } from "./format";
 import { roundMoney } from "./money";
+import { computeTax, type TaxChoice } from "./tax";
 
 const round2 = roundMoney;
 const dim = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -72,7 +73,7 @@ export function rentCredit(p: { movedOut: string; billedUntil: string; monthlyRe
 
 /**
  * แบ่งค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่ายอื่นในบิล (ยอดบิลติดลบไม่ได้)
- * ส่วนที่เกิน (extra) คืนเป็นเงินให้ผู้เช่าพร้อมเงินประกัน
+ * ส่วนที่เกิน (extra) ลดบิลที่ยังค้างก่อน (settleOpenBills) เหลือเท่าไรจึงคืนเป็นเงินให้ผู้เช่าพร้อมเงินประกัน
  */
 export function splitRentCredit(credit: number, charges: number) {
   if (!(credit > 0)) return { discount: 0, extra: 0 };
@@ -80,18 +81,81 @@ export function splitRentCredit(credit: number, charges: number) {
   return { discount, extra: round2(credit - discount) };
 }
 
+/** บิลที่ยังค้างตอนย้ายออก · deposit = เงินประกันที่อยู่ในบิล · taxable = รายการอื่นรวม (ก่อนคิดภาษี) */
+export type OpenBill = {
+  id: string;
+  invoice_no: string;
+  due_date: string;
+  outstanding: number;
+  paid: number;
+  deposit: number;
+  taxable: number;
+  tax: TaxChoice;
+  vatRate: number;
+};
+
+export type SettledBill = OpenBill & {
+  /** เงินประกันในบิลที่ผู้เช่ายังไม่ได้จ่าย: ย้ายออกแล้วไม่ต้องเก็บ */
+  waived: number;
+  /** ค่าเช่าที่คืนซึ่งนำมาลดบิลนี้ (ก่อนภาษี · ส่งให้ move_out เป็นรายการส่วนลด) */
+  credit: number;
+  /** ยอดบิลที่ลดลงจริงจาก credit (รวมภาษีแล้ว) */
+  creditTotal: number;
+  /** ยอดค้างที่ต้องเก็บจริง */
+  owed: number;
+};
+
+/** ส่วนลดก่อนภาษีสูงสุดที่ยอดบิลใหม่ยังไม่ต่ำกว่าเงินที่จ่ายมาแล้ว */
+function maxCredit(credit: number, b: OpenBill, deposit: number) {
+  const total = (d: number) => computeTax(round2(b.taxable - d), b.tax, b.vatRate, deposit).total;
+  const cap = round2(Math.min(credit, b.taxable));
+  if (cap <= 0 || total(0) <= b.paid) return 0;
+  if (total(cap) >= b.paid) return cap;
+  // ยอดบิลลดตามส่วนลดเสมอ: หาค่ามากสุดเป็นสตางค์
+  let lo = 0;
+  let hi = Math.round(cap * 100);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (total(mid / 100) >= b.paid) lo = mid;
+    else hi = mid;
+  }
+  return lo / 100;
+}
+
+/**
+ * ยอดค้างจริงของบิลเก่าตอนย้ายออก (หน้าจอกับ Server Action ใช้ตัวนี้ตัวเดียวกัน · move_out ใน 0038 บันทึกตาม)
+ * 1) เงินที่จ่ายมานับเป็นเงินประกันก่อน (เหมือน 0016) · เงินประกันส่วนที่ยังไม่จ่ายไม่ต้องเก็บแล้ว
+ * 2) ค่าเช่าที่คืนส่วนที่เกินบิลสุดท้าย นำมาลดบิลที่ค้างก่อน ใบใหม่ก่อน (คือใบของรอบที่คืน)
+ *    เหลือ (cash) จึงคืนเป็นเงิน: ผู้เช่าที่ยังไม่จ่ายค่าเช่าต้องไม่ได้เงินคืน
+ */
+export function settleOpenBills(bills: OpenBill[], credit: number): { bills: SettledBill[]; cash: number } {
+  let left = credit > 0 ? round2(credit) : 0;
+  const newestFirst = bills.map((b, i) => ({ b, i })).sort((x, y) => y.b.due_date.localeCompare(x.b.due_date) || y.i - x.i);
+  const out: SettledBill[] = [];
+  for (const { b, i } of newestFirst) {
+    const waived = round2(Math.max(0, b.deposit - b.paid));
+    const before = round2(b.outstanding - waived);
+    const use = maxCredit(left, b, round2(b.deposit - waived));
+    const owed = use > 0 ? round2(computeTax(round2(b.taxable - use), b.tax, b.vatRate, round2(b.deposit - waived)).total - b.paid) : before;
+    left = round2(left - use);
+    out[i] = { ...b, waived, credit: use, creditTotal: round2(before - owed), owed };
+  }
+  return { bills: out, cash: left };
+}
+
 /** สรุปย้ายออกที่เก็บไว้พิมพ์ภายหลัง (move_outs.summary) */
 export type MoveOutSummary = {
   status: "ended" | "cancelled";
   note: string | null;
   /** บิลค้างก่อนย้ายออก */
-  unpaid: { invoice_no: string; outstanding: number }[];
+  /** waived = เงินประกันที่ไม่ต้องเก็บแล้ว · credit = ค่าเช่าที่คืนซึ่งนำมาลดบิล (มีตั้งแต่ 0038) */
+  unpaid: { invoice_no: string; outstanding: number; waived?: number; credit?: number }[];
   /** รายการในบิลสุดท้าย */
   items: { description: string; amount: number }[];
   meters: { kind: "water" | "electric"; from: number; to: number; usage: number }[];
   use_deposit: boolean;
   refund_method: "cash" | "transfer" | null;
   refund_reference: string | null;
-  /** คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: discount = หักในบิลสุดท้าย · extra = คืนเป็นเงิน (รวมภาษีแล้ว) */
+  /** คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: discount = หักในบิลสุดท้าย · ส่วนที่ลดบิลค้างอยู่ใน unpaid.credit · extra = คืนเป็นเงิน (รวมภาษีแล้ว) */
   rent_credit?: { description: string; amount: number; discount: number; extra: number };
 };

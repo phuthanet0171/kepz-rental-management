@@ -7,6 +7,7 @@ import {
   meterSince,
   meterSpan,
   type MeterKind,
+  openBillsFor,
   ratesByBranch,
   type Reading,
   readingsFor,
@@ -42,15 +43,10 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
   const fallback = today > c.end_date ? c.end_date : today < c.start_date ? c.start_date : today;
   const date = typeof sp.date === "string" && isDate(sp.date) && sp.date >= c.start_date && sp.date <= maxDate ? sp.date : fallback;
 
-  const [{ data: row }, { data: unpaidData }, { data: due }, { data: lastInv }, { data: s }, rates, late, readingsAll] =
+  const [{ data: row }, open, { data: due }, { data: lastInv }, { data: s }, rates, late, readingsAll] =
     await Promise.all([
       supabase.from("contracts").select("*").eq("id", id).maybeSingle(),
-      supabase
-        .from("v_invoices")
-        .select("id, invoice_no, due_date, total, outstanding")
-        .eq("contract_id", id)
-        .in("status", ["unpaid", "partial"])
-        .order("due_date"),
+      openBillsFor(supabase, id),
       supabase.from("v_billing_due").select("period_start").eq("contract_id", id).maybeSingle(),
       supabase
         .from("invoices")
@@ -83,19 +79,15 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
     );
   }
 
-  // บิลค้าง · บิลที่มีเงินประกันในบิล (ผู้เช่ายังไม่ได้จ่ายเงินประกัน) ไม่หักจากเงินประกัน
-  const unpaidRows = (unpaidData ?? []) as { id: string; invoice_no: string; due_date: string; total: number; outstanding: number }[];
-  const { data: depItems } = unpaidRows.length
-    ? await supabase.from("invoice_items").select("invoice_id").eq("item_type", "deposit").in("invoice_id", unpaidRows.map((u) => u.id))
-    : { data: [] as { invoice_id: string }[] };
-  const withDeposit = new Set((depItems ?? []).map((d) => d.invoice_id as string));
-  const unpaid = unpaidRows.map((u) => ({
-    id: u.id,
-    invoice_no: u.invoice_no,
-    due_date: u.due_date,
-    outstanding: Number(u.outstanding),
-    hasDeposit: withDeposit.has(u.id),
-  }));
+  // อ่านบิลค้างไม่ได้ = ห้ามให้ย้ายออก (จะเหมือนไม่มีบิลค้าง แล้วคืนเงินประกันผิด)
+  if (open.error) {
+    return (
+      <>
+        {header}
+        <Alert tone="bad">โหลดบิลที่ค้างไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่</Alert>
+      </>
+    );
+  }
 
   // ค่าเช่าที่ยังไม่ได้ออกบิล ตั้งแต่วันถัดจากรอบที่ออกบิลแล้ว ถึงวันย้ายออก
   const billedUntil = due?.period_start ? addDays(due.period_start as string, -1) : c.end_date;
@@ -157,7 +149,7 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
         date={date}
         maxDate={maxDate}
         today={today}
-        unpaid={unpaid}
+        unpaid={open.bills}
         rent={rent ? { description: rent.description, amount: rent.amount } : null}
         credit={credit ? { amount: credit.amount, billedUntil, months: credit.months, days: credit.days } : null}
         late={(late.get(id) ?? []).map((f) => ({ invoice_no: f.invoice_no, days: f.days, rate: f.rate, amount: f.amount }))}

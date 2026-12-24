@@ -9,6 +9,7 @@ import {
   markReadingsBilled,
   meterSince,
   type MeterKind,
+  openBillsFor,
   ratesByBranch,
   readingsFor,
   recordLateFees,
@@ -17,7 +18,7 @@ import {
 import { thaiError } from "@/lib/errors";
 import { bool, isDate, isMoney, num, reqStr, str } from "@/lib/form";
 import { addDays, todayTH } from "@/lib/format";
-import { type MoveOutSummary, rentCredit, splitRentCredit, unbilledRent } from "@/lib/move-out";
+import { type MoveOutSummary, rentCredit, settleOpenBills, splitRentCredit, unbilledRent } from "@/lib/move-out";
 import { computeTax } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, ContractView } from "@/lib/types";
@@ -151,7 +152,12 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
     push({ item_type: "other", description: d, quantity: 1, unit_price: n });
   }
 
-  // 5) คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่ายข้างบน ส่วนที่เกินคืนเป็นเงินพร้อมเงินประกัน
+  // 5) คืนค่าเช่าที่ออกบิลเลยวันย้ายออก: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่ายข้างบน
+  //    ส่วนที่เกินลดบิลที่ยังค้างก่อน เหลือเท่าไรจึงคืนเป็นเงินพร้อมเงินประกัน
+  const open = await openBillsFor(supabase, id);
+  if (open.error) return { error: "อ่านบิลที่ค้างไม่สำเร็จ กรุณาลองใหม่" };
+  let settled = settleOpenBills(open.bills, 0);
+  let creditText = "";
   let rentCreditSummary: MoveOutSummary["rent_credit"];
   if (bool(fd, "credit_on")) {
     const amount = num(fd, "credit_amount");
@@ -163,8 +169,10 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
       const charges = roundMoney(items.reduce((a, it) => a + it.quantity * it.unit_price, 0));
       const { discount, extra } = splitRentCredit(amount, charges);
       if (discount > 0) push({ item_type: "discount", description: credit.description, quantity: 1, unit_price: discount });
-      let extraPay = extra;
-      if (extra > 0) {
+      settled = settleOpenBills(open.bills, extra);
+      creditText = credit.description;
+      let extraPay = settled.cash;
+      if (extraPay > 0) {
         // ส่วนที่คืนเป็นเงิน: คิดภาษีแบบบิลก่อนหน้าของสัญญานี้ (ผู้เช่าจ่ายส่วนนี้มาพร้อมภาษี)
         const { data: last } = await supabase
           .from("invoices")
@@ -177,20 +185,12 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
         const vatRate = Number(last?.vat_rate ?? 0);
         const wht = Number(last?.wht_rate ?? 0) > 0;
         if (vatRate > 0 || wht) {
-          extraPay = computeTax(extra, { vat: vatRate > 0, inclusive: Boolean(last?.vat_inclusive), wht }, vatRate || undefined).total;
+          extraPay = computeTax(settled.cash, { vat: vatRate > 0, inclusive: Boolean(last?.vat_inclusive), wht }, vatRate || undefined).total;
         }
       }
       rentCreditSummary = { description: credit.description, amount, discount, extra: extraPay };
     }
   }
-
-  // บิลค้างก่อนย้ายออก (เก็บไว้ในใบสรุป)
-  const { data: unpaidData } = await supabase
-    .from("v_invoices")
-    .select("invoice_no, outstanding")
-    .eq("contract_id", id)
-    .in("status", ["unpaid", "partial"])
-    .order("due_date");
 
   const refundMethod = str(fd, "refund_method");
   if (refundMethod && refundMethod !== "cash" && refundMethod !== "transfer") return { error: "ช่องทางคืนเงินไม่ถูกต้อง" };
@@ -200,9 +200,12 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
   const summary: MoveOutSummary = {
     status,
     note,
-    unpaid: ((unpaidData ?? []) as { invoice_no: string; outstanding: number }[]).map((u) => ({
+    // บิลค้างก่อนย้ายออก (เก็บไว้ในใบสรุป)
+    unpaid: settled.bills.map((u) => ({
       invoice_no: u.invoice_no,
-      outstanding: Number(u.outstanding),
+      outstanding: u.outstanding,
+      ...(u.waived > 0 ? { waived: u.waived } : {}),
+      ...(u.creditTotal > 0 ? { credit: u.creditTotal } : {}),
     })),
     items: summaryItems,
     meters,
@@ -222,10 +225,18 @@ export async function moveOut(_: ActionState, fd: FormData): Promise<ActionState
     p_note: note,
     p_summary: summary,
     p_status: status,
+    // มีบิลค้าง = ต้องใช้ move_out ของ 0038 (ตัวเก่าคืนเงินผิด) · ไม่มีบิลค้าง ตัวเก่าได้ผลเหมือนกัน จึงไม่ต้องรอรันไฟล์
+    ...(settled.bills.length
+      ? { p_credits: settled.bills.filter((b) => b.credit > 0).map((b) => ({ invoice_id: b.id, description: creditText, amount: b.credit })) }
+      : {}),
   });
   if (error) {
     if (["PGRST202", "42883"].includes(error.code ?? "")) {
-      return { error: "ต้องรันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน" };
+      return {
+        error: settled.bills.length
+          ? "ผู้เช่ายังมีบิลค้าง ต้องรันไฟล์ 0038_move_out_open_bills.sql ใน Supabase ก่อน (ไม่งั้นยอดคืนเงินจะผิด)"
+          : "ต้องรันไฟล์ 0028_billing_meters_moveout.sql ใน Supabase ก่อน",
+      };
     }
     return { error: thaiError(error, "บันทึกการย้ายออกไม่สำเร็จ") };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rentCredit, splitRentCredit, unbilledRent } from "./move-out";
+import { type OpenBill, rentCredit, settleOpenBills, splitRentCredit, unbilledRent } from "./move-out";
 
 const base = { monthlyRent: 5000, anchorDay: 1, unitCode: "A101" };
 
@@ -84,5 +84,66 @@ describe("splitRentCredit (หักในบิลสุดท้าย ส่�
 
   it("ยอดเป็นสตางค์ ไม่มีเศษลอยตัว", () => {
     expect(splitRentCredit(0.3, 0.1)).toEqual({ discount: 0.1, extra: 0.2 });
+  });
+});
+
+describe("settleOpenBills (บิลที่ค้างตอนย้ายออก)", () => {
+  const noTax = { vat: false, inclusive: true, wht: false };
+  const bill = (p: Partial<OpenBill>): OpenBill => ({
+    id: "a",
+    invoice_no: "INV-1",
+    due_date: "2026-12-10",
+    outstanding: 3000,
+    paid: 0,
+    deposit: 0,
+    taxable: 3000,
+    tax: noTax,
+    vatRate: 7,
+    ...p,
+  });
+
+  it("บิลแรกจ่ายมาเท่าเงินประกัน = ค้างค่าเช่าเต็ม (หักจากเงินประกันต่อได้)", () => {
+    const r = settleOpenBills([bill({ deposit: 3000, paid: 3000 })], 0);
+    expect(r.bills[0]).toMatchObject({ waived: 0, owed: 3000 });
+  });
+
+  it("บิลแรกไม่จ่ายเลย = ไม่ต้องเก็บเงินประกันแล้ว ค้างแค่ค่าเช่า", () => {
+    const r = settleOpenBills([bill({ deposit: 3000, outstanding: 6000 })], 0);
+    expect(r.bills[0]).toMatchObject({ waived: 3000, owed: 3000 });
+  });
+
+  it("จ่ายเงินประกันมาไม่ครบ = ไม่เก็บเฉพาะส่วนที่ยังไม่จ่าย", () => {
+    const r = settleOpenBills([bill({ deposit: 3000, paid: 1000, outstanding: 5000 })], 0);
+    expect(r.bills[0]).toMatchObject({ waived: 2000, owed: 3000 });
+  });
+
+  it("ค่าเช่าที่คืนลดบิลที่ค้างก่อน ไม่คืนเป็นเงิน", () => {
+    const r = settleOpenBills([bill({})], 1548.32);
+    expect(r.bills[0]).toMatchObject({ credit: 1548.32, creditTotal: 1548.32, owed: 1451.68 });
+    expect(r.cash).toBe(0);
+  });
+
+  it("ลดใบใหม่ก่อน เหลือจึงไปใบเก่า แล้วจึงคืนเป็นเงิน (ลำดับผลลัพธ์เท่าเดิม)", () => {
+    const bills = [bill({ id: "old", due_date: "2026-11-10", taxable: 1000, outstanding: 1000 }), bill({ id: "new", taxable: 500, outstanding: 500 })];
+    const r = settleOpenBills(bills, 1700);
+    expect(r.bills.map((b) => [b.id, b.credit, b.owed])).toEqual([
+      ["old", 1000, 0],
+      ["new", 500, 0],
+    ]);
+    expect(r.cash).toBe(200);
+  });
+
+  it("มีภาษี: ลดก่อนภาษี และยอดบิลใหม่ไม่ต่ำกว่าเงินที่จ่ายมาแล้ว", () => {
+    const tax = { vat: true, inclusive: false, wht: true };
+    const full = settleOpenBills([bill({ taxable: 10000, outstanding: 10200, tax })], 5000);
+    expect(full.bills[0]).toMatchObject({ credit: 5000, creditTotal: 5100, owed: 5100 });
+    const part = settleOpenBills([bill({ taxable: 10000, paid: 8000, outstanding: 2200, tax })], 5000);
+    expect(part.bills[0].owed).toBeGreaterThanOrEqual(0);
+    expect(part.bills[0].owed).toBeLessThanOrEqual(0.02);
+    expect(part.cash).toBeCloseTo(5000 - part.bills[0].credit, 2);
+  });
+
+  it("ไม่มีบิลค้าง = คืนเป็นเงินทั้งหมดเหมือนเดิม", () => {
+    expect(settleOpenBills([], 780)).toEqual({ bills: [], cash: 780 });
   });
 });
