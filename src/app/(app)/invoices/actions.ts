@@ -308,7 +308,7 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
   }
 
   revalidatePath("/", "layout");
-  // ส่งเลขใบเสร็จกลับไปให้หน้าจอเปิดใบเสร็จพิมพ์ต่อ
+  // ส่งเลขใบเสร็จกลับไปให้หน้าจอ
   return { ok: true, id: String(paymentId) };
 }
 

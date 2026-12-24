@@ -673,7 +673,7 @@ function Section({
 /** ลิงก์เอกสาร: PDF = หน้าเอกสาร A4 (เปิดหน้าต่างบันทึก PDF ให้ทันที) · CSV = ไฟล์เปิดด้วย Excel */
 function exportHrefs(kind: string, year?: number) {
   const q = year ? `year=${year}` : "";
-  return { pdf: `/print/report/${kind}?${q ? `${q}&` : ""}print=1`, csv: `/api/export/${kind}${q ? `?${q}` : ""}` };
+  return { pdf: `/print/report/${kind}${q ? `?${q}` : ""}`, csv: `/api/export/${kind}${q ? `?${q}` : ""}` };
 }
 
 function ExportLinks({ kind, year, full }: { kind: string; year?: number; full?: boolean }) {

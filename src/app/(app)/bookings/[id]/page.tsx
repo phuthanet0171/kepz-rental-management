@@ -21,7 +21,7 @@ import {
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingStatusBadge } from "../booking-parts";
-import { CancelButton, ExtendButton, HandOverButton, OpenReceiptOnLoad, ReceiveButton, ReturnButton } from "./booking-actions";
+import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
 import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "เช่าของรายวัน" };
@@ -74,12 +74,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
       {sp.created === "1" && (
         <Alert tone="ok" className="mb-4">
-          บันทึกการจองแล้ว
+          บันทึกการจองแล้ว{receiptHref && " · กดปุ่มใบเสร็จด้านล่างเมื่อต้องการเปิด"}
         </Alert>
-      )}
-      {/* จองใหม่พร้อมรับเงิน: เปิดใบเสร็จของเงินที่รับทันที (เฉพาะรายการรับเงินของการจองนี้) */}
-      {typeof sp.receipt === "string" && receipts.some((m) => m.id === sp.receipt) && (
-        <OpenReceiptOnLoad bookingId={b.id} paymentId={sp.receipt} />
       )}
       {b.is_overdue && (
         <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-bad-soft px-4 py-3 text-bad">

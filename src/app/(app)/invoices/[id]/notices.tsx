@@ -1,9 +1,9 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Link2, Share2, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
+import { toast } from "@/components/ui/toast";
 import { money, thDate, thDateTime } from "@/lib/format";
 import { acceptPaymentNotice, rejectPaymentNotice } from "../actions";
 
@@ -11,7 +11,6 @@ type Notice = { id: string; amount: number; paid_on: string; note: string | null
 
 /** สลิปที่ผู้เช่าแจ้งโอนมาทางลิงก์บิล: ดูรูป แล้วกดยืนยันรับเงิน (ออกใบเสร็จ) หรือไม่รับ */
 export function NoticesPanel({ notices, outstanding }: { notices: Notice[]; outstanding: number }) {
-  const router = useRouter();
   if (!notices.length) return null;
   return (
     <section className="card mb-4 overflow-hidden border-brand/50" aria-label="สลิปรอตรวจ">
@@ -45,7 +44,7 @@ export function NoticesPanel({ notices, outstanding }: { notices: Notice[]; outs
                 {n.note && <div className="mt-1.5 rounded-lg bg-canvas px-3 py-2 text-sm">“{n.note}”</div>}
                 {over && <div className="mt-1.5 text-sm text-bad">ยอดมากกว่ายอดค้างตอนนี้ ({money(outstanding)}) ยืนยันไม่ได้</div>}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <ActionForm action={acceptPaymentNotice} className="space-y-2" onSuccess={(s) => s.id && router.push(`/print/receipt/${s.id}`)}>
+                  <ActionForm action={acceptPaymentNotice} className="space-y-2" onSuccess={() => toast("รับเงินแล้ว · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด", { tone: "ok" })}>
                     <input type="hidden" name="id" value={n.id} />
                     {!over && (
                       <SubmitButton className="btn btn-brand" pendingText="กำลังบันทึก…">

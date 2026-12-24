@@ -1,11 +1,11 @@
 "use client";
 
 import { Ban, Camera, CheckCircle2, ChevronDown, Loader2, Wallet, X } from "lucide-react";
-import { signalNavigation } from "@/components/shell/nav-pending";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
+import { toast } from "@/components/ui/toast";
 import { money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { recordPayment, voidInvoice, voidPayment } from "../actions";
@@ -152,7 +152,7 @@ function MethodAndDetails({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** บันทึกรับเงิน แล้วไปหน้าใบเสร็จ (มีแถบ "รับเงินแล้ว" + ปุ่มส่ง/พิมพ์ · ไม่เด้งหน้าต่างพิมพ์เอง ตั้งแต่ 21 ธ.ค. 2569) */
+/** บันทึกรับเงินแล้วอยู่หน้าบิลเดิม · ใบเสร็จเปิดเมื่อกดปุ่มเอง (เจ้าของขอ 24 ธ.ค. 2569: เดิมพาไปหน้าใบเสร็จทันที ใช้ยาก) */
 export function RecordPaymentButton({
   invoiceId,
   outstanding,
@@ -169,19 +169,17 @@ export function RecordPaymentButton({
   triggerClassName?: string;
   /** เปิดกล่องรับชำระทันที (มาจากปุ่ม "รับเงิน" ในรายการบิลค้าง/กระดิ่ง) */
   autoOpen?: boolean;
-  /** ซ่อนปุ่ม (บิลชำระครบแล้ว) แต่ยังคงหน้าต่างไว้ เพื่อให้เปิดใบเสร็จต่อได้หลังบันทึก */
+  /** ซ่อนปุ่ม (บิลชำระครบแล้ว) แต่ยังคงหน้าต่างไว้ เพื่อให้ปิดหน้าต่างและขึ้นข้อความหลังบันทึกได้ */
   hidden?: boolean;
 }) {
   const router = useRouter();
-  // บันทึกสำเร็จ = กำลังไปหน้าใบเสร็จ ห้ามเปลี่ยนลิงก์ทับ
-  const leaving = useRef(false);
   return (
     <Sheet
       autoOpen={autoOpen}
       // เปิดจากปุ่ม "รับเงิน" (?pay=1): ปิดหน้าต่างแล้วลบ ?pay=1 ออกจากลิงก์ รีเฟรช/ย้อนกลับมาจะไม่เด้งหน้าต่างซ้ำ
       // (ลบตอนปิด ไม่ใช่ตอนเปิด: เปลี่ยนลิงก์ระหว่างเปิด Next จะโหลดหน้าใหม่และหน้าต่างหายไป)
       onClose={() => {
-        if (!autoOpen || leaving.current) return;
+        if (!autoOpen) return;
         const url = new URL(window.location.href);
         if (!url.searchParams.has("pay")) return;
         url.searchParams.delete("pay");
@@ -199,14 +197,9 @@ export function RecordPaymentButton({
       {(close) => (
         <ActionForm
           action={recordPayment}
-          onSuccess={(s) => {
-            if (s.id) leaving.current = true;
+          onSuccess={() => {
             close();
-            // เปิดหน้าใบเสร็จ (?saved=1 = แถบ "รับเงินแล้ว" บอกขั้นต่อไป: ส่งให้ผู้เช่า หรือพิมพ์)
-            if (s.id) {
-              signalNavigation();
-              router.push(`/print/receipt/${s.id}?saved=1`);
-            }
+            toast("รับเงินแล้ว · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด", { tone: "ok" });
           }}
         >
           <input type="hidden" name="invoice_id" value={invoiceId} />

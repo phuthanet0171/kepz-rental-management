@@ -91,7 +91,7 @@ function missingLedger(err: { code?: string; message?: string }) {
 /**
  * บันทึกการรับ/คืนเงิน 1 ครั้ง หลังอัปเดตยอดรวมในการจองสำเร็จแล้ว
  * warn = ข้อความเตือนถ้าบันทึกไม่สำเร็จ (ยอดรวมในการจองบันทึกแล้ว จึงไม่ย้อนกลับ)
- * receipt = id ของรายการรับเงิน ใช้เปิดใบเสร็จทันที (คืนเงินไม่มีใบเสร็จ)
+ * receipt = id ของรายการรับเงิน ใช้บอกว่ารับเงินแล้ว (คืนเงินไม่มีใบเสร็จ)
  */
 async function logMoney(
   supabase: Supabase,
@@ -188,11 +188,10 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
     .select("id")
     .single();
   if (error || !data) return { error: bookingError(error, "บันทึกการจองไม่สำเร็จ") };
-  const { receipt } = await logMoney(supabase, data.id as string, "receive", received, method);
+  await logMoney(supabase, data.id as string, "receive", received, method);
 
   revalidatePath("/bookings");
-  // รับเงินตอนจอง = เปิดใบเสร็จต่อทันที (หน้าการจองเปิดให้ ย้อนกลับจากใบเสร็จจึงกลับมาหน้าการจอง ไม่ใช่ฟอร์มจอง)
-  redirect(`/bookings/${data.id}?created=1${receipt ? `&receipt=${receipt}` : ""}`);
+  redirect(`/bookings/${data.id}?created=1`);
 }
 
 async function loadBooking(supabase: Supabase, id: string) {
@@ -222,7 +221,7 @@ async function loadBooking(supabase: Supabase, id: string) {
 
 const RACE = "การจองนี้เพิ่งถูกแก้ไขจากอีกเครื่อง กรุณารีเฟรชหน้าแล้วลองใหม่";
 
-/** receipt = id รายการรับเงิน (มี = หน้าจอเปิดใบเสร็จต่อทันที) */
+/** receipt = id รายการรับเงิน (มี = หน้าจอขึ้นว่ารับเงินแล้ว) */
 function done(id: string, message: string, receipt?: string): ActionState {
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${id}`);

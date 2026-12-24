@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCircle2, ImageDown, Printer, Send, X } from "lucide-react";
+import { Check, ImageDown, Printer, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** ชื่อไฟล์ที่ปลอดภัยทุกระบบ */
@@ -39,31 +39,6 @@ function download(url: string, title: string) {
 
 /** shareText = มีปุ่ม "ส่งให้ผู้เช่า" (เอกสารที่ส่งถึงผู้เช่า) · ไม่ใส่ = ไม่มีปุ่ม (เช่น รายงาน) */
 export function PrintToolbar({ title, shareText }: { title: string; shareText?: string }) {
-  // ?saved=1 = เพิ่งบันทึกรับเงิน: แถบเขียวบอกว่าเสร็จแล้ว และขั้นต่อไปคืออะไร (แทนการเด้งหน้าต่างพิมพ์)
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("saved") !== "1") return;
-    url.searchParams.delete("saved");
-    window.history.replaceState(window.history.state, "", url); // รีเฟรชแล้วไม่ขึ้นซ้ำ
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- อ่านลิงก์ได้เฉพาะในเบราว์เซอร์
-    setSaved(true);
-  }, []);
-
-  // ?print=1 = เปิดหน้าต่างพิมพ์/บันทึก PDF ให้อัตโนมัติ (เช่น หลังบันทึกรับชำระ)
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("print") !== "1") return;
-    url.searchParams.delete("print");
-    window.history.replaceState(window.history.state, "", url); // รีเฟรชแล้วไม่เด้งซ้ำ
-    let cancelled = false;
-    // รอฟอนต์ไทยโหลดเสร็จก่อน ไม่งั้น PDF จะได้ฟอนต์สำรอง
-    document.fonts.ready.then(() => setTimeout(() => !cancelled && window.print(), 300));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
     <div className="no-print sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
       {/* จอ 320px: ช่องไฟแคบลง และปุ่มส่งหดได้ (ข้อความตัดเป็น …) ปุ่มปิดจึงไม่ถูกดันตกขอบจอ */}
@@ -93,20 +68,6 @@ export function PrintToolbar({ title, shareText }: { title: string; shareText?: 
           {shareText && <ShareButton title={title} text={shareText} />}
         </div>
       </div>
-      {saved && (
-        <div role="status" className="border-t border-ok/25 bg-ok-soft">
-          <p className="mx-auto flex max-w-[210mm] items-start gap-2 px-3 py-2.5 text-sm text-ok sm:px-4">
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-            <span>
-              <b>รับเงินแล้ว ออกใบเสร็จให้แล้ว</b>
-              <span className="text-ink/70">
-                {" "}
-                · {shareText ? "กด “ส่งให้ผู้เช่า” เพื่อส่งทาง LINE หรือกดพิมพ์" : "กดพิมพ์หรือบันทึกรูปได้จากปุ่มด้านบน"}
-              </span>
-            </span>
-          </p>
-        </div>
-      )}
     </div>
   );
 }
