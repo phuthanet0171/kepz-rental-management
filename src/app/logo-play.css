@@ -1,0 +1,788 @@
+/*
+ * ===== โลโก้ kepz. เล่นกับหมาแมว (components/shell/logo-play.tsx) =====
+ * 1 รอบ = 8 วินาที: จุดเหลืองเด้งบน z p e k → แมวโผล่ โหม่งไปให้หมา → หมาโหม่งกลับ (2 เที่ยว) → จุดกลับที่เดิม
+ * → หมาแมวยิ้ม แล้วหลบลงไป (วินาทีที่ 6 เป็นต้นไป = โลโก้ปกติ)
+ * ตำแหน่งเป็น em นับจากเส้นฐานตัวอักษร จึงใช้ได้ทุกขนาด · เปลี่ยนฟอนต์หรือจังหวะ ต้องคิดตำแหน่งใหม่ทั้งชุด
+ */
+.kz {
+  --base: 0.3em;
+  position: relative;
+  display: inline-block;
+  width: 2.41em;
+  height: 1.2em;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #fff;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.kz-l {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 80%;
+}
+.kz-x {
+  position: absolute;
+  left: 2.198em;
+  bottom: var(--base);
+}
+.kz-y,
+.kz-ball,
+.kz-nod {
+  display: block;
+}
+.kz-ball {
+  width: 0.2em;
+  height: 0.2em;
+  border-radius: 50%;
+  background: var(--color-brand);
+  transform-origin: 50% 100%;
+}
+.kz-pet {
+  position: absolute;
+  bottom: calc(var(--base) + 0.45em);
+  width: 0.84em;
+  height: 0.84em;
+  clip-path: inset(-1em -1em 0 -1em);
+}
+.kz-pet.kz-cat {
+  left: 0.44em;
+}
+.kz-pet.kz-dog {
+  left: 1.46em;
+}
+.kz-up {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.66em;
+  transform: translateY(104%);
+  transform-origin: 50% 100%;
+}
+.kz-nod {
+  transform-origin: 50% 80%;
+}
+.kz-pet svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.kz-paws {
+  position: absolute;
+  bottom: calc(var(--base) + 0.4em);
+  width: 0.66em;
+  display: flex;
+  justify-content: space-between;
+}
+.kz-paws.kz-cat {
+  left: 0.53em;
+}
+.kz-paws.kz-dog {
+  left: 1.55em;
+}
+.kz-paws svg {
+  display: block;
+  width: 0.15em;
+  transform: scale(0);
+  transform-origin: 50% 30%;
+}
+.pet-happy {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kz-l,
+  .kz-x,
+  .kz-y,
+  .kz-ball,
+  .kz-up,
+  .kz-nod,
+  .kz-paws svg,
+  .kz .pet-look,
+  .kz .pet-open,
+  .kz .pet-happy,
+  .kz .toon-blink {
+    animation-duration: 8s;
+    animation-timing-function: ease-out;
+  }
+  .kz-l.kz-k {
+    animation-name: kz-k;
+  }
+  .kz-l.kz-e {
+    animation-name: kz-e;
+  }
+  .kz-l.kz-p {
+    animation-name: kz-p;
+  }
+  .kz-l.kz-z {
+    animation-name: kz-z;
+  }
+  .kz-x {
+    animation-name: kz-x;
+    animation-timing-function: linear;
+  }
+  .kz-y {
+    animation-name: kz-y;
+  }
+  .kz-ball {
+    animation-name: kz-ball;
+  }
+  .kz-cat .kz-up {
+    animation-name: kz-cat-up;
+  }
+  .kz-cat .kz-nod {
+    animation-name: kz-cat-nod;
+  }
+  .kz-paws.kz-cat svg {
+    animation-name: kz-cat-paw;
+  }
+  .kz-cat .pet-look {
+    animation-name: kz-cat-look;
+    animation-timing-function: ease-in-out;
+  }
+  .kz-dog .kz-up {
+    animation-name: kz-dog-up;
+  }
+  .kz-dog .kz-nod {
+    animation-name: kz-dog-nod;
+  }
+  .kz-paws.kz-dog svg {
+    animation-name: kz-dog-paw;
+  }
+  .kz-dog .pet-look {
+    animation-name: kz-dog-look;
+    animation-timing-function: ease-in-out;
+  }
+  .kz .pet-open {
+    animation-name: kz-open;
+    animation-timing-function: step-end;
+  }
+  .kz .pet-happy {
+    animation-name: kz-happy;
+    animation-timing-function: step-end;
+  }
+  .kz .toon-blink {
+    animation-name: kz-blink;
+    animation-iteration-count: 1;
+  }
+}
+@keyframes kz-x {
+  0% {
+    transform: none;
+  }
+  4.375% {
+    transform: translateX(0.000em);
+  }
+  10% {
+    transform: translateX(-0.408em);
+  }
+  14% {
+    transform: translateX(-0.938em);
+  }
+  18% {
+    transform: translateX(-1.498em);
+  }
+  22.5% {
+    transform: translateX(-2.048em);
+  }
+  28.75% {
+    transform: translateX(-1.438em);
+  }
+  36.875% {
+    transform: translateX(-0.418em);
+  }
+  45% {
+    transform: translateX(-1.438em);
+  }
+  52.5% {
+    transform: translateX(-0.418em);
+  }
+  60% {
+    transform: translateX(0.000em);
+  }
+  62.875% {
+    transform: translateX(0.000em);
+  }
+  64.5% {
+    transform: translateX(0.000em);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-y {
+  0% {
+    transform: none;
+  }
+  4.375% {
+    transform: translateY(-0em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  7.738% {
+    transform: translateY(-0.95em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  10% {
+    transform: translateY(-0.52em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  12% {
+    transform: translateY(-0.84em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  14% {
+    transform: translateY(-0.52em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  16% {
+    transform: translateY(-0.84em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  18% {
+    transform: translateY(-0.52em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  20.613% {
+    transform: translateY(-0.98em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  22.5% {
+    transform: translateY(-0.74em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  26.449% {
+    transform: translateY(-1.27em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  28.75% {
+    transform: translateY(-1.09em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  32.812% {
+    transform: translateY(-1.28em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  36.875% {
+    transform: translateY(-1.09em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  40.938% {
+    transform: translateY(-1.28em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  45% {
+    transform: translateY(-1.09em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  48.75% {
+    transform: translateY(-1.28em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  52.5% {
+    transform: translateY(-1.09em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  54.551% {
+    transform: translateY(-1.27em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  60% {
+    transform: translateY(-0em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  61.438% {
+    transform: translateY(-0.2em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  62.875% {
+    transform: translateY(-0em);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  63.688% {
+    transform: translateY(-0.06em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  64.5% {
+    transform: translateY(-0em);
+    animation-timing-function: linear;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-ball {
+  0% {
+    transform: none;
+  }
+  2.25% {
+    transform: none;
+  }
+  4% {
+    transform: scale(1.25, 0.72);
+  }
+  5.25% {
+    transform: scale(0.85, 1.2);
+  }
+  8.875% {
+    transform: scale(0.90, 1.14);
+  }
+  10% {
+    transform: scale(1.20, 0.80);
+  }
+  11.125% {
+    transform: scale(0.92, 1.10);
+  }
+  12.875% {
+    transform: scale(0.90, 1.14);
+  }
+  14% {
+    transform: scale(1.20, 0.80);
+  }
+  15.125% {
+    transform: scale(0.92, 1.10);
+  }
+  16.875% {
+    transform: scale(0.90, 1.14);
+  }
+  18% {
+    transform: scale(1.20, 0.80);
+  }
+  19.125% {
+    transform: scale(0.92, 1.10);
+  }
+  21.375% {
+    transform: scale(0.90, 1.14);
+  }
+  22.5% {
+    transform: scale(1.20, 0.80);
+  }
+  23.625% {
+    transform: scale(0.92, 1.10);
+  }
+  27.625% {
+    transform: scale(0.90, 1.14);
+  }
+  28.75% {
+    transform: scale(1.20, 0.80);
+  }
+  29.875% {
+    transform: scale(0.92, 1.10);
+  }
+  35.75% {
+    transform: scale(0.90, 1.14);
+  }
+  36.875% {
+    transform: scale(1.20, 0.80);
+  }
+  38% {
+    transform: scale(0.92, 1.10);
+  }
+  43.875% {
+    transform: scale(0.90, 1.14);
+  }
+  45% {
+    transform: scale(1.20, 0.80);
+  }
+  46.125% {
+    transform: scale(0.92, 1.10);
+  }
+  51.375% {
+    transform: scale(0.90, 1.14);
+  }
+  52.5% {
+    transform: scale(1.20, 0.80);
+  }
+  53.625% {
+    transform: scale(0.92, 1.10);
+  }
+  58.875% {
+    transform: scale(0.90, 1.14);
+  }
+  60% {
+    transform: scale(1.20, 0.80);
+  }
+  61.125% {
+    transform: scale(0.92, 1.10);
+  }
+  61.75% {
+    transform: scale(0.96, 1.06);
+  }
+  62.875% {
+    transform: scale(1.08, 0.92);
+  }
+  64% {
+    transform: scale(0.97, 1.04);
+  }
+  63.375% {
+    transform: scale(0.96, 1.06);
+  }
+  64.5% {
+    transform: scale(1.08, 0.92);
+  }
+  65.625% {
+    transform: scale(0.97, 1.04);
+  }
+  68.75%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-z {
+  0% {
+    transform: none;
+  }
+  9.25% {
+    transform: none;
+  }
+  10.625% {
+    transform: scale(1.1, 0.8);
+  }
+  12.125% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  13.75% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-p {
+  0% {
+    transform: none;
+  }
+  13.25% {
+    transform: none;
+  }
+  14.625% {
+    transform: scale(1.1, 0.8);
+  }
+  16.125% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  17.75% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-e {
+  0% {
+    transform: none;
+  }
+  17.25% {
+    transform: none;
+  }
+  18.625% {
+    transform: scale(1.1, 0.8);
+  }
+  20.125% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  21.75% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-k {
+  0% {
+    transform: none;
+  }
+  21.75% {
+    transform: none;
+  }
+  23.125% {
+    transform: scale(1.1, 0.8);
+  }
+  24.625% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  26.25% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-cat-up {
+  0%,
+  21.5% {
+    transform: translateY(104%);
+  }
+  24% {
+    transform: translateY(-9%) scale(0.95, 1.06);
+  }
+  25.5% {
+    transform: translateY(3%) scale(1.03, 0.97);
+  }
+  26.75% {
+    transform: none;
+  }
+  71.875% {
+    transform: none;
+  }
+  73.375% {
+    transform: translateY(-7%);
+  }
+  76.375%,
+  100% {
+    transform: translateY(104%);
+  }
+}
+@keyframes kz-cat-nod {
+  0% {
+    transform: none;
+  }
+  28% {
+    transform: none;
+  }
+  29.375% {
+    transform: translateY(6%) scale(1.05, 0.92);
+  }
+  30.875% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  32.5% {
+    transform: none;
+  }
+  44.25% {
+    transform: none;
+  }
+  45.625% {
+    transform: translateY(6%) scale(1.05, 0.92);
+  }
+  47.125% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  48.75% {
+    transform: none;
+  }
+  62.5% {
+    transform: none;
+  }
+  64.25% {
+    transform: translateY(-11%) rotate(-5deg);
+  }
+  66% {
+    transform: none;
+  }
+  67.75% {
+    transform: translateY(-11%) rotate(5deg);
+  }
+  69.5% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-cat-paw {
+  0%,
+  22.75% {
+    transform: scale(0);
+  }
+  24.75% {
+    transform: scale(1.25);
+  }
+  26%,
+  71.875% {
+    transform: none;
+  }
+  73.625%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes kz-cat-look {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: translate(-0.3px, 0.6px);
+  }
+  22.5% {
+    transform: translate(-3.4px, 0.6px);
+  }
+  28.75% {
+    transform: translate(0.0px, -3.0px);
+  }
+  36.875% {
+    transform: translate(5.0px, -3.0px);
+  }
+  45% {
+    transform: translate(0.0px, -3.0px);
+  }
+  52.5% {
+    transform: translate(5.0px, -3.0px);
+  }
+  60% {
+    transform: translate(5.0px, 3.0px);
+  }
+  62.5%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-dog-up {
+  0%,
+  30.25% {
+    transform: translateY(104%);
+  }
+  32.75% {
+    transform: translateY(-9%) scale(0.95, 1.06);
+  }
+  34.25% {
+    transform: translateY(3%) scale(1.03, 0.97);
+  }
+  35.5% {
+    transform: none;
+  }
+  73.75% {
+    transform: none;
+  }
+  75.25% {
+    transform: translateY(-7%);
+  }
+  78.25%,
+  100% {
+    transform: translateY(104%);
+  }
+}
+@keyframes kz-dog-nod {
+  0% {
+    transform: none;
+  }
+  36.125% {
+    transform: none;
+  }
+  37.5% {
+    transform: translateY(6%) scale(1.05, 0.92);
+  }
+  39% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  40.625% {
+    transform: none;
+  }
+  51.75% {
+    transform: none;
+  }
+  53.125% {
+    transform: translateY(6%) scale(1.05, 0.92);
+  }
+  54.625% {
+    transform: translateY(-5%) scale(0.97, 1.05);
+  }
+  56.25% {
+    transform: none;
+  }
+  62.5% {
+    transform: none;
+  }
+  64.25% {
+    transform: translateY(-11%) rotate(-5deg);
+  }
+  66% {
+    transform: none;
+  }
+  67.75% {
+    transform: translateY(-11%) rotate(5deg);
+  }
+  69.5% {
+    transform: none;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-dog-paw {
+  0%,
+  31.5% {
+    transform: scale(0);
+  }
+  33.5% {
+    transform: scale(1.25);
+  }
+  34.75%,
+  73.75% {
+    transform: none;
+  }
+  75.5%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes kz-dog-look {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: translate(-5.0px, 0.6px);
+  }
+  22.5% {
+    transform: translate(-5.0px, 0.6px);
+  }
+  28.75% {
+    transform: translate(-5.0px, -3.0px);
+  }
+  36.875% {
+    transform: translate(0.0px, -3.0px);
+  }
+  45% {
+    transform: translate(-5.0px, -3.0px);
+  }
+  52.5% {
+    transform: translate(0.0px, -3.0px);
+  }
+  60% {
+    transform: translate(2.3px, 3.0px);
+  }
+  62.5%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes kz-open {
+  0%,
+  60.5% {
+    opacity: 1;
+  }
+  60.625%,
+  71.5% {
+    opacity: 0;
+  }
+  71.625%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes kz-happy {
+  0%,
+  60.5% {
+    opacity: 0;
+  }
+  60.625%,
+  71.5% {
+    opacity: 1;
+  }
+  71.625%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes kz-blink {
+  0%,
+  32.75%,
+  34.5%,
+  50%,
+  51.75%,
+  100% {
+    transform: none;
+  }
+  33.625%,
+  50.875% {
+    transform: scaleY(0.1);
+  }
+}

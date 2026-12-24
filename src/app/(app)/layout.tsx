@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
-import { Logo } from "@/components/shell/logo";
+import { LogoPlay } from "@/components/shell/logo-play";
 import { BellButton } from "@/components/shell/bell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
 import { GlobalSearch } from "@/components/shell/global-search";
@@ -134,7 +134,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink px-3 py-5 lg:flex">
         <div className="mb-6 flex items-start justify-between gap-2 px-3">
           <Link href="/">
-            <Logo dark className="text-3xl" />
+            <LogoPlay className="text-3xl" />
           </Link>
           <Suspense fallback={null}>
             <NotificationBell />
@@ -172,7 +172,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link href="/" aria-label="หน้าภาพรวม" className="shrink-0">
-              <Logo dark className="text-2xl" />
+              <LogoPlay className="text-2xl" />
             </Link>
             <Suspense fallback={null}>
               <BranchPicker compact />
