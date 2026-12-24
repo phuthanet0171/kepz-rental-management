@@ -62,6 +62,6 @@ npm run test:db
 
 สร้าง PostgreSQL ชั่วคราวในเครื่อง (ไม่แตะ Supabase จริง) ติดตั้ง `supabase/setup_all.sql` สร้างกิจการ A และ B ที่มีข้อมูลครบทุกตาราง แล้วให้ B และคนที่ไม่ได้ล็อกอิน ลองอ่าน เพิ่ม แก้ ลบ และเรียกฟังก์ชันกับข้อมูลของ A ทุกตาราง ทุก view ทุก foreign key และไฟล์ใน Storage ตารางหรือ foreign key ที่เพิ่มในอนาคตถูกทดสอบเองอัตโนมัติ ต้องมี PostgreSQL 15 ขึ้นไป (ระบุโฟลเดอร์ด้วย `PG_BIN=...` ถ้าหาไม่เจอ) รันทุกครั้งก่อน push งานที่แก้ไฟล์ใน `supabase/migrations` และอย่าลืมสร้าง `setup_all.sql` ใหม่ให้รวม migration ล่าสุด
 
-> ตอนนี้ `setup_all.sql` รวมถึง 0033 เท่านั้น (0034–0041 ยังไม่ได้รวม จึงยังไม่ถูกทดสอบ) · สคริปต์เขียนสำหรับ Linux/Mac รันบน Windows ตรงๆ ไม่ได้ ดูวิธีใน `HANDOFF.md` หัวข้อ "ทดสอบ"
+> ตอนนี้ `setup_all.sql` รวมถึง 0033 เท่านั้น (0034–0042 ยังไม่ได้รวม จึงยังไม่ถูกทดสอบ) · สคริปต์เขียนสำหรับ Linux/Mac รันบน Windows ตรงๆ ไม่ได้ ดูวิธีใน `HANDOFF.md` หัวข้อ "ทดสอบ"
 
 ตรวจฐานข้อมูลจริงว่าครบตาม migration: วาง `supabase/tests/check_live_schema.sql` ใน Supabase > SQL Editor แล้วกด Run (อ่านอย่างเดียว) ถ้าแก้ migration ให้รัน `bash supabase/tests/make_check_live_schema.sh` เพื่อสร้างรายการในไฟล์นั้นใหม่

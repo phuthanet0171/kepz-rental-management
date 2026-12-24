@@ -48,7 +48,7 @@ const MONTH_CLAUSES: ClauseDef[] = [
   {
     id: "utilities",
     on: true,
-    only: ["dorm"],
+    only: ["dorm", "office"],
     title: "ค่าน้ำและค่าไฟ",
     text: "ผู้เช่าชำระค่าน้ำประปาและค่าไฟฟ้าตามหน่วยที่ใช้จริงจากมิเตอร์ โดยรวมอยู่ในบิลค่าเช่าแต่ละรอบ",
   },
@@ -95,14 +95,14 @@ const MONTH_CLAUSES: ClauseDef[] = [
   {
     id: "no-alteration",
     on: true,
-    only: ["dorm", "storage", "market", "other"],
+    only: ["dorm", "office", "storage", "market", "other"],
     title: "การต่อเติมดัดแปลง",
     text: "ผู้เช่าจะไม่ต่อเติม ดัดแปลง หรือติดตั้งสิ่งใดที่ทำให้{สิ่งที่เช่า}เปลี่ยนแปลง เว้นแต่ได้รับอนุญาตจากผู้ให้เช่าก่อน",
   },
   {
     id: "own-property",
     on: true,
-    only: ["storage", "parking", "market"],
+    only: ["office", "storage", "parking", "market"],
     title: "ทรัพย์สินของผู้เช่า",
     text: "ผู้เช่าเป็นผู้ดูแลทรัพย์สินของตนเอง ผู้ให้เช่าไม่ต้องรับผิดชอบความสูญหายหรือเสียหาย เว้นแต่เกิดจากความจงใจหรือความประมาทเลินเล่ออย่างร้ายแรงของผู้ให้เช่า",
   },
@@ -309,6 +309,8 @@ function whatLine(category: Category) {
       return `${base} สำหรับจอดรถทะเบียน {ทะเบียนรถ}`;
     case "storage":
       return `${base} เพื่อใช้เก็บ {สิ่งของที่เก็บ}`;
+    case "office":
+      return `${base} เพื่อใช้ประกอบกิจการ {ใช้เพื่อ}`;
     case "market":
       return `${base} เพื่อขาย {ใช้เพื่อ}`;
     case "dorm":

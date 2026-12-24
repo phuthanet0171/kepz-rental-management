@@ -24,7 +24,7 @@ import { MeterSheet, type MeterRow } from "./meter-sheet";
 export const metadata: Metadata = { title: "จดมิเตอร์น้ำ / ไฟ" };
 
 /** หมวดที่มีมิเตอร์น้ำ/ไฟ (ที่จอดรถ ของเช่ารายวัน ไม่มี) */
-const METER_CATEGORIES = new Set<Category>(["dorm", "storage", "market", "other"]);
+const METER_CATEGORIES = new Set<Category>(["dorm", "office", "storage", "market", "other"]);
 
 type ContractRow = {
   id: string;

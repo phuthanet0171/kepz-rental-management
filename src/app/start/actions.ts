@@ -239,7 +239,7 @@ export async function finishOnboarding(
       })),
     ));
   }
-  // หมวดใหม่ต้องรัน SQL ก่อน: เสื้อผ้า/ชุด เครื่องประดับ = 0032 · อื่นๆ = 0041
+  // หมวดใหม่ต้องรัน SQL ก่อน: เสื้อผ้า/ชุด เครื่องประดับ = 0032 · อื่นๆ = 0041 · ออฟฟิศ = 0042
   if (typeErr && /unit_types_category_check/.test(typeErr.message ?? ""))
     return { error: `ฐานข้อมูลยังไม่รองรับหมวดที่เลือก กรุณารันไฟล์ ${categorySql(draft.groups.map((g) => g.category))} ใน Supabase > SQL Editor ก่อน` };
   if (typeErr)

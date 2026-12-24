@@ -1226,23 +1226,20 @@ dialog::backdrop {
     --h: clamp(260px, 48dvh, 540px);
   }
 }
-/* ตารางเลือกหมวด กลุ่มละ 5 ช่องเท่ากัน: มือถือ 3 + 2 (แถวล่างอยู่กลาง) · จอกว้าง 5 ช่องแถวเดียว */
-.pick-5 {
+/* ตารางเลือกหมวด ทุกช่องเท่ากัน: มือถือแถวละ 3 (กลุ่ม 5 หมวด = 3 + 2 แถวล่างอยู่กลาง) · จอกว้างแถวเดียว 6 ช่อง */
+.pick-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.5rem;
 }
-.pick-5 > * {
+.pick-grid > * {
   grid-column: span 2;
 }
-.pick-5 > :nth-child(4) {
+.pick-grid > :nth-child(4):nth-last-child(2) {
   grid-column: 2 / span 2;
 }
 @media (min-width: 640px) {
-  .pick-5 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .pick-5 > :nth-child(n) {
+  .pick-grid > :nth-child(n):nth-last-child(n) {
     grid-column: auto;
   }
 }
@@ -1264,16 +1261,50 @@ dialog::backdrop {
     transform-origin: 50% 100%;
     animation: toon-enter 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
-  /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx) · หมาแมวโหม่งจุดเหลืองส่งกันไปมา */
-  .toon-late {
-    animation-delay: 1.2s;
+  /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx): ผลัดกันกระโดดขึ้นเวที ตัวละ 2.6 วินาที · --off = เวลาเหลื่อมของการ์ดแต่ละใบ */
+  .stage-act {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: 2.6s calc(var(--i) * 2.6s - var(--off, 0s)) infinite both;
   }
-  .pet-ball-x {
-    animation: pet-ball-x 1.2s linear infinite alternate;
+  .stage-of-2 {
+    animation-name: stage-of-2;
+    animation-duration: 5.2s;
   }
-  .pet-ball-y {
-    animation: pet-ball-y 0.6s cubic-bezier(0.33, 0.67, 0.67, 1) infinite alternate;
+  .stage-of-3 {
+    animation-name: stage-of-3;
+    animation-duration: 7.8s;
   }
+  .stage-of-4 {
+    animation-name: stage-of-4;
+    animation-duration: 10.4s;
+  }
+  .stage-of-5 {
+    animation-name: stage-of-5;
+    animation-duration: 13s;
+  }
+  .stage-of-6 {
+    animation-name: stage-of-6;
+    animation-duration: 15.6s;
+  }
+  .stage-wiggle {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: stage-wiggle 2.6s ease-in-out calc(var(--off, 0s) * -1) infinite;
+  }
+  .stage-dot {
+    animation: stage-dot 3s ease-in-out calc(var(--i) * -0.7s) infinite alternate;
+  }
+  .stage-star,
+  .stage-shade {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: stage-star 2.6s calc(var(--off, 0s) * -1) infinite;
+  }
+  .stage-shade {
+    animation-name: stage-shade;
+  }
+  /* ไอคอนสิ่งที่ต้องทำต่อ (หน้าตั้งค่าเสร็จ) */
   .toon-nod {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -1283,7 +1314,7 @@ dialog::backdrop {
     animation: street-drift 2.4s ease-in-out infinite alternate;
   }
   .street-strip {
-    animation: street-roll 24s linear infinite;
+    animation: street-roll 26s linear infinite;
   }
   .street-road::after {
     animation: street-line 0.6s linear infinite;
@@ -1320,17 +1351,180 @@ dialog::backdrop {
     transform: scaleY(0.08);
   }
 }
-@keyframes pet-ball-x {
-  from {
-    transform: translateX(-42px);
+@keyframes stage-of-2 {
+  0% {
+    transform: translateY(-340px) scale(0.9, 1.15);
   }
-  to {
-    transform: translateX(42px);
+  8% {
+    transform: scale(1.18, 0.76);
+  }
+  12.5% {
+    transform: translateY(-14px) scale(0.94, 1.08);
+  }
+  17% {
+    transform: scale(1.05, 0.95);
+  }
+  21%,
+  44.5% {
+    transform: none;
+  }
+  46.5% {
+    transform: scale(1.12, 0.82);
+  }
+  50%,
+  100% {
+    transform: translateY(-340px) scale(0.88, 1.2);
   }
 }
-@keyframes pet-ball-y {
+@keyframes stage-of-3 {
+  0% {
+    transform: translateY(-340px) scale(0.9, 1.15);
+  }
+  5.33% {
+    transform: scale(1.18, 0.76);
+  }
+  8.33% {
+    transform: translateY(-14px) scale(0.94, 1.08);
+  }
+  11.33% {
+    transform: scale(1.05, 0.95);
+  }
+  14%,
+  29.67% {
+    transform: none;
+  }
+  31% {
+    transform: scale(1.12, 0.82);
+  }
+  33.33%,
+  100% {
+    transform: translateY(-340px) scale(0.88, 1.2);
+  }
+}
+@keyframes stage-of-4 {
+  0% {
+    transform: translateY(-340px) scale(0.9, 1.15);
+  }
+  4% {
+    transform: scale(1.18, 0.76);
+  }
+  6.25% {
+    transform: translateY(-14px) scale(0.94, 1.08);
+  }
+  8.5% {
+    transform: scale(1.05, 0.95);
+  }
+  10.5%,
+  22.25% {
+    transform: none;
+  }
+  23.25% {
+    transform: scale(1.12, 0.82);
+  }
+  25%,
+  100% {
+    transform: translateY(-340px) scale(0.88, 1.2);
+  }
+}
+@keyframes stage-of-5 {
+  0% {
+    transform: translateY(-340px) scale(0.9, 1.15);
+  }
+  3.2% {
+    transform: scale(1.18, 0.76);
+  }
+  5% {
+    transform: translateY(-14px) scale(0.94, 1.08);
+  }
+  6.8% {
+    transform: scale(1.05, 0.95);
+  }
+  8.4%,
+  17.8% {
+    transform: none;
+  }
+  18.6% {
+    transform: scale(1.12, 0.82);
+  }
+  20%,
+  100% {
+    transform: translateY(-340px) scale(0.88, 1.2);
+  }
+}
+@keyframes stage-of-6 {
+  0% {
+    transform: translateY(-340px) scale(0.9, 1.15);
+  }
+  2.67% {
+    transform: scale(1.18, 0.76);
+  }
+  4.17% {
+    transform: translateY(-14px) scale(0.94, 1.08);
+  }
+  5.67% {
+    transform: scale(1.05, 0.95);
+  }
+  7%,
+  14.83% {
+    transform: none;
+  }
+  15.5% {
+    transform: scale(1.12, 0.82);
+  }
+  16.67%,
+  100% {
+    transform: translateY(-340px) scale(0.88, 1.2);
+  }
+}
+@keyframes stage-wiggle {
+  0%,
+  44%,
+  78%,
+  100% {
+    transform: none;
+  }
+  52% {
+    transform: rotate(-7deg);
+  }
+  62% {
+    transform: rotate(7deg);
+  }
+  70% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes stage-dot {
+  from {
+    transform: translateY(-5px);
+  }
   to {
-    transform: translateY(-14px);
+    transform: translateY(7px);
+  }
+}
+@keyframes stage-star {
+  0%,
+  14% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1.1) rotate(20deg);
+  }
+  44%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(45deg);
+  }
+}
+@keyframes stage-shade {
+  0%,
+  100% {
+    transform: scaleX(0.4);
+  }
+  16%,
+  90% {
+    transform: none;
   }
 }
 @keyframes toon-nod {

@@ -9,6 +9,7 @@ export type ContractBusiness = DocBusiness;
 
 const BADGE: Record<Category, string> = {
   dorm: "ROOM RENTAL AGREEMENT",
+  office: "OFFICE RENTAL AGREEMENT",
   storage: "STORAGE RENTAL AGREEMENT",
   parking: "PARKING RENTAL AGREEMENT",
   market: "STALL RENTAL AGREEMENT",

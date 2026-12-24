@@ -59,6 +59,19 @@ export function RentalToon({ category, alt = 0 }: { category: Category; alt?: nu
           <circle cx="43" cy="42" r="3" fill={INK} />
         </>
       );
+    case "office":
+      return (
+        <>
+          <Line>
+            <rect x="11" y="5" width="42" height="54" rx="5" fill={c("#ffe07a")} />
+          </Line>
+          <g stroke={INK} strokeWidth="2.6" strokeLinejoin="round">
+            <path d="M18 12h7v7h-7zM28.5 12h7v7h-7zM39 12h7v7h-7z" fill="#dff3ff" />
+            <path d="M26 59V48h12v11z" fill="#7cc8f5" />
+          </g>
+          <Smile x1={24} x2={40} y={30} />
+        </>
+      );
     case "storage":
       return (
         <>

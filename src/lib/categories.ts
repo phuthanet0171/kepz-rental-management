@@ -4,20 +4,20 @@
  * ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และเบราว์เซอร์
  *
  * หมวดแบ่งเป็น 3 กลุ่ม:
- * - สถานที่ (place): หอพัก ห้องเก็บของ ที่จอดรถ แผงตลาด · มีผัง · รายเดือน = ทำสัญญา · รายวัน = เก็บค่าเช่ารายวัน (ไม่มีส่งของ/รับคืน)
+ * - สถานที่ (place): หอพัก ออฟฟิศ ห้องเก็บของ ที่จอดรถ แผงตลาด · มีผัง · รายเดือน = ทำสัญญา · รายวัน = เก็บค่าเช่ารายวัน (ไม่มีส่งของ/รับคืน)
  * - สิ่งของ (thing): รถ เสื้อผ้า/ชุด เครื่องประดับ อุปกรณ์ · ไม่มีผัง · รายวัน = จอง → ส่งของ → รับคืน
  * - อื่นๆ (misc): สิ่งที่ไม่เข้า 2 กลุ่มแรก · วิธีเช่าเหมือนสิ่งของทุกอย่าง (ไม่มีผัง จอง/ทำสัญญา ใช้บัตรประชาชน)
  */
 import { toRatePeriod } from "./bookings";
 
-export type Category = "storage" | "dorm" | "parking" | "market" | "vehicle" | "clothing" | "jewelry" | "equipment" | "other" | "misc";
+export type Category = "storage" | "dorm" | "office" | "parking" | "market" | "vehicle" | "clothing" | "jewelry" | "equipment" | "other" | "misc";
 
 /** กลุ่มของหมวด: สถานที่ / สิ่งของ / อื่นๆ */
 export type RentKind = "place" | "thing" | "misc";
 export const RENT_KINDS: RentKind[] = ["place", "thing", "misc"];
 export const KIND_LABEL: Record<RentKind, string> = { place: "สถานที่", thing: "สิ่งของ", misc: "อื่นๆ" };
 
-/** หัวข้อในตารางเลือกหมวด (หน้าตั้งค่าครั้งแรก และหน้าเพิ่มสิ่งที่ให้เช่า) กลุ่มละ 5 หมวดเท่ากัน */
+/** หัวข้อในตารางเลือกหมวด (หน้าตั้งค่าครั้งแรก และหน้าเพิ่มสิ่งที่ให้เช่า) · สถานที่ 6 หมวด สิ่งของและอื่นๆ 5 หมวด ช่องเท่ากันทุกช่อง (.pick-grid) */
 export const PICK_GROUPS: { label: string; kinds: RentKind[] }[] = [
   { label: "สถานที่", kinds: ["place"] },
   { label: "สิ่งของ และอื่นๆ", kinds: ["thing", "misc"] },
@@ -37,6 +37,7 @@ export type CategoryInfo = {
 
 export const CATEGORIES: CategoryInfo[] = [
   { key: "dorm", label: "หอพัก ห้องเช่า", unit: "ห้อง", thing: "ห้องพัก", kind: "place" },
+  { key: "office", label: "ออฟฟิศ", unit: "ห้อง", thing: "สำนักงาน", kind: "place" },
   { key: "storage", label: "ห้องเก็บของ", unit: "ห้อง", thing: "ห้องเก็บของ", kind: "place" },
   { key: "parking", label: "ที่จอดรถ", unit: "ช่อง", thing: "ที่จอดรถ", kind: "place" },
   { key: "market", label: "แผงตลาด", unit: "แผง", thing: "แผงขายของ", kind: "place" },
@@ -53,7 +54,10 @@ export const NEEDS_0032 = new Set<Category>(["clothing", "jewelry"]);
 
 /** หมวดที่ฐานข้อมูลยังไม่รับ = ต้องรันไฟล์ไหนก่อน (ใช้ในข้อความแจ้งเตือนตอนบันทึก) */
 export function categorySql(list: Iterable<Category>): string {
-  return [...list].includes("misc") ? "0041_other_things.sql" : "0032_places_things.sql";
+  const all = new Set(list);
+  // 0042 รับทุกหมวดรวม misc ด้วย
+  if (all.has("office")) return "0042_office.sql";
+  return all.has("misc") ? "0041_other_things.sql" : "0032_places_things.sql";
 }
 
 /** หมวดสถานที่ = มีผัง (ห้อง ช่องจอด แผง) · สิ่งของ (รถ ชุด เครื่องประดับ อุปกรณ์) ไม่ต้องจัดผัง เพิ่มเป็นรายการ */
@@ -103,6 +107,7 @@ export function categoryOf(t: { category?: string | null; kind?: string | null; 
   if (short && /(เครื่องประดับ|แหวน|สร้อย|ต่างหู|กำไล|เพชร|มงกุฎ)/.test(name)) return "jewelry";
   if (short && /(ชุด|เสื้อ|เดรส|ราตรี|เจ้าสาว|กางเกง|กระโปรง|สูท|คอสเพลย์)/.test(name)) return "clothing";
   if (short) return "equipment";
+  if (/(ออฟฟิศ|สำนักงาน)/.test(name)) return "office";
   if (t.kind === "parking" || /จอด/.test(name)) return "parking";
   if (/(หอ|ห้องพัก|ห้องแอร์|ห้องพัดลม|อพาร์ต|คอนโด|บ้านเช่า|ห้องเช่า|แอร์|พัดลม)/.test(name)) return "dorm";
   return "storage";
@@ -121,6 +126,7 @@ export function purposeFieldOf(category: string | null | undefined, isParking = 
   if (category === "dorm") return null;
   if (isParking || category === "parking") return { label: "ทะเบียนรถ", placeholder: "เช่น กข 1234 กรุงเทพมหานคร" };
   if (category === "market") return { label: "ขายสินค้าประเภท", placeholder: "เช่น อาหาร เสื้อผ้า ของใช้" };
+  if (category === "office") return { label: "ใช้ประกอบกิจการ", placeholder: "เช่น สำนักงานบัญชี ขายออนไลน์" };
   if (category === "storage") return { label: "เพื่อใช้เก็บ", placeholder: "เช่น เฟอร์นิเจอร์ เอกสาร สินค้า" };
   return { label: "ใช้เพื่อ", placeholder: "เช่น ใช้งานส่วนตัว" };
 }

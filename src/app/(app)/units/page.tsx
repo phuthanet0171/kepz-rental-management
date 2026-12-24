@@ -791,6 +791,7 @@ async function CategoryPicker({
     const inBranches = [...new Set(list.map((u) => u.branch_id))];
     return {
       c: g,
+      groupCats: subs,
       info: {
         label: KIND_LABEL[g],
         unit: subs.length === 1 ? categoryInfo(subs[0]).unit : g === "thing" ? "ชิ้น" : "รายการ",
@@ -849,7 +850,7 @@ async function CategoryPicker({
 
       {/* การ์ดทุกใบเท่ากัน: มือถือเรียงลง ภาพซ้ายข้อมูลขวา สูงเท่ากันทุกใบ · จอกว้างเรียงเป็นคอลัมน์ ภาพอยู่บน */}
       <ul className={clsx("grid auto-rows-fr gap-3 sm:gap-4", cards.length === 3 ? "max-w-6xl sm:grid-cols-3" : "max-w-4xl sm:grid-cols-2")}>
-        {cards.map(({ c, info, total, busy, free, fix, warn, late, short, daily, inBranches, states }) => {
+        {cards.map(({ c, groupCats, info, total, busy, free, fix, warn, late, short, daily, inBranches, states }) => {
           const busyLabel = daily ? "เก็บแล้ววันนี้" : short ? "กำลังเช่า" : "มีผู้เช่า";
           const pct = total ? Math.round((busy / total) * 100) : 0;
           const params = new URLSearchParams({ ...(scope ? { branch: scope } : {}), cat: c });
@@ -860,7 +861,7 @@ async function CategoryPicker({
                 className={CARD}
               >
                 <div className={CARD_PIC}>
-                  <KindScene kind={c} />
+                  <KindScene kind={c} categories={groupCats} />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-3.5 sm:gap-2.5 sm:p-4">
                 <div className="flex min-w-0 items-start justify-between gap-2">

@@ -22,12 +22,13 @@ type Booking = { flow: "booking"; items: [string, string, string]; who: string; 
 type Sample = { key: Category; label: string } & (Month | Daily | Booking);
 
 const ID_CARD = "บัตรประชาชน";
+/** 10 หมวด (แถวละ 5) · ไม่มี "พื้นที่อื่นๆ" เพราะครบแถวพอดี และคล้ายหมวดสถานที่อื่น */
 const SAMPLES: Sample[] = [
   { key: "dorm", label: "หอพัก", flow: "month", unit: "ห้อง", codes: ["101", "102", "103", "104", "201", "202", "203", "204"], rent: 3500, extra: ["ค่าน้ำไฟ", 640], count: 12 },
+  { key: "office", label: "ออฟฟิศ", flow: "month", unit: "ห้อง", codes: ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"], rent: 8000, extra: ["ค่าน้ำไฟ", 1250], count: 6 },
   { key: "storage", label: "ห้องเก็บของ", flow: "month", unit: "ห้อง", codes: ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"], rent: 1600, extra: ["ค่าไฟ", 120], count: 8 },
   { key: "parking", label: "ที่จอดรถ", flow: "month", unit: "ช่อง", codes: ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08"], rent: 990, extra: ["ค่าบัตรผ่าน", 50], count: 20 },
   { key: "market", label: "แผงตลาด", flow: "daily", codes: ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"], rent: 250 },
-  { key: "other", label: "พื้นที่อื่นๆ", flow: "month", unit: "ที่", codes: ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8"], rent: 5000, extra: ["ค่าไฟ", 300], count: 6 },
   { key: "vehicle", label: "รถเช่า", flow: "booking", items: ["Yaris", "City", "Click 125"], who: "คุณเมย์", doc: "ใบขับขี่", rent: 1200, deposit: 5000, fine: 500 },
   { key: "clothing", label: "ชุด", flow: "booking", items: ["ราตรีแดง M", "สูทดำ L", "ไทยจักรี S"], who: "คุณแพร", doc: ID_CARD, rent: 800, deposit: 2000, fine: 200 },
   { key: "jewelry", label: "เครื่องประดับ", flow: "booking", items: ["แหวน R-02", "สร้อย N-01", "มงกุฎ C-05"], who: "คุณฝน", doc: ID_CARD, rent: 1500, deposit: 10000, fine: 500 },

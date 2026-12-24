@@ -172,7 +172,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             ให้เช่าอะไรบ้าง{" "}
             <span className="font-normal text-muted">เลือกได้หลายอย่าง</span>
           </legend>
-          {/* 2 กลุ่ม กลุ่มละ 5 หมวด ช่องเท่ากันหมด (ตาราง .pick-5) */}
+          {/* 2 กลุ่ม ช่องเท่ากันหมด (ตาราง .pick-grid) */}
           <div
             className="space-y-4 pt-1.5 outline-none"
             aria-invalid={Boolean(errors["business.types"]) || undefined}
@@ -181,7 +181,7 @@ export function BusinessStep({ draft, update, errors, headRef }: StepProps) {
             {PICK_GROUPS.map((g) => (
               <div key={g.label} role="group" aria-label={g.label}>
                 <p className="mb-2 text-sm font-semibold text-muted">{g.label}</p>
-                <div className="pick-5">
+                <div className="pick-grid">
                   {BUSINESS_TYPES.filter((t) => g.kinds.includes(t.kind)).map(({ key, label, kind }) => {
                     const Icon = TYPE_ICON[key];
                     const on = types.includes(key);
@@ -553,7 +553,7 @@ function GroupCard({
               aria-invalid={Boolean(e("name")) || undefined}
               placeholder={hint.name}
               maxLength={40}
-              className="input h-12 text-lg font-semibold"
+              className="input h-12 text-lg font-semibold placeholder:text-sm placeholder:font-normal max-[359px]:placeholder:text-xs"
             />
           </label>
           <Err msg={e("name")} />

@@ -90,7 +90,7 @@ export function RentalsEditor({
           {PICK_GROUPS.map((g) => (
             <div key={g.label} className="mt-4">
               <h3 className="mb-2 text-sm font-semibold">{g.label}</h3>
-              <div className="pick-5">
+              <div className="pick-grid">
                 {CATEGORIES.filter((c) => g.kinds.includes(c.kind)).map((c) => {
                   const Icon = CATEGORY_ICON[c.key];
                   const have = types.filter((t) => t.category === c.key).length;
@@ -233,7 +233,7 @@ function EntryCard({
                 value={e.name}
                 onChange={(x) => onChange({ name: x.target.value })}
                 placeholder={hint.name}
-                className="input"
+                className="input max-[359px]:placeholder:text-xs"
               />
             </Field>
             <div>

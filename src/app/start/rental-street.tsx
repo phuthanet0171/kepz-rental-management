@@ -10,12 +10,13 @@ const SHOPS: { key: Category; label: string; color: string; tall?: boolean }[] =
   { key: "dorm", label: "หอพัก", color: "#ffd21f", tall: true },
   { key: "market", label: "แผงตลาด", color: "#b6ecc0" },
   { key: "vehicle", label: "รถเช่า", color: "#c4b5fd", tall: true },
+  { key: "office", label: "ออฟฟิศ", color: "#ffb27a" },
   { key: "clothing", label: "เช่าชุด", color: "#a5e3f7" },
   { key: "storage", label: "ห้องเก็บของ", color: "#fdba74", tall: true },
   { key: "jewelry", label: "เครื่องประดับ", color: "#f9a8d4" },
   { key: "parking", label: "ที่จอดรถ", color: "#ffd21f", tall: true },
   { key: "equipment", label: "อุปกรณ์", color: "#b6ecc0" },
-  { key: "other", label: "พื้นที่เช่า", color: "#ffb27a", tall: true },
+  { key: "other", label: "พื้นที่เช่า", color: "#c4b5fd", tall: true },
   { key: "misc", label: "อื่นๆ", color: "#a5e3f7" },
 ];
 

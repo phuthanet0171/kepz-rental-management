@@ -143,6 +143,7 @@ export const BUSINESS_TYPES: {
   kind: RentKind;
 }[] = [
   { key: "dorm", label: "หอพัก ห้องเช่า", kind: "place" },
+  { key: "office", label: "ออฟฟิศ", kind: "place" },
   { key: "storage", label: "ห้องเก็บของ", kind: "place" },
   { key: "parking", label: "ที่จอดรถ", kind: "place" },
   { key: "market", label: "แผงตลาด", kind: "place" },
@@ -190,6 +191,24 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
       price: 4500,
       period: "month",
       size: "",
+    },
+  ],
+  office: [
+    {
+      name: "ออฟฟิศเล็ก",
+      prefix: "F",
+      count: 4,
+      price: 8000,
+      period: "month",
+      size: "4 × 5 ม.",
+    },
+    {
+      name: "ออฟฟิศใหญ่",
+      prefix: "G",
+      count: 2,
+      price: 15000,
+      period: "month",
+      size: "8 × 6 ม.",
     },
   ],
   parking: [
@@ -264,10 +283,10 @@ const PRESET: Record<BusinessType, Omit<RentalGroup, "id" | "category">[]> = {
   ],
   misc: [
     {
-      name: "ตู้ถ่ายรูป",
+      name: "กีตาร์",
       prefix: "X",
       count: 2,
-      price: 1500,
+      price: 300,
       period: "day",
       size: "",
     },
@@ -325,12 +344,15 @@ export function presetGroups(
   return out;
 }
 
+/** หมวดอื่นๆ มีของหลายแบบมาก: ยกตัวอย่างให้เห็นว่าใส่อะไรก็ได้ (เจ้าของเลือกคำเอง 25 ธ.ค. 2569) */
+const NAME_HINT: Partial<Record<BusinessType, string>> = { misc: "กีตาร์ สุนัขเดินเล่น รองเท้าวิ่ง มือถือ" };
+
 /** คำแนะนำจางๆ ในช่อง (placeholder) ของหมวดนี้ เช่น "เช่น ห้องพัดลม, ห้องแอร์" */
 export function presetHint(category: BusinessType, bizName = "") {
   const list = PRESET[category].map((g) => tailorPreset(category, g, bizName));
   const first = list[0];
   return {
-    name: `เช่น ${list.map((g) => g.name).join(", ")}`,
+    name: `เช่น ${NAME_HINT[category] ?? list.map((g) => g.name).join(", ")}`,
     count: `เช่น ${first.count}`,
     price: `เช่น ${first.price.toLocaleString("th-TH")}`,
     size: first.size ? `เช่น ${first.size}` : "เช่น 2 × 2 ม.",

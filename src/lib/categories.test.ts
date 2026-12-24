@@ -6,18 +6,19 @@ describe("categorySql", () => {
   it("บอกไฟล์ SQL ที่ต้องรันตามหมวดที่ฐานข้อมูลยังไม่รับ", () => {
     expect(categorySql(["dorm", "jewelry"])).toBe("0032_places_things.sql");
     expect(categorySql(["dorm", "misc"])).toBe("0041_other_things.sql");
+    expect(categorySql(["office", "misc"])).toBe("0042_office.sql");
   });
 });
 
 describe("kindOf", () => {
   it("สถานที่ / สิ่งของ", () => {
-    expect(["dorm", "storage", "parking", "market", "other"].map((c) => kindOf(c as never))).toEqual(Array(5).fill("place"));
+    expect(["dorm", "office", "storage", "parking", "market", "other"].map((c) => kindOf(c as never))).toEqual(Array(6).fill("place"));
     expect(["vehicle", "clothing", "jewelry", "equipment"].map((c) => kindOf(c as never))).toEqual(Array(4).fill("thing"));
     expect(kindOf("misc")).toBe("misc");
   });
   it("จัดผังได้เฉพาะสถานที่", () => {
     expect([...PLAN_CATEGORIES].every((c) => kindOf(c) === "place")).toBe(true);
-    expect(PLAN_CATEGORIES.size).toBe(5);
+    expect(PLAN_CATEGORIES.size).toBe(6);
   });
 });
 
@@ -58,6 +59,7 @@ describe("categoryOf", () => {
   it("ห้องรายเดือนไม่ถูกเดาเป็นสิ่งของ", () => {
     expect(categoryOf({ name: "ห้องพัดลม", rate_period: "month" })).toBe("dorm");
     expect(categoryOf({ name: "ห้องเก็บของ", rate_period: "month" })).toBe("storage");
+    expect(categoryOf({ name: "ห้องออฟฟิศ", rate_period: "month" })).toBe("office");
   });
 });
 
