@@ -246,7 +246,6 @@ function play(stage: HTMLElement): Animation[] {
   document.querySelectorAll("[data-opening='card']").forEach((el) => {
     an(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: GO + 560 });
   });
-  an(document.querySelector("[data-opening='menu']"), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: HERO + 60 });
   an(document.querySelector("[data-opening='cue']"), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: HERO + 400 });
   // หน้าแรกขึ้นแล้ว: กดปุ่มข้างใต้ได้ทันที
   an(stage, [{ pointerEvents: "auto" }, { pointerEvents: "none" }], { duration: 1, delay: HERO });

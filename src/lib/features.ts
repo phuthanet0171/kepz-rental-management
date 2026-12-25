@@ -27,5 +27,5 @@ export const STAFF_ACCOUNTS = false;
  */
 export const PAY_LINK_OPEN = false;
 
-/** ปุ่ม "เริ่มใช้งาน" ในหน้าแนะนำพาไปที่ไหน */
-export const START_HREF = SIGNUP_OPEN ? "/signup" : "/login";
+/** ปุ่ม "เข้าใช้งาน" ในหน้าแรกพาไปที่ไหน (/enter = เลือกสมัครหรือเข้าสู่ระบบ) */
+export const START_HREF = SIGNUP_OPEN ? "/enter" : "/login";

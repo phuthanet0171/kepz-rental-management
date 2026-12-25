@@ -61,7 +61,7 @@ export default function PrivacyPage() {
             <div className="mt-12 flex flex-col gap-3 rounded-3xl bg-ink p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <p className="text-[15px] text-white/75">พร้อมเริ่มจัดการการเช่าแบบเป็นระบบแล้วใช่ไหม</p>
               <Link href={START_HREF} className="btn h-12 shrink-0 bg-brand px-6 text-base text-ink hover:bg-brand/90">
-                สมัครใช้งาน
+                เข้าใช้งาน
               </Link>
             </div>
           </main>

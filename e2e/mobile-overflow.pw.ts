@@ -65,6 +65,7 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: "/welcome", scope: "none" },
   // โหมดทดลองพา /login ไปหน้าแรก ต้องใส่ preview จึงเห็นหน้าจริง
   { path: "/login?preview=1", scope: "none" },
+  { path: "/enter", scope: "none" },
   { path: "/signup", scope: "none" },
   { path: "/signup/resend", scope: "none" },
   { path: "/forgot-password", scope: "none" },

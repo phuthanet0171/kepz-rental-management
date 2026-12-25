@@ -3,10 +3,10 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { SIGNUP_OPEN } from "@/lib/features";
+import { START_HREF } from "@/lib/features";
 
 /**
- * แถบด้านบนหน้าแรก: โลโก้ + เข้าสู่ระบบ / เริ่มใช้งาน (เจ้าของสั่งเอาลิงก์ไปส่วนต่างๆ ออก 21 ธ.ค. 2569)
+ * แถบด้านบนหน้าแรก: โลโก้ + ปุ่มเข้าใช้งาน (เจ้าของสั่งเอาลิงก์ไปส่วนต่างๆ ออก 21 ธ.ค. 2569)
  * - อยู่บนพื้นเหลือง: โปร่ง ไม่มีพื้นหลัง ให้หัวข้อเด่น
  * - เลื่อนพ้นส่วนบนแล้ว: กลายเป็นแถบดำขอบล่างเหลือง แบบเดียวกับหัวแอปจริง
  */
@@ -43,37 +43,16 @@ export function TopBar() {
           kepz<span className={solid ? "text-brand" : "text-white"}>.</span>
         </Link>
 
-        <div className="ml-auto flex items-center gap-2">
-          <Link
-            href="/login"
-            data-opening="menu"
-            className={clsx(
-              "rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition sm:px-5",
-              // ปิดรับสมัคร: ไม่มีปุ่มเริ่มใช้งาน ปุ่มเข้าสู่ระบบจึงเป็นปุ่มหลัก (สีเหลือง) เมื่อแถบเป็นสีดำ
-              solid && !SIGNUP_OPEN
-                ? "border-brand bg-brand font-bold text-ink hover:border-white hover:bg-white"
-                : solid
-                  ? "border-white/35 text-white hover:border-brand hover:text-brand"
-                  : "border-ink/30 text-ink hover:border-ink hover:bg-ink hover:text-brand",
-            )}
-          >
-            เข้าสู่ระบบ
-          </Link>
-          {/* โผล่เมื่อเลื่อนพ้นส่วนบน (ส่วนบนมีปุ่มเริ่มใช้งานใหญ่อยู่แล้ว) */}
-          {SIGNUP_OPEN && (
-            <Link
-              href="/signup"
-              aria-hidden={!solid || undefined}
-              tabIndex={solid ? undefined : -1}
-              className={clsx(
-                "rounded-full bg-brand px-4 py-2 text-sm font-bold text-ink transition-all duration-300 hover:bg-white sm:px-5",
-                solid ? "animate-[fade-in_0.3s_ease-out]" : "hidden",
-              )}
-            >
-              เริ่มใช้ฟรี
-            </Link>
+        {/* โผล่เมื่อเลื่อนพ้นส่วนบน (ส่วนบนมีปุ่มเข้าใช้งานใหญ่อยู่แล้ว) */}
+        <Link
+          href={START_HREF}
+          className={clsx(
+            "ml-auto min-h-10 items-center rounded-full bg-brand px-5 text-sm font-bold text-ink transition-colors hover:bg-white",
+            solid ? "inline-flex animate-[fade-in_0.3s_ease-out]" : "hidden",
           )}
-        </div>
+        >
+          เข้าใช้งาน
+        </Link>
       </nav>
     </header>
   );

@@ -5,16 +5,16 @@ import { SIGNUP_OPEN } from "@/lib/features";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 // /pay = ลิงก์บิลของผู้เช่า (ไม่มีบัญชี · ตรวจลายเซ็นลิงก์ที่หน้าเอง)
-const PUBLIC_PATHS = ["/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm", "/forgot-password", "/privacy", "/pay"];
+const PUBLIC_PATHS = ["/enter", "/login", "/signup", "/start", "/setup", "/welcome", "/api/version", "/auth/confirm", "/forgot-password", "/privacy", "/pay"];
 /** หน้าที่ทำงานได้โดยไม่ต้องมีฐานข้อมูล (ข้อมูลเก็บในเครื่องผู้ใช้ชั่วคราว) เปิดได้แม้ยังไม่ต่อ Supabase */
-const PROTOTYPE_PATHS = ["/welcome", "/signup", "/start", "/privacy", "/forgot-password"];
+const PROTOTYPE_PATHS = ["/welcome", "/enter", "/signup", "/start", "/privacy", "/forgot-password"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   // ปิดรับสมัครเอง: หน้าสมัครทั้งหมดพาไปหน้าเข้าสู่ระบบ (บัญชีสร้างโดยผู้ดูแลระบบ)
-  if (!SIGNUP_OPEN && (pathname === "/signup" || pathname.startsWith("/signup/"))) {
+  if (!SIGNUP_OPEN && (pathname === "/enter" || pathname === "/signup" || pathname.startsWith("/signup/"))) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
@@ -65,7 +65,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (signedIn && (pathname === "/login" || pathname === "/signup")) {
+  if (signedIn && (pathname === "/enter" || pathname === "/login" || pathname === "/signup")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
