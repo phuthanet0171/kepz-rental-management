@@ -1245,27 +1245,12 @@ dialog::backdrop {
   .cat-toon .toon-blink {
     animation: none;
   }
-  /* หน้าแรก: ดูงานทีละขั้น (welcome/rental-picker.tsx) · แถบเวลาในปุ่มวิ่งเต็ม = เปลี่ยนขั้น · มือแตะปุ่มถัดไปบอกว่ากดได้ */
+  /* หน้าแรก: ดูงานทีละขั้น (welcome/rental-picker.tsx) · แถบเวลาในปุ่มวิ่งเต็ม = เปลี่ยนขั้น */
   .pick-timer > i {
     animation: pick-timer 3s linear both;
   }
-  .pick-hand {
-    animation: pick-hand 1.4s ease-in-out infinite;
-  }
   .pick-view {
     animation: pick-view 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  /* หน้าแรก: ติ๊กถูกเด้งขึ้นทีละอัน (welcome/rental-picker.tsx) */
-  .tick-in .tick {
-    transform: scale(0);
-  }
-  .tick-in.is-seen .tick {
-    animation: tick-pop 0.4s calc(var(--i) * 0.22s + 0.25s) cubic-bezier(0.3, 1.7, 0.5, 1) forwards;
-  }
-  /* หน้าแรก: ตัวการ์ตูนกระโดดเข้ามาเมื่อแตะเลือกหมวด (welcome/rental-picker.tsx) */
-  .toon-enter {
-    transform-origin: 50% 100%;
-    animation: toon-enter 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
   /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx): มีหลายหมวด = ค่อยๆ สลับภาพ ภาพละ 3.6 วินาที */
   .kind-swap {
@@ -1330,33 +1315,10 @@ dialog::backdrop {
     width: 100%;
   }
 }
-@keyframes pick-hand {
-  0%,
-  60%,
-  100% {
-    transform: translate(5px, 6px);
-  }
-  30% {
-    transform: scale(0.88);
-  }
-}
 @keyframes pick-view {
   from {
     opacity: 0;
     transform: translateX(18px);
-  }
-}
-@keyframes tick-pop {
-  to {
-    transform: scale(1);
-  }
-}
-@keyframes toon-enter {
-  from {
-    transform: scale(0.6, 0.4);
-  }
-  50% {
-    transform: translateY(-10px) scale(0.95, 1.1);
   }
 }
 @keyframes toon-blink {
