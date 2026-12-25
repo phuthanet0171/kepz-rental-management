@@ -1,0 +1,102 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** หน้าการเงินแบบ "เส้นทาง" และหน้าการเช่าแบบ "แถบเวลา" (โหมดทดลอง) */
+const BRANCH = "/branch/b0000001-0000-4000-8000-000000000001";
+// หน้าก่อนหน้ายังค้างใน DOM แบบซ่อน (Activity): เลือกเฉพาะที่มองเห็น
+const path = (page: Page) => page.locator(".money-path:visible");
+const baht = (t: string) => Number(t.replace(/[^\d.]/g, ""));
+const count = async (page: Page, label: string) => Number((await page.locator("main nav:visible a").filter({ hasText: label }).first().innerText()).match(/(\d+)\s*$/)?.[1]);
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(BRANCH);
+});
+
+test("เส้นทางเงิน: 3 จุด ตัวเลขตรงกับรายการของแต่ละจุด", async ({ page }) => {
+  await page.goto("/invoices?tab=unpaid");
+  await expect(path(page).getByRole("link")).toHaveCount(3);
+  await expect(path(page).locator("[aria-current]")).toContainText("ค้างจ่าย");
+  const sums = page.locator(".row-sum:visible");
+  const rows = (await sums.allInnerTexts()).map(baht);
+  expect(baht(await path(page).locator("[aria-current] .money-value").innerText())).toBe(rows.reduce((a, b) => a + b, 0));
+  expect(baht(await path(page).locator("[aria-current] .money-count").innerText())).toBe(rows.length);
+
+  await path(page).getByRole("link", { name: /ต้องออกบิล/ }).click();
+  await expect(path(page).locator("[aria-current]")).toContainText("ต้องออกบิล");
+  await expect(page.getByRole("button", { name: /^ออกบิลทั้ง/ }).filter({ visible: true })).toBeVisible();
+  const due = (await sums.allInnerTexts()).map(baht).reduce((a, b) => a + b, 0);
+  expect(baht(await path(page).locator("[aria-current] .money-value").innerText())).toBe(due);
+
+  await path(page).getByRole("link", { name: /รับแล้ว/ }).click();
+  await expect(page).toHaveURL(/\/payments/);
+  const got = await path(page).locator("[aria-current] .money-value").innerText();
+  await expect(page.locator("dl:visible", { hasText: "รายได้เดือนนี้" })).toContainText(got);
+});
+
+test("ออกบิล: เอาติ๊กออกแล้วยอดในหน้าต่างยืนยันลดตาม", async ({ page }) => {
+  await page.goto("/invoices?tab=due");
+  const boxes = page.locator("main input[type=checkbox]:visible");
+  await expect(boxes.first()).toBeVisible();
+  const n = await boxes.count();
+  expect(n).toBeGreaterThan(1);
+  const first = baht(await page.locator(".row-sum:visible").first().innerText());
+  const all = baht(await path(page).locator("[aria-current] .money-value").innerText());
+  await boxes.first().uncheck();
+  await page.getByRole("button", { name: `ออกบิลที่เลือก ${n - 1} ใบ` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("รวม", { exact: false }).last()).toBeVisible();
+  expect(baht(await dialog.locator("p", { hasText: "รวม" }).innerText())).toBe(all - first);
+  await expect(dialog.locator("input[name=contract_id]")).toHaveCount(n - 1);
+});
+
+test("ค้างจ่าย: กรองเลยกำหนด ค้นหา และเปิดรับเงินได้", async ({ page }) => {
+  await page.goto("/invoices?tab=unpaid");
+  const late = await count(page, "เลยกำหนด");
+  await page.locator("main nav:visible a", { hasText: "เลยกำหนด" }).click();
+  await expect(page).toHaveURL(/show=late/);
+  await expect(page.locator(".money-row:visible")).toHaveCount(late);
+  await page.locator("main input[type=search]:visible").fill("L02");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".money-row:visible")).toHaveCount(1);
+  await expect(page).toHaveURL(/show=late/);
+  await page.locator(".money-row:visible").getByRole("link", { name: /รับเงิน/ }).click();
+  await expect(page).toHaveURL(/\/invoices\/.+pay=1/);
+  await expect(page.getByRole("dialog").getByText("บันทึกรับเงิน").first()).toBeVisible();
+});
+
+test("สัญญา: แถบเรียงหมดก่อนอยู่บน กรองแล้วจำนวนตรงกับปุ่ม", async ({ page }) => {
+  await page.goto("/contracts");
+  const rows = page.locator(".time-row:visible");
+  await expect(rows).toHaveCount(await count(page, "ทั้งหมด"));
+  const widths = await rows.locator(".time-track i").evaluateAll((els) => els.map((e) => parseFloat((e as HTMLElement).style.width)));
+  expect(widths).toEqual([...widths].sort((a, b) => a - b));
+  for (const [label, tab] of [["ใกล้หมด", "expiring"], ["ค้างเงิน", "owe"]] as const) {
+    const n = await count(page, label);
+    await page.locator("main nav:visible a", { hasText: label }).click();
+    await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+    await expect(rows).toHaveCount(n);
+  }
+});
+
+test("สิ่งของ: จำนวนในแต่ละกลุ่มรวมกันเท่ากับทั้งหมด และเส้นวันนี้อยู่ในแถบ", async ({ page }) => {
+  await page.goto("/bookings");
+  const labels = ["คืนช้า", "รับคืนวันนี้", "ส่งของวันนี้", "กำลังเช่า", "จองล่วงหน้า"];
+  let sum = 0;
+  for (const l of labels) sum += await count(page, l);
+  expect(sum).toBe(await count(page, "ทั้งหมด"));
+  await expect(page.locator(".time-row:visible")).toHaveCount(sum);
+  const now = await page.locator(".time-list:visible").evaluate((e) => parseFloat((e as HTMLElement).style.getPropertyValue("--now")));
+  expect(now).toBeGreaterThan(0);
+  expect(now).toBeLessThan(100);
+  await page.locator(".card-foot:visible").getByRole("link", { name: "ตารางว่าง" }).click();
+  await expect(page.locator("main table:visible")).toBeVisible();
+});
+
+test("ค่าที่รายวัน: เลื่อนวันจากหัวหน้า แล้วกลับวันนี้ได้", async ({ page }) => {
+  await page.goto("/daily");
+  await expect(page.getByRole("heading", { name: "วันนี้" }).filter({ visible: true })).toBeVisible();
+  await page.getByRole("link", { name: "วันก่อนหน้า" }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "เมื่อวาน" }).filter({ visible: true })).toBeVisible();
+  await page.getByRole("link", { name: "กลับไปวันนี้" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/daily$/);
+});

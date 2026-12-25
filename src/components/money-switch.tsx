@@ -10,7 +10,7 @@ function SwitchTabs<K extends string>({ items, active }: { items: readonly Tab<K
   return (
     <nav
       aria-label="สลับหน้า"
-      className="no-print mb-4 grid rounded-xl bg-line/50 p-1 sm:inline-grid"
+      className="no-print mb-3.5 grid rounded-2xl bg-[#e9e6da] p-1 sm:inline-grid"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, minWidth: `min(100%, ${items.length * 8}rem)` }}
     >
       {items.map((it) => (
@@ -19,8 +19,8 @@ function SwitchTabs<K extends string>({ items, active }: { items: readonly Tab<K
           href={it.href}
           aria-current={active === it.key ? "page" : undefined}
           className={clsx(
-            "rounded-lg px-1 py-2 text-center text-sm font-semibold whitespace-nowrap transition",
-            active === it.key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+            "grid min-h-11 place-items-center rounded-xl px-1 text-sm font-semibold whitespace-nowrap transition",
+            active === it.key ? "bg-ink text-white" : "text-ink-2 hover:text-ink",
           )}
         >
           {it.label}
@@ -28,19 +28,6 @@ function SwitchTabs<K extends string>({ items, active }: { items: readonly Tab<K
       ))}
     </nav>
   );
-}
-
-/**
- * เมนู "การเงิน": สลับระหว่างใบวางบิลและใบเสร็จ
- * (ใบเสร็จเห็นเฉพาะเจ้าของ · พนักงานไม่เห็นแท็บเลย) · รายจ่ายและรายงานเป็นเมนูของตัวเอง
- */
-export function MoneySwitch({ active, owner }: { active: "bills" | "receipts"; owner: boolean }) {
-  if (!owner) return null;
-  const items = [
-    { key: "bills", href: "/invoices", label: "ใบวางบิล" },
-    { key: "receipts", href: "/payments", label: "ใบเสร็จ" },
-  ] as const;
-  return <SwitchTabs items={items} active={active} />;
 }
 
 /**

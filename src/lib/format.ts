@@ -28,6 +28,11 @@ export function baht(n: number | string | null | undefined) {
   return `฿${moneyFmt.format(Number(n ?? 0))}`;
 }
 
+/** ฿1,234 หรือ ฿1,234.50: ตัด .00 ในรายการที่ต้องการให้อ่านเร็ว (หน้าการเงิน การเช่า รายจ่าย) */
+export function bahtTrim(n: number | string | null | undefined) {
+  return baht(n).replace(/\.00$/, "");
+}
+
 /** ฿1,235 (ไม่มีทศนิยม) เฉพาะที่แคบมาก เช่น ตัวเลขบนแท่งกราฟ */
 export function bahtShort(n: number | string | null | undefined) {
   return `฿${moneyShortFmt.format(Number(n ?? 0))}`;
@@ -78,6 +83,12 @@ const dateShortFmt = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
 export function thDateShort(d: string | null | undefined) {
   if (!d) return "-";
   return dateShortFmt.format(parseDate(d));
+}
+
+/** ["15", "พ.ย."] วันกับเดือนแยกกัน (ป้ายวันที่หน้าแถว) */
+export function shortDay(d: string): [day: string, month: string] {
+  const [day, month] = thDateShort(d).split(" ");
+  return [day, month];
 }
 
 /** 15 พฤศจิกายน 2569 */

@@ -1,30 +1,52 @@
 import clsx from "clsx";
-import { CalendarPlus } from "lucide-react";
+import { Phone, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Chips, SearchBox } from "@/components/money-path";
 import { RentalSwitch } from "@/components/money-switch";
-import { Alert, Badge, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { BAR, TimeList, TimeRow } from "@/components/timeline";
+import { Alert, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { isoToLocal, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { isoToLocal, latePeriods, PERIOD_UNIT, thTime, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { pageBranch } from "@/lib/branch-scope";
 import { flowOf } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories } from "@/lib/data";
-import { addDays, todayTH } from "@/lib/format";
+import { addDays, bahtTrim, daysBetween, shortDay, todayTH } from "@/lib/format";
 import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
+import { dayTicks, span } from "@/lib/timeline";
 import { BookingRow } from "./booking-parts";
 import { RentalTypesButton, type RentalTypeRow } from "./rental-types";
 
 export const metadata: Metadata = { title: "เช่าของรายวัน" };
 
-const VIEWS = ["today", "upcoming", "out", "done", "calendar"] as const;
-type View = (typeof VIEWS)[number];
+/** งานเร่งก่อน: สีของแถบและลำดับในรายการ */
+const GROUPS = [
+  { key: "late", label: "คืนช้า", color: BAR.late },
+  { key: "back", label: "รับคืนวันนี้", color: BAR.soon },
+  { key: "send", label: "ส่งของวันนี้", color: BAR.pick },
+  { key: "out", label: "กำลังเช่า", color: BAR.ok },
+  { key: "upcoming", label: "จองล่วงหน้า", color: BAR.next },
+] as const;
+type Group = (typeof GROUPS)[number]["key"];
+type View = Group | "all" | "done" | "calendar";
+const VIEWS: View[] = [...GROUPS.map((g) => g.key), "done", "calendar"];
 const CAL_DAYS = 14;
 
+const dateOf = (iso: string) => isoToLocal(iso).slice(0, 10);
+
+function groupOf(b: BookingView, today: string): Group {
+  if (b.is_overdue) return "late";
+  if (b.status === "out") return dateOf(b.end_at) <= today ? "back" : "out";
+  return dateOf(b.start_at) <= today ? "send" : "upcoming";
+}
+
+/** การเช่า › สิ่งของ (เจ้าของเลือกแบบ "เส้นทาง" 26 ธ.ค. 2569): แถบ = ช่วงที่ของอยู่กับผู้เช่า เส้นแดง = วันนี้ */
 export default async function BookingsPage({ searchParams }: PageProps<"/bookings">) {
   const sp = await searchParams;
-  const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "today";
+  const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "all";
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const supabase = await createClient();
   // รอบแรก (พร้อมกัน): สิทธิ์ · ประเภท · สาขาที่เลือกด้านบน · เมนู · สาขาทั้งหมด (เดิมรอทีละอย่าง)
   const [owner, { data: typeRows, error: typeErr }, branch, nav, allBranches, cats] = await Promise.all([
@@ -74,49 +96,50 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const multiBranch = branches.length > 1;
 
   const today = todayTH();
-  const dateOf = (iso: string) => isoToLocal(iso).slice(0, 10);
-  const overdue = open.filter((b) => b.is_overdue);
-  const toHandOut = open.filter((b) => b.status === "reserved" && dateOf(b.start_at) <= today);
-  const toReturn = open.filter((b) => b.status === "out" && !b.is_overdue && dateOf(b.end_at) <= today);
-  const upcoming = open.filter((b) => b.status === "reserved" && dateOf(b.start_at) > today);
-  const out = open.filter((b) => b.status === "out");
+  const needle = q.toLowerCase();
+  const hit = (b: BookingView) => !needle || [b.booking_no, b.unit_code, b.tenant_name].some((t) => t.toLowerCase().includes(needle));
+  const rows = open.filter(hit).map((b) => ({ b, g: groupOf(b, today) }));
+  const rank = (g: Group) => GROUPS.findIndex((x) => x.key === g);
+  // ในกลุ่มเดียวกัน: กำลังเช่า/ต้องคืน เรียงตามวันคืน · ยังไม่ส่ง เรียงตามวันรับ
+  const when = ({ b }: { b: BookingView }) => (b.status === "out" ? b.end_at : b.start_at);
+  const list = rows.filter((r) => view === "all" || r.g === view).sort((x, y) => rank(x.g) - rank(y.g) || when(x).localeCompare(when(y)));
 
-  const tab = (v: View) => (v === "today" ? "/bookings" : `/bookings?view=${v}`);
+  // ช่วงของแถบเวลา: กว้างพอดีกับรายการที่แสดง แต่ไม่เกิน 2 สัปดาห์ก่อน ถึง 3 สัปดาห์หลังวันนี้
+  const early = list.map((r) => dateOf(r.b.start_at)).reduce((a, d) => (d < a ? d : a), addDays(today, -3));
+  const later = list.map((r) => dateOf(r.b.end_at)).reduce((a, d) => (d > a ? d : a), addDays(today, 6));
+  const from = early < addDays(today, -14) ? addDays(today, -14) : early;
+  const days = daysBetween(from, later > addDays(today, 21) ? addDays(today, 21) : later) + 1;
+  const now = ((daysBetween(from, today) + 0.5) / days) * 100;
+
+  const href = (v: View, keepQ = true) => {
+    const u = new URLSearchParams();
+    if (v !== "all") u.set("view", v);
+    if (keepQ && q) u.set("q", q);
+    const x = u.toString();
+    return x ? `/bookings?${x}` : "/bookings";
+  };
   // มีหลายวิธีเช่า: หน้านี้เป็นแท็บ "สิ่งของ" ของเมนู "การเช่า"
   const flows = flowsOf(nav);
   const both = flows.month || flows.daily;
   const header = (
     <>
-    <PageHeader
-      title={both ? "การเช่า" : "เช่าของรายวัน"}
-      subtitle={<span className="max-sm:hidden">เช่าสิ่งของ: จองไว้ → ส่งของ → รับคืน</span>}
-      inlineActions
-      actions={
-        <>
-          {owner && shortTypes.length > 0 && (
-            <RentalTypesButton
-              variant="fees"
-              types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))}
-              triggerClassName="btn btn-outline max-sm:px-3"
-            />
-          )}
-          {shortTypes.length > 0 && (
-            <Link href="/bookings/new" className="btn btn-primary">
-              <CalendarPlus className="size-4" /> จองใหม่
-            </Link>
-          )}
-        </>
-      }
-    />
-    <RentalSwitch active="booking" flows={flows} />
+      <header className="mb-3 flex items-center justify-between gap-3 lg:mb-4">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{both ? "การเช่า" : "เช่าของรายวัน"}</h1>
+        {shortTypes.length > 0 && (
+          <Link href="/bookings/new" className="btn btn-brand shrink-0">
+            <Plus className="size-4" /> จองใหม่
+          </Link>
+        )}
+      </header>
+      <RentalSwitch active="booking" flows={flows} />
     </>
   );
 
   if (!shortTypes.length) {
     return (
-      <>
+      <div className="overview">
         {header}
-        <Card>
+        <section className="card">
           <EmptyState
             scene="box"
             title="ยังไม่มีของให้เช่ารายวัน"
@@ -133,88 +156,132 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
               ) : undefined
             }
           />
-        </Card>
-      </>
+        </section>
+      </div>
     );
   }
 
+  const main = view !== "calendar" && view !== "done";
   return (
-    <>
+    <div className="overview">
       {header}
-
-      {/* ไม่มีการ์ดตัวเลขซ้ำ: แท็บ "วันนี้" บอกจำนวนงานแล้ว และในแท็บแยกหัวข้อ คืนช้า / ส่งของ / รับคืน ให้อยู่แล้ว */}
-      <Tabs
-        items={[
-          { href: tab("today"), label: "วันนี้", active: view === "today", count: overdue.length + toHandOut.length + toReturn.length },
-          { href: tab("calendar"), label: "ตารางว่าง", active: view === "calendar" },
-          { href: tab("upcoming"), label: "ล่วงหน้า", active: view === "upcoming", count: upcoming.length },
-          { href: tab("out"), label: "กำลังเช่า", active: view === "out", count: out.length },
-          { href: tab("done"), label: "เสร็จแล้ว", active: view === "done" },
-        ]}
-      />
-
-      {view === "today" && (
-        <div className="space-y-4">
-          {overdue.length > 0 && <Section title="คืนช้า" tone="bad" description="เลยเวลาคืนแล้ว โทรตามผู้เช่า" list={overdue} multi={multiBranch} />}
-          <Section title="ต้องส่งของวันนี้" list={toHandOut} multi={multiBranch} empty="วันนี้ไม่มีของที่ต้องส่ง" />
-          <Section title="ต้องรับคืนวันนี้" list={toReturn} multi={multiBranch} empty="วันนี้ไม่มีของที่ต้องรับคืน" />
-        </div>
-      )}
-      {view === "upcoming" && <Section title="จองล่วงหน้า" list={upcoming} multi={multiBranch} empty="ยังไม่มีการจองล่วงหน้า" />}
-      {view === "out" && <Section title="กำลังเช่า" list={out} multi={multiBranch} empty="ไม่มีของที่อยู่กับผู้เช่า" />}
-      {view === "done" && <Section title="เสร็จแล้ว (100 รายการล่าสุด)" list={done} multi={multiBranch} empty="ยังไม่มีรายการที่ปิดแล้ว" />}
-      {view === "calendar" && (
-        <Calendar
-          from={typeof sp.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : today}
-          today={today}
-          open={open}
-          codes={shortTypes.map((t) => t.code)}
-          typeNames={new Map(shortTypes.map((t) => [t.code, t.name]))}
-          branchIds={branches.map((b) => b.id)}
-        />
-      )}
-    </>
+      <section className="card overflow-clip p-4 lg:p-5" aria-label="เช่าของรายวัน">
+        {main ? (
+          <>
+            <div className="mb-2 grid gap-2.5">
+              {(open.length > 0 || q) && <SearchBox action="/bookings" q={q} placeholder="ค้นหาของ ชื่อ หรือเลขจอง" keep={{ view: view === "all" ? null : view }} />}
+              <Chips
+                label="กรองการจอง"
+                items={[
+                  { href: href("all"), label: "ทั้งหมด", n: rows.length, active: view === "all" },
+                  ...GROUPS.map((g) => ({ href: href(g.key), label: g.label, n: rows.filter((r) => r.g === g.key).length, active: view === g.key, dot: g.color })),
+                ]}
+              />
+            </div>
+            {list.length === 0 ? (
+              <EmptyState
+                scene={q ? "find" : "calendar"}
+                title={q ? "ไม่พบการจองที่ค้นหา" : view === "all" ? "ตอนนี้ไม่มีของที่ปล่อยเช่าอยู่" : "ไม่มีรายการในกลุ่มนี้"}
+                description={!q && view === "all" ? "กด “จองใหม่” เมื่อมีคนมาเช่า ของชิ้นนั้นจะถูกกันไว้ให้" : undefined}
+              />
+            ) : (
+              <TimeList ticks={dayTicks(from, days)} now={now}>
+                {list.map(({ b, g }, k) => (
+                  <TimeRow
+                    key={b.id}
+                    k={k}
+                    color={GROUPS[rank(g)].color}
+                    // คืนช้า = ของยังไม่กลับมา แถบจึงยาวถึงวันนี้
+                    bar={span(from, days, dateOf(b.start_at), g === "late" ? today : dateOf(b.end_at), 6)}
+                    title={
+                      <>
+                        <Link href={`/bookings/${b.id}`} className="line-clamp-2 after:absolute after:inset-0 hover:underline">
+                          <b>{b.unit_code}</b> {b.tenant_name}
+                        </Link>
+                        {multiBranch && <span className="block text-[13px] text-muted">{b.branch_name}</span>}
+                      </>
+                    }
+                    side={
+                      <>
+                        <span className={clsx("block", (g === "late" || b.is_late_pickup) && "text-bad")}>{whenText(b, g)}</span>
+                        {b.status === "reserved" && Number(b.due_amount) > 0 && <span className="tabular block text-warn">ค้างรับ {bahtTrim(b.due_amount)}</span>}
+                      </>
+                    }
+                    // มือถือ: ปุ่มโทรเฉพาะที่ต้องตาม (ที่เหลือโทรได้จากหน้าการจอง)
+                    wideAction={g !== "late" && !b.is_late_pickup}
+                    action={
+                      b.tenant_phone && (
+                        <a
+                          href={`tel:${b.tenant_phone}`}
+                          className="grid size-10 place-items-center rounded-full bg-canvas hover:bg-line/60"
+                          aria-label={`โทรหา ${b.tenant_name}`}
+                          title={`โทร ${b.tenant_phone}`}
+                        >
+                          <Phone className="size-4" />
+                        </a>
+                      )
+                    }
+                  />
+                ))}
+              </TimeList>
+            )}
+            <div className="card-foot">
+              <Link href={href("calendar", false)} className="btn btn-primary">
+                ตารางว่าง
+              </Link>
+              <Link href={href("done", false)} className="btn btn-outline">
+                เสร็จแล้ว
+              </Link>
+              {owner && <RentalTypesButton variant="fees" types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} triggerClassName="btn btn-outline" />}
+            </div>
+          </>
+        ) : (
+          <>
+            <Chips
+              label="สลับรายการ"
+              items={[
+                { href: href("all", false), label: "รายการจอง", active: false },
+                { href: href("calendar", false), label: "ตารางว่าง", active: view === "calendar" },
+                { href: href("done", false), label: "เสร็จแล้ว", active: view === "done" },
+              ]}
+            />
+            <div className="-mx-4 mt-2 -mb-4 lg:-mx-5 lg:-mb-5">
+              {view === "calendar" ? (
+                <Calendar
+                  from={typeof sp.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : today}
+                  today={today}
+                  open={open}
+                  codes={shortTypes.map((t) => t.code)}
+                  typeNames={new Map(shortTypes.map((t) => [t.code, t.name]))}
+                  branchIds={branches.map((b) => b.id)}
+                />
+              ) : done.length === 0 ? (
+                <EmptyState scene="calendar" title="ยังไม่มีรายการที่ปิดแล้ว" />
+              ) : (
+                <ul className="divide-y divide-line">
+                  {done.map((b) => (
+                    <BookingRow key={b.id} b={b} showBranch={multiBranch} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 
-function Section({
-  title,
-  description,
-  list,
-  multi,
-  empty,
-  tone,
-}: {
-  title: string;
-  description?: string;
-  list: BookingView[];
-  multi: boolean;
-  empty?: string;
-  tone?: "bad";
-}) {
-  return (
-    <Card className={clsx(tone === "bad" && "border-bad/40")}>
-      {/* ไม่มีรายการ = การ์ดเตี้ยบรรทัดเดียว ไม่กินที่ */}
-      <div className={clsx("flex items-center justify-between gap-3 px-4 py-3 sm:px-5", list.length > 0 && "border-b border-line")}>
-        <div className="min-w-0">
-          <h2 className={clsx("font-semibold", tone === "bad" && "text-bad")}>{title}</h2>
-          {(description || list.length === 0) && <p className="mt-0.5 text-xs text-muted">{description ?? empty}</p>}
-        </div>
-        {list.length > 0 && (
-          <Badge tone={tone ?? "neutral"} className="tabular">
-            {list.length} รายการ
-          </Badge>
-        )}
-      </div>
-      {list.length > 0 && (
-        <ul className="divide-y divide-line">
-          {list.map((b) => (
-            <BookingRow key={b.id} b={b} showBranch={multi} />
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
+/** สิ่งที่ต้องรู้ของแต่ละกลุ่ม: ช้ากี่วัน · กี่โมงวันนี้ · วันที่ต้องคืน/รับ */
+function whenText(b: BookingView, g: Group) {
+  const day = (iso: string) => shortDay(dateOf(iso)).join(" ");
+  if (g === "late") {
+    const n = latePeriods(b.end_at, new Date().toISOString(), b.rate_period);
+    return n > 0 ? `ช้า ${n} ${PERIOD_UNIT[b.rate_period]}` : "เลยเวลาคืน";
+  }
+  if (g === "back") return `คืน ${thTime(b.end_at)}`;
+  if (g === "send") return b.is_late_pickup ? "ยังไม่มารับ" : `รับ ${thTime(b.start_at)}`;
+  return g === "out" ? `คืน ${day(b.end_at)}` : `รับ ${day(b.start_at)}`;
 }
 
 const dowFmt = new Intl.DateTimeFormat("th-TH", { weekday: "narrow", timeZone: "UTC" });
@@ -264,7 +331,7 @@ async function Calendar({
     list?.find((b) => b.is_overdue && covers(b, day)) ?? list?.find((b) => covers(b, day));
 
   return (
-    <Card>
+    <div>
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
         <Link href={`/bookings?view=calendar&from=${addDays(from, -CAL_DAYS)}`} className="btn btn-outline btn-sm">
           ก่อนหน้า
@@ -342,7 +409,7 @@ async function Calendar({
           </table>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

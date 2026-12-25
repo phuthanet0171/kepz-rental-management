@@ -11,6 +11,7 @@ test.use({ isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 
 /** ข้อความในแต่ละแถวที่ซ้อนทับกัน (วัดจากตัวหนังสือจริง ไม่ใช่กล่อง) */
 function overlaps(rowSelector: string) {
+  const MONEY = /^฿[\d,]+(\.\d\d)?$|^[\d,]+\.\d\d$/;
   const out: string[] = [];
   const rows = [...document.querySelectorAll<HTMLElement>("main li")].filter((li) => li.offsetHeight && li.querySelector(rowSelector));
   for (const li of rows) {
@@ -30,7 +31,7 @@ function overlaps(rowSelector: string) {
         const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
         const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
         // บรรทัดติดกันกล่องตัวหนังสือซ้อนกันเล็กน้อยเป็นปกติ · ยอดเงินอยู่คนละช่องกับชื่อ แตะกันนิดเดียวก็ผิด (เคยทับแบบเหลื่อมบรรทัด)
-        const money = /^[฿\d,]+\.\d\d$/.test(a.t) !== /^[฿\d,]+\.\d\d$/.test(b.t) && !/ค้าง|บาท/.test(a.t + b.t);
+        const money = MONEY.test(a.t) !== MONEY.test(b.t) && !/ค้าง|บาท/.test(a.t + b.t);
         if (x > 2 && y > (money ? 4 : Math.min(a.r.height, b.r.height) * 0.5)) out.push(`"${a.t}" ทับ "${b.t}" ${Math.round(x)}px`);
       }
   }
@@ -39,6 +40,7 @@ function overlaps(rowSelector: string) {
 
 for (const [path, row] of [
   ["/contracts", "a[href^='/contracts/']"],
+  ["/invoices?tab=unpaid", "a[href^='/invoices/']"],
   ["/invoices?tab=all", "a[href^='/invoices/']"],
 ] as const) {
   test(`จอกว้าง ข้อมูลในแถวไม่ทับกัน ${path}`, async ({ page }) => {

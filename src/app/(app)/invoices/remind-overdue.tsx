@@ -18,7 +18,7 @@ export type OverdueTenant = {
 };
 
 /**
- * ส่งเตือนค้างชำระหลายรายในครั้งเดียว: เปิดรายการผู้เช่าที่เกินกำหนดทั้งหมด แต่ละรายมีข้อความพร้อมส่ง
+ * ส่งข้อความทวงหลายรายในครั้งเดียว: เปิดรายการผู้เช่าที่เกินกำหนดทั้งหมด แต่ละรายมีข้อความพร้อมส่ง
  * กด SMS (เปิดแอปข้อความพร้อมข้อความ) หรือคัดลอกไปวางใน LINE แล้วระบบติ๊กว่าส่งแล้ว ไล่ส่งต่อจนครบ
  * (ส่งแยกทีละคน ไม่รวมเป็นข้อความเดียว เพื่อไม่ให้ยอดค้างของคนหนึ่งไปถึงคนอื่น)
  */
@@ -36,12 +36,12 @@ export function RemindOverdue({ rows, total }: { rows: OverdueTenant[]; total: s
 
   return (
     <Sheet
-      title="ส่งเตือนค้างชำระ"
+      title="ส่งข้อความทวง"
       description={`${rows.length} ราย · ค้างรวม ${total} บาท · ส่งทีละรายทาง SMS หรือคัดลอกไปวางใน LINE`}
-      triggerClassName="btn btn-outline whitespace-nowrap"
+      triggerClassName="btn btn-primary whitespace-nowrap"
       trigger={
         <>
-          <Send className="size-4" /> ส่งเตือนค้างชำระ ({rows.length})
+          <Send className="size-4" /> ส่งข้อความทวง {rows.length} คน
         </>
       }
     >

@@ -1,21 +1,25 @@
-import { MonthPicker } from "@/components/dashboard-overview";
-import { requireOwner } from "@/lib/auth";
 import clsx from "clsx";
-import { CalendarCheck, ChevronDown, FileText, Printer, Search, Store } from "lucide-react";
+import { ChevronDown, FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MoneySwitch } from "@/components/money-switch";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
-import { BOOKING_STATUS_LABEL, type BookingStatus } from "@/lib/bookings";
-import { fetchAll, getBranches } from "@/lib/data";
-import { bookingIncome, getIncomeRows } from "@/lib/expenses-server";
-import { PAYMENT_METHOD_LABEL, addMonths, baht, dateOfTH, money, thDate, thMonth, todayTH } from "@/lib/format";
+import { Chips, MoneyPath, SearchBox, StepArrow } from "@/components/money-path";
+import { Badge, EmptyState } from "@/components/ui";
+import { requireOwner } from "@/lib/auth";
+import type { BookingStatus } from "@/lib/bookings";
 import { getBranchScope, pageBranchInfo } from "@/lib/branch-scope";
 import { getDailyFees } from "@/lib/daily-fees";
+import { fetchAll, getBranches } from "@/lib/data";
+import { isMonth, shiftMonth } from "@/lib/expenses";
+import { bookingIncome } from "@/lib/expenses-server";
+import { PAYMENT_METHOD_LABEL, addMonths, bahtTrim, dateOfTH, shortMonth, thDate, todayTH } from "@/lib/format";
+import { getMoneyPath, getMonthIncome } from "@/lib/money-path-server";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
 export const metadata: Metadata = { title: "ใบเสร็จ" };
+
+/** คำสั้นสำหรับปุ่มกรองและแถว */
+const METHOD: Record<PaymentMethod, string> = { ...PAYMENT_METHOD_LABEL, transfer: "โอน", credit_card: "บัตร" };
 
 type Row = Payment & {
   invoices: { invoice_no: string; contracts: { units: { code: string; branch_id: string }; tenants: { full_name: string } } };
@@ -37,7 +41,8 @@ type BookingRow = {
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   await requireOwner();
   const sp = await searchParams;
-  const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : todayTH().slice(0, 7);
+  const thisMonth = todayTH().slice(0, 7);
+  const month = isMonth(sp.month) ? sp.month : thisMonth;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const { branch } = await pageBranchInfo(sp.branch);
   const method = typeof sp.method === "string" && sp.method in PAYMENT_METHOD_LABEL ? (sp.method as PaymentMethod) : null;
@@ -46,7 +51,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const endTs = new Date(`${next}-01T00:00:00+07:00`).toISOString();
 
   const supabase = await createClient();
-  const [rows, bookingRes, incomeRows, branches, ledgerRes, dailyRes, scope] = await Promise.all([
+  const [rows, bookingRes, incomeRows, branches, ledgerRes, dailyRes, scope, path] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase
         .from("payments")
@@ -67,7 +72,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         .order("start_at", { ascending: false })
         .range(from, to),
     ).catch(() => [] as BookingRow[]),
-    getIncomeRows(`${month}-01`, `${next}-01`),
+    getMonthIncome(month),
     getBranches({ activeOnly: true }),
     // เงินจากการจองที่รับ/คืนจริงในเดือนนี้ แยกวิธี (ตาราง booking_payments จาก 0030 · ยังไม่ได้รัน = ไม่มี)
     supabase
@@ -79,6 +84,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
     // ค่าเช่ารายวันของสถานที่ (0032 · ยังไม่ได้รัน = ไม่มี) รวมใบที่ยกเลิก (แสดงขีดฆ่า)
     getDailyFees({ from: `${month}-01`, to: `${next}-01`, branch, withVoid: true }),
     getBranchScope(),
+    getMoneyPath({ branch, owner: true, month }),
   ]);
   const ledger = (ledgerRes.error ? [] : (ledgerRes.data ?? [])) as unknown as {
     kind: "receive" | "extra" | "refund";
@@ -99,65 +105,75 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   // ---- ตัวกรอง: สาขา วิธีชำระ คำค้น ----
   const needle = q.toLowerCase();
   const hit = (...texts: string[]) => !needle || texts.some((t) => t.toLowerCase().includes(needle));
-  const inScope = rows.filter(
-    (r) =>
-      inBranch(r.invoices.contracts.units.branch_id) &&
-      hit(r.receipt_no ?? "", r.invoices.invoice_no, r.invoices.contracts.units.code, r.invoices.contracts.tenants.full_name),
+  const ofMethod = (m: PaymentMethod) => !method || m === method;
+  const receipts = rows.filter(
+    (r) => inBranch(r.invoices.contracts.units.branch_id) && hit(r.receipt_no ?? "", r.invoices.invoice_no, r.invoices.contracts.units.code, r.invoices.contracts.tenants.full_name),
   );
-  const shown = method ? inScope.filter((r) => r.method === method) : inScope;
-  const active = inScope.filter((r) => !r.is_void);
-  const total = active.filter((r) => !method || r.method === method).reduce((a, r) => a + Number(r.amount), 0);
-  // โอน เงินสด บัตร แสดงเสมอ · หักจากเงินประกัน (ตอนย้ายออก) แสดงเฉพาะเดือนที่มี
-  const byMethod = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[])
-    .map((k) => ({
-      key: k,
-      label: PAYMENT_METHOD_LABEL[k],
-      sum: active.filter((r) => r.method === k).reduce((a, r) => a + Number(r.amount), 0),
-      // เงินจากการจองด้วยวิธีนี้ (รับ − คืน) ตามวันที่รับจริง
-      booking: ledger
-        .filter((m) => m.method === k && inBranch(m.bookings.units.branch_id))
-        .reduce((a, m) => a + (m.kind === "refund" ? -1 : 1) * Number(m.amount), 0),
-      daily: dailyRes.rows.filter((d) => !d.is_void && d.method === k).reduce((a, d) => a + d.amount, 0),
-    }))
-    .filter((b) => b.key !== "deposit" || b.sum > 0);
+  const fees = dailyRes.rows.filter((d) => hit(d.receipt_no, d.payer_name));
   const bookings = bookingRes
     .filter((k) => inBranch(k.branch_id) && hit(k.booking_no, k.unit_code, k.tenant_name))
     .map((k) => ({ ...k, income: bookingIncome(k) }))
     .filter((k) => k.income > 0);
-  const dailyShown = dailyRes.rows.filter((d) => (!method || d.method === method) && hit(d.receipt_no, d.payer_name));
-  // ค่าที่รายวันมีได้เป็นร้อยใบต่อเดือน (แผงตลาดเก็บทุกวัน): จัดกลุ่มตามวัน กดเปิดดูทีละวัน · วันล่าสุดก่อน
-  const dayMap = new Map<string, typeof dailyShown>();
-  for (const d of dailyShown) dayMap.set(d.fee_date, [...(dayMap.get(d.fee_date) ?? []), d]);
-  const dailyByDay = [...dayMap]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([day, list]) => ({ day, list, total: list.filter((d) => !d.is_void).reduce((a, d) => a + d.amount, 0) }));
+  const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((a, x) => a + f(x), 0);
+  const live = <T extends { is_void: boolean; amount: number }>(list: T[]) => sum(list, (x) => (x.is_void ? 0 : Number(x.amount)));
+  // โอน เงินสด บัตร แสดงเสมอ · หักจากเงินประกัน (ตอนย้ายออก) แสดงเฉพาะเดือนที่มี
+  const methods = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[])
+    .map((k) => ({ key: k, sum: live(receipts.filter((r) => r.method === k)) + live(fees.filter((d) => d.method === k)) }))
+    .filter((m) => m.key !== "deposit" || m.sum > 0 || method === "deposit");
+  // เงินจากการจองด้วยวิธีที่กรองอยู่ (รับ − คืน) ตามวันที่รับจริง: รายการการจองไม่แยกวิธี จึงบอกเป็นยอดรวมท้ายรายการ
+  const bookingByMethod = method
+    ? sum(
+        ledger.filter((m) => m.method === method && inBranch(m.bookings.units.branch_id)),
+        (m) => (m.kind === "refund" ? -1 : 1) * Number(m.amount),
+      )
+    : 0;
+
+  // ---- รวมทุกอย่างที่รับ แยกตามวัน วันล่าสุดก่อน ----
+  type Day = { on: string; receipts: Row[]; fees: typeof fees; bookings: typeof bookings };
+  const days = new Map<string, Day>();
+  const day = (on: string) => {
+    const d = days.get(on) ?? { on, receipts: [], fees: [], bookings: [] };
+    days.set(on, d);
+    return d;
+  };
+  for (const r of receipts) if (ofMethod(r.method)) day(r.paid_on).receipts.push(r);
+  for (const f of fees) if (ofMethod(f.method)) day(f.fee_date).fees.push(f);
+  if (!method) for (const k of bookings) day(dateOfTH(k.start_at)).bookings.push(k);
+  const list = [...days.values()].sort((a, b) => b.on.localeCompare(a.on));
+  const dayTotal = (d: Day) => live(d.receipts) + live(d.fees) + sum(d.bookings, (k) => k.income);
+  const total = sum(list, dayTotal);
 
   const href = (p: Record<string, string | null>) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ month, q: q || null, branch, method, ...p })) if (v) u.set(k, v);
+    for (const [k, v] of Object.entries({ month: month === thisMonth ? null : month, q: q || null, branch: scope.id === branch ? null : branch, method, ...p })) if (v) u.set(k, v);
     const s = u.toString();
     return s ? `/payments?${s}` : "/payments";
   };
   const filtered = !!(q || method);
+  const oldest = addMonths(`${thisMonth}-01`, -23).slice(0, 7);
 
   return (
-    <>
-      <PageHeader
-        title="การเงิน"
-        subtitle={`ใบเสร็จเดือน ${thMonth(month)}`}
-      />
-      <MoneySwitch active="receipts" owner />
+    <div className="overview">
+      <header className="mb-3 flex items-center justify-between gap-2 lg:mb-4">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">การเงิน</h1>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <StepArrow dir="prev" href={month > oldest ? href({ month: shiftMonth(month, -1) }) : null} label="เดือนก่อน" />
+          <b className="min-w-18 text-center whitespace-nowrap">{shortMonth(month)}</b>
+          <StepArrow dir="next" href={month < thisMonth ? href({ month: shiftMonth(month, 1) }) : null} label="เดือนถัดไป" />
+        </div>
+      </header>
 
       {/* เลือกสาขาด้านบนแล้ว = แสดงเฉพาะสาขานั้น ไม่ต้องมีปุ่มสาขา */}
       {branches.length > 1 && !scope.id && (
-        <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
+        <nav className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" aria-label="เลือกสาขา">
           {[{ id: null as string | null, name: "ทุกสาขา" }, ...branches].map((b) => (
             <Link
               key={b.id ?? "all"}
               href={href({ branch: b.id })}
+              aria-current={branch === b.id ? "true" : undefined}
               className={clsx(
-                "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm whitespace-nowrap transition",
-                branch === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                "inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition",
+                branch === b.id ? "bg-ink text-white" : "bg-surface hover:bg-line/60",
               )}
             >
               {b.name}
@@ -165,201 +181,162 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           ))}
         </nav>
       )}
+      <MoneyPath active="got" {...path} branch={scope.id === branch ? null : branch} />
 
-      {/* ค้นหา + เดือน: ตำแหน่งเดียวกับแท็บใบวางบิล (สลับแท็บแล้วปุ่มไม่ย้ายที่) · เลือกเดือนแล้วแสดงทันที */}
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <form className="relative flex-1" action="/payments">
-          <input type="hidden" name="month" value={month} />
-          {branch && <input type="hidden" name="branch" value={branch} />}
-          {method && <input type="hidden" name="method" value={method} />}
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
-            aria-label="ค้นหาเลขใบเสร็จ เลขบิล รหัสห้อง หรือชื่อผู้เช่า"
-            className="input pl-10"
-            type="search"
-            enterKeyHint="search"
+      <section className="card overflow-clip p-4 lg:p-5" aria-label="รับแล้ว">
+        <div className="mb-1 grid gap-2.5">
+          <SearchBox
+            action="/payments"
+            q={q}
+            placeholder="ค้นหาชื่อ ห้อง หรือเลขใบเสร็จ"
+            keep={{ month: month === thisMonth ? null : month, branch: scope.id === branch ? null : branch, method }}
           />
-        </form>
-        <MonthPicker
-          value={month}
-          basePath="/payments"
-          options={Array.from({ length: 24 }, (_, i) => addMonths(`${todayTH().slice(0, 7)}-01`, -i).slice(0, 7))}
-        />
-      </div>
-
-      {/* รายได้เดือนนี้ = ใบเสร็จ − ส่วนที่เป็นเงินประกัน + เงินจากการจอง (ตรงกับหน้าภาพรวมและรายงาน) */}
-      <Card className="mb-3 p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-sm text-muted">รายได้เดือนนี้</span>
-          <span className="tabular text-2xl font-bold">฿{money(incomeTotal)}</span>
+          <Chips
+            label="กรองวิธีรับเงิน"
+            items={[
+              { href: href({ method: null }), label: "ทั้งหมด", active: !method },
+              ...methods.map((m) => ({ href: href({ method: m.key }), label: METHOD[m.key], n: m.sum ? bahtTrim(m.sum) : undefined, active: method === m.key })),
+            ]}
+          />
         </div>
-        <div className="tabular mt-1 text-xs text-muted">
-          ใบเสร็จ ฿{money(receiptAll)}
-          {depositPart > 0 && <> − เงินประกัน (ต้องคืน) ฿{money(depositPart)}</>}
-          {bookingTotal > 0 && <> + เงินจากการจอง ฿{money(bookingTotal)}</>}
-          {dailyTotal > 0 && <> + ค่าเช่ารายวัน ฿{money(dailyTotal)}</>}
-          {" · "}ตรงกับหน้าภาพรวมและรายงาน
-        </div>
-      </Card>
 
-      {/* มือถือ: ยอดแยกวิธีรับเงินเป็นแถวปัดซ้าย-ขวา ไม่ดันรายการใบเสร็จลงไปไกล */}
-      <div className="mb-4">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-3 sm:px-0.5">
-          {byMethod.map((b) => (
-            <Link
-              key={b.key}
-              href={href({ method: method === b.key ? null : b.key })}
-              aria-current={method === b.key ? "true" : undefined}
-              className={clsx(
-                "card block shrink-0 px-3.5 py-2.5 transition hover:border-ink/30 max-sm:min-w-[8.5rem] sm:p-4",
-                method === b.key && "ring-2 ring-ink",
-              )}
-            >
-              <div className="text-sm whitespace-nowrap text-muted">{b.label}</div>
-              <div className="tabular mt-0.5 text-lg font-bold sm:mt-1 sm:text-xl">{money(b.sum)}</div>
-              {b.booking !== 0 && <div className="tabular text-xs whitespace-nowrap text-muted">{b.booking > 0 ? "+" : "−"} การจอง {money(Math.abs(b.booking))}</div>}
-              {b.daily > 0 && <div className="tabular text-xs whitespace-nowrap text-muted">+ รายวัน {money(b.daily)}</div>}
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {filtered && (
-        <p className="mb-3 text-sm text-muted">
-          พบ {shown.length} ใบเสร็จ รวม <b className="tabular text-ink">{baht(total)}</b> ·{" "}
-          <Link href={href({ q: null, method: null })} className="font-medium text-ink underline underline-offset-2">
-            ล้างตัวกรอง
-          </Link>
-        </p>
-      )}
-
-      <Card className="overflow-hidden">
-        {shown.length === 0 ? (
+        {list.length === 0 ? (
           <EmptyState
             scene={filtered ? "find" : "calendar"}
-            title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ไม่มีการรับชำระในเดือนนี้"}
+            title={filtered ? "ไม่พบใบเสร็จที่ตรงกับตัวกรอง" : "ยังไม่ได้รับเงินในเดือนนี้"}
             description={filtered ? undefined : "พอกด “รับเงิน” จากบิลหรือการจอง Kepz ออกใบเสร็จให้เอง แล้วจะขึ้นที่นี่"}
           />
         ) : (
-          <ul className="divide-y divide-line">
-            {shown.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 pr-3 hover:bg-canvas/50 sm:pr-4">
-                {/* แตะแถว = เปิดใบเสร็จ (พิมพ์/บันทึกรูป/ส่งต่อได้ในหน้านั้น) */}
-                <Link href={`/print/receipt/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 sm:pl-5">
-                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-canvas text-muted">
-                    <Printer className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`font-medium ${r.is_void ? "text-muted line-through" : ""}`}>{r.receipt_no}</span>
-                      {r.is_void && <Badge tone="bad">ยกเลิก</Badge>}
-                    </div>
-                    {/* มือถือแคบ: ห้อง + ชื่อผู้เช่าอยู่บรรทัดของตัวเอง ไม่ถูกตัดเพราะวันที่/วิธีจ่าย */}
-                    <div className="line-clamp-2 text-sm break-words text-ink-2">
-                      {r.invoices.contracts.units.code} · {r.invoices.contracts.tenants.full_name}
-                    </div>
-                    <div className="text-xs text-muted">
-                      {thDate(r.paid_on)} · {PAYMENT_METHOD_LABEL[r.method]}
-                    </div>
-                  </div>
-                  <span className={`tabular shrink-0 font-semibold ${r.is_void ? "text-muted line-through" : ""}`}>{money(r.amount)}</span>
-                </Link>
-                <Link
-                  href={`/invoices/${r.invoice_id}`}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-canvas hover:text-ink"
-                  aria-label={`ดูใบวางบิล ${r.invoices.invoice_no}`}
-                  title={`ใบวางบิล ${r.invoices.invoice_no}`}
-                >
-                  <FileText className="size-4" />
-                  <span className="max-sm:hidden">บิล</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          list.map((d) => (
+            <section key={d.on} className="got-day">
+              <h2 className="flex items-baseline justify-between gap-3 text-sm">
+                <b>{thDate(d.on)}</b>
+                {d.receipts.length + d.bookings.length + Math.min(1, d.fees.length) > 1 && <span className="tabular text-muted">รวม {bahtTrim(dayTotal(d))}</span>}
+              </h2>
+              <ul>
+                {d.receipts.map((r) => (
+                  <li key={r.id} className="flex items-center">
+                    {/* แตะแถว = เปิดใบเสร็จ (พิมพ์/บันทึกรูป/ส่งต่อได้ในหน้านั้น) */}
+                    <Link href={`/print/receipt/${r.id}`} className="got-row">
+                      <span className="min-w-0 flex-1">
+                        <span className={clsx("line-clamp-2 [overflow-wrap:anywhere]", r.is_void && "text-muted line-through")}>
+                          <b>{r.invoices.contracts.units.code}</b> {r.invoices.contracts.tenants.full_name}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+                          {METHOD[r.method]} · {r.receipt_no}
+                          {r.is_void && <Badge tone="bad">ยกเลิก</Badge>}
+                        </span>
+                      </span>
+                      <span className={clsx("tabular shrink-0 font-bold", r.is_void && "text-muted line-through")}>{bahtTrim(r.amount)}</span>
+                    </Link>
+                    <Link
+                      href={`/invoices/${r.invoice_id}`}
+                      className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                      aria-label={`ดูใบวางบิล ${r.invoices.invoice_no}`}
+                      title={`ใบวางบิล ${r.invoices.invoice_no}`}
+                    >
+                      <FileText className="size-4.5" />
+                    </Link>
+                  </li>
+                ))}
+                {/* การจองเช่าของรายวัน นับเข้าวันที่เริ่มเช่า (หักมัดจำที่ต้องคืนแล้ว) */}
+                {d.bookings.map((k) => (
+                  <li key={k.id}>
+                    <Link href={`/bookings/${k.id}`} className="got-row pr-11">
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                          <b>{k.unit_code}</b> {k.tenant_name}
+                        </span>
+                        <span className="block text-[13px] text-muted">เช่าของรายวัน · {k.booking_no}</span>
+                      </span>
+                      <span className="tabular shrink-0 font-bold">{bahtTrim(k.income)}</span>
+                    </Link>
+                  </li>
+                ))}
+                {/* ค่าที่รายวันมีได้เป็นร้อยใบต่อเดือน (แผงตลาดเก็บทุกวัน): พับไว้วันละแถว */}
+                {d.fees.length > 0 && (
+                  <li>
+                    <details className="group">
+                      <summary className="got-row cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0 flex-1">
+                          <b>ค่าที่รายวัน</b>
+                          <span className="block text-[13px] text-muted">{d.fees.length} ใบ</span>
+                        </span>
+                        <span className="tabular shrink-0 font-bold">{bahtTrim(live(d.fees))}</span>
+                        <span className="-ml-3 grid size-11 shrink-0 place-items-center text-muted">
+                          <ChevronDown className="size-4.5 transition-transform group-open:rotate-180" />
+                        </span>
+                      </summary>
+                      <ul className="mb-2 rounded-2xl bg-canvas px-3.5">
+                        {d.fees.map((f) => (
+                          <li key={f.id}>
+                            <Link href={`/print/daily/${f.id}`} className="got-row">
+                              <span className="min-w-0 flex-1">
+                                <span className={clsx("line-clamp-2 [overflow-wrap:anywhere]", f.is_void && "text-muted line-through")}>{f.payer_name}</span>
+                                <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+                                  {METHOD[f.method]} · {f.receipt_no}
+                                  {f.is_void && <Badge tone="bad">ยกเลิก</Badge>}
+                                </span>
+                              </span>
+                              <span className={clsx("tabular shrink-0 font-bold", f.is_void && "text-muted line-through")}>{bahtTrim(f.amount)}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                )}
+              </ul>
+            </section>
+          ))
         )}
-      </Card>
 
-      {/* ค่าเช่ารายวันของสถานที่ (แผงตลาด ที่จอดรายวัน): ใบเสร็จออกทันทีตอนรับเงิน */}
-      {dailyShown.length > 0 && (
-        <Card className="mt-4 overflow-hidden">
-          <div className="border-b border-line px-4 py-3 sm:px-5">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <Store className="size-4" /> ค่าที่รายวัน
-            </h2>
-            <p className="text-xs text-muted">
-              ใบเสร็จจากหน้าเก็บค่าที่รายวัน · {dailyShown.filter((d) => !d.is_void).length} ใบ · แตะวันที่เพื่อดูรายการ
-            </p>
-          </div>
-          <ul className="divide-y divide-line">
-            {dailyByDay.map((g) => (
-              <li key={g.day}>
-                <details className="group">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5 [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0">
-                      <span className="block font-medium">{thDate(g.day)}</span>
-                      <span className="block text-xs text-muted">{g.list.length} ใบ</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="tabular font-semibold">{money(g.total)}</span>
-                      <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
-                    </span>
-                  </summary>
-                  <ul className="divide-y divide-line border-t border-line bg-canvas/40">
-                    {g.list.map((d) => (
-                      <li key={d.id}>
-                        <Link href={`/print/daily/${d.id}`} className="flex items-center justify-between gap-3 py-3 pr-4 pl-6 hover:bg-canvas sm:pr-5 sm:pl-8">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`font-medium ${d.is_void ? "text-muted line-through" : ""}`}>{d.receipt_no}</span>
-                              {d.is_void && <Badge tone="bad">ยกเลิก</Badge>}
-                            </div>
-                            <div className="line-clamp-2 text-sm break-words text-ink-2">{d.payer_name}</div>
-                            <div className="text-xs text-muted">{PAYMENT_METHOD_LABEL[d.method]}</div>
-                          </div>
-                          <span className={`tabular shrink-0 font-semibold ${d.is_void ? "text-muted line-through" : ""}`}>{money(d.amount)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {/* เงินจากการจองไม่แยกวิธีรับเงิน: แสดงแยก เพื่อให้รวมแล้วตรงกับรายได้ด้านบน · ใบเสร็จพิมพ์จากหน้าการจอง */}
-      {!method && bookings.length > 0 && (
-        <Card className="mt-4 overflow-hidden">
-          <div className="border-b border-line px-4 py-3 sm:px-5">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <CalendarCheck className="size-4" /> เงินจากเช่าของรายวัน
-            </h2>
-            <p className="text-xs text-muted">แตะรายการเพื่อพิมพ์ใบเสร็จ · นับเข้าเดือนที่เริ่มเช่า · การจองที่ยังไม่ปิดหักมัดจำที่ต้องคืนแล้ว</p>
-          </div>
-          <ul className="divide-y divide-line">
-            {bookings.map((k) => (
-              <li key={k.id}>
-                <Link href={`/bookings/${k.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-canvas/50 sm:px-5">
-                  <div className="min-w-0">
-                    <div className="font-medium">{k.booking_no}</div>
-                    <div className="line-clamp-2 text-sm break-words text-ink-2">
-                      {k.unit_code} · {k.tenant_name}
-                    </div>
-                    <div className="text-xs text-muted">
-                      {thDate(dateOfTH(k.start_at))} · {BOOKING_STATUS_LABEL[k.status]}
-                    </div>
+        {list.length > 0 && (
+          <dl className="tabular mt-1 grid gap-1 border-t-2 border-dashed border-ink pt-3 text-sm *:flex *:justify-between *:gap-3">
+            {filtered ? (
+              <>
+                <div className="text-base font-bold">
+                  <dt>รวมที่แสดง</dt>
+                  <dd>{bahtTrim(total)}</dd>
+                </div>
+                {bookingByMethod !== 0 && !q && (
+                  <div className="text-muted">
+                    <dt>เช่าของรายวันที่รับเป็น{METHOD[method!]} (ไม่อยู่ในรายการนี้)</dt>
+                    <dd>{bahtTrim(bookingByMethod)}</dd>
                   </div>
-                  <span className="tabular shrink-0 font-semibold">{money(k.income)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </>
+                )}
+              </>
+            ) : (
+              <>
+                {/* รับมาทั้งหมด − เงินประกันที่ต้องคืน = รายได้ (ตรงกับหน้าภาพรวมและรายงาน) */}
+                {depositPart > 0 && (
+                  <>
+                    <div>
+                      <dt>รับมาทั้งหมด</dt>
+                      <dd>{bahtTrim(total)}</dd>
+                    </div>
+                    <div>
+                      <dt>หักเงินประกันที่ต้องคืน</dt>
+                      <dd>−{bahtTrim(depositPart)}</dd>
+                    </div>
+                  </>
+                )}
+                <div className="text-base font-bold">
+                  <dt>รายได้เดือนนี้</dt>
+                  <dd>{bahtTrim(incomeTotal)}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+        )}
+        {path.due && (
+          <div className="card-foot">
+            <Link href={`/invoices?tab=all${month === thisMonth ? "" : `&month=${month}`}${scope.id === branch ? "" : `&branch=${branch}`}`} className="btn btn-outline">
+              ใบวางบิลทั้งเดือน
+            </Link>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

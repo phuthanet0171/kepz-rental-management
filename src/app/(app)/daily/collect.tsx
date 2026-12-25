@@ -7,6 +7,7 @@ import { useState } from "react";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
+import { bahtTrim } from "@/lib/format";
 import type { ActionState } from "@/lib/types";
 import { collectDailyFee, voidDailyFee } from "./actions";
 
@@ -44,7 +45,7 @@ export function StallGrid({
           <option key={n} value={n} />
         ))}
       </datalist>
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+      <ul className="grid grid-cols-3 gap-2 md:grid-cols-6">
         {stalls.map((s) => {
           const paid = s.fees.length > 0;
           const total = s.fees.reduce((a, f) => a + f.amount, 0);
@@ -52,22 +53,25 @@ export function StallGrid({
             <li key={s.id}>
               <Sheet
                 triggerClassName={clsx(
-                  "flex h-full min-h-[5.5rem] w-full flex-col items-start justify-between rounded-2xl border-2 p-2.5 text-left transition active:scale-[0.98]",
-                  paid ? "border-ok/40 bg-ok-soft" : "border-line bg-surface hover:border-ink",
+                  "flex h-full min-h-20 w-full min-w-0 flex-col items-start justify-between gap-1 rounded-2xl p-2.5 text-left transition active:scale-[0.97]",
+                  paid ? "bg-[#bfe3c4] hover:bg-[#afd9b5]" : "bg-canvas hover:bg-line/70",
                 )}
                 trigger={
                   <>
                     <span className="flex w-full items-center justify-between gap-1">
-                      <span className="text-base font-bold tabular-nums">{s.code}</span>
-                      {paid && <Check className="size-4 shrink-0 text-ok" aria-label="เก็บแล้ว" />}
+                      <span className="min-w-0 truncate text-[17px] font-bold tabular-nums">{s.code}</span>
+                      {paid && <Check className="size-4 shrink-0" strokeWidth={3} aria-label="เก็บแล้ว" />}
                     </span>
                     {paid ? (
                       <span className="w-full min-w-0">
-                        <span className="block truncate text-xs font-medium">{s.fees[0].payer_name}</span>
-                        <span className="block text-xs text-ok tabular-nums">{baht(total)}</span>
+                        <span className="block truncate text-[13px]">{s.fees[0].payer_name}</span>
+                        <span className="block text-[13px] font-semibold tabular-nums">{bahtTrim(total)}</span>
                       </span>
                     ) : (
-                      <span className="text-xs text-muted tabular-nums">ว่าง · {baht(s.price)}</span>
+                      <span className="text-[13px] tabular-nums">
+                        <span className="block text-muted">ว่าง</span>
+                        {bahtTrim(s.price)}
+                      </span>
                     )}
                   </>
                 }
