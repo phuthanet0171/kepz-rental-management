@@ -1,13 +1,26 @@
 /*
  * ===== ฉากเปิดหน้าแรก (app/welcome/opening-scene.tsx) =====
  * รูปของให้เช่าซ้อนกันทีละใบ → การ์ดดำ kepz. → รูปกระจาย → หน้าแรก
- * .opening (ใส่ที่ <html> ก่อนหน้าแสดง) = ซ่อนหน้าแรกไว้รอฉาก · .opening-on = ฉากกำลังเล่น
+ * .opening (ใส่ที่ <html> ก่อนหน้าแสดง) = ซ่อนหน้าแรกไว้รอฉาก · .opening-on = ฉากกำลังเล่น · .opening-played = เล่นแล้ว
  */
 .opening [data-opening] {
   opacity: 0;
 }
-.opening .intro {
+/*
+ * ฉากพาหัวข้อขึ้นมาเอง จึงปิด .intro (ตัวขึ้นหน้าปกติ) ถาวร
+ * ถ้าปล่อยให้เล่นด้วย Safari จะแสดงหัวข้อหลังกองรูปตั้งแต่ต้นฉาก (เจ้าของเจอบน iPhone 25 ธ.ค. 2569)
+ */
+.opening .intro,
+.opening-played .intro {
   animation: none;
+}
+/* ซ่อนทุกชิ้นไว้จริงๆ จนฉากพาขึ้นมา · .opening-end = จบฉากพอดี ให้แสดงทันที ไม่ค่อยๆ จางซ้ำ */
+.opening-on [data-opening] {
+  opacity: 0;
+}
+.opening-on [data-opening],
+.opening-end [data-opening] {
+  transition: none;
 }
 /* ระหว่างฉาก: หยุดแสงรุ้งรอบปุ่ม (ยังมองไม่เห็น) ให้เครื่องช้าๆ เล่นฉากได้ลื่น */
 .opening .shiny-cta,

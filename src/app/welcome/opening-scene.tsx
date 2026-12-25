@@ -49,7 +49,10 @@ export function OpeningScene() {
       if (dead) return;
       dead = true;
       anims.forEach((a) => a.cancel());
-      root.classList.remove("opening-on");
+      if (root.classList.replace("opening-on", "opening-end")) {
+        void root.offsetWidth; // ให้หน้าแรกแสดงเต็มที่ก่อน แล้วค่อยคืน transition
+        root.classList.remove("opening-end");
+      }
       for (const e of SKIP) window.removeEventListener(e, finish);
     };
     const finish = () => {
@@ -68,7 +71,7 @@ export function OpeningScene() {
         if (!root.classList.contains("opening")) return finish();
         anims = play(stage);
         sessionStorage.setItem(OPENING_KEY, "1");
-        root.classList.add("opening-on");
+        root.classList.add("opening-on", "opening-played");
         root.classList.remove("opening");
         stage.dataset.run = "";
         for (const e of SKIP) window.addEventListener(e, finish, { passive: true });

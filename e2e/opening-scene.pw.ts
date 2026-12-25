@@ -7,7 +7,16 @@ const STAGE = ".opening-stage";
 
 test("ฉากเปิดเล่นจบเอง แล้วรีเฟรชไม่เล่นซ้ำ", async ({ page }) => {
   await page.goto("/welcome");
-  await expect(page.locator(`${STAGE}[data-run]`)).toBeAttached({ timeout: 30_000 });
+  // เพิ่งเริ่มฉาก: หัวข้อต้องซ่อนอยู่ และไม่มีการเคลื่อนไหวอื่นมาแสดงแทน (Safari เคยแสดงหัวข้อหลังกองรูป)
+  const start = await page.waitForFunction(
+    (stage) => {
+      if (!document.querySelector(`${stage}[data-run]`)) return null;
+      return Array.from(document.querySelectorAll("[data-opening='rise']"), (e) => `${getComputedStyle(e).opacity} ${getComputedStyle(e).animationName}`);
+    },
+    STAGE,
+    { timeout: 30_000 },
+  );
+  expect(await start.jsonValue()).toEqual(Array(4).fill("0 none"));
   await expect(page.locator(STAGE)).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator("h1 > span").first()).toHaveCSS("opacity", "1");
   await page.reload();
