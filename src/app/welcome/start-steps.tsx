@@ -46,7 +46,7 @@ export function StartSteps() {
     <section
       id="start"
       aria-labelledby="start-title"
-      className="relative z-40 -mt-8 scroll-mt-8 rounded-[2rem] bg-brand shadow-[0_-24px_48px_-28px_rgb(0_0_0/0.4)] sm:rounded-[2.75rem]"
+      className="relative z-40 -mt-8 scroll-mt-8 rounded-[2rem] sm:-mt-11 bg-brand shadow-[0_-24px_48px_-28px_rgb(0_0_0/0.4)] sm:rounded-[2.75rem]"
     >
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pt-16 pb-20 sm:pt-24 sm:pb-28 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
         <Reveal className="lg:col-start-1 lg:row-start-1">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { DocumentPrinter } from "./document-printer";
 import { Phrases } from "./phrases";
 import { RentalPicker } from "./rental-picker";
 import { RotatingWord } from "./rotating-word";
@@ -34,8 +35,9 @@ export default function WelcomePage() {
       <ScrollReset />
       <TopBar />
       <Hero />
-      {/* แค่เลื่อนลงก็เข้าใจครบ: ให้เช่าอะไรก็ได้ (แตะเลือก) → เริ่มใช้ (เจ้าของสั่งเอาส่วนเวลาที่ประหยัดและคำถามที่พบบ่อยออก 25 ธ.ค. 2569) */}
+      {/* แค่เลื่อนลงก็เข้าใจครบ: ให้เช่าอะไรก็ได้ (แตะเลือก) → เอกสารที่ออกให้ → เริ่มใช้ (เจ้าของสั่งเอาส่วนเวลาที่ประหยัดและคำถามที่พบบ่อยออก 25 ธ.ค. 2569) */}
       <RentalPicker />
+      <DocumentPrinter />
       <StartSteps />
       <footer className="-mt-8 flex flex-wrap items-center justify-between gap-3 bg-ink px-5 pt-16 pb-8 text-sm text-white/55 sm:px-10">
         <span className="text-lg font-bold text-white">

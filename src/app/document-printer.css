@@ -1,0 +1,67 @@
+/* หน้าแรก: เครื่องพิมพ์เอกสาร (welcome/document-printer.tsx) · ใบเก่าหล่นลงก่อน 0.42 วินาที แล้วใบใหม่จึงพิมพ์ออกมา */
+.doc-drop {
+  /* ปิดภาพเคลื่อนไหว = ไม่เห็นใบเก่า */
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* ยังเลื่อนมาไม่ถึง: กระดาษรออยู่ในเครื่อง (ไม่มี JS = เห็นใบแรกตามปกติ) */
+  .motion-ready .doc-print {
+    transform: translateY(-101%);
+  }
+  .doc-stage.is-on .doc-print {
+    animation: doc-print 1.9s steps(16) 0.1s both;
+  }
+  .doc-stage.is-on .doc-print-next {
+    animation-delay: 0.42s;
+  }
+  .doc-drop {
+    visibility: visible;
+    animation: doc-drop 0.5s ease-in forwards;
+  }
+  .doc-stage.is-on .doc-printer {
+    animation: doc-shake 0.16s linear 0.42s 11;
+  }
+  .doc-stage.is-on .doc-light {
+    animation: doc-light 1.9s steps(1) 0.42s;
+  }
+  .doc-eyes {
+    transform-origin: 160px 64px;
+    animation: doc-blink 4s infinite;
+  }
+}
+@keyframes doc-print {
+  from {
+    transform: translateY(-101%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes doc-drop {
+  to {
+    transform: translateY(110%) rotate(6deg);
+  }
+}
+@keyframes doc-shake {
+  25% {
+    transform: translateX(-1.5px);
+  }
+  75% {
+    transform: translateX(1.5px);
+  }
+}
+@keyframes doc-light {
+  from {
+    fill: #f2555a;
+  }
+}
+@keyframes doc-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
