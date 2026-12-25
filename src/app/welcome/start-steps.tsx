@@ -145,7 +145,7 @@ function NamePreview() {
       <p className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
         <span className="rounded-full border-2 border-ink bg-brand px-2 py-0.5">ที่จอดรถ</span>
         <span className="rounded-full border-2 border-ink bg-brand px-2 py-0.5">รถเช่า</span>
-        <span className="rounded-full border-2 border-ink bg-brand px-2 py-0.5">ชุด</span>
+        <span className="rounded-full border-2 border-ink bg-brand px-2 py-0.5">เสื้อผ้า</span>
       </p>
     </div>
   );
@@ -183,7 +183,7 @@ function ItemsPreview() {
           </span>
         ))}
       </div>
-      <p className="mt-2.5 mb-1.5 text-[11px] font-medium text-ink/50">รถเช่าและชุด</p>
+      <p className="mt-2.5 mb-1.5 text-[11px] font-medium text-ink/50">รถเช่าและเสื้อผ้า</p>
       <div className="grid grid-cols-2 gap-2">
         {ITEMS.map((it, i) => (
           <div

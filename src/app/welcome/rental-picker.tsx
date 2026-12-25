@@ -5,7 +5,6 @@ import Image from "next/image";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Category } from "@/lib/categories";
 import { Phrases } from "./phrases";
-import type { ArtKey } from "./rental-art";
 
 /**
  * "ให้เช่าอะไร ก็ดูแลได้ครบ": เลือกสิ่งที่ให้เช่า แล้วดูงาน 3 ขั้น ทีละขั้นในการ์ดใบเดียว
@@ -19,23 +18,22 @@ import type { ArtKey } from "./rental-art";
 type Month = { flow: "month"; unit: string; codes: string[]; bill: number };
 type Daily = { flow: "daily"; codes: string[]; rent: number; stalls: number };
 type Booking = { flow: "booking"; items: [string, string]; doc: string; deposit: number; fine: number };
-/** photo = รูปจริงใน public/rentals (ไม่มีรูป = แสดงแค่ชื่อ) */
-type Sample = { key: Category; label: string; photo?: ArtKey } & (Month | Daily | Booking);
+type Sample = { key: Category; label: string } & (Month | Daily | Booking);
 
 const ID_CARD = "บัตรประชาชน";
-/** 11 หมวด ครบทุกหมวดในแอป */
+/** 11 หมวด ครบทุกหมวดในแอป · รูป = public/rentals/pick/<key>.webp (Unsplash ใช้ได้ฟรี) คนละชุดกับการ์ดด้านบนของหน้า */
 const SAMPLES: Sample[] = [
-  { key: "dorm", label: "หอพัก", photo: "dorm", flow: "month", unit: "ห้อง", codes: ["101", "102", "103", "104"], bill: 4140 },
-  { key: "office", label: "ออฟฟิศ", photo: "meeting", flow: "month", unit: "ห้อง", codes: ["F1", "F2", "F3", "F4"], bill: 9250 },
-  { key: "storage", label: "ห้องเก็บของ", photo: "storage", flow: "month", unit: "ห้อง", codes: ["S01", "S02", "S03", "S04"], bill: 1720 },
-  { key: "parking", label: "ที่จอดรถ", photo: "parking", flow: "month", unit: "ช่อง", codes: ["P01", "P02", "P03", "P04"], bill: 1040 },
-  { key: "market", label: "แผงตลาด", photo: "stall", flow: "daily", codes: ["A1", "A2", "A3", "A4"], rent: 250, stalls: 6 },
-  { key: "other", label: "พื้นที่อื่นๆ", photo: "warehouse", flow: "month", unit: "พื้นที่", codes: ["Z1", "Z2", "Z3", "Z4"], bill: 3200 },
-  { key: "vehicle", label: "รถเช่า", photo: "car", flow: "booking", items: ["Yaris", "City"], doc: "ใบขับขี่", deposit: 5000, fine: 500 },
-  { key: "clothing", label: "ชุด", photo: "dress", flow: "booking", items: ["ราตรีแดง", "สูทดำ"], doc: ID_CARD, deposit: 2000, fine: 200 },
+  { key: "dorm", label: "หอพัก", flow: "month", unit: "ห้อง", codes: ["101", "102", "103", "104"], bill: 4140 },
+  { key: "office", label: "ออฟฟิศ", flow: "month", unit: "ห้อง", codes: ["F1", "F2", "F3", "F4"], bill: 9250 },
+  { key: "storage", label: "ห้องเก็บของ", flow: "month", unit: "ห้อง", codes: ["S01", "S02", "S03", "S04"], bill: 1720 },
+  { key: "parking", label: "ที่จอดรถ", flow: "month", unit: "ช่อง", codes: ["P01", "P02", "P03", "P04"], bill: 1040 },
+  { key: "market", label: "แผงตลาด", flow: "daily", codes: ["A1", "A2", "A3", "A4"], rent: 250, stalls: 6 },
+  { key: "other", label: "พื้นที่อื่นๆ", flow: "month", unit: "พื้นที่", codes: ["Z1", "Z2", "Z3", "Z4"], bill: 3200 },
+  { key: "vehicle", label: "รถเช่า", flow: "booking", items: ["Yaris", "City"], doc: "ใบขับขี่", deposit: 5000, fine: 500 },
+  { key: "clothing", label: "เสื้อผ้า", flow: "booking", items: ["ราตรีแดง", "สูทดำ"], doc: ID_CARD, deposit: 2000, fine: 200 },
   { key: "jewelry", label: "เครื่องประดับ", flow: "booking", items: ["แหวน", "สร้อย"], doc: ID_CARD, deposit: 10000, fine: 500 },
-  { key: "equipment", label: "อุปกรณ์", photo: "camera", flow: "booking", items: ["เต็นท์", "กล้อง A7"], doc: ID_CARD, deposit: 3000, fine: 300 },
-  { key: "misc", label: "อื่นๆ", photo: "table", flow: "booking", items: ["ตู้ถ่ายรูป", "มาสคอต"], doc: ID_CARD, deposit: 3000, fine: 300 },
+  { key: "equipment", label: "อุปกรณ์", flow: "booking", items: ["เลนส์", "กล้อง A7"], doc: ID_CARD, deposit: 3000, fine: 300 },
+  { key: "misc", label: "อื่นๆ", flow: "booking", items: ["กีตาร์", "มาสคอต"], doc: ID_CARD, deposit: 3000, fine: 300 },
 ];
 
 const baht = (n: number) => `฿${n.toLocaleString("en-US")}`;
@@ -170,16 +168,14 @@ export function RentalPicker() {
         >
           <div>
             <div key={s.key} className="pick-view flex min-h-15 items-center gap-3.5 md:min-h-18">
-              {s.photo && (
-                <Image
-                  src={`/rentals/${s.photo}.webp`}
-                  alt=""
-                  width={72}
-                  height={72}
-                  unoptimized
-                  className="size-15 shrink-0 rounded-2xl object-cover md:size-18"
-                />
-              )}
+              <Image
+                src={`/rentals/pick/${s.key}.webp`}
+                alt=""
+                width={72}
+                height={72}
+                unoptimized
+                className="size-15 shrink-0 rounded-2xl object-cover md:size-18"
+              />
               <div>
                 <h3 className="text-[21px] leading-snug font-bold md:text-2xl">{s.label}</h3>
                 <p className="text-sm text-ink/65">แตะดูทีละขั้น</p>
