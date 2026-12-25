@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
@@ -37,17 +37,9 @@ export function LoginForm({ next }: { next: string }) {
         </div>
       </div>
       <div>
-        <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor="login-password" className="label">
-            รหัสผ่าน
-          </label>
-          <Link
-            href="/forgot-password"
-            className="-my-2 py-2 text-sm font-semibold text-ink-2 underline decoration-line decoration-2 underline-offset-4 hover:text-ink hover:decoration-brand"
-          >
-            ลืมรหัสผ่าน?
-          </Link>
-        </div>
+        <label htmlFor="login-password" className="label">
+          รหัสผ่าน
+        </label>
         <div className="relative">
           <LockKeyhole className={ICON} />
           <input
@@ -73,11 +65,15 @@ export function LoginForm({ next }: { next: string }) {
           </button>
         </div>
       </div>
-      <div className="pt-2">
-        <SubmitButton className="btn btn-primary group h-12 w-full text-base" pendingText="กำลังเข้าสู่ระบบ…">
+      <div className="pt-1">
+        <SubmitButton className="btn btn-primary h-13 w-full rounded-2xl text-lg disabled:opacity-100" pendingText="กำลังเข้าสู่ระบบ…">
           เข้าสู่ระบบ
-          <ArrowRight className="size-[18px] transition group-hover:translate-x-0.5" />
         </SubmitButton>
+        <p className="mt-2 text-center">
+          <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-ink hover:underline hover:underline-offset-4">
+            ลืมรหัสผ่าน?
+          </Link>
+        </p>
       </div>
     </ActionForm>
   );

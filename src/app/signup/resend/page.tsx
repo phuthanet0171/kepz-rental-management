@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { AuthShell } from "@/components/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth-shell";
+import { GateScene } from "@/components/gate-scene";
 import { CheckEmail } from "../check-email";
 
 export const metadata: Metadata = { title: "ส่งอีเมลยืนยันอีกครั้ง" };
@@ -8,15 +8,14 @@ export const metadata: Metadata = { title: "ส่งอีเมลยืนย
 /** สมัครแล้วแต่ไม่ได้รับ/ทำอีเมลยืนยันหาย: ส่งลิงก์ใหม่ */
 export default function ResendPage() {
   return (
-    <AuthShell>
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">ส่งลิงก์ยืนยันอีกครั้ง</h1>
+    <AuthShell title="อีกนิดเดียว" art={<GateScene />}>
+      <h1 className="mb-5 text-2xl font-bold tracking-tight lg:text-3xl">ส่งลิงก์ยืนยันอีกครั้ง</h1>
       <CheckEmail email={null} />
-      <p className="mt-8 text-center text-[15px] text-muted">
-        ยืนยันแล้ว?{" "}
-        <Link href="/login" className="-my-2 inline-block py-2 font-semibold text-ink underline decoration-2 underline-offset-4">
+      <div className="mt-4">
+        <AuthSwitch text="ยืนยันแล้ว?" href="/login">
           เข้าสู่ระบบ
-        </Link>
-      </p>
+        </AuthSwitch>
+      </div>
     </AuthShell>
   );
 }

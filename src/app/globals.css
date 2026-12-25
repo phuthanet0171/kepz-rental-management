@@ -3,6 +3,7 @@
 @import "./settings-scene.css";
 @import "./empty-scene.css";
 @import "./document-printer.css";
+@import "./gate-scene.css";
 
 /* จอคอมเตี้ย (โน้ตบุ๊ก 768px): เมนูซ้ายชิดกันขึ้น ให้เห็นเมนูครบโดยไม่ต้องเลื่อน */
 @custom-variant short (@media (max-height: 859px));
@@ -58,6 +59,11 @@ body {
     outline-offset: 2px;
     border-radius: 0.5rem;
   }
+}
+
+/* Edge ใส่ปุ่มตาของตัวเองในช่องรหัสผ่าน: ซ่อน เพราะเรามีปุ่มแสดงรหัสอยู่แล้ว (ไม่งั้นเห็นตา 2 อัน) */
+input::-ms-reveal {
+  display: none;
 }
 
 /* อยู่ใน layer components เพื่อให้ utility เช่น pl-10, w-24 ใช้ทับได้ */

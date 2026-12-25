@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { Check, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import { PrivacyContent } from "@/components/privacy-content";
 import { Alert } from "@/components/ui";
@@ -14,33 +14,39 @@ import { CheckEmail } from "./check-email";
 
 const safeSignUp = safeAction(signUp, "สมัครไม่สำเร็จ");
 const ICON = "pointer-events-none absolute top-[15px] left-3.5 size-[18px] text-muted";
-const STRENGTH = [
-  { text: "", bar: "bg-line" },
-  { text: "พอใช้", bar: "bg-warn" },
-  { text: "ดี", bar: "bg-ok" },
-  { text: "แข็งแรงมาก", bar: "bg-ok" },
-];
+const STRENGTH = ["", "พอใช้", "ปลอดภัยดี", "ปลอดภัยมาก"];
+/** รูปแบบเดียวกับที่เซิร์ฟเวอร์ตรวจ (actions.ts) */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** สมัครใช้งาน: สร้างบัญชีและกิจการใหม่จริง แล้วพาไปตั้งค่ากิจการ (เก็บชื่อไว้ในร่างให้ขั้นตั้งค่าใช้ต่อ ไม่เก็บรหัสผ่าน) */
-export function SignupForm() {
+export function SignupForm({ name, onName }: { name: string; onName: (name: string) => void }) {
   const [state, action, pending] = useActionState(safeSignUp, null);
-  const [changing, setChanging] = useState(false);
+  // กด "ใช้อีเมลอื่นสมัคร": ข้ามผลของครั้งนั้น (สมัครใหม่สำเร็จ = ผลใหม่ ขึ้นหน้าใส่รหัสตามปกติ)
+  const [skipped, setSkipped] = useState<typeof state>(null);
   const [show, setShow] = useState(false);
   const [password, setPassword] = useState("");
   // คุมค่าเองเพื่อไม่ให้ช่องว่างลงเมื่อสมัครไม่สำเร็จ
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [tried, setTried] = useState(false);
+  // ติ๊กถูกในช่องขึ้นเมื่อกรอกเสร็จ (ออกจากช่องแล้ว หรือเบราว์เซอร์เติมให้) ไม่ขึ้นตั้งแต่ตัวอักษรแรก
+  const [left, setLeft] = useState({ name: false, email: false });
+  const leave = (field: "name" | "email", el: HTMLInputElement, blur = false) => {
+    if (blur ? el.value : document.activeElement !== el) setLeft((l) => (l[field] ? l : { ...l, [field]: true }));
+  };
 
   const longEnough = password.length >= 8;
   const hasNumber = /\d/.test(password);
+  const nameOk = name.trim().length > 0;
+  const emailOk = EMAIL.test(email.trim());
+  const emailBad = (tried || (left.email && email.trim().length > 0)) && !emailOk;
+  const matched = confirm.length > 0 && confirm === password;
   const score = longEnough && hasNumber ? passwordScore(password) : 0;
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     setTried(true);
-    if (!name.trim() || !email.trim() || !longEnough || !hasNumber || confirm !== password || !accepted) {
+    if (!nameOk || !emailOk || !longEnough || !hasNumber || confirm !== password || !accepted) {
       e.preventDefault();
       return;
     }
@@ -49,16 +55,19 @@ export function SignupForm() {
   }
 
   const pwBad = tried && (!longEnough || !hasNumber);
-  const checking = Boolean(state?.ok && state.message && !changing);
+  const checking = Boolean(state?.ok && state.message && state !== skipped);
 
   return (
     <>
-      <Steps at={checking ? 1 : 0} />
+      <h1 className="mb-5 text-2xl font-bold tracking-tight lg:text-3xl">{checking ? "ยืนยันอีเมล" : "สมัครใช้งานฟรี"}</h1>
       {/* สมัครสำเร็จแต่ต้องยืนยันอีเมลก่อน (message = อีเมลที่ส่งลิงก์ไป) */}
       {checking ? (
-        <CheckEmail email={state!.message!} onChangeEmail={() => setChanging(true)} />
+        <>
+          <Steps at={1} />
+          <CheckEmail email={state!.message!} onChangeEmail={() => setSkipped(state)} />
+        </>
       ) : (
-        <form action={action} onSubmit={submit} className="space-y-5">
+        <form action={action} onSubmit={submit} className="space-y-4">
           {state?.error && <Alert tone="bad">{state.error}</Alert>}
           <div>
             <label htmlFor="su-name" className="label">
@@ -73,11 +82,16 @@ export function SignupForm() {
                 autoComplete="name"
                 enterKeyHint="next"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                aria-invalid={tried && !name.trim() ? true : undefined}
-                className="input h-12 pl-11"
+                onChange={(e) => {
+                  onName(e.target.value);
+                  leave("name", e.target);
+                }}
+                onBlur={(e) => leave("name", e.target, true)}
+                aria-invalid={tried && !nameOk ? true : undefined}
+                className="input h-12 pr-12 pl-11"
                 placeholder="เช่น สมชาย ใจดี"
               />
+              {left.name && nameOk && <Done />}
             </div>
           </div>
           <div>
@@ -93,17 +107,25 @@ export function SignupForm() {
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  leave("email", e.target);
+                }}
+                onBlur={(e) => leave("email", e.target, true)}
                 inputMode="email"
                 enterKeyHint="next"
                 autoCapitalize="none"
                 spellCheck={false}
-                aria-invalid={tried && !email.trim() ? true : undefined}
-                className="input h-12 pl-11"
+                aria-invalid={emailBad || undefined}
+                aria-describedby="su-email-hint"
+                className="input h-12 pr-12 pl-11"
                 placeholder="name@example.com"
               />
+              {left.email && emailOk && <Done />}
             </div>
-            <p className="mt-1.5 text-sm text-muted">ใช้เข้าสู่ระบบ และรับรหัสยืนยัน</p>
+            <p id="su-email-hint" className={clsx("mt-1.5 text-sm", emailBad ? "text-bad" : "text-muted")}>
+              {emailBad ? "อีเมลยังไม่ครบ เช่น name@example.com" : "ใช้เข้าสู่ระบบ และรับรหัสยืนยัน"}
+            </p>
           </div>
           <div>
             <label htmlFor="password" className="label">
@@ -134,14 +156,6 @@ export function SignupForm() {
                 {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
               </button>
             </div>
-            {/* แถบความแข็งแรง: ขึ้นเมื่อผ่านกฎขั้นต่ำแล้ว */}
-            {password.length > 0 && (
-              <div className="mt-2 flex gap-1" aria-hidden>
-                {[1, 2, 3].map((i) => (
-                  <span key={i} className={clsx("h-1.5 flex-1 rounded-full transition-colors", i <= score ? STRENGTH[score].bar : "bg-line")} />
-                ))}
-              </div>
-            )}
             <ul id="pw-rules" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <Rule ok={longEnough} bad={tried}>
                 อย่างน้อย 8 ตัว
@@ -149,7 +163,7 @@ export function SignupForm() {
               <Rule ok={hasNumber} bad={tried}>
                 มีตัวเลข
               </Rule>
-              {score > 0 && <li className="ml-auto text-xs font-semibold text-ok">{STRENGTH[score].text}</li>}
+              {score > 0 && <li className="ml-auto text-xs font-semibold text-ok">{STRENGTH[score]}</li>}
             </ul>
           </div>
           <div>
@@ -168,13 +182,13 @@ export function SignupForm() {
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 aria-invalid={(tried || confirm.length >= password.length) && confirm.length > 0 && confirm !== password ? true : undefined}
-                className="input h-12 pl-11"
+                className="input h-12 pr-12 pl-11"
               />
+              {matched && longEnough && hasNumber && <Done />}
             </div>
             {confirm.length > 0 && (
-              <span className={clsx("mt-1.5 flex items-center gap-1.5 text-sm", confirm === password ? "text-ok" : "text-bad")}>
-                {confirm === password && <Check className="size-4" strokeWidth={3} />}
-                {confirm === password ? "รหัสผ่านตรงกัน" : "รหัสผ่านยังไม่ตรงกัน"}
+              <span role="status" className={clsx("mt-1.5 block text-sm", matched ? "text-ok" : "text-bad")}>
+                {matched ? "รหัสผ่านตรงกัน" : "รหัสผ่านยังไม่ตรงกัน"}
               </span>
             )}
             {tried && confirm.length === 0 && <span className="mt-1.5 block text-sm text-bad">กรุณาพิมพ์รหัสผ่านอีกครั้ง</span>}
@@ -183,8 +197,8 @@ export function SignupForm() {
           {/* ยอมรับนโยบาย: อ่านได้ในหน้าต่าง ไม่ต้องออกจากหน้าสมัคร (ที่กรอกไว้ไม่หาย) */}
           <div
             className={clsx(
-              "flex items-start gap-3 rounded-2xl p-3.5 ring-1 transition",
-              accepted ? "bg-ok-soft/60 ring-ok/30" : tried ? "bg-bad-soft ring-bad/40" : "bg-canvas ring-line",
+              "flex items-start gap-3 rounded-2xl py-2 transition",
+              tried && !accepted && "bg-bad-soft px-3.5 ring-1 ring-bad/40",
             )}
           >
             {/* พื้นที่แตะรอบช่องติ๊ก 44px */}
@@ -196,7 +210,7 @@ export function SignupForm() {
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}
               aria-label="ยอมรับนโยบายความเป็นส่วนตัว"
-              className="size-5 shrink-0 accent-ink"
+              className="size-5.5 shrink-0 accent-ink"
             />
             </label>
             <p className="text-sm leading-relaxed">
@@ -226,25 +240,19 @@ export function SignupForm() {
                     </div>
                   </>
                 )}
-              </Sheet>{" "}
-              <label htmlFor="su-accept" className="cursor-pointer">
-                ของ Kepz
-              </label>
+              </Sheet>
               {tried && !accepted && <span className="mt-1 block text-bad">ติ๊กยอมรับก่อนสมัคร</span>}
             </p>
           </div>
 
-          <button type="submit" className="btn btn-primary group h-13 w-full text-base" disabled={pending}>
+          <button type="submit" className="btn btn-primary h-13 w-full rounded-2xl text-lg disabled:opacity-100" disabled={pending}>
             {pending ? (
               <>
                 <span className="size-4 animate-spin rounded-full border-2 border-white/25 border-t-brand" />
                 กำลังสร้างบัญชี…
               </>
             ) : (
-              <>
-                สร้างบัญชี
-                <ArrowRight className="size-[18px] transition group-hover:translate-x-0.5" />
-              </>
+              "สมัครฟรี"
             )}
           </button>
         </form>
@@ -268,6 +276,15 @@ function Steps({ at }: { at: number }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** ติ๊กถูกท้ายช่องที่กรอกเสร็จแล้ว */
+function Done() {
+  return (
+    <span aria-hidden className="field-done pointer-events-none absolute top-3 right-3.5 grid size-6 place-items-center rounded-full bg-ok text-white">
+      <Check className="size-3.5" strokeWidth={4} />
+    </span>
   );
 }
 

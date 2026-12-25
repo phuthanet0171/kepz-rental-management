@@ -2,7 +2,8 @@ import { UserRoundPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { AuthShell } from "@/components/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth-shell";
+import { GateScene } from "@/components/gate-scene";
 import { SIGNUP_OPEN } from "@/lib/features";
 import { LoginForm } from "./login-form";
 
@@ -39,30 +40,19 @@ async function Form({ searchParams }: { searchParams: PageProps<"/login">["searc
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <AuthShell>
-      <p className="hand text-lg text-ink/60">ยินดีต้อนรับกลับมา</p>
-      <h1 className="mt-0.5 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">เข้าสู่ระบบ</h1>
-      <p className="mt-2 text-[15px] text-muted">ใช้อีเมลและรหัสผ่านของบัญชี Kepz</p>
-
-      <div className="mt-7">
-        <Suspense>
-          <Form searchParams={searchParams} />
-        </Suspense>
-      </div>
+    <AuthShell title="ยินดีต้อนรับกลับ" art={<GateScene />}>
+      {/* มือถือ: หัวข้อที่เห็นคือ "ยินดีต้อนรับกลับ" บนภาพ (ปุ่มบอกอยู่แล้วว่าเข้าสู่ระบบ) */}
+      <h1 className="mb-6 text-3xl font-bold tracking-tight max-lg:sr-only">เข้าสู่ระบบ</h1>
+      <Suspense>
+        <Form searchParams={searchParams} />
+      </Suspense>
 
       {SIGNUP_OPEN ? (
-        <div className="mt-8">
-          <div className="flex items-center gap-3 text-sm text-muted">
-            <span className="h-px flex-1 bg-line" />
-            ยังไม่มีบัญชี?
-            <span className="h-px flex-1 bg-line" />
-          </div>
-          <Link href="/signup" className="btn btn-outline mt-4 h-12 w-full text-base">
-            <UserRoundPlus className="size-[18px]" /> สมัครใช้งาน Kepz
-          </Link>
-        </div>
+        <AuthSwitch text="ยังไม่มีบัญชี?" href="/signup">
+          สมัครฟรี
+        </AuthSwitch>
       ) : (
-        <div className="mt-8 divide-y divide-line rounded-2xl bg-canvas text-sm ring-1 ring-line">
+        <div className="mt-6 rounded-2xl bg-canvas text-sm ring-1 ring-line">
           <Help icon={<UserRoundPlus className="size-4" />} title="ยังไม่มีบัญชี?">
             ตอนนี้ Kepz เปิดให้ใช้เฉพาะบัญชีที่<span className="whitespace-nowrap">ผู้ดูแลระบบ</span>สร้างให้
             (1 กิจการ ใช้ 1 บัญชี)
