@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ตั้งรหัสผ่าน
 /** มาจากอีเมลลืมรหัสผ่าน (ระบบเข้าสู่ระบบให้ชั่วคราวแล้ว) · ยังไม่เข้าสู่ระบบ = proxy พาไปหน้าเข้าสู่ระบบ */
 export default function ResetPasswordPage() {
   return (
-    <LetterShell>
+    <LetterShell back="/forgot-password">
       <ResetForm />
     </LetterShell>
   );

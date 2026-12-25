@@ -1,25 +1,20 @@
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { GateBack } from "@/components/gate-back";
 import { Cloud } from "@/components/gate-scene";
 
 /**
  * โครงหน้าลืมรหัสผ่าน / ตั้งรหัสผ่านใหม่: ฟอร์มเป็นจดหมายในซอง พื้นเหลือง (เจ้าของเลือก 25 ธ.ค. 2569 ให้ต่างจากหน้าเข้าสู่ระบบ และไม่ใส่หมาแมว มีแค่ก้อนเมฆ)
  * data-letter ในฟอร์ม (forgot-form.tsx) สั่งซองบินออกและบินกลับ · ภาพเคลื่อนไหวอยู่ใน app/letter.css
  */
-export function LetterShell({ children }: { children: ReactNode }) {
+export function LetterShell({ back, children }: { /** หน้าก่อนหน้าของปุ่มย้อนกลับ */ back: string; children: ReactNode }) {
   return (
     // overflow-clip: ตอนซองบินออกนอกจอ เบราว์เซอร์เลื่อนตามช่องที่โฟกัสไม่ได้
     <div className="flex min-h-dvh flex-col overflow-clip bg-brand">
       <header className="flex items-center justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:px-11 lg:pt-8">
+        <GateBack href={back} />
         <Link href="/welcome" className="-my-2 py-2 text-2xl font-bold tracking-tight lg:text-[1.7rem]" aria-label="Kepz หน้าแรก">
           kepz<span className="text-white">.</span>
-        </Link>
-        <Link
-          href="/welcome"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-3.5 text-sm font-semibold text-ink/75 transition hover:bg-ink hover:text-brand"
-        >
-          <ArrowLeft className="size-4" /> หน้าแรก
         </Link>
       </header>
 

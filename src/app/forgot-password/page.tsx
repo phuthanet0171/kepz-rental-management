@@ -18,7 +18,7 @@ async function Expired({ searchParams }: { searchParams: PageProps<"/forgot-pass
 
 export default function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
   return (
-    <LetterShell>
+    <LetterShell back="/login">
       <ForgotForm
         notice={
           <Suspense>

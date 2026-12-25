@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { GateBack } from "@/components/gate-back";
+import { SIGNUP_OPEN } from "@/lib/features";
 
 /**
  * โครงหน้าบัญชี: เข้าสู่ระบบ / ส่งลิงก์ยืนยัน (เหลือง + GateScene) และหน้าสมัคร (ม่วง + PhonePreview)
@@ -13,6 +14,7 @@ export function AuthShell({
   art,
   tone = "yellow",
   flip = false,
+  back = <GateBack href={SIGNUP_OPEN ? "/enter" : "/welcome"} />,
   children,
 }: {
   /** ข้อความใหญ่บนภาพ (ไม่ใช่ h1: แต่ละหน้าใส่ h1 เองใน children) */
@@ -20,6 +22,8 @@ export function AuthShell({
   art: ReactNode;
   tone?: "yellow" | "lilac";
   flip?: boolean;
+  /** ปุ่มย้อนกลับ (ไม่ใส่ = กลับไปหน้าเข้าใช้งาน) */
+  back?: ReactNode;
   children: ReactNode;
 }) {
   const bg = tone === "yellow" ? "bg-brand" : "bg-[#c9bcfb]";
@@ -34,14 +38,9 @@ export function AuthShell({
       <div className={clsx("relative flex flex-col overflow-hidden lg:sticky lg:top-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-[2rem]", bg, flip && "lg:order-last")}>
         <div className="px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:px-11 lg:pt-8">
           <header className="flex items-center justify-between gap-3">
+            {back}
             <Link href="/welcome" className="-my-2 py-2 text-2xl font-bold tracking-tight lg:text-[1.7rem]" aria-label="Kepz หน้าแรก">
               kepz<span className={tone === "yellow" ? "text-white" : "text-[#f2555a]"}>.</span>
-            </Link>
-            <Link
-              href="/welcome"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-3.5 text-sm font-semibold text-ink/75 transition hover:bg-ink hover:text-brand"
-            >
-              <ArrowLeft className="size-4" /> หน้าแรก
             </Link>
           </header>
           <p className="mt-4 text-[1.9rem] leading-tight font-bold tracking-tight lg:mt-9 lg:text-5xl lg:leading-tight">{title}</p>

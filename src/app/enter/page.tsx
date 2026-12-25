@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
+import { GateBack } from "@/components/gate-back";
 import { Alert } from "@/components/ui";
 import { ShinyButton } from "@/components/ui/shiny-button";
 import { GoogleButton } from "./google-button";
@@ -26,12 +27,10 @@ const PILE = [
 export default function EnterPage({ searchParams }: PageProps<"/enter">) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-ink side:flex-row">
-      <header className="absolute inset-x-0 top-0 z-20 flex h-16 items-center justify-between px-5 pt-[env(safe-area-inset-top)] text-white box-content sm:px-8 lg:px-11">
+      <header className="absolute inset-x-0 top-0 z-20 flex h-16 side:right-auto side:w-[53.4%] items-center justify-between px-5 pt-[env(safe-area-inset-top)] text-white box-content side:box-border side:h-20 sm:px-8 lg:px-11">
+        <GateBack href="/welcome" dark />
         <Link href="/welcome" className="-my-2 py-2 text-2xl font-bold tracking-tight" aria-label="Kepz หน้าแรก">
           kepz<span className="text-brand">.</span>
-        </Link>
-        <Link href="/welcome" className="inline-flex min-h-11 items-center text-sm font-semibold underline decoration-2 underline-offset-[6px] side:text-ink">
-          หน้าแรก
         </Link>
       </header>
 

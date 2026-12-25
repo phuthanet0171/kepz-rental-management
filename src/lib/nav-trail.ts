@@ -30,7 +30,7 @@ export function visit(trail: Trail | null, url: string, tag: number | undefined,
 /** ฟอร์มที่บันทึกแล้วพาไปหน้าใหม่: ย้อนกลับแล้วต้องไม่เจอฟอร์มที่บันทึกไปแล้ว */
 const FORM = /\/(new|add|move-out)$/;
 /** หน้านอกระบบจัดการ (เข้าระบบ พิมพ์เอกสาร ฯลฯ) */
-const OUTSIDE = /^\/(print|login|signup|start|welcome|setup|auth|forgot-password|reset-password|pay|privacy|branch)(\/|$)/;
+const OUTSIDE = /^\/(print|enter|login|signup|start|welcome|setup|auth|forgot-password|reset-password|pay|privacy|branch)(\/|$)/;
 
 /**
  * หน้าที่ลิงก์ย้อนกลับควรพาไป (null = เปิดหน้านี้ตรงๆ ไม่มีหน้าก่อนหน้า ให้ใช้ปลายทางปกติ)
@@ -48,6 +48,21 @@ export function backTarget(trail: Trail | null, fallback: string): { url: string
     const path = pathOf(url);
     if (path === here || OUTSIDE.test(path) || (FORM.test(path) && path !== home)) continue;
     return { url, delta: i - trail.cur };
+  }
+  return null;
+}
+
+/**
+ * ปุ่มย้อนกลับของหน้าก่อนเข้าสู่ระบบ: ช่องล่าสุดในประวัติที่เป็นหน้า parent
+ * parent = null: หน้าที่เพิ่งมา (หน้าไหนก็ได้ที่ไม่ใช่หน้านี้) · ไม่เคยผ่าน = null ให้ใช้ลิงก์ปกติ
+ */
+export function gateTarget(trail: Trail | null, parent: string | null): { url: string; delta: number } | null {
+  if (!trail) return null;
+  const here = pathOf(trail.urls[trail.cur] ?? "");
+  for (let i = trail.cur - 1; i >= 0; i--) {
+    const url = trail.urls[i];
+    if (!url) return null;
+    if (parent === null ? pathOf(url) !== here : pathOf(url) === pathOf(parent)) return { url, delta: i - trail.cur };
   }
   return null;
 }

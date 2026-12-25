@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTarget, visit, type Trail } from "./nav-trail";
+import { backTarget, gateTarget, visit, type Trail } from "./nav-trail";
 
 /** เดินหน้าไปทีละหน้า */
 const walk = (...urls: string[]) => urls.reduce<Trail | null>((t, u, i) => visit(t, u, undefined, i + 2), null);
@@ -50,5 +50,22 @@ describe("ลิงก์ย้อนกลับ", () => {
 
   it("แท็บใหม่ไม่ใช้ทางเดินของแท็บเดิม", () => {
     expect(visit(walk("/", "/bookings"), "/bookings/1", undefined, 1)).toEqual({ cur: 0, urls: { 0: "/bookings/1" }, len: 1 });
+  });
+});
+
+describe("gateTarget: ปุ่มย้อนกลับก่อนเข้าสู่ระบบ", () => {
+  it("สมัคร/เข้าสู่ระบบ กลับไปหน้าเข้าใช้งาน แม้สลับไปมาระหว่างสองหน้า", () => {
+    expect(gateTarget(walk("/welcome", "/enter", "/signup"), "/enter")).toEqual({ url: "/enter", delta: -1 });
+    expect(gateTarget(walk("/welcome", "/enter", "/signup", "/login", "/signup"), "/enter")).toEqual({ url: "/enter", delta: -3 });
+  });
+  it("เปิดจากลิงก์ตรงๆ ไม่เคยผ่านหน้าก่อนหน้า = ใช้ลิงก์ปกติ", () => {
+    expect(gateTarget(walk("/login"), "/enter")).toBeNull();
+    expect(gateTarget(null, "/enter")).toBeNull();
+  });
+  it("นโยบาย กลับไปหน้าที่เพิ่งมา", () => {
+    expect(gateTarget(walk("/welcome", "/enter", "/signup", "/privacy"), null)).toEqual({ url: "/signup", delta: -1 });
+  });
+  it("ในระบบ: ลิงก์ย้อนกลับไม่พาออกไปหน้าเข้าใช้งาน", () => {
+    expect(backTarget(walk("/welcome", "/enter", "/login", "/units/9"), "/units")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
+import { NavTrail } from "@/components/shell/nav-trail";
 import { DocumentPrinter } from "./document-printer";
 import { OpeningScene } from "./opening-scene";
 import { OPENING_SCRIPT } from "./opening-script";
@@ -34,6 +35,9 @@ export default function WelcomePage() {
         }}
       />
       <ScrollReset />
+      <Suspense fallback={null}>
+        <NavTrail />
+      </Suspense>
       <OpeningScene />
       <TopBar />
       <Hero />

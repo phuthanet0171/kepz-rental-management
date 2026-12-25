@@ -1,6 +1,7 @@
-import { ArrowLeft, ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GateBack } from "@/components/gate-back";
 import { PRIVACY_SECTIONS, PrivacyContent } from "@/components/privacy-content";
 import { START_HREF } from "@/lib/features";
 import { LEGAL } from "@/lib/legal";
@@ -16,14 +17,9 @@ export default function PrivacyPage() {
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_-10%,rgb(255_255_255/0.55),transparent_55%)]" />
         <div className="relative mx-auto max-w-5xl px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-14 sm:px-8 sm:pb-16">
           <nav className="flex items-center justify-between gap-3">
+            <GateBack href="/welcome" previous />
             <Link href="/welcome" className="text-2xl font-bold tracking-tight" aria-label="Kepz หน้าแรก">
               kepz<span className="text-white">.</span>
-            </Link>
-            <Link
-              href="/welcome"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-3.5 text-sm font-semibold text-ink/75 transition hover:bg-ink hover:text-brand"
-            >
-              <ArrowLeft className="size-4" /> หน้าแรก
             </Link>
           </nav>
           <div className="intro mt-10 max-w-2xl sm:mt-14">

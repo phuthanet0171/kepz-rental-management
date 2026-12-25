@@ -4,6 +4,7 @@ import { Mail } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { FIELD_ICON, FieldDone } from "@/components/auth-fields";
 import { AuthSwitch } from "@/components/auth-shell";
+import { useBackStep } from "@/components/gate-back";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { requestPasswordReset, verifyResetCode } from "./actions";
 
@@ -36,6 +37,8 @@ export function ForgotForm({ notice }: { notice?: ReactNode }) {
     const t = setTimeout(() => setPhase("code"), FLY_MS);
     return () => clearTimeout(t);
   }, [phase]);
+
+  useBackStep(phase === "write" ? null : () => setPhase("write"));
 
   function sent() {
     setLeft(WAIT);

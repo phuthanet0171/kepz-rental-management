@@ -2,7 +2,6 @@ import { requireOwner } from "@/lib/auth";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +10,7 @@ import { type Category, categoryInfo, hasFloorPlan, isCategory, sortCategories }
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { getBranchPlanData } from "@/lib/floor-plans";
 import { createClient } from "@/lib/supabase/server";
+import { BackLink } from "@/components/ui/back-link";
 import { FloorPlanEditor } from "./editor";
 import { AddPlanButton, DeletePlanButton, FirstPlanForm, PlanMenuButton } from "./plan-actions";
 
@@ -78,13 +78,7 @@ export default async function FloorPlanEditPage({ params, searchParams }: PagePr
 
       {/* มือถือ: หัวแถวเดียว (ย้อนกลับ · ชั้น/โซน · ⋯) ให้ผังได้พื้นที่มากที่สุด */}
       <div className="-mt-2 mb-2 flex items-center gap-2 lg:hidden">
-        <Link
-          href={backHref}
-          aria-label={`กลับไป${w.units} · ${branch.name}`}
-          className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-canvas"
-        >
-          <ChevronLeft className="size-5" />
-        </Link>
+        <BackLink href={backHref} label={`กลับไป${w.units} · ${branch.name}`} round />
         <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           {plans.map((p) => (
             <Link

@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Check, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FIELD_ICON, FieldDone, PasswordRule, ShowPassword } from "@/components/auth-fields";
+import { useBackStep } from "@/components/gate-back";
 import { PrivacyAccept } from "@/components/privacy-accept";
 import { Alert } from "@/components/ui";
 import { passwordScore } from "@/components/ui/password-fields";
@@ -55,6 +56,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
 
   const pwBad = tried && (!longEnough || !hasNumber);
   const checking = Boolean(state?.ok && state.message && state !== skipped);
+  useBackStep(checking ? () => setSkipped(state) : null);
 
   return (
     <>
