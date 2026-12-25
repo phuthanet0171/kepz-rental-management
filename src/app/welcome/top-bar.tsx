@@ -25,7 +25,7 @@ export function TopBar() {
       className={clsx(
         "fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300",
         solid
-          ? "border-b-[3px] border-brand bg-ink text-white"
+          ? "border-b-[3px] border-brand bg-carbon text-white"
           : "border-b-[3px] border-transparent bg-transparent text-ink",
       )}
       style={{ paddingTop: "env(safe-area-inset-top)" }}

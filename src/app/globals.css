@@ -19,6 +19,8 @@
   --color-brand-soft: #fff6cc;
   --color-ink: #111111;
   --color-ink-2: #3a3a3a;
+  /* พื้นดำของหน้าแรก (ส่วนเอกสาร + แถบโลโก้) เจ้าของเลือก Carbon Black 25 ธ.ค. 2569 */
+  --color-carbon: #1a1a1a;
   --color-muted: #6b6b6b;
   --color-line: #e7e5df;
   --color-canvas: #f6f5f1;

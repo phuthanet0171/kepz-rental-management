@@ -57,7 +57,7 @@ export function DocumentPrinter() {
     <section
       id="documents"
       aria-labelledby="documents-title"
-      className="relative z-20 -mt-8 scroll-mt-10 overflow-hidden rounded-t-[2rem] bg-ink text-white sm:rounded-t-[2.75rem]"
+      className="relative z-20 -mt-8 scroll-mt-10 overflow-hidden rounded-t-[2rem] bg-carbon text-white sm:rounded-t-[2.75rem]"
     >
       <div className="mx-auto max-w-5xl px-5 pt-14 pb-20 sm:pt-20 sm:pb-28 md:grid md:grid-cols-[minmax(0,1fr)_320px] md:items-center md:gap-x-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-20">
         <div>
@@ -130,7 +130,7 @@ export function DocumentPrinter() {
 function Printer() {
   return (
     <svg viewBox="0 0 320 132" className="doc-printer absolute inset-x-0 top-0 w-full">
-      <g stroke="#111" strokeWidth="5" strokeLinejoin="round">
+      <g stroke="var(--color-carbon)" strokeWidth="5" strokeLinejoin="round">
         <path d="M84 40V8h152v32" fill="#fff" />
         <path d="M104 20h70M104 30h46" stroke="#cfd4da" strokeLinecap="round" />
         <rect x="3" y="36" width="314" height="92" rx="26" fill="var(--color-brand)" />
