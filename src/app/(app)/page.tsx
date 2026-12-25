@@ -38,7 +38,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const month = typeof sp.month === "string" && monthOptions.includes(sp.month) ? sp.month : thisMonth;
   // เช่ารายวันอย่างเดียว: ภาพรวมจากการจอง (รายได้ งานวันนี้ ของที่อยู่กับผู้เช่า) แทนสัญญา/บิล
   // เลือกสาขาไว้ด้านบน (กิจการหลายสาขา): หน้าแรก = หน้าของสาขานั้น
-  if (scopeNow.multi && scopeNow.id) return <BranchHome id={scopeNow.id} home />;
+  if (scopeNow.multi && scopeNow.id) return <BranchHome id={scopeNow.id} />;
   if (mode === "short") return <BookingDashboard month={month} monthOptions={monthOptions} owner={owner} />;
   const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
   const monthEnd = addMonths(`${month}-01`, 1).slice(0, 10);

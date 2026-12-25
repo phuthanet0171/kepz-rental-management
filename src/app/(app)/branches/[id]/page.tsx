@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
-import { BranchHome } from "./branch-home";
+import { BranchManage } from "./branch-manage";
 
 export const metadata: Metadata = { title: "จัดการสาขา" };
 
-/** หน้าจัดการสาขา (จากหน้ารายชื่อสาขา) · เนื้อหาเดียวกับหน้าแรกเมื่อเลือกสาขาไว้ด้านบน */
 /** สร้างสาขาแล้วแต่บางส่วนบันทึกไม่สำเร็จ (จาก createBranch) */
 const WARN: Record<string, string> = {
   price: "สร้างสาขาแล้ว แต่ราคาเฉพาะสาขานี้บันทึกไม่สำเร็จ · กด “แก้ไข” แล้วตรวจราคาอีกครั้ง",
@@ -24,7 +23,7 @@ export default async function BranchPage({ params, searchParams }: PageProps<"/b
           {text}
         </Alert>
       )}
-      <BranchHome id={id} />
+      <BranchManage id={id} />
     </>
   );
 }

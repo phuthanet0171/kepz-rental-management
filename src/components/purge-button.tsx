@@ -44,7 +44,7 @@ export function PurgeButton({
   return (
     <Sheet
       title={`ลบ${label}ถาวร`}
-      triggerClassName="btn btn-danger btn-sm"
+      triggerClassName="btn btn-danger btn-sm min-h-10"
       trigger={
         <>
           <Trash2 className="size-3.5" /> ลบ{label}

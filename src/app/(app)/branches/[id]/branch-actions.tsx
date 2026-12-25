@@ -15,15 +15,24 @@ function hasOverrides(b: Branch) {
   );
 }
 
-export function EditBranchButton({ branch, unitTypes, compact = false }: { branch: Branch; unitTypes: UnitType[]; compact?: boolean }) {
+export function EditBranchButton({
+  branch,
+  unitTypes,
+  label = "แก้ไข",
+  triggerClassName = "btn btn-outline min-h-10 shrink-0 px-3 text-sm",
+}: {
+  branch: Branch;
+  unitTypes: UnitType[];
+  label?: string;
+  triggerClassName?: string;
+}) {
   return (
     <Sheet
       title="แก้ไขข้อมูลสาขา"
-      // compact = ปุ่มเล็กข้างชื่อสาขา (หน้าแรกบนมือถือ ไม่กินพื้นที่บนสุด)
-      triggerClassName={compact ? "btn btn-outline min-h-10 shrink-0 px-3 text-sm" : undefined}
+      triggerClassName={triggerClassName}
       trigger={
         <>
-          <Pencil className="size-4" /> แก้ไข
+          <Pencil className="size-4" /> {label}
         </>
       }
     >

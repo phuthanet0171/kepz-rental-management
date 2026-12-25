@@ -28,3 +28,18 @@ export function pickDoors<T extends Door>(list: T[], max = 42): { shown: T[]; mo
   const shown = all.sort((a, b) => RANK[a.status] - RANK[b.status] || byCode(a, b)).slice(0, max - 1);
   return { shown, more: list.length - shown.length };
 }
+
+/** จำนวนของแต่ละประเภทในสาขา: มีคนเช่า / ว่าง / ปิดปรับปรุง · ประเภทที่สาขานี้ไม่มีเลย = ไม่คืนมา */
+export function typeSlots(units: { type: string; status: UnitStatus }[]) {
+  const map = new Map<string, { total: number; taken: number; free: number; shut: number }>();
+  for (const u of units) {
+    if (u.status === "inactive") continue;
+    const s = map.get(u.type) ?? { total: 0, taken: 0, free: 0, shut: 0 };
+    s.total++;
+    if (u.status === "occupied") s.taken++;
+    else if (u.status === "available") s.free++;
+    else s.shut++;
+    map.set(u.type, s);
+  }
+  return map;
+}

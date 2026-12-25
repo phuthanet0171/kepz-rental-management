@@ -279,7 +279,7 @@ export function PayPlanButton({
   plan,
   period,
   dueOn,
-  triggerClassName = "btn btn-brand btn-sm shrink-0",
+  triggerClassName = "btn btn-brand btn-sm min-h-10 shrink-0",
 }: {
   ctx: ExpenseFormCtx;
   plan: ExpensePlan;

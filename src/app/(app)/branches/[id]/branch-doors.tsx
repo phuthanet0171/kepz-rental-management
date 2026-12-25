@@ -2,12 +2,11 @@ import clsx from "clsx";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
-import { flowOf, kindOf } from "@/lib/categories";
-import { getDailyToday } from "@/lib/daily-fees";
+import { kindOf } from "@/lib/categories";
 import type { TypeCategory } from "@/lib/data";
 import type { UnitStatus, UnitView } from "@/lib/types";
 import { doorSpan, pickDoors, statusToday } from "@/lib/unit-doors";
-import { loadToday } from "../../booking-overview";
+import { busyToday, flowByCode } from "./branch-data";
 
 const LOOK: Record<UnitStatus, { cls: string; word: string }> = {
   occupied: { cls: "is-taken", word: "มีผู้เช่า" },
@@ -21,24 +20,12 @@ const LOOK: Record<UnitStatus, { cls: string; word: string }> = {
  * สาขาที่มีรายเดือน = แสดงเฉพาะรายเดือน (ตัวเลขตรงกับหน้าภาพรวมและหน้าสาขา) · มีแต่รายวัน = สถานะของวันนี้
  */
 export async function BranchDoors({ branchId, units, types }: { branchId: string; units: UnitView[]; types: TypeCategory[] }) {
-  const typeOf = new Map(types.map((t) => [t.code, t]));
-  const flow = (code: string) => {
-    const t = typeOf.get(code);
-    return t ? flowOf({ category: t.category, rate_period: t.rate_period }) : "month";
-  };
+  const flow = flowByCode(types);
+  const categoryOf = new Map(types.map((t) => [t.code, t.category]));
   const months = units.filter((u) => flow(u.unit_type_code) === "month");
   const monthly = months.length > 0;
   const list = monthly ? months : units;
-
-  const busy = new Set<string>();
-  if (!monthly && list.length) {
-    const [day, fees] = await Promise.all([
-      list.some((u) => flow(u.unit_type_code) === "booking") ? loadToday(branchId).catch(() => null) : null,
-      list.some((u) => flow(u.unit_type_code) === "daily") ? getDailyToday(branchId) : null,
-    ]);
-    for (const b of day?.out ?? []) busy.add(b.unit_id);
-    for (const f of fees?.rows ?? []) busy.add(f.unit_id);
-  }
+  const busy = monthly ? new Set<string>() : await busyToday(branchId, list, flow);
 
   const doors = list.map((u) => ({
     id: u.id,
@@ -46,7 +33,7 @@ export async function BranchDoors({ branchId, units, types }: { branchId: string
     sort: u.type_sort,
     status: statusToday(u.status, monthly, busy.has(u.id)),
     who: monthly ? u.tenant_name : null,
-    place: kindOf(typeOf.get(u.unit_type_code)?.category) === "place",
+    place: kindOf(categoryOf.get(u.unit_type_code)) === "place",
   }));
   const { shown, more } = pickDoors(doors);
   const n = (s: UnitStatus) => doors.filter((d) => d.status === s).length;

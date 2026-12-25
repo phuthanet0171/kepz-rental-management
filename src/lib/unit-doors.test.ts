@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doorSpan, pickDoors, statusToday, type Door } from "./unit-doors";
+import { doorSpan, pickDoors, statusToday, type Door, typeSlots } from "./unit-doors";
 
 const door = (code: string, status: Door["status"] = "occupied", sort = 1): Door => ({ id: code, code, sort, status });
 
@@ -25,5 +25,16 @@ describe("ประตูบนหน้าแรกของสาขา", () =
     expect(statusToday("occupied", false, false)).toBe("available");
     expect(statusToday("maintenance", false, true)).toBe("maintenance");
     expect(statusToday("occupied", true, false)).toBe("occupied");
+  });
+  it("นับแยกประเภท: เช่า ว่าง ปิด รวมกันเท่ากับทั้งหมด ไม่นับที่ปิดใช้งาน", () => {
+    const m = typeSlots([
+      { type: "S", status: "occupied" },
+      { type: "S", status: "available" },
+      { type: "S", status: "maintenance" },
+      { type: "S", status: "inactive" },
+      { type: "P", status: "inactive" },
+    ]);
+    expect(m.get("S")).toEqual({ total: 3, taken: 1, free: 1, shut: 1 });
+    expect(m.has("P")).toBe(false);
   });
 });
