@@ -316,6 +316,196 @@
   border-style: dashed;
 }
 
+/* รายชื่อสาขา: ถนนเส้นเดียว · มือถือแนวตั้งซ้ายการ์ด · คอมแนวนอนเหนือการ์ด แถวละไม่เกิน 3 สาขา */
+.branch-road {
+  --gap: 14px;
+  position: relative;
+}
+.branch-road li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: var(--gap);
+}
+.branch-road li:last-child {
+  --gap: 0px;
+}
+.road-rail {
+  position: relative;
+}
+.road-rail::before,
+.road-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--gap) * -1);
+}
+.road-rail::before {
+  left: 6px;
+  width: 28px;
+  background: #2b2a26;
+}
+.road-rail::after {
+  left: 18.5px;
+  width: 3px;
+  background: repeating-linear-gradient(#ffd21f 0 12px, transparent 12px 24px);
+}
+.branch-road li:first-child .road-rail::before {
+  border-radius: 14px 14px 0 0;
+}
+.branch-road li:last-child .road-rail::before {
+  border-radius: 0 0 14px 14px;
+}
+.branch-road li:only-child .road-rail::before {
+  border-radius: 14px;
+}
+.road-pin {
+  position: absolute;
+  z-index: 2;
+  top: 62px;
+  left: 3px;
+  width: 34px;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.3));
+}
+.road-stop {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid #ebe5d3;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 10px 22px -18px rgb(60 50 10 / 0.4);
+}
+.road-scene {
+  display: block;
+  height: 92px;
+  border-bottom: 2px solid #111;
+}
+/* เลนรถ: ตัดส่วนที่เลยถนนออก รถจึงโผล่เข้าออกปลายถนนพอดี */
+.road-lane {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 6px;
+  width: 28px;
+  overflow: hidden;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.road-lane > span {
+  position: absolute;
+  inset: -36px 0 0;
+}
+.road-car {
+  width: 20px;
+  height: 34px;
+  margin-inline: auto;
+}
+@media (min-width: 768px) {
+  .branch-road ul {
+    --cols: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 18px 16px;
+  }
+  .branch-road[data-count="1"] ul {
+    --cols: 1;
+    max-width: 30rem;
+  }
+  .branch-road li {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+  .road-stop {
+    flex: 1;
+  }
+  .road-scene {
+    height: 128px;
+  }
+  .road-rail {
+    height: 62px;
+    margin-bottom: 10px;
+    --right: -16px;
+  }
+  .road-rail::before {
+    top: 26px;
+    right: var(--right);
+    bottom: auto;
+    left: 0;
+    width: auto;
+    height: 30px;
+  }
+  .road-rail::after {
+    top: 39.5px;
+    right: var(--right);
+    bottom: auto;
+    left: 0;
+    width: auto;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, #ffd21f 0 14px, transparent 14px 28px);
+  }
+  .road-pin {
+    top: 0;
+    left: 28px;
+    width: 38px;
+  }
+  .road-lane {
+    inset: 26px 0 auto;
+    width: auto;
+    height: 30px;
+  }
+  .road-lane > span {
+    inset: 0 0 0 -36px;
+  }
+  .road-car {
+    position: absolute;
+    top: -2px;
+    left: 7px;
+    transform: rotate(-90deg);
+  }
+  .branch-road[data-count="1"] .road-lane {
+    max-width: 30rem;
+  }
+  .branch-road li:nth-child(n) .road-rail::before {
+    border-radius: 0;
+  }
+}
+/* ปลายถนนมนตามต้นแถวและท้ายแถว */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .branch-road li:nth-child(2n + 1) .road-rail::before {
+    border-start-start-radius: 15px;
+    border-end-start-radius: 15px;
+  }
+  .branch-road li:nth-child(2n) .road-rail::before,
+  .branch-road li:last-child .road-rail::before {
+    border-start-end-radius: 15px;
+    border-end-end-radius: 15px;
+  }
+  .branch-road li:nth-child(2n) .road-rail,
+  .branch-road li:last-child .road-rail {
+    --right: 0px;
+  }
+}
+@media (min-width: 1100px) {
+  .branch-road[data-count="3"] ul {
+    --cols: 3;
+  }
+  .branch-road li:nth-child(3n + 1) .road-rail::before {
+    border-start-start-radius: 15px;
+    border-end-start-radius: 15px;
+  }
+  .branch-road li:nth-child(3n) .road-rail::before,
+  .branch-road li:last-child .road-rail::before {
+    border-start-end-radius: 15px;
+    border-end-end-radius: 15px;
+  }
+  .branch-road li:nth-child(3n) .road-rail,
+  .branch-road li:last-child .road-rail {
+    --right: 0px;
+  }
+}
+
 /* ===== ภาพเคลื่อนไหว (ปิดทั้งหมดเมื่อเครื่องตั้งให้ลดการเคลื่อนไหว) ===== */
 .trend-bar {
   transform-origin: 50% 100%;
@@ -354,6 +544,26 @@
   }
   .income-coin {
     animation: income-coin 4s linear infinite;
+  }
+  .road-lane > span {
+    animation: road-drive var(--drive) linear infinite;
+  }
+  .road-pin {
+    animation: road-pin 0.55s calc(0.15s + var(--i) * 0.12s) cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  }
+  .road-stop {
+    transition: transform 0.2s;
+  }
+  .road-stop:active {
+    transform: scale(0.98);
+  }
+  @media (hover: hover) {
+    .branch-road li:hover .road-pin {
+      animation: road-hop 0.5s ease-out;
+    }
+    .road-stop:hover {
+      transform: translateY(-3px);
+    }
   }
   .scene-cloud {
     animation: scene-cloud 7s ease-in-out infinite alternate;
@@ -419,6 +629,29 @@
   }
   100% {
     transform: translateY(170px) rotate(230deg);
+  }
+}
+@keyframes road-drive {
+  to {
+    transform: translateY(100%);
+  }
+}
+@media (min-width: 768px) {
+  @keyframes road-drive {
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+@keyframes road-pin {
+  from {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+@keyframes road-hop {
+  45% {
+    transform: translateY(-9px);
   }
 }
 @keyframes scene-cloud {
