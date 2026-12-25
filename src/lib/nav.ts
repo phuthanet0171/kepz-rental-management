@@ -10,9 +10,9 @@
  * เมนูที่ซ่อนยังเปิดได้จาก "เมนูอื่น" ในหน้าเมนู
  *
  * เมนูแบ่ง 2 กลุ่ม:
- * - งานของสาขา (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน รายจ่าย พนักงาน · แสดงเฉพาะสาขาที่เลือกด้านบน
- * - ทั้งกิจการ: ภาพรวมทุกสาขา (+ รายจ่ายรวมทุกสาขา) รายงาน ตั้งค่า
- * กิจการหลายสาขาที่ยังไม่เลือกสาขา (ดูภาพรวมทุกสาขา) เห็นแค่กลุ่ม "ทั้งกิจการ" แล้วกดเข้าสาขาจากหน้าภาพรวม
+ * - งานประจำ (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน รายจ่าย พนักงาน แสดงเฉพาะสาขาที่เลือกด้านบน · สาขา (รายชื่อทุกสาขา)
+ * - ทั้งกิจการ: ภาพรวมทุกสาขา รายงาน ตั้งค่า
+ * กิจการหลายสาขาที่ยังไม่เลือกสาขา (ดูภาพรวมทุกสาขา): งานประจำเหลือ ภาพรวมทุกสาขา รายจ่ายรวม สาขา
  */
 
 export type RentalMode = "month" | "short" | "both";
@@ -49,6 +49,7 @@ export type IconKey =
   | "quote"
   | "report"
   | "branch"
+  | "overview"
   | "expense"
   | "staff"
   | "users"
@@ -66,9 +67,9 @@ export type NavItem = {
   also?: string[];
 };
 export type Nav = {
-  /** ชื่อกลุ่ม: งานของสาขา (ชื่อสาขาที่เลือก) / ทั้งกิจการ */
+  /** ชื่อกลุ่ม: งานประจำ / ทั้งกิจการ */
   labels: { work: string; manage: string };
-  /** แถบข้างบนคอมและหน้าเมนู: งานของสาขา */
+  /** แถบข้างบนคอมและหน้าเมนู: งานประจำ */
   work: NavItem[];
   /** กลุ่ม "ทั้งกิจการ" (เจ้าของเท่านั้น) */
   manage: NavItem[];
@@ -119,7 +120,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const I = {
     home: { href: "/", label: overview ? "ภาพรวมทุกสาขา" : multi ? "ภาพรวมสาขา" : "ภาพรวม", icon: "home" },
     // ออกจากสาขาไปดูภาพรวมทุกสาขา (ผ่าน /branch/all ที่ล้างสาขาที่เลือก)
-    allBranches: { href: "/branch/all", label: "ภาพรวมทุกสาขา", icon: "branch" },
+    allBranches: { href: "/branch/all", label: "ภาพรวมทุกสาขา", icon: "overview" },
     // เช่ารายวัน: จอง → ส่งของ → รับคืน (แต่ละรายการยังเรียกว่า "การจอง")
     // ชื่อไม่ซ้ำกับ "เก็บค่าที่รายวัน" (เจ้าของเลือก 18 ธ.ค. 2569)
     today: { href: "/bookings", label: "เช่าของรายวัน", icon: "today" },
@@ -152,20 +153,21 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const rent = many ? I.rentals : f.booking ? I.today : f.daily ? I.daily : I.contracts;
   const onlyBooking = f.booking && !many;
   const onlyMonth = f.month && !many;
-  const work: NavItem[] = overview
-    ? []
-    : [I.home, rent, I.units, I.people, ...(onlyBooking ? [] : [I.money]), ...(owner ? [I.expenses, I.team] : [])];
-
-  // ทั้งกิจการ (เจ้าของ): จัดการสาขาอยู่ในตัวเลือกสาขาด้านบน + หน้าตั้งค่า · ประวัติการแก้ไขเปิดจากหน้าตั้งค่า
+  // สาขา: ย้ายจากหน้าตั้งค่ามาอยู่ท้ายงานประจำ (เจ้าของสั่ง 26 ธ.ค. 2569)
   // ภาพรวมทุกสาขา: เปิดรายจ่ายรวมได้ (ในหน้ามีปุ่มกรองทีละสาขา)
-  const manage: NavItem[] = owner
-    ? [...(overview ? [I.home, I.expenses] : multi ? [I.allBranches] : []), I.reports, I.settings]
-    : [];
+  const work: NavItem[] = overview
+    ? owner
+      ? [I.home, I.expenses, I.branches]
+      : []
+    : [I.home, rent, I.units, I.people, ...(onlyBooking ? [] : [I.money]), ...(owner ? [I.expenses, I.team, I.branches] : [])];
+
+  // ทั้งกิจการ (เจ้าของ) · ประวัติการแก้ไขเปิดจากหน้าตั้งค่า
+  const manage: NavItem[] = owner ? [...(multi && !overview ? [I.allBranches] : []), I.reports, I.settings] : [];
 
   // แถบล่างมือถือที่แคบ: ใช้คำสั้น "ภาพรวม"
   const homeShort = short(I.home, "ภาพรวม");
   const bottom: NavItem[] = overview
-    ? [homeShort, I.reports, I.settings, menu]
+    ? [homeShort, ...(owner ? [I.branches] : []), I.reports, I.settings, menu]
     : onlyBooking
       ? [homeShort, short(I.today, "เช่าของ"), short(I.units, w.unitsShort), I.people, menu]
       : onlyMonth
@@ -178,8 +180,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const all = overview ? [] : [I.home, ...(f.booking ? [I.today] : []), ...(f.daily ? [I.daily] : []), I.units, I.people, I.contracts, I.money];
   const more = all.filter((i) => !shown.has(i.href));
 
-  const labels = { work: multi && branchName ? branchName : NAV_GROUP_LABEL.work, manage: NAV_GROUP_LABEL.manage };
-  return { labels, work, manage, bottom, more };
+  return { labels: NAV_GROUP_LABEL, work, manage, bottom, more };
 }
 
 /** href ที่ตรงกับหน้าปัจจุบันที่สุด (ยาวที่สุด) ในรายการ · ใบเสร็จนับเป็นส่วนของ "การเงิน" */

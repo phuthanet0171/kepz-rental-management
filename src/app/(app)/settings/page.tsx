@@ -1,11 +1,11 @@
 import clsx from "clsx";
 import {
   Bell,
+  CalendarRange,
   ChevronRight,
   FileSignature,
   History,
   Landmark,
-  MapPin,
   ReceiptText,
   Stamp,
   Store,
@@ -18,8 +18,8 @@ import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { parsePayText } from "@/lib/banks";
 import { toRatePeriod } from "@/lib/bookings";
-import { getBranches, getSettings, getWatermark } from "@/lib/data";
-import type { RentalMode } from "@/lib/nav";
+import { getSettings, getWatermark } from "@/lib/data";
+import { flowsOf, type Flows, type RentalMode } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { Settings } from "@/lib/types";
@@ -35,7 +35,7 @@ import { UtilitiesForm } from "./utilities-form";
 
 export const metadata: Metadata = { title: "ตั้งค่า" };
 
-type Ctx = { s: Settings; mode: RentalMode; branches: number };
+type Ctx = { s: Settings; mode: RentalMode; flows: Flows };
 /** ค่าที่ตั้งไว้ตอนนี้ · missing = ยังขาดของที่ต้องมี (ตัวส้ม) */
 type Value = { text: string; missing?: boolean };
 
@@ -54,7 +54,7 @@ const set = (v: number | null | undefined) => v !== null && v !== undefined;
 
 const GROUPS: { title: string; sections: Section[] }[] = [
   {
-    title: "ร้านของคุณ",
+    title: "กิจการของคุณ",
     sections: [
       {
         key: "business",
@@ -63,7 +63,14 @@ const GROUPS: { title: string; sections: Section[] }[] = [
         tone: "blue",
         value: ({ s }) => (s.business_name ? { text: s.business_name } : { text: "ยังไม่ใส่ชื่อ", missing: true }),
       },
-      { key: "places", label: "สาขาและแบบเช่า", icon: MapPin, tone: "blue", value: ({ branches }) => ({ text: `${branches} สาขา` }) },
+      // สาขาอยู่ที่เมนู "สาขา" (งานประจำ) · ที่นี่เหลือว่าแต่ละประเภทให้เช่ารายเดือนหรือรายวัน
+      {
+        key: "places",
+        label: "แบบเช่า",
+        icon: CalendarRange,
+        tone: "blue",
+        value: ({ flows: f }) => ({ text: [f.month && "รายเดือน", (f.daily || f.booking) && "รายวัน"].filter(Boolean).join(" · ") }),
+      },
     ],
   },
   {
@@ -146,8 +153,9 @@ const GROUPS: { title: string; sections: Section[] }[] = [
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   await requireOwner();
   const sp = await searchParams;
-  const [{ mode }, s, branches] = await Promise.all([getNavContext(), getSettings(), getBranches()]);
-  const ctx: Ctx = { s, mode, branches: branches.length };
+  const [nav, s] = await Promise.all([getNavContext(), getSettings()]);
+  const { mode } = nav;
+  const ctx: Ctx = { s, mode, flows: flowsOf(nav) };
   const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((x) => mode !== "short" || !x.monthly) })).filter(
     (g) => g.sections.length > 0,
   );
@@ -212,13 +220,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
       <div className={clsx("min-w-0", !picked && "max-xl:hidden")}>
         <SettingsHero scene={current.key} title={current.label} titleAs={picked ? "h1" : "h2"} />
-        <Detail k={current.key} ctx={ctx} branches={branches} />
+        <Detail k={current.key} ctx={ctx} />
       </div>
     </div>
   );
 }
 
-async function Detail({ k, ctx: { s, mode }, branches }: { k: SceneKey; ctx: Ctx; branches: Awaited<ReturnType<typeof getBranches>> }) {
+async function Detail({ k, ctx: { s, mode } }: { k: SceneKey; ctx: Ctx }) {
   const monthly = mode !== "short";
   if ((k === "billing" || k === "utilities") && s.bill_cycle_day === undefined) {
     return (
@@ -233,7 +241,7 @@ async function Detail({ k, ctx: { s, mode }, branches }: { k: SceneKey; ctx: Ctx
     case "business":
       return <BusinessForm s={s} bills={monthly} />;
     case "places":
-      return <PlacesSection branches={branches} types={await rentalTypes()} daily={mode !== "month"} />;
+      return <PlacesSection types={await rentalTypes()} daily={mode !== "month"} />;
     case "payment":
       return <PaymentAccountForm s={s} />;
     case "billing":

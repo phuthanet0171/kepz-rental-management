@@ -16,6 +16,7 @@ const Bar = ({ w, h = "h-2.5" }: { w: string; h?: string }) => <span className={
 export function ScreenMap({ nav, multi }: { nav: Nav; multi: boolean }) {
   // ไม่มีหลายสาขา = ไม่มีปุ่มสาขา เลขถัดไปเลื่อนขึ้นมา
   const o = multi ? 1 : 0;
+  const side = nav.work.length ? nav.work : nav.manage;
   const branch: Item[] = multi ? [{ name: "ชื่อสาขา", text: "กดเพื่อเลือกสาขาที่จะทำงาน เลือกแล้วทุกเมนูแสดงเฉพาะของสาขานั้น" }] : [];
   const search = "หาผู้เช่า เบอร์โทร เลขห้อง หรือเลขบิล";
   const bell = "งานที่ต้องทำวันนี้ เช่น บิลเกินกำหนด ตัวเลขแดงคือจำนวนงาน";
@@ -88,7 +89,7 @@ export function ScreenMap({ nav, multi }: { nav: Nav; multi: boolean }) {
                 <Plus className="size-4" strokeWidth={2.5} />
               </span>
               <span className="flex flex-col gap-1">
-                {(nav.work.length ? nav.work : nav.manage).slice(0, multi ? 3 : 4).map((it) => (
+                {side.slice(0, multi ? 3 : 4).map((it) => (
                   <span key={it.href} className="flex items-center gap-1.5 text-[11px] text-white/80">
                     <ArtIcon name={it.icon} plain className="size-4 shrink-0" />
                     <span className="truncate">{it.label}</span>
@@ -124,7 +125,7 @@ export function ScreenMap({ nav, multi }: { nav: Nav; multi: boolean }) {
               },
               ...branch,
               { name: "ทำรายการใหม่", text: create },
-              { name: "เมนูซ้าย", text: `${names(nav.work.length ? nav.work : nav.manage)} · วิธีใช้งาน บัญชี และออกจากระบบอยู่ล่างสุด` },
+              { name: "เมนูซ้าย", text: `${names(side)} · วิธีใช้งาน บัญชี และออกจากระบบอยู่ล่างสุด` },
             ]}
           />
         </div>
