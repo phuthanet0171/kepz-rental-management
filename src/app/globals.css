@@ -1272,7 +1272,17 @@ dialog::backdrop {
   .cat-toon .toon-blink {
     animation: none;
   }
-  /* หน้าแรก: ติ๊กถูกขึ้นทีละอันเมื่อเลื่อนมาเห็น (welcome/rental-picker.tsx) */
+  /* หน้าแรก: ดูงานทีละขั้น (welcome/rental-picker.tsx) · แถบเวลาในปุ่มวิ่งเต็ม = เปลี่ยนขั้น · มือแตะปุ่มถัดไปบอกว่ากดได้ */
+  .pick-timer > i {
+    animation: pick-timer 3s linear both;
+  }
+  .pick-hand {
+    animation: pick-hand 1.4s ease-in-out infinite;
+  }
+  .pick-view {
+    animation: pick-view 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* หน้าแรก: ติ๊กถูกเด้งขึ้นทีละอัน (welcome/rental-picker.tsx) */
   .tick-in .tick {
     transform: scale(0);
   }
@@ -1354,6 +1364,36 @@ dialog::backdrop {
   .street-hop {
     transform-origin: 50% 100%;
     animation: street-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+/* ปิดภาพเคลื่อนไหว = ไม่เปลี่ยนขั้นเอง จึงไม่ต้องมีแถบเวลา */
+@media (prefers-reduced-motion: reduce) {
+  .pick-timer {
+    display: none;
+  }
+}
+@keyframes pick-timer {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes pick-hand {
+  0%,
+  60%,
+  100% {
+    transform: translate(5px, 6px);
+  }
+  30% {
+    transform: scale(0.88);
+  }
+}
+@keyframes pick-view {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
   }
 }
 @keyframes tick-pop {
