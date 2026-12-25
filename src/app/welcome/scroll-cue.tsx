@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
-/** "เลื่อนลง" ติดขอบล่างจอตั้งแต่เปิดหน้า เห็นได้ทันทีโดยไม่ต้องเลื่อน แล้วค่อยๆ หายเมื่อเริ่มเลื่อน */
+/** "เลื่อนลง" ตัวเล็กบรรทัดเดียวติดขอบล่างจอ (เจ้าของขอให้เล็กและไม่เกะกะ) เห็นได้โดยไม่ต้องเลื่อน แล้วค่อยๆ หายเมื่อเริ่มเลื่อน */
 export function ScrollCue() {
   const [hidden, setHidden] = useState(false);
 
@@ -18,17 +18,18 @@ export function ScrollCue() {
   return (
     <a
       href="#how"
+      data-opening="cue"
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : undefined}
       className={clsx(
-        // มือถือ: เล็กกว่าและชิดล่างกว่า ไม่แย่งความเด่นจากการ์ด · จอเตี้ย: ซ่อน (การ์ดเลยขอบล่างอยู่แล้ว จะทับกัน)
-        "max-md:[@media(max-height:650px)]:hidden fixed bottom-2 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center text-[11px] font-medium text-ink/45 transition-[opacity,translate] duration-500 hover:text-ink md:bottom-4 md:text-xs md:text-ink/50",
+        // จอเตี้ยมาก (มือถือแนวนอน): ซ่อน เพราะการ์ดเลยขอบล่างอยู่แล้ว จะทับกัน
+        "fixed bottom-1.5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 px-4 py-2.5 text-[11px] leading-none font-medium text-ink/55 transition-[opacity,translate] duration-500 hover:text-ink [@media(max-height:480px)]:hidden",
         hidden && "pointer-events-none translate-y-4 opacity-0",
       )}
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
       เลื่อนลง
-      <ArrowDown className="nudge-down size-3 md:size-3.5" strokeWidth={2.5} />
+      <ArrowDown className="nudge-down size-3" strokeWidth={2.25} />
     </a>
   );
 }

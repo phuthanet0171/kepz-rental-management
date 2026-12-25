@@ -1,0 +1,64 @@
+/*
+ * ===== ฉากเปิดหน้าแรก (app/welcome/opening-scene.tsx) =====
+ * รูปของให้เช่าซ้อนกันทีละใบ → การ์ดดำ kepz. → รูปกระจาย → หน้าแรก
+ * .opening (ใส่ที่ <html> ก่อนหน้าแสดง) = ซ่อนหน้าแรกไว้รอฉาก · .opening-on = ฉากกำลังเล่น
+ */
+.opening [data-opening] {
+  opacity: 0;
+}
+.opening .intro {
+  animation: none;
+}
+/* ระหว่างฉาก: หยุดแสงรุ้งรอบปุ่ม (ยังมองไม่เห็น) ให้เครื่องช้าๆ เล่นฉากได้ลื่น */
+.opening .shiny-cta,
+.opening .rainbow-glow::before,
+.opening-on .shiny-cta,
+.opening-on .rainbow-glow::before {
+  animation-play-state: paused;
+}
+.opening-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  visibility: hidden;
+  user-select: none;
+}
+.opening-stage[data-run] {
+  visibility: visible;
+}
+.opening-photo,
+.opening-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+  border-radius: calc(var(--s) * 0.13);
+  box-shadow:
+    0 0 0 5px #fff,
+    0 8px 22px rgb(0 0 0 / 0.22);
+  will-change: transform;
+}
+.opening-photo {
+  max-width: none;
+  object-fit: cover;
+}
+.opening-card {
+  background: var(--color-ink);
+}
+/* ตัวหนังสือวางที่ขนาดใหญ่จริงแล้วย่อลงไปเป็นโลโก้ (ขยายจากตัวเล็ก Safari จะเบลอ) */
+.opening-word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  font-weight: 700;
+  line-height: calc(32 / 24);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.opening-word span {
+  display: inline-block;
+}

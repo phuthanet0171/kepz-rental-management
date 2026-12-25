@@ -36,6 +36,7 @@ export function TopBar() {
       >
         <Link
           href="#top"
+          data-opening="logo"
           className="text-2xl font-bold tracking-tight"
           aria-label="Kepz กลับขึ้นบนสุด"
         >
@@ -45,6 +46,7 @@ export function TopBar() {
         <div className="ml-auto flex items-center gap-2">
           <Link
             href="/login"
+            data-opening="menu"
             className={clsx(
               "rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition sm:px-5",
               // ปิดรับสมัคร: ไม่มีปุ่มเริ่มใช้งาน ปุ่มเข้าสู่ระบบจึงเป็นปุ่มหลัก (สีเหลือง) เมื่อแถบเป็นสีดำ

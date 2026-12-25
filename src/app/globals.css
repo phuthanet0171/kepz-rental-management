@@ -5,6 +5,7 @@
 @import "./document-printer.css";
 @import "./gate-scene.css";
 @import "./letter.css";
+@import "./opening-scene.css";
 
 /* จอคอมเตี้ย (โน้ตบุ๊ก 768px): เมนูซ้ายชิดกันขึ้น ให้เห็นเมนูครบโดยไม่ต้องเลื่อน */
 @custom-variant short (@media (max-height: 859px));
@@ -946,18 +947,17 @@ dialog::backdrop {
   }
 }
 
-/* ===== ปุ่มเรืองแสงบนพื้นเหลือง (ส่วนบนหน้าแรก): แสงสีขาววิ่งรอบขอบตลอด ===== */
+/*
+ * ===== ปุ่มเริ่มใช้ฟรีของหน้าแรก: ปุ่มดำเรียบ + เส้นแสงสีรุ้งบางๆ วิ่งรอบขอบ (ตามคลิปที่เจ้าของส่งมา 25 ธ.ค. 2569) =====
+ * หัวม่วง → ชมพู → แดงส้ม → จางหาย · วิ่งทวนเข็มนาฬิกา รอบละ 3.3 วินาที · เส้นคม ไม่ฟุ้ง
+ */
 .shiny-cta.shiny-hero {
-  --shiny-cta-highlight: #ffffff;
-  --shiny-cta-highlight-subtle: #fff6c8;
-  --duration: 7s; /* แสงรุ้งวิ่งรอบปุ่มช้าๆ (ต้องเท่ากับ .rainbow-glow) */
-  border-width: 2.5px;
+  border-width: 0;
   padding: 1.15rem 2.75rem;
-  box-shadow:
-    0 14px 30px -14px rgb(0 0 0 / 0.55),
-    inset 0 0 0 1px #2a2a2a;
+  background: var(--shiny-cta-bg);
+  box-shadow: none;
+  animation: none;
 }
-/* ปุ่มเริ่มใช้งาน: เหลือแค่แสงรุ้งรอบปุ่ม ไม่มีลายจุด ไม่มีแสงขาวด้านใน (ทุกแพลตฟอร์ม) */
 .shiny-cta.shiny-hero::before,
 .shiny-cta.shiny-hero::after,
 .shiny-cta.shiny-hero span::before {
@@ -966,32 +966,9 @@ dialog::backdrop {
 /* มือถือ: ปุ่มกะทัดรัดขึ้น ไม่ใหญ่จนดูหนัก */
 @media (max-width: 639px) {
   .shiny-cta.shiny-hero {
-    padding: 0.85rem 2.1rem;
+    padding: 0.95rem 2.25rem;
     font-size: 1.05rem;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .shiny-cta,
-  .shiny-cta::before,
-  .shiny-cta::after {
-    animation: none;
-  }
-}
-
-/* ===== ปุ่มส่วนบนหน้าแรก: แสงสีแบรนด์ (เหลือง-ขาว) วิ่งรอบขอบปุ่มดำ + แสงฟุ้งตามไปด้วย ===== */
-.shiny-cta.shiny-hero {
-  border-width: 3px;
-  background:
-    linear-gradient(var(--shiny-cta-bg), var(--shiny-cta-bg)) padding-box,
-    conic-gradient(
-        from var(--gradient-angle),
-        #2a2a2a 0 58%,
-        #ffd21f 72%,
-        #ff8a3d 82%,
-        #ff4d8d 90%,
-        #2a2a2a 100%
-      )
-      border-box;
 }
 .rainbow-glow {
   position: relative;
@@ -1001,16 +978,25 @@ dialog::backdrop {
 .rainbow-glow::before {
   content: "";
   position: absolute;
-  inset: -4px;
+  inset: -2px;
   z-index: -1;
   border-radius: 999px;
-  /* แสงสั้นๆ ไล่เหลือง-ส้ม-ชมพู วิ่งรอบปุ่ม (เรียบ ไม่มีประกายอื่น) */
-  background: conic-gradient(from var(--gradient-angle), transparent 0 58%, #ffd21f 72%, #ff8a3d 82%, #ff4d8d 90%, transparent 100%);
-  filter: blur(10px);
-  opacity: 0.55;
-  animation: gradient-angle 7s linear infinite; /* ช้าเท่าขอบปุ่ม */
+  background: conic-gradient(
+    from var(--gradient-angle),
+    #c85cf0 0deg,
+    #ee5fb4 16deg,
+    #f2606a 36deg,
+    rgb(248 140 100 / 0.7) 56deg,
+    rgb(252 180 140 / 0) 80deg,
+    transparent 360deg
+  );
+  animation: gradient-angle 3.3s linear infinite reverse;
 }
+/* ปุ่มเรืองแสงทุกแบบ: ปิดภาพเคลื่อนไหวในเครื่อง = หยุดนิ่ง */
 @media (prefers-reduced-motion: reduce) {
+  .shiny-cta,
+  .shiny-cta::before,
+  .shiny-cta::after,
   .rainbow-glow::before {
     animation: none;
   }

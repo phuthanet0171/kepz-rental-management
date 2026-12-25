@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { DocumentPrinter } from "./document-printer";
-import { Phrases } from "./phrases";
+import { HeroCards } from "./hero-cards";
+import { OpeningScene } from "./opening-scene";
+import { OPENING_SCRIPT } from "./opening-script";
 import { RentalPicker } from "./rental-picker";
-import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
 import { ScrollReset } from "./scroll-reset";
 import { StartButton } from "./start-button";
 import { sriracha } from "@/lib/hand-font";
 import { StartSteps } from "./start-steps";
-import { TagRiver } from "./tag-river";
 import { TopBar } from "./top-bar";
 
 export const metadata: Metadata = {
@@ -29,10 +29,11 @@ export default function WelcomePage() {
       <script
         dangerouslySetInnerHTML={{
           __html:
-            "document.documentElement.classList.add('motion-ready');try{history.scrollRestoration='manual'}catch(e){}",
+            "document.documentElement.classList.add('motion-ready');try{history.scrollRestoration='manual'}catch(e){}" + OPENING_SCRIPT,
         }}
       />
       <ScrollReset />
+      <OpeningScene />
       <TopBar />
       <Hero />
       {/* แค่เลื่อนลงก็เข้าใจครบ: ให้เช่าอะไรก็ได้ (แตะเลือก) → เอกสารที่ออกให้ → เริ่มใช้ (เจ้าของสั่งเอาส่วนเวลาที่ประหยัดและคำถามที่พบบ่อยออก 25 ธ.ค. 2569) */}
@@ -55,41 +56,35 @@ export default function WelcomePage() {
 }
 
 /**
- * ส่วนบน
- * - คอม/แท็บเล็ต: กลุ่มหัวข้ออยู่กึ่งกลางเหนือการ์ด 2 แถว + คำอธิบาย + "เลื่อนลง" · สูงพอดีหนึ่งจอ
- * - มือถือ: การ์ดเล็ก 2 แถวต่อจากปุ่ม ทั้งกลุ่มอยู่กลางจอ · "เลื่อนลง" ตัวเล็กใต้การ์ด
- *   สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป: ส่วนถัดไปไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
- *   ระยะใต้แถวการ์ด = ความสูงแถบเครื่องมือ (lvh − svh) + ส่วนโค้ง + ช่องว่าง การ์ดจึงอยู่เหนือแถบเสมอ
+ * ส่วนบน (หน้าตาตามตัวอย่างที่เจ้าของเลือก 25 ธ.ค. 2569): หัวข้อ 2 บรรทัด + คำอธิบาย + ปุ่มแสงรุ้ง อยู่กลางจอ · การ์ดรูปจริงแถวเดียวด้านล่าง
+ * - มือถือ: สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป ส่วนถัดไปจึงไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
+ *   ระยะใต้การ์ดบวกความสูงแถบเครื่องมือ (lvh − svh) ไว้ด้วย การ์ดจึงอยู่เหนือแถบเสมอ
+ * - data-opening = ชิ้นที่ฉากเปิด (opening-scene.tsx) ซ่อนไว้แล้วค่อยให้ขึ้นมา
  */
 function Hero() {
   return (
-    <section id="top" className="relative flex min-h-[calc(100lvh+2rem)] flex-col overflow-hidden bg-brand pt-16 max-md:justify-center md:min-h-[calc(100svh+2rem)] md:pb-8">
-      {/* มือถือ: หัวข้อ + แถวการ์ดเป็นกลุ่มเดียวกันกลางจอ (จอสูงไม่เหลือที่ว่างโล่งระหว่างกัน) */}
-      <div className="flex items-center justify-center px-5 py-8 md:flex-1 md:py-12">
-        <div className="mx-auto max-w-3xl text-center">
-          {/* ขนาดตัวอักษรตามความกว้างจอ: บรรทัดแรกพร้อมคำที่ยาวที่สุด ("เครื่องประดับ") ต้องพอดีบรรทัดเดียวเสมอ (เจ้าของสั่ง) · มือถือใช้พื้นที่เกือบเต็มจอ ตัวหนังสือจึงใหญ่ได้ */}
-          <h1 className="max-sm:-mx-3 text-[clamp(1rem,calc((100vw_-_50px)/12.7),2.1rem)] sm:text-[clamp(1rem,calc((100vw_-_80px)/14),2.6rem)] leading-[1.35] font-bold tracking-tight">
-            <span className="sr-only">ไม่ว่าคุณจะปล่อยเช่าอะไร ก็จัดการได้ในแบบของคุณ</span>
-            <span aria-hidden className="intro flex flex-nowrap items-center justify-center gap-1.5 whitespace-nowrap sm:gap-3" style={intro(0)}>
-              <span>ไม่ว่าคุณจะปล่อยเช่า</span>
-              <RotatingWord />
+    <section id="top" className="relative flex min-h-[calc(100lvh+2rem)] flex-col overflow-hidden bg-brand pt-[66px] md:min-h-[calc(100svh+2rem)]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3.5 px-4 py-8 text-center">
+        <h1 className="text-[min(6.6vw,42px)] leading-[1.45] font-bold whitespace-nowrap">
+          <span data-opening="rise" className="intro block" style={intro(0)}>
+            ไม่ว่าคุณจะปล่อยเช่า{" "}
+            <span className="inline-block rounded-xl border-[3px] border-ink bg-white px-[0.4em] text-[0.86em] shadow-[4px_4px_0_0_var(--color-ink)]">
+              อะไร
             </span>
-            <span aria-hidden className="intro mt-2 block whitespace-nowrap sm:mt-4" style={intro(200)}>
-              ก็จัดการได้ในแบบของคุณ
-            </span>
-          </h1>
-          <p className="intro mx-auto mt-4 max-w-2xl text-[15px] text-ink/75 sm:text-lg" style={intro(420)}>
-            <Phrases text="ระบบจัดการธุรกิจให้เช่าครบวงจร จัดการรายการเช่าได้ในที่เดียว" />
-          </p>
-          <div className="intro mt-7 flex flex-col items-center sm:mt-8" style={intro(560)}>
-            <StartButton />
-          </div>
+          </span>{" "}
+          <span data-opening="rise" className="intro block" style={intro(70)}>
+            ก็จัดการได้ในแบบของคุณ
+          </span>
+        </h1>
+        <p data-opening="rise" className="intro text-[clamp(15px,1.6vw,18px)] text-ink/75" style={intro(140)}>
+          ระบบจัดการธุรกิจให้เช่าครบวงจร
+        </p>
+        <div data-opening="rise" className="intro mt-3" style={intro(210)}>
+          <StartButton />
         </div>
       </div>
-
-      {/* แถบล่าง: รายการเช่าที่ไหลผ่าน + ที่ว่างให้ "เลื่อนลง" ไม่ทับคำอธิบาย */}
-      <div className="mt-[clamp(2.5rem,9svh,5rem)] pb-[calc(100lvh_-_100svh_+_5rem)] md:mt-0 md:pb-20">
-        <TagRiver />
+      <div className="intro pb-[calc(100lvh_-_100svh_+_2rem_+_120px)] md:pb-[calc(2rem_+_120px)]" style={intro(320)}>
+        <HeroCards />
       </div>
       <ScrollCue />
     </section>
