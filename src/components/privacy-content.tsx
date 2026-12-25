@@ -18,13 +18,6 @@ export const PRIVACY_SECTIONS = [
 ] as const;
 type SectionId = (typeof PRIVACY_SECTIONS)[number]["id"];
 
-const SUMMARY = [
-  ["ข้อมูลเป็นของคุณ", "เราเก็บเพื่อให้ระบบทำงาน ไม่ขาย และไม่ใช้ทำโฆษณา"],
-  ["แยกกันทุกกิจการ", "กิจการอื่นที่ใช้ Kepz มองไม่เห็นข้อมูลของคุณ"],
-  ["ไม่มีตัวติดตาม", "ใช้เฉพาะคุกกี้ที่จำเป็นต่อการใช้งาน"],
-  ["คุณจัดการเองได้", "ดู แก้ ดาวน์โหลด และลบข้อมูลได้จากในระบบ"],
-] as const;
-
 /**
  * เนื้อหานโยบายความเป็นส่วนตัว (PDPA) · ใช้ทั้งหน้า /privacy และหน้าต่างอ่านตอนสมัคร
  * ทุกข้อต้องตรงกับที่ระบบทำจริง: แก้ระบบแล้วกระทบข้อไหน แก้ข้อนั้นด้วย และเปลี่ยน PRIVACY_VERSION
@@ -32,19 +25,7 @@ const SUMMARY = [
 export function PrivacyContent({ compact }: { compact?: boolean }) {
   return (
     <div className="@container text-[15px] leading-relaxed text-ink-2 sm:text-base sm:leading-relaxed">
-      <section aria-label="สรุปสั้นๆ" className="rounded-3xl bg-brand-soft p-5 @xl:p-7">
-        <h2 className="text-lg font-bold text-ink">สรุปสั้นๆ</h2>
-        <dl className="mt-4 grid gap-x-8 gap-y-4 @xl:grid-cols-2">
-          {SUMMARY.map(([title, text]) => (
-            <div key={title}>
-              <dt className="font-semibold text-ink">{title}</dt>
-              <dd className="text-[15px]">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className={compact ? "mt-8 space-y-9" : "mt-12 space-y-14"}>
+      <div className={compact ? "space-y-9" : "space-y-14"}>
         <Section id="who">
           <p>
             <b>{LEGAL.operator}</b> (“เรา”) ให้บริการระบบจัดการธุรกิจให้เช่า นโยบายนี้อธิบายว่าเราเก็บข้อมูลส่วนบุคคลอะไร ใช้ทำอะไร และคุณเลือกอะไรได้บ้าง
