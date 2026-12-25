@@ -28,7 +28,7 @@ export function UnitFilter({
       <select
         value={value}
         onChange={(e) => start(() => router.push(links[e.target.value] ?? links[""]))}
-        className="h-10 w-full appearance-none rounded-xl border border-line bg-surface pr-9 pl-3.5 text-sm font-medium outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
+        className="h-11 w-full appearance-none rounded-xl border border-line bg-surface pr-9 pl-3.5 text-sm font-medium outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
       >
         <option value="">{allLabel}</option>
         {options.map((o) => (

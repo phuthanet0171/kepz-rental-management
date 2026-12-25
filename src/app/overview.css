@@ -506,6 +506,146 @@
   }
 }
 
+/* รายจ่าย: บิลหนีบบนราวในการ์ดดำ + ใบเสร็จใบยาว · มือถือเรียงลงมา (แถวที่ย่อไว้อยู่ท้ายสุด) · คอม 2 ฝั่ง */
+.expense-grid,
+.expense-side {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+@media (max-width: 1023px) {
+  .expense-side {
+    display: contents;
+  }
+  .expense-more {
+    order: 9;
+  }
+}
+@media (min-width: 1024px) {
+  .expense-grid {
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+}
+.bill-line {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  margin: 8px -16px -8px;
+  padding: 8px 14px 6px;
+  background: linear-gradient(var(--color-brand), var(--color-brand)) 0 14px / 100% 3px no-repeat;
+}
+.bill {
+  position: relative;
+  flex: 1 0 calc(50% - 6px);
+  max-width: 300px;
+  padding-top: 12px;
+  transform: rotate(calc(0.7deg - var(--k) * 0.7deg));
+  transform-origin: 50% 8px;
+}
+/* เกิน 2 ใบ: ใบที่ 3 โผล่ให้รู้ว่าเลื่อนได้ */
+.is-many .bill {
+  flex: 0 0 calc(50% - 26px);
+  min-width: 144px;
+}
+.bill-paper {
+  /* พื้นขาวในการ์ดดำ: คืนสีตัวหนังสือปกติ */
+  --color-ink: #111111;
+  --color-muted: #6b6b6b;
+  --color-warn: #b45309;
+  --color-bad: #b91c1c;
+  --tooth: 7px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 18px 12px 22px;
+  border-radius: 4px 4px 0 0;
+  color: var(--color-ink);
+  background: #fffdf6;
+}
+/* ขอบล่างฟันปลาแบบกระดาษฉีก */
+.bill-paper,
+.receipt {
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 100% / calc(2 * var(--tooth)) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 0.5px) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 100% / calc(2 * var(--tooth)) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 0.5px) no-repeat;
+}
+.bill-clip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(50% - 7.5px);
+  width: 15px;
+  height: 26px;
+  border: 2px solid #111;
+  border-radius: 4px;
+  background: linear-gradient(#111, #111) 50% 58% / 100% 2px no-repeat #ff8a65;
+}
+.bill-stamp {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: max-content;
+  height: max-content;
+  margin: auto;
+  padding: 2px 12px;
+  border: 4px solid #15803d;
+  border-radius: 12px;
+  color: #15803d;
+  background: rgb(255 255 255 / 0.88);
+  font-size: 22px;
+  font-weight: 800;
+  transform: rotate(-12deg);
+}
+.receipt-shadow {
+  filter: drop-shadow(0 8px 10px rgb(60 50 10 / 0.14));
+}
+.receipt {
+  --tooth: 8px;
+  padding: 18px 0 28px;
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+}
+.receipt-day + .receipt-day {
+  border-top: 1px solid var(--color-line);
+}
+@media (min-width: 1024px) {
+  /* คอมไม่มีนิ้วปัด: ขึ้นราวใหม่แทนการเลื่อน ราวของแต่ละแถวลากยาวจากตัวบิลเอง */
+  .bill-line {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+    overflow: clip;
+    margin: 12px -22px -10px;
+    padding-inline: 22px;
+    background: none;
+  }
+  .is-many .bill {
+    min-width: 0;
+  }
+  .bill:nth-child(odd)::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: -100vw;
+    right: -100vw;
+    height: 3px;
+    background: var(--color-brand);
+    transform: rotate(calc(var(--k) * 0.7deg - 0.7deg));
+    transform-origin: 50% 2px;
+  }
+}
+@media (min-width: 1200px) {
+  .bill-paper {
+    padding-inline: 18px;
+  }
+}
+
 /* ===== ภาพเคลื่อนไหว (ปิดทั้งหมดเมื่อเครื่องตั้งให้ลดการเคลื่อนไหว) ===== */
 .trend-bar {
   transform-origin: 50% 100%;
@@ -544,6 +684,15 @@
   }
   .income-coin {
     animation: income-coin 4s linear infinite;
+  }
+  .bill {
+    animation: bill-hang 2.2s calc(0.25s + var(--k) * 0.12s) ease-in-out backwards;
+  }
+  .bill.is-paid {
+    animation: bill-away 0.45s 0.85s ease-in forwards;
+  }
+  .bill-stamp {
+    animation: bill-stamp 0.35s 0.1s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
   }
   .road-lane > span {
     animation: road-drive var(--drive) linear infinite;
@@ -629,6 +778,33 @@
   }
   100% {
     transform: translateY(170px) rotate(230deg);
+  }
+}
+/* แกว่งตอนเปิดหน้าแล้วหยุดนิ่ง ปุ่มจ่ายจะได้ไม่ขยับหนีนิ้ว */
+@keyframes bill-hang {
+  0% {
+    transform: rotate(-9deg);
+  }
+  25% {
+    transform: rotate(6deg);
+  }
+  50% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes bill-away {
+  to {
+    opacity: 0;
+    transform: translateY(-70px) rotate(10deg);
+  }
+}
+@keyframes bill-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(2.6);
   }
 }
 @keyframes road-drive {

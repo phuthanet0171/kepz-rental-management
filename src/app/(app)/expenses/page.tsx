@@ -3,20 +3,21 @@ import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Alert, Card, PageHeader } from "@/components/ui";
+import { Alert, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { duePlans, isMonth, shiftMonth } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
-import { baht, thMonthLong, todayTH } from "@/lib/format";
+import { thMonthLong, todayTH } from "@/lib/format";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { isDemo } from "@/lib/demo/mode";
 import type { Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
-import { PayrollCard } from "./payroll-card";
+import { BillBoard } from "./bill-board";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
 import { UnitFilter } from "./unit-filter";
-import { CategoryBreakdown, DueList, ExpenseList, PlanList, type Names } from "./parts";
+import { place, PlanList, type Names } from "./parts";
+import { Receipt } from "./receipt";
 
 export const metadata: Metadata = { title: "รายจ่าย" };
 
@@ -28,7 +29,7 @@ async function getStaff(): Promise<Employee[] | null> {
   return error ? [] : (data ?? []).map((r) => r.data as Employee);
 }
 
-/** รายจ่าย (เงินออก) รายเดือน แยกสาขา: สรุปรายรับ-รายจ่าย ถึงกำหนดจ่าย แยกหมวด รายการ และรายจ่ายประจำ */
+/** รายจ่าย (เงินออก) รายเดือน (เจ้าของเลือกแบบ "บิลหนีบราว" 26 ธ.ค. 2569): บิลที่ต้องจ่ายหนีบไว้บนสุด ที่จ่ายแล้วเป็นใบเสร็จใบยาว */
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   await requireOwner();
   const sp = await searchParams;
@@ -80,6 +81,8 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   };
   const due = duePlans(plans.rows, paid, month);
   const showBranch = !branchId && form.branches.length > 1;
+  // บอกเฉพาะที่ไม่รู้อยู่แล้ว: ดูสาขาเดียว = บอกแค่ห้อง (ของทั้งสาขา = ไม่บอก)
+  const whereOf = (r: { branch_id: string; unit_id: string | null }) => (showBranch || r.unit_id ? place(names, r, showBranch).replace(/ · ทั้งสาขา$/, "") : "");
   const branchName = branchId ? names.branch.get(branchId) : null;
 
   // เปลี่ยนเดือน = ห้องเดิม · เปลี่ยนสาขา = ล้างห้อง
@@ -97,97 +100,88 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // ห้อง/ของในสาขาที่เลือก (รวมที่ปิดใช้แล้วถ้ากำลังดูอยู่)
   const branchUnits = branchId ? form.units.filter((u) => u.branch_id === branchId && (u.status !== "inactive" || u.id === unitId)) : [];
 
-  return (
-    <>
-      <PageHeader
-        title={title}
-        subtitle={`เงินที่จ่ายออก แยกตามสาขาและ${w.unitsShort}`}
-        actions={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} />}
-      />
+  const showAll = form.branches.length > 1 && !scopeId;
 
-      {/* เดือน + สาขา */}
-      <div className="mb-4 space-y-3">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-1">
-          <Link href={href({ month: shiftMonth(month, -1) })} className="btn btn-ghost size-10 min-h-0 p-0" aria-label="เดือนก่อน">
+  return (
+    <div className="overview">
+      <header className="mb-3 flex items-center justify-between gap-3 lg:mb-4">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
+        <AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} triggerClassName="btn btn-brand shrink-0" />
+      </header>
+
+      {/* เดือน + สาขา/ห้อง */}
+      <div className="mb-3.5 flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between lg:mb-4.5">
+        <div className="flex items-center justify-between gap-3">
+          <Link href={href({ month: shiftMonth(month, -1) })} className="btn size-11 min-h-0 bg-surface p-0" aria-label="เดือนก่อน">
             <ChevronLeft className="size-5" />
           </Link>
-          <div className="text-center">
-            <div className="font-semibold">{thMonthLong(month)}</div>
+          <div className="text-center md:min-w-36">
+            <div className="text-[17px] font-bold">{thMonthLong(month)}</div>
             {month !== thisMonth && (
-              <Link href={href({ month: thisMonth })} className="text-xs text-muted underline underline-offset-2">
+              <Link href={href({ month: thisMonth })} className="-my-1.5 inline-flex min-h-10 items-center px-3 text-xs text-muted underline underline-offset-2">
                 กลับเดือนนี้
               </Link>
             )}
           </div>
-          <Link href={href({ month: shiftMonth(month, 1) })} className="btn btn-ghost size-10 min-h-0 p-0" aria-label="เดือนถัดไป">
+          <Link href={href({ month: shiftMonth(month, 1) })} className="btn size-11 min-h-0 bg-surface p-0" aria-label="เดือนถัดไป">
             <ChevronRight className="size-5" />
           </Link>
         </div>
-        {form.branches.length > 1 && !scopeId && (
-          <nav className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="เลือกสาขา">
-            {[{ id: null as string | null, name: "ทุกสาขา" }, ...activeBranches].map((b) => (
-              <Link
-                key={b.id ?? "all"}
-                href={href({ branch: b.id })}
-                className={clsx(
-                  "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm whitespace-nowrap transition",
-                  branchId === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                )}
-              >
-                {b.name}
-              </Link>
-            ))}
-          </nav>
-        )}
-        {branchUnits.length > 0 && (
-          <UnitFilter
-            value={unitId ?? ""}
-            label={`เลือก${w.unitsShort}`}
-            allLabel={`ทุก${w.unitsShort}ใน${branchName ?? "สาขานี้"}`}
-            options={branchUnits.map((u) => ({ id: u.id, label: `${u.code} · ${u.unit_type_name}` }))}
-            links={Object.fromEntries([["", href({ unit: null })], ...branchUnits.map((u) => [u.id, href({ unit: u.id })])])}
-          />
-        )}
+        <div className="flex min-w-0 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
+          {showAll && (
+            <nav className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" aria-label="เลือกสาขา">
+              {[{ id: null as string | null, name: "ทุกสาขา" }, ...activeBranches].map((b) => (
+                <Link
+                  key={b.id ?? "all"}
+                  href={href({ branch: b.id })}
+                  aria-current={branchId === b.id ? "true" : undefined}
+                  className={clsx(
+                    "inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition",
+                    branchId === b.id ? "bg-ink text-white" : "bg-surface hover:bg-line/60",
+                  )}
+                >
+                  {b.name}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {branchUnits.length > 0 && (
+            <UnitFilter
+              value={unitId ?? ""}
+              label={`เลือก${w.unitsShort}`}
+              allLabel={`ทุก${w.unitsShort}ใน${branchName ?? "สาขานี้"}`}
+              options={branchUnits.map((u) => ({ id: u.id, label: `${u.code} · ${u.unit_type_name}` }))}
+              links={Object.fromEntries([["", href({ unit: null })], ...branchUnits.map((u) => [u.id, href({ unit: u.id })])])}
+            />
+          )}
+        </div>
       </div>
 
       {/* หน้านี้แสดงเฉพาะรายจ่าย · รายรับหักรายจ่ายดูที่หน้าภาพรวม / หน้าสาขา */}
-      <Card className="mb-4 p-4">
-        <div className="text-xs text-muted">
-          รายจ่าย{thMonthLong(month)} · {unit ? `${w.unitsShort} ${unit.code}` : (branchName ?? "ทุกสาขา")}
+      <div className="expense-grid">
+        <div className="expense-side">
+          <BillBoard
+            key={`${month}:${branchId ?? "all"}:${unitId ?? ""}`}
+            ctx={ctx}
+            due={due.map((d) => ({ ...d, place: whereOf(d.plan) }))}
+            paidPlans={paid.flatMap((e) => (e.plan_id && e.period === `${month}-01` ? [e.plan_id] : []))}
+            spent={summary.expense}
+            // ค่าจ้างเป็นของทั้งสาขา: ดูเฉพาะห้อง/ของชิ้นเดียว = ไม่แสดง
+            staff={unitId ? undefined : staff}
+            month={month}
+            branchId={branchId}
+            branches={form.branches.map((b) => ({ id: b.id, name: b.name }))}
+            hasPlans={plans.rows.length > 0}
+          />
+          <PlanList ctx={ctx} plans={plans.rows} names={names} month={month} branchId={branchId ?? undefined} showBranch={showBranch} />
         </div>
-        <div className="tabular mt-0.5 text-3xl font-bold tracking-tight text-bad">{baht(summary.expense)}</div>
-        <div className="mt-1 text-xs text-muted">
-          จ่ายแล้ว {summary.expenses.length} รายการ
-          {due.length > 0 && (
-            <>
-              {" · "}
-              <span className="font-semibold text-warn">ถึงกำหนดอีก {baht(due.reduce((a, d) => a + Number(d.plan.amount), 0))}</span>
-            </>
-          )}
-        </div>
-      </Card>
-
-      <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={showBranch} />
-      {/* ค่าจ้างเป็นของทั้งสาขา: ดูเฉพาะห้อง/ของชิ้นเดียว = ไม่แสดง */}
-      {!unitId && (
-        <PayrollCard
-          key={`${month}:${branchId ?? "all"}`}
-          initial={staff}
-          month={month}
-          branchId={branchId}
-          branches={form.branches.map((b) => ({ id: b.id, name: b.name }))}
+        <Receipt
+          key={`${month}:${branchId ?? "all"}:${unitId ?? ""}`}
+          ctx={ctx}
+          rows={summary.expenses}
+          places={Object.fromEntries(summary.expenses.map((e) => [e.id, whereOf(e)]))}
         />
-      )}
-      <CategoryBreakdown rows={summary.expenses} />
-      <ExpenseList
-        ctx={ctx}
-        rows={summary.expenses}
-        names={names}
-        showBranch={showBranch}
-        title={`รายจ่าย${thMonthLong(month)}${unit ? ` · ${unit.code}` : ""}`}
-        empty="เดือนนี้ยังไม่มีรายจ่าย"
-      />
-      <PlanList ctx={ctx} plans={plans.rows} names={names} month={month} branchId={branchId ?? undefined} showBranch={showBranch} />
-    </>
+      </div>
+    </div>
   );
 }

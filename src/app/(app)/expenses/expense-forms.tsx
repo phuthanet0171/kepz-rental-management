@@ -366,7 +366,7 @@ export function AddPlanButton({
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <Plus className="size-3.5" /> เพิ่ม
+          <Plus className="size-4" /> เพิ่มรายจ่ายประจำ
         </>
       }
     >
@@ -398,7 +398,7 @@ export function EditPlanButton({ ctx, plan, month }: { ctx: ExpenseFormCtx; plan
     <Sheet
       title="แก้ไขรายจ่ายประจำ"
       description={`${plan.category} · ${money(plan.amount)} บาท/เดือน`}
-      triggerClassName="btn btn-ghost size-9 min-h-0 shrink-0 rounded-full p-0 text-muted"
+      triggerClassName="btn btn-ghost size-10 min-h-0 shrink-0 rounded-full p-0 text-muted"
       trigger={
         <>
           <Pencil className="size-4" />

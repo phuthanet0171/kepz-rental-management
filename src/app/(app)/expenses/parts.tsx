@@ -4,14 +4,15 @@ import { CalendarClock, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
 import { HideIfDeleting } from "@/components/ui/toast";
-import { byCategory, EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
+import { EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
 import { baht, money, thDate } from "@/lib/format";
+import { MoreSummary } from "./bill-board";
 import { AddPlanButton, EditPlanButton, ExpenseRow, PayPlanButton, PlanActiveSwitch, type ExpenseFormCtx } from "./expense-forms";
 
 type Names = { branch: Map<string, string>; unit: Map<string, string> };
 
 /** ที่อยู่ของรายจ่าย: "สาขา · ห้อง" หรือ "ทั้งสาขา" */
-function place(names: Names, r: { branch_id: string; unit_id: string | null }, showBranch: boolean) {
+export function place(names: Names, r: { branch_id: string; unit_id: string | null }, showBranch: boolean) {
   const unit = r.unit_id ? (names.unit.get(r.unit_id) ?? "ห้องที่ลบแล้ว") : "ทั้งสาขา";
   return showBranch ? `${names.branch.get(r.branch_id) ?? "-"} · ${unit}` : unit;
 }
@@ -117,34 +118,6 @@ export function DueRows({ ctx, due, names, month, today }: { ctx: ExpenseFormCtx
   );
 }
 
-/** ยอดรายจ่ายแยกตามหมวด (แท่งยาวตามสัดส่วน) */
-export function CategoryBreakdown({ rows }: { rows: Pick<Expense, "category" | "amount">[] }) {
-  const cats = byCategory(rows);
-  if (cats.length === 0) return null;
-  const max = cats[0].total;
-  const sum = cats.reduce((a, c) => a + c.total, 0);
-  return (
-    <Card className="mb-4">
-      <CardHeader title="แยกตามหมวด" />
-      <ul className="space-y-3 px-4 py-4 sm:px-5">
-        {cats.map((c) => (
-          <li key={c.category}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate font-medium">{c.category}</span>
-              <span className="tabular shrink-0">
-                {money(c.total)} <span className="text-xs text-muted">({Math.round((c.total / sum) * 100)}%)</span>
-              </span>
-            </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-line/60">
-              <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(2, (c.total / max) * 100)}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 /** รายการรายจ่าย ล่าสุดก่อน · แตะเพื่อแก้ */
 export function ExpenseList({
   ctx,
@@ -202,7 +175,7 @@ export function ExpenseList({
   );
 }
 
-/** รายจ่ายประจำทั้งหมด (ที่ปิดแล้วแสดงจางๆ) */
+/** รายจ่ายประจำทั้งหมด ย่อไว้แถวเดียว แตะเพื่อกางดู (ที่ปิดแล้วแสดงจางๆ) */
 export function PlanList({
   ctx,
   plans,
@@ -218,43 +191,38 @@ export function PlanList({
   branchId?: string;
   showBranch: boolean;
 }) {
-  const perMonth = plans.filter((p) => p.is_active).reduce((a, p) => a + Number(p.amount), 0);
+  const active = plans.filter((p) => p.is_active);
   return (
-    <Card className="mb-4 overflow-hidden">
-      <CardHeader
-        title="รายจ่ายประจำ"
-        description={plans.length ? `จ่ายทุกเดือน รวม ${money(perMonth)} บาท/เดือน` : "เช่น ค่าเช่าที่ ค่าดูแล ที่ต้องจ่ายทุกเดือน ระบบจะเตือนเมื่อถึงกำหนด"}
-        action={<AddPlanButton ctx={ctx} branchId={branchId} month={month} />}
-      />
+    <details className="card expense-more group overflow-hidden">
+      <MoreSummary title="รายจ่ายประจำ" sub={plans.length ? `${active.length} รายการ รวมเดือนละ ${baht(active.reduce((a, p) => a + Number(p.amount), 0))}` : "ตั้งไว้ครั้งเดียว เตือนให้ทุกเดือน"} />
       {plans.length > 0 && (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-line border-t border-line">
           {plans.map((p) => (
             <HideIfDeleting key={p.id} id={p.id}>
-            <li className={clsx("flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5", !p.is_active && "[&>*:not([role=switch])]:opacity-55")}>
-              <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-canvas leading-none">
-                <span className="text-xs text-muted">วันที่</span>
-                <span className="tabular mt-0.5 text-sm font-bold">{p.day_of_month}</span>
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <span className="font-semibold">{p.category}</span>
-                  {!p.is_active && <Badge>หยุดแล้ว</Badge>}
+              <li className={clsx("flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-5", !p.is_active && "[&>*:not([role=switch])]:opacity-55")}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-semibold">{p.category}</span>
+                    <span className="tabular text-sm">{baht(p.amount)}</span>
+                    {!p.is_active && <Badge>หยุดแล้ว</Badge>}
+                  </div>
+                  <div className="mt-0.5 line-clamp-2 text-xs text-muted">
+                    ทุกวันที่ {p.day_of_month} · {place(names, p, showBranch).replace(/ · ทั้งสาขา$/, "")}
+                    {p.end_month && ` · ถึง ${thDate(p.end_month).replace(/^1 /, "")}`}
+                    {p.note && ` · ${p.note}`}
+                  </div>
                 </div>
-                <div className="mt-0.5 line-clamp-2 text-xs text-muted">
-                  {place(names, p, showBranch)}
-                  {p.end_month && ` · ถึง ${thDate(p.end_month).replace(/^1 /, "")}`}
-                  {p.note && ` · ${p.note}`}
-                </div>
-              </div>
-              <span className="tabular shrink-0 font-semibold">{money(p.amount)}</span>
-              <PlanActiveSwitch plan={p} />
-              <EditPlanButton ctx={ctx} plan={p} month={month} />
-            </li>
+                <PlanActiveSwitch plan={p} />
+                <EditPlanButton ctx={ctx} plan={p} month={month} />
+              </li>
             </HideIfDeleting>
           ))}
         </ul>
       )}
-    </Card>
+      <div className="border-t border-line px-4 py-3 sm:px-5">
+        <AddPlanButton ctx={ctx} branchId={branchId} month={month} triggerClassName="btn btn-outline w-full" />
+      </div>
+    </details>
   );
 }
 
