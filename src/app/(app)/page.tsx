@@ -1,9 +1,8 @@
 import clsx from "clsx";
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { ArtName } from "@/components/art-icon";
 import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-overview";
-import { ArtTile, BranchScene, DarkCard, IncomeCard, Money } from "@/components/overview-parts";
+import { BranchScene, DarkCard, IncomeCard, Money, OverviewIcon, type OverviewIconName } from "@/components/overview-parts";
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
@@ -383,7 +382,7 @@ function SummaryRow({
   tone,
   href,
 }: {
-  icon: ArtName;
+  icon: OverviewIconName;
   label: string;
   /** ชื่อสั้นบนมือถือ (การ์ดครึ่งจอ) */
   shortLabel?: string;
@@ -394,7 +393,7 @@ function SummaryRow({
   // มือถือ (การ์ดครึ่งจอ): ชื่ออยู่บนตัวเลข · จอกว้าง: ชื่อซ้าย ตัวเลขขวา
   const body = (
     <>
-      <ArtTile name={icon} className="size-7 rounded-[10px]" iconClassName="size-4.5" />
+      <OverviewIcon name={icon} className="size-7" />
       <span className="flex min-w-0 flex-1 flex-col leading-tight sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <span className="text-ink-2 max-sm:text-xs">
           {shortLabel ? (

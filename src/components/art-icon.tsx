@@ -9,7 +9,6 @@ type Extra =
   | "stall"
   | "bill"
   | "slip"
-  | "deposit"
   | "pay"
   | "person"
   | "late"
@@ -168,10 +167,6 @@ const ART: Record<ArtName, Shape[]> = {
     ["l", "M16 14h7M16 21h13M16 28h9"],
     ["y", dot(35, 14, 9), GREEN],
     ["l", "M31 14l3 3.2 5.2-6"],
-  ],
-  deposit: [
-    ["w", "M24 4l16 6v13c0 11-7 17.5-16 21-9-3.5-16-10-16-21V10z", BLUE],
-    ["l", "M16.5 24l5.5 5.5 10-11.5", undefined, 3.6],
   ],
   pay: [
     ["y", dot(26, 13, 9.5)],

@@ -26,17 +26,153 @@
   }
 }
 
-/* ตอนเปิดหน้า: แท่งกราฟโตขึ้น วงแหวนวิ่งเต็ม (ครั้งเดียว) */
+/* รายรับ-รายจ่าย: ระดับน้ำตามสัดส่วนของรายรับ */
+.tank {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 104px;
+  padding: 11px 10px 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.06);
+}
+.tank-water {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: var(--level);
+  opacity: 0.36;
+  background: var(--water);
+}
+.tank-water svg {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 200%;
+  height: 8px;
+  fill: var(--water);
+}
+@media (min-width: 640px) {
+  .tank {
+    height: 112px;
+    padding: 14px 16px 0;
+  }
+}
+
+/* เหรียญละ 10% ของรายรับ: เหลืองเท่าที่เหลือ เทาเท่าที่จ่ายไป */
+.coin {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #6b5000;
+  background: linear-gradient(90deg, #ffd21f var(--left), #4a463d 0);
+  box-shadow:
+    inset 0 0 0 2.5px rgb(255 255 255 / 0.38),
+    inset 0 -4px 6px -3px rgb(0 0 0 / 0.4);
+}
+.coin.is-spent {
+  color: #a39d8e;
+  box-shadow: inset 0 0 0 2.5px rgb(255 255 255 / 0.12);
+}
+
+.ov-icon {
+  overflow: visible;
+}
+.income-rings circle:nth-child(n + 2) {
+  stroke-dasharray: 26 15;
+}
+/* รถจอดนอกภาพ จนกว่าจะถึงรอบวิ่ง (ปิดภาพเคลื่อนไหว = ไม่มีรถ) */
+.scene-car {
+  transform: translateX(-50px);
+}
+
+/* ===== ภาพเคลื่อนไหว (ปิดทั้งหมดเมื่อเครื่องตั้งให้ลดการเคลื่อนไหว) ===== */
 .trend-bar {
   transform-origin: 50% 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* ตอนเปิดหน้า: แต่ละแถวลอยขึ้นไล่กัน แท่งกราฟโต วงแหวนวิ่งเต็ม น้ำขึ้น เหรียญหล่น (ครั้งเดียว) */
+  .overview > * {
+    animation: ov-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  }
+  .overview > :nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  .overview > :nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .overview > :nth-child(4) {
+    animation-delay: 0.22s;
+  }
+  .overview > :nth-child(n + 5) {
+    animation-delay: 0.3s;
+  }
   .trend-bar {
     animation: trend-bar 0.8s cubic-bezier(0.2, 1.1, 0.4, 1) backwards;
-    animation-delay: calc(var(--i) * 70ms);
+    animation-delay: calc(0.15s + var(--i) * 70ms);
   }
   .donut-arc {
-    animation: donut-arc 1s 0.15s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+    animation: donut-arc 1s 0.3s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+  .tank-water {
+    animation: tank-fill 1.3s 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  }
+  .coin {
+    animation: coin-toss 0.7s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+    animation-delay: calc(0.45s + var(--k) * 70ms);
+  }
+
+  /* วนช้าๆ ตลอด: ผิวน้ำ วงแหวน เมฆ ไฟหน้าต่าง รถ และไอคอนขยับทีละตัว */
+  .tank-water svg {
+    animation: tank-wave 3.4s linear infinite;
+  }
+  .income-rings circle:nth-child(n + 2) {
+    transform-origin: 330px 55px;
+    animation: ov-spin 26s linear infinite;
+  }
+  .income-rings circle:nth-child(2) {
+    animation-direction: reverse;
+  }
+  .scene-cloud {
+    animation: scene-cloud 7s ease-in-out infinite alternate;
+  }
+  .scene-cloud:nth-child(2) {
+    animation-delay: -3s;
+    animation-direction: alternate-reverse;
+  }
+  .scene-blink {
+    animation: scene-blink 7s steps(1) infinite;
+    animation-delay: calc(var(--k) * 0.31s);
+  }
+  .scene-car {
+    animation: scene-car 11s linear infinite;
+    animation-delay: calc(2s + var(--k) * 3.4s);
+  }
+  .ov-icon {
+    animation: ov-nod 6s 2s ease-in-out infinite;
+  }
+  .ov-icon[data-icon="deposit"],
+  .ov-icon[data-icon="contract"] {
+    animation-delay: 3s;
+  }
+  .ov-icon[data-icon="late"] {
+    animation: ov-shake 6s 4s ease-in-out infinite;
+  }
+  .ov-icon[data-icon="expiring"] {
+    animation: ov-flip 7s 2s ease-in-out infinite;
+  }
+  .overview .branch-ticket:active {
+    transform: scale(0.975);
+  }
+}
+@keyframes ov-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
 }
 @keyframes trend-bar {
@@ -47,5 +183,91 @@
 @keyframes donut-arc {
   from {
     stroke-dasharray: 0 300;
+  }
+}
+@keyframes tank-fill {
+  from {
+    height: 0;
+  }
+}
+@keyframes tank-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes coin-toss {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotateY(540deg);
+  }
+}
+@keyframes ov-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes scene-cloud {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(13px);
+  }
+}
+@keyframes scene-blink {
+  0%,
+  9%,
+  100% {
+    opacity: 1;
+  }
+  2% {
+    opacity: 0.25;
+  }
+}
+@keyframes scene-car {
+  0% {
+    transform: translateX(-50px);
+  }
+  55%,
+  100% {
+    transform: translateX(350px);
+  }
+}
+@keyframes ov-nod {
+  0%,
+  86%,
+  100% {
+    transform: none;
+  }
+  91% {
+    transform: translateY(-3px) rotate(-7deg);
+  }
+  96% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes ov-shake {
+  0%,
+  82%,
+  100% {
+    transform: none;
+  }
+  86%,
+  93% {
+    transform: rotate(-11deg);
+  }
+  89%,
+  97% {
+    transform: rotate(11deg);
+  }
+}
+@keyframes ov-flip {
+  0%,
+  60% {
+    transform: none;
+  }
+  76%,
+  100% {
+    transform: rotate(180deg);
   }
 }
