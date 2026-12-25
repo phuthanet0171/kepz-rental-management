@@ -7,3 +7,9 @@ export const OPENING_KEY = "kepz-opening";
  * กันค้าง: ถ้า 4 วินาทีแล้วฉากยังไม่เริ่ม (เน็ตช้ามาก) แสดงหน้าแรกเลย
  */
 export const OPENING_SCRIPT = `try{if(!sessionStorage.getItem("${OPENING_KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){var c=document.documentElement.classList;c.add("opening");setTimeout(function(){c.remove("opening")},4000)}}catch(e){}`;
+
+/** ฉากเปิดกำลังรอหรือกำลังเล่นอยู่ (คำที่สลับในหัวข้อใช้รอ ส่วนการ์ดที่ไหลหยุดรอด้วย CSS) */
+export function openingActive() {
+  const c = document.documentElement.classList;
+  return c.contains("opening") || c.contains("opening-on");
+}

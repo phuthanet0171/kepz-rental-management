@@ -262,31 +262,29 @@ dialog::backdrop {
 }
 
 /* ===== ป้ายเช่าไหลผ่านจอ (หน้าแรก) ===== */
-/* แนวโค้งแบบผนังด้านใน: JS (tag-river.tsx) หมุนแต่ละป้ายตามตำแหน่งบนจอ */
-.tag-row {
-  perspective: 700px;
-  perspective-origin: 50% 50%;
-}
-.tag-track {
-  display: flex;
-  gap: 0.5rem;
-  width: max-content;
-  padding-inline: 0.5rem;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-.tag-item {
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-}
-@media (min-width: 768px) {
-  .tag-track {
-    gap: 0.875rem;
+/* การ์ดไหลในหน้าแรก (welcome/tag-river.tsx): 4 ชุด ไหลไป 1 ชุดแล้ววน · เอาเมาส์วาง = หยุด · .opening = รอฉากเปิดจบ */
+@media (prefers-reduced-motion: no-preference) {
+  .river-track {
+    animation: river 34s linear infinite;
+  }
+  .river-back .river-track {
+    animation-duration: 42s;
+    animation-direction: reverse;
+  }
+  .river:hover .river-track,
+  .opening .river-track,
+  .opening-on .river-track {
+    animation-play-state: paused;
   }
 }
-/* ลดการเคลื่อนไหว: ป้ายไม่ไหล เลื่อนดูเองได้ */
+@keyframes river {
+  to {
+    transform: translateX(-25%);
+  }
+}
+/* ลดการเคลื่อนไหว: การ์ดไม่ไหล เลื่อนดูเองได้ */
 @media (prefers-reduced-motion: reduce) {
-  .tag-row {
+  .river {
     overflow-x: auto;
   }
 }
@@ -1002,17 +1000,13 @@ dialog::backdrop {
   }
 }
 
-/* ===== คำที่สลับในหัวข้อหน้าแรก: พลิกขึ้นแบบป้ายบอกเวลา + แถบนับเวลาใต้คำ ===== */
+/* ===== คำที่สลับในหัวข้อหน้าแรก: พลิกขึ้นแบบป้ายบอกเวลา ===== */
 @media (prefers-reduced-motion: no-preference) {
   .word-in {
     animation: word-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .word-out {
     animation: word-out 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .word-timer {
-    transform-origin: left;
-    animation: word-timer var(--hold, 2000ms) linear both;
   }
 }
 @keyframes word-in {
@@ -1033,14 +1027,6 @@ dialog::backdrop {
   to {
     transform: translateY(-115%);
     opacity: 0;
-  }
-}
-@keyframes word-timer {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 
@@ -1281,48 +1267,25 @@ dialog::backdrop {
     transform-origin: 50% 100%;
     animation: toon-enter 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
-  /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx): ผลัดกันกระโดดขึ้นเวที ตัวละ 2.6 วินาที · --off = เวลาเหลื่อมของการ์ดแต่ละใบ */
-  .stage-act {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: 2.6s calc(var(--i) * 2.6s - var(--off, 0s)) infinite both;
+  /* ภาพการ์ดสถานที่ / สิ่งของ / อื่นๆ (components/kind-scene.tsx): มีหลายหมวด = ค่อยๆ สลับภาพ ภาพละ 3.6 วินาที */
+  .kind-swap {
+    animation: 3.6s calc((var(--i) - var(--n)) * 3.6s) infinite both;
+    animation-duration: calc(var(--n) * 3.6s);
   }
-  .stage-of-2 {
-    animation-name: stage-of-2;
-    animation-duration: 5.2s;
+  .kind-of-2 {
+    animation-name: kind-of-2;
   }
-  .stage-of-3 {
-    animation-name: stage-of-3;
-    animation-duration: 7.8s;
+  .kind-of-3 {
+    animation-name: kind-of-3;
   }
-  .stage-of-4 {
-    animation-name: stage-of-4;
-    animation-duration: 10.4s;
+  .kind-of-4 {
+    animation-name: kind-of-4;
   }
-  .stage-of-5 {
-    animation-name: stage-of-5;
-    animation-duration: 13s;
+  .kind-of-5 {
+    animation-name: kind-of-5;
   }
-  .stage-of-6 {
-    animation-name: stage-of-6;
-    animation-duration: 15.6s;
-  }
-  .stage-wiggle {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: stage-wiggle 2.6s ease-in-out calc(var(--off, 0s) * -1) infinite;
-  }
-  .stage-dot {
-    animation: stage-dot 3s ease-in-out calc(var(--i) * -0.7s) infinite alternate;
-  }
-  .stage-star,
-  .stage-shade {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: stage-star 2.6s calc(var(--off, 0s) * -1) infinite;
-  }
-  .stage-shade {
-    animation-name: stage-shade;
+  .kind-of-6 {
+    animation-name: kind-of-6;
   }
   /* ไอคอนสิ่งที่ต้องทำต่อ (หน้าตั้งค่าเสร็จ) */
   .toon-nod {
@@ -1406,180 +1369,84 @@ dialog::backdrop {
     transform: scaleY(0.08);
   }
 }
-@keyframes stage-of-2 {
+@keyframes kind-of-2 {
   0% {
-    transform: translateY(-340px) scale(0.9, 1.15);
+    opacity: 0;
+    transform: translateY(8px);
   }
-  8% {
-    transform: scale(1.18, 0.76);
-  }
-  12.5% {
-    transform: translateY(-14px) scale(0.94, 1.08);
-  }
-  17% {
-    transform: scale(1.05, 0.95);
-  }
-  21%,
-  44.5% {
+  6%,
+  45% {
+    opacity: 1;
     transform: none;
-  }
-  46.5% {
-    transform: scale(1.12, 0.82);
   }
   50%,
   100% {
-    transform: translateY(-340px) scale(0.88, 1.2);
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
-@keyframes stage-of-3 {
+@keyframes kind-of-3 {
   0% {
-    transform: translateY(-340px) scale(0.9, 1.15);
+    opacity: 0;
+    transform: translateY(8px);
   }
-  5.33% {
-    transform: scale(1.18, 0.76);
-  }
-  8.33% {
-    transform: translateY(-14px) scale(0.94, 1.08);
-  }
-  11.33% {
-    transform: scale(1.05, 0.95);
-  }
-  14%,
-  29.67% {
+  4%,
+  30% {
+    opacity: 1;
     transform: none;
   }
-  31% {
-    transform: scale(1.12, 0.82);
-  }
-  33.33%,
+  33.3%,
   100% {
-    transform: translateY(-340px) scale(0.88, 1.2);
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
-@keyframes stage-of-4 {
+@keyframes kind-of-4 {
   0% {
-    transform: translateY(-340px) scale(0.9, 1.15);
+    opacity: 0;
+    transform: translateY(8px);
   }
-  4% {
-    transform: scale(1.18, 0.76);
-  }
-  6.25% {
-    transform: translateY(-14px) scale(0.94, 1.08);
-  }
-  8.5% {
-    transform: scale(1.05, 0.95);
-  }
-  10.5%,
-  22.25% {
+  3%,
+  22.5% {
+    opacity: 1;
     transform: none;
-  }
-  23.25% {
-    transform: scale(1.12, 0.82);
   }
   25%,
   100% {
-    transform: translateY(-340px) scale(0.88, 1.2);
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
-@keyframes stage-of-5 {
+@keyframes kind-of-5 {
   0% {
-    transform: translateY(-340px) scale(0.9, 1.15);
+    opacity: 0;
+    transform: translateY(8px);
   }
-  3.2% {
-    transform: scale(1.18, 0.76);
-  }
-  5% {
-    transform: translateY(-14px) scale(0.94, 1.08);
-  }
-  6.8% {
-    transform: scale(1.05, 0.95);
-  }
-  8.4%,
-  17.8% {
+  2.4%,
+  18% {
+    opacity: 1;
     transform: none;
-  }
-  18.6% {
-    transform: scale(1.12, 0.82);
   }
   20%,
   100% {
-    transform: translateY(-340px) scale(0.88, 1.2);
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
-@keyframes stage-of-6 {
+@keyframes kind-of-6 {
   0% {
-    transform: translateY(-340px) scale(0.9, 1.15);
-  }
-  2.67% {
-    transform: scale(1.18, 0.76);
-  }
-  4.17% {
-    transform: translateY(-14px) scale(0.94, 1.08);
-  }
-  5.67% {
-    transform: scale(1.05, 0.95);
-  }
-  7%,
-  14.83% {
-    transform: none;
-  }
-  15.5% {
-    transform: scale(1.12, 0.82);
-  }
-  16.67%,
-  100% {
-    transform: translateY(-340px) scale(0.88, 1.2);
-  }
-}
-@keyframes stage-wiggle {
-  0%,
-  44%,
-  78%,
-  100% {
-    transform: none;
-  }
-  52% {
-    transform: rotate(-7deg);
-  }
-  62% {
-    transform: rotate(7deg);
-  }
-  70% {
-    transform: rotate(-4deg);
-  }
-}
-@keyframes stage-dot {
-  from {
-    transform: translateY(-5px);
-  }
-  to {
-    transform: translateY(7px);
-  }
-}
-@keyframes stage-star {
-  0%,
-  14% {
     opacity: 0;
-    transform: scale(0.2);
+    transform: translateY(8px);
   }
-  24% {
+  2%,
+  15% {
     opacity: 1;
-    transform: scale(1.1) rotate(20deg);
+    transform: none;
   }
-  44%,
+  16.7%,
   100% {
     opacity: 0;
-    transform: scale(0.4) rotate(45deg);
-  }
-}
-@keyframes stage-shade {
-  0%,
-  100% {
-    transform: scaleX(0.4);
-  }
-  16%,
-  90% {
-    transform: none;
+    transform: translateY(-8px);
   }
 }
 @keyframes toon-nod {

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ArtKey } from "./rental-art";
 import { OPENING_KEY } from "./opening-script";
 
-/** 6 รูปท้ายมีที่ลงในการ์ดใต้ปุ่ม (hero-cards.tsx) จึงอยู่บนกอง · ที่เหลือกระจายออกนอกจอ */
+/** ทุกรูปมีการ์ดของตัวเองใต้ปุ่ม (tag-river.tsx) · รูปที่การ์ดอยู่กลางจอที่สุดบินไปลงการ์ด ที่เหลือกระจายออกนอกจอ */
 const PHOTOS: ArtKey[] = [
   "parking", "tent", "meeting", "storage", "table", "warehouse",
   "dress", "car", "dorm", "camera", "stall", "bike",
@@ -17,6 +17,7 @@ const DEAL = 62; // รูปขึ้นห่างกันใบละ
 const CARD = 780; // การ์ดดำขึ้น
 const GO = 1820; // เริ่มกระจาย
 const HERO = 2260; // หน้าแรกขึ้น
+const LANDING = 6; // รูปที่บินไปลงการ์ด ไม่เกินนี้
 const LOAD_LIMIT = 2000; // เน็ตช้ากว่านี้: ข้ามฉาก เข้าหน้าแรกเลย
 
 const POP = "cubic-bezier(.3,1.6,.5,1)";
@@ -134,17 +135,25 @@ function play(stage: HTMLElement): Animation[] {
   stage.style.setProperty("--s", `${S}px`);
 
   // ที่ลงของรูปในการ์ดใต้ปุ่ม (นับจากกลางจอ)
-  const land = new Map(
-    Array.from(document.querySelectorAll<HTMLElement>("[data-land]"), (el) => {
-      const r = el.getBoundingClientRect();
-      return [el.dataset.land, { x: r.x + r.width / 2 - W / 2, y: r.y + r.height / 2 - H / 2, k: r.width / S }] as const;
-    }),
+  const land = new Map<string | undefined, { x: number; y: number; k: number }>();
+  Array.from(document.querySelectorAll<HTMLElement>("[data-land]"), (el) => {
+    const r = el.getBoundingClientRect();
+    return { art: el.dataset.land, x: r.x + r.width / 2 - W / 2, y: r.y + r.height / 2 - H / 2, k: r.height / S };
+  })
+    .filter((t) => Math.abs(t.x) < W * 0.44)
+    .sort((a, b) => Math.abs(a.x) - Math.abs(b.x))
+    .forEach((t) => {
+      if (land.size < LANDING && !land.has(t.art)) land.set(t.art, t);
+    });
+  // รูปที่จะลงการ์ดอยู่บนกอง
+  const photos = Array.from(stage.querySelectorAll<HTMLElement>(".opening-photo")).sort(
+    (a, b) => Number(land.has(a.dataset.art)) - Number(land.has(b.dataset.art)),
   );
-  const photos = Array.from(stage.querySelectorAll<HTMLElement>(".opening-photo"));
   const leaving = photos.filter((p) => !land.has(p.dataset.art)).length;
   let out = 0;
   let fly = 0;
   photos.forEach((el, i) => {
+    el.style.zIndex = String(i);
     const tilt = (((i * 5) % 7) - 3) * 3.4;
     const rest = `translate(${(((i * 3) % 5) - 2) * 6}px,${(((i * 2) % 5) - 2) * 5}px) rotate(${tilt}deg)`;
     an(el, [{ transform: `translate(${tilt * 6}px,${below}px) rotate(${tilt * 4}deg)` }, { transform: rest }], {

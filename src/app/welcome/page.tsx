@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { DocumentPrinter } from "./document-printer";
-import { HeroCards } from "./hero-cards";
 import { OpeningScene } from "./opening-scene";
 import { OPENING_SCRIPT } from "./opening-script";
 import { RentalPicker } from "./rental-picker";
+import { RotatingWord } from "./rotating-word";
 import { ScrollCue } from "./scroll-cue";
 import { ScrollReset } from "./scroll-reset";
 import { StartButton } from "./start-button";
 import { sriracha } from "@/lib/hand-font";
 import { StartSteps } from "./start-steps";
+import { TagRiver } from "./tag-river";
 import { TopBar } from "./top-bar";
 
 export const metadata: Metadata = {
@@ -56,7 +57,7 @@ export default function WelcomePage() {
 }
 
 /**
- * ส่วนบน (หน้าตาตามตัวอย่างที่เจ้าของเลือก 25 ธ.ค. 2569): หัวข้อ 2 บรรทัด + คำอธิบาย + ปุ่มแสงรุ้ง อยู่กลางจอ · การ์ดรูปจริงแถวเดียวด้านล่าง
+ * ส่วนบน (หน้าตาตามตัวอย่างที่เจ้าของเลือก 25 ธ.ค. 2569): หัวข้อ 2 บรรทัด + คำอธิบาย + ปุ่มแสงรุ้ง อยู่กลางจอ · การ์ดรูปจริงไหลอยู่ด้านล่าง (มือถือแถวเดียว จอกว้าง 2 แถว)
  * - มือถือ: สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป ส่วนถัดไปจึงไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
  *   ระยะใต้การ์ดบวกความสูงแถบเครื่องมือ (lvh − svh) ไว้ด้วย การ์ดจึงอยู่เหนือแถบเสมอ
  * - data-opening = ชิ้นที่ฉากเปิด (opening-scene.tsx) ซ่อนไว้แล้วค่อยให้ขึ้นมา
@@ -68,9 +69,8 @@ function Hero() {
         <h1 className="text-[min(6.6vw,42px)] leading-[1.45] font-bold whitespace-nowrap">
           <span data-opening="rise" className="intro block" style={intro(0)}>
             ไม่ว่าคุณจะปล่อยเช่า{" "}
-            <span className="inline-block rounded-xl border-[3px] border-ink bg-white px-[0.4em] text-[0.86em] shadow-[4px_4px_0_0_var(--color-ink)]">
-              อะไร
-            </span>
+            <span className="sr-only">อะไร</span>
+            <RotatingWord />
           </span>{" "}
           <span data-opening="rise" className="intro block" style={intro(70)}>
             ก็จัดการได้ในแบบของคุณ
@@ -84,7 +84,7 @@ function Hero() {
         </div>
       </div>
       <div className="intro pb-[calc(100lvh_-_100svh_+_2rem_+_120px)] md:pb-[calc(2rem_+_120px)]" style={intro(320)}>
-        <HeroCards />
+        <TagRiver />
       </div>
       <ScrollCue />
     </section>

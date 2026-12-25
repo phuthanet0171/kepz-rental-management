@@ -18,7 +18,7 @@ function toonIcon(category: Category): ComponentType<IconProps> {
 /** สัญลักษณ์สีของแต่ละหมวดรายการเช่า (รูปชุดเดียวกับถนนหน้าตั้งค่าเสร็จ) ใช้แทนไอคอนได้เลย */
 export const CATEGORY_ICON = Object.fromEntries(CATEGORIES.map((c) => [c.key, toonIcon(c.key)])) as Record<Category, ComponentType<IconProps>>;
 
-/** สีพื้นหลังสัญลักษณ์ตามกลุ่ม: สถานที่ = เขียว · สิ่งของ = ชมพู · อื่นๆ = ฟ้า (ตรงกับภาพการ์ดในหน้าผังและของ) */
+/** สีพื้นหลังสัญลักษณ์ตามกลุ่ม: สถานที่ = เขียว · สิ่งของ = ชมพู · อื่นๆ = ฟ้า */
 export const KIND_TINT: Record<RentKind, string> = {
   place: "bg-[#d9f2df]",
   thing: "bg-[#ffe1ea]",

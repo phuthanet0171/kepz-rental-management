@@ -1,171 +1,74 @@
-"use client";
-
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
 import Image from "next/image";
 import type { ArtKey } from "./rental-art";
 
-/** ป้าย = สถานะหรือรอบเช่า (สีเดียวกับผังในแอป) · detail = ราคา เวลา หรือจำนวน */
-type Tag = { title: string; badge: string; detail: string; tone: "free" | "busy" | "late" | "info"; art: ArtKey };
+/** note = สถานะ หรือรอบเช่ากับราคา */
+type Tag = { title: string; note: string; art: ArtKey };
 
+/** แถวแรกเห็นทุกขนาดจอ จึงคละทั้งสถานที่และสิ่งของ */
 const ROW_A: Tag[] = [
-  { title: "ห้องเก็บของไซส์ M", badge: "ว่าง", detail: "฿1,600/เดือน", tone: "free", art: "storage" },
-  { title: "แผง A12", badge: "รายวัน", detail: "เสาร์–อาทิตย์ ฿250", tone: "info", art: "stall" },
-  { title: "Yaris กข 1234", badge: "เช่าอยู่", detail: "คืนวันนี้ 18:00", tone: "busy", art: "car" },
-  { title: "ที่จอด P-03", badge: "รายเดือน", detail: "฿990", tone: "info", art: "parking" },
-  { title: "ชุดราตรีแดง M", badge: "จองแล้ว", detail: "14–16 ธ.ค.", tone: "busy", art: "dress" },
-  { title: "เต็นท์ 3×3 ม.", badge: "ว่าง", detail: "12 จาก 20 หลัง", tone: "free", art: "tent" },
+  { title: "ห้องเช่า 4B", note: "ว่าง", art: "dorm" },
+  { title: "Yaris กข 1234", note: "เช่าอยู่", art: "car" },
+  { title: "ชุดราตรีแดง", note: "จองแล้ว", art: "dress" },
+  { title: "แผง A12", note: "รายวัน ฿250", art: "stall" },
+  { title: "กล้อง A7 IV", note: "รายวัน ฿900", art: "camera" },
+  { title: "ที่จอด P-03", note: "รายเดือน ฿990", art: "parking" },
 ];
 const ROW_B: Tag[] = [
-  { title: "กล้อง A7 IV", badge: "รายวัน", detail: "฿900 + ประกัน ฿5,000", tone: "info", art: "camera" },
-  { title: "ห้องเช่า 4B", badge: "ค้างจ่าย", detail: "เกินกำหนด 5 วัน", tone: "late", art: "dorm" },
-  { title: "โกดัง 2", badge: "ว่าง", detail: "40 ตร.ม.", tone: "free", art: "warehouse" },
-  { title: "จักรยาน #07", badge: "รายวัน", detail: "฿150/วัน", tone: "info", art: "bike" },
-  { title: "โต๊ะจัดเลี้ยง", badge: "ว่าง", detail: "64 จาก 100 ตัว", tone: "free", art: "table" },
-  { title: "ห้องประชุม B", badge: "จองแล้ว", detail: "13:00–15:00", tone: "busy", art: "meeting" },
+  { title: "ห้องเก็บของไซส์ M", note: "฿1,600/เดือน", art: "storage" },
+  { title: "จักรยาน #07", note: "฿150/วัน", art: "bike" },
+  { title: "ห้องประชุม B", note: "จอง 13:00–15:00", art: "meeting" },
+  { title: "เต็นท์ 3×3 ม.", note: "ว่าง 12 หลัง", art: "tent" },
+  { title: "โกดัง 2", note: "ว่าง 40 ตร.ม.", art: "warehouse" },
+  { title: "โต๊ะจัดเลี้ยง", note: "ว่าง 64 ตัว", art: "table" },
 ];
 
+/** แต่ละแถววางซ้ำ 4 ชุด ไหลไปทีละ 1 ชุดแล้ววนกลับ จอกว้างแค่ไหนก็ไม่เห็นช่องว่าง (.river-track ใน globals.css) */
+const COPIES = [0, 1, 2, 3];
+
 /**
- * ป้ายเช่าไหลผ่านจอเป็นแนวโค้ง: โค้งเข้ามาจากขอบ แบนราบตรงกลาง แล้วจางหายอีกฝั่ง
- * 2 แถวไหลสวนทางกันทุกขนาดจอ · มือถือการ์ดเล็กกว่า (เจ้าของสั่ง 25 ธ.ค. 2569)
+ * การ์ดตัวอย่างใต้ปุ่มเริ่มใช้ฟรี ไหลช้าๆ: มือถือแถวเดียว จอกว้าง 2 แถวสวนทางกัน (เจ้าของสั่ง 25 ธ.ค. 2569)
+ * หน้าตาการ์ดตามตัวอย่างที่เจ้าของเลือก (รูปจริง + ชื่อ + สถานะหรือราคา) · ระหว่างฉากเปิดแถวหยุดรอให้รูปบินมาลง (data-land)
  */
 export function TagRiver() {
   return (
-    <section aria-label="ตัวอย่างสิ่งที่จัดการได้บน Kepz" className="overflow-hidden">
-      <TagRow tags={ROW_A} speed={34} />
-      <TagRow tags={ROW_B} speed={-28} />
+    <section aria-label="ตัวอย่างสิ่งที่จัดการได้บน Kepz" data-opening="card" className="space-y-2.5">
+      <TagRow tags={ROW_A} />
+      <TagRow tags={ROW_B} className="river-back max-md:hidden" />
     </section>
   );
 }
 
-function TagRow({ tags, speed }: { tags: Tag[]; speed: number }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const row = rowRef.current;
-    const track = trackRef.current;
-    if (!row || !track) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const items = Array.from(track.children) as HTMLElement[];
-    let centers: number[] = [];
-    let half = 0;
-    let rowW = 0;
-    const measure = () => {
-      // วัดครั้งเดียว (และตอนขนาดจอเปลี่ยน) ไม่อ่าน layout ทุกเฟรม
-      rowW = row.clientWidth;
-      half = track.scrollWidth / 2;
-      centers = items.map((el) => el.offsetLeft + el.offsetWidth / 2);
-    };
-    measure();
-
-    let x = speed > 0 ? 0 : -half;
-    let last = performance.now();
-    let paused = false;
-    let visible = true;
-    let raf = 0;
-
-    const frame = (now: number) => {
-      const dt = Math.min(now - last, 64) / 1000;
-      last = now;
-      if (!paused) {
-        x -= speed * dt;
-        if (x <= -half) x += half;
-        if (x > 0) x -= half;
-      }
-      track.style.transform = `translate3d(${x}px,0,0)`;
-      for (let i = 0; i < items.length; i++) {
-        // -1 = ขอบซ้าย, 0 = กลางจอ, 1 = ขอบขวา
-        const n = Math.max(-1.3, Math.min(1.3, ((centers[i] + x) / rowW) * 2 - 1));
-        const curve = Math.sign(n) * Math.pow(Math.abs(n), 1.6);
-        const fade = 1 - Math.max(0, Math.abs(n) - 0.75) / 0.45;
-        // โค้งพอให้รู้สึกมีมิติ ไม่มากจนการ์ดริมจอบิดเบี้ยว
-        items[i].style.transform = `rotateY(${-curve * 36}deg) translateZ(${Math.abs(curve) * 48}px)`;
-        items[i].style.opacity = String(Math.max(0, fade));
-      }
-      if (visible) raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible) {
-        last = performance.now();
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(frame);
-      }
-    });
-    io.observe(row);
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    const pause = () => (paused = true);
-    const play = () => (paused = false);
-    row.addEventListener("pointerenter", pause);
-    row.addEventListener("pointerleave", play);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-      ro.disconnect();
-      row.removeEventListener("pointerenter", pause);
-      row.removeEventListener("pointerleave", play);
-    };
-  }, [speed]);
-
+function TagRow({ tags, className }: { tags: Tag[]; className?: string }) {
   return (
-    <div ref={rowRef} className="tag-row py-1 md:py-2.5">
-      <div ref={trackRef} className="tag-track" data-overflow-ok>
-        {[...tags, ...tags].map((t, i) => (
-          <RentTag key={i} tag={t} hidden={i >= tags.length} />
-        ))}
+    <div className={clsx("river overflow-hidden", className)}>
+      <div className="river-track flex w-max" data-overflow-ok>
+        {COPIES.map((n) => tags.map((t) => <RentTag key={`${n}-${t.art}`} tag={t} hidden={n > 0} />))}
       </div>
     </div>
   );
 }
 
-/**
- * การ์ดรายการเช่า (แบบ ก เจ้าของเลือก 21 ธ.ค. 2569): การ์ดขาว ขอบบาง เงานุ่มอมเหลือง ไม่เอียง
- * (เดิมขอบดำหนา + เงาทึบเยื้อง + เอียง พอโค้งสามมิติแล้วขอบดูเบี้ยว)
- * รูปจริงทางซ้าย · ชื่อ · จุดสีสถานะ (สีเดียวกับผังในแอป) + ราคา/เวลา
- */
 function RentTag({ tag, hidden }: { tag: Tag; hidden: boolean }) {
   return (
-    <div aria-hidden={hidden || undefined} className="tag-item shrink-0">
-      <div className="flex items-center gap-1.5 rounded-xl border border-ink/[0.08] bg-white py-[3px] pr-2.5 pl-[3px] text-ink shadow-[0_6px_14px_-8px_rgb(80_60_0/0.45)] md:gap-3 md:rounded-[1.125rem] md:py-1.5 md:pr-5 md:pl-1.5 md:shadow-[0_10px_24px_-12px_rgb(80_60_0/0.45)]">
+    <div aria-hidden={hidden || undefined} className="shrink-0 pr-2.5">
+      <div className="flex items-center gap-2.5 rounded-[14px] bg-white py-[7px] pr-4 pl-2 text-[13px] leading-[1.35] whitespace-nowrap text-ink">
         <Image
           src={`/rentals/${tag.art}.webp`}
           alt=""
-          width={56}
-          height={56}
+          width={38}
+          height={38}
           draggable={false}
           loading="eager"
           unoptimized
-          className="size-7 shrink-0 rounded-[0.55rem] object-cover md:size-12 md:rounded-[0.7rem]"
+          data-land={tag.art}
+          className="size-[38px] shrink-0 rounded-[9px] object-cover"
         />
-        <div className="whitespace-nowrap">
-          <div className="text-[11px] leading-[1.2] font-bold md:text-sm md:leading-tight">{tag.title}</div>
-          <div className="flex items-center gap-1 text-[11px] leading-[1.2] md:mt-1 md:gap-1.5 md:text-xs md:leading-normal">
-            <span aria-hidden className={clsx("size-1.5 shrink-0 rounded-full md:size-[7px]", DOT[tag.tone])} />
-            <span className={clsx("font-semibold", WORD[tag.tone])}>{tag.badge}</span>
-            <span className="tabular text-ink/70">· {tag.detail}</span>
-          </div>
-        </div>
+        <span>
+          <b className="block">{tag.title}</b>
+          {tag.note}
+        </span>
       </div>
     </div>
   );
 }
-
-/** สีสถานะ (ชุดเดียวกับผังในแอป): ว่าง = เขียว, เช่าอยู่/จองแล้ว = ดำ, ค้างจ่าย = แดง, รอบเช่า = ดำ */
-const DOT: Record<Tag["tone"], string> = {
-  free: "bg-ok",
-  busy: "bg-ink",
-  late: "bg-bad",
-  info: "bg-ink",
-};
-const WORD: Record<Tag["tone"], string> = {
-  free: "text-ok",
-  busy: "text-ink",
-  late: "text-bad",
-  info: "text-ink",
-};
