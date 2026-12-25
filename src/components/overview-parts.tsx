@@ -18,7 +18,20 @@ export function Money({ value }: { value: number | string }) {
   );
 }
 
-/** การ์ดเหลืองยอดรายได้ มีวงแหวนหมุนช้าๆ มุมขวา */
+/** ฝนเหรียญ: [ระยะจากขอบขวา px บนการ์ดกว้าง 360, ขนาด px, วินาทีต่อรอบ, เริ่มที่ส่วนไหนของรอบ] เวลาไม่เท่ากัน จึงตกสลับกันตลอดไม่เป็นชุด */
+const COINS = [
+  [16, 24, 3.4, 0.05],
+  [92, 22, 3.9, 0.3],
+  [54, 24, 3.1, 0.62],
+  [118, 18, 4.4, 0.78],
+  [34, 19, 4.1, 0.45],
+  [74, 23, 3.6, 0.9],
+  [104, 20, 3.3, 0.55],
+  [4, 20, 4.6, 0.7],
+  [64, 18, 4.8, 0.16],
+];
+
+/** การ์ดเหลืองยอดรายได้: วงแหวนจางๆ มุมขวา มีเหรียญตกเป็นฝนตลอด (เจ้าของเลือก) */
 export function IncomeCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
@@ -27,11 +40,22 @@ export function IncomeCard({ children, className }: { children: ReactNode; class
         className,
       )}
     >
-      <svg aria-hidden viewBox="0 0 360 110" preserveAspectRatio="xMaxYMid slice" className="income-rings pointer-events-none absolute inset-0 -z-10 size-full" fill="none" stroke="#fff">
+      <svg aria-hidden viewBox="0 0 360 110" preserveAspectRatio="xMaxYMid slice" className="pointer-events-none absolute inset-0 -z-10 size-full" fill="none" stroke="#fff">
         <circle cx="330" cy="55" r="34" strokeWidth="13" opacity=".6" />
         <circle cx="330" cy="55" r="62" strokeWidth="11" opacity=".38" />
         <circle cx="330" cy="55" r="89" strokeWidth="9" opacity=".22" />
       </svg>
+      {COINS.map(([right, size, sec, from]) => (
+        // การ์ดแคบ: ขยับชิดขวาตามสัดส่วน ไม่บังตัวเลข
+        <span
+          key={right}
+          aria-hidden
+          className="income-coin"
+          style={{ right: `min(${right}px, ${(right / 3.6).toFixed(1)}%)`, width: size, height: size, animationDuration: `${sec}s`, animationDelay: `${-sec * from}s` }}
+        >
+          ฿
+        </span>
+      ))}
       {children}
     </div>
   );
