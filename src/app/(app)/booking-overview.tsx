@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, PackageCheck, Truck } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { MonthPicker } from "@/components/dashboard-overview";
 import { DarkCard, IncomeCard, Money } from "@/components/overview-parts";
 import { Card, CardHeader } from "@/components/ui";
@@ -16,8 +16,8 @@ import { ProfitStrip } from "./profit-strip";
 const OPEN = ["reserved", "out"];
 const monthStartIso = (m: string) => `${m}-01T00:00:00+07:00`;
 
-/** การจองที่ยังไม่ปิด + งานวันนี้ (ส่งของ / รับคืน / คืนช้า) */
-export async function loadToday(branch: string | null = null) {
+/** การจองที่ยังไม่ปิด + งานวันนี้ (ส่งของ / รับคืน / คืนช้า) · cache = เรียกหลายที่ในหน้าเดียวโหลดครั้งเดียว */
+export const loadToday = cache(async (branch: string | null = null) => {
   const supabase = await createClient();
   const open = await fetchAll<BookingView>((a, b) => {
     const q = supabase.from("v_bookings").select("*").in("status", OPEN);
@@ -33,7 +33,7 @@ export async function loadToday(branch: string | null = null) {
     upcoming: open.filter((b) => b.status === "reserved" && dateOf(b.start_at) > today),
     out: open.filter((b) => b.status === "out"),
   };
-}
+});
 
 /** รายได้ของการจองที่เริ่มในเดือนนั้น: ค่าเช่า + ค่าปรับ + ค่าเสียหาย · ยกเลิกแล้ว = เงินที่ร้านเก็บไว้ */
 function revenue(list: BookingView[]) {

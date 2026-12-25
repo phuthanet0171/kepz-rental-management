@@ -92,6 +92,31 @@ export function DueList({
   );
 }
 
+/** รายจ่ายถึงกำหนดแบบแถวสั้น อยู่ในการ์ดเงินพื้นดำของหน้าแรกสาขา */
+export function DueRows({ ctx, due, names, month, today }: { ctx: ExpenseFormCtx; due: { plan: ExpensePlan; dueOn: string }[]; names: Names; month: string; today: string }) {
+  if (due.length === 0) return null;
+  return (
+    <ul className="mt-2.5 space-y-2">
+      {due.map(({ plan, dueOn }) => (
+        <HideIfDeleting key={plan.id} id={`due:${plan.id}`}>
+          <li className="flex items-center gap-3 rounded-2xl bg-white/6 px-3.5 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline gap-x-2 font-semibold">
+                {plan.category} <span className="tabular">{baht(plan.amount)}</span>
+              </span>
+              <span className="mt-0.5 line-clamp-2 text-xs text-muted">
+                <span className={dueOn < today ? "font-semibold text-bad" : "text-warn"}>{dueOn < today ? "เลยกำหนด" : `จ่ายวันที่ ${thDate(dueOn)}`}</span> · {place(names, plan, false)}
+                {plan.note && ` · ${plan.note}`}
+              </span>
+            </span>
+            <PayPlanButton ctx={ctx} plan={plan} period={month} dueOn={dueOn} triggerClassName="min-h-11 shrink-0 rounded-xl bg-brand px-4 text-sm font-bold text-[#111]" />
+          </li>
+        </HideIfDeleting>
+      ))}
+    </ul>
+  );
+}
+
 /** ยอดรายจ่ายแยกตามหมวด (แท่งยาวตามสัดส่วน) */
 export function CategoryBreakdown({ rows }: { rows: Pick<Expense, "category" | "amount">[] }) {
   const cats = byCategory(rows);

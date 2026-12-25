@@ -1,6 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { flowOf } from "./categories";
 import { fetchAll } from "./data";
+import { addDays, todayTH } from "./format";
 import { createClient } from "./supabase/server";
 
 /**
@@ -65,6 +67,12 @@ export async function getDailyFees(opts: { from: string; to: string; branch?: st
   });
   return { rows: rows.map((r) => ({ ...r, amount: Number(r.amount) })), missing: dailyMissing(error), error: error as { message?: string } | null };
 }
+
+/** ค่าเช่ารายวันที่เก็บแล้ววันนี้ของสาขา · cache = เรียกหลายที่ในหน้าเดียวโหลดครั้งเดียว */
+export const getDailyToday = cache((branch: string | null) => {
+  const today = todayTH();
+  return getDailyFees({ from: today, to: addDays(today, 1), branch });
+});
 
 /** ประเภทที่เป็นสถานที่รายวัน (รหัสประเภท) */
 export async function getDailyTypeCodes(): Promise<Set<string>> {

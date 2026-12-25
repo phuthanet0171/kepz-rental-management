@@ -6,28 +6,29 @@ import { ChevronRight, FileSignature, HandCoins, Map as MapIcon, MapPin, Phone, 
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { MoneyFlowCard } from "@/components/money-flow-card";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { fetchAll, getMonthlyTypeCodes, getTypeCategories, getUnitTypes } from "@/lib/data";
-import { hasFloorPlan } from "@/lib/categories";
+import { flowOf, hasFloorPlan } from "@/lib/categories";
 import { duePlans } from "@/lib/expenses";
 import { getExpenseFormData, getExpensePlans, getMonthSummary, getPaidForPeriod } from "@/lib/expenses-server";
-import { baht, thMonthLong, todayTH } from "@/lib/format";
+import { baht, shortMonth, thMonthLong, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, InvoiceView, UnitView } from "@/lib/types";
 import { PurgeButton, type PurgePreview } from "@/components/purge-button";
 import { AddExpenseButton, type ExpenseFormCtx } from "../../expenses/expense-forms";
-import { DueList, ExpenseList, MoneySummary, type Names } from "../../expenses/parts";
+import { DueList, DueRows, ExpenseList, MoneySummary, type Names } from "../../expenses/parts";
 import { EditBranchButton } from "./branch-actions";
+import { BranchDoors } from "./branch-doors";
 import { BranchPhoto } from "./branch-photo";
 import { BranchStaffCard } from "./branch-staff";
 import { formatPhone } from "@/lib/thai-validate";
 import { TodayWork } from "../../today-work";
 
 /**
- * ทุกอย่างของสาขาเดียวในที่เดียว: งานวันนี้ · เงินเดือนนี้ (รับ-จ่าย-คงเหลือ) · ทางลัดไปห้อง ผัง สัญญา บิล รายจ่าย (เฉพาะหน้าจัดการสาขา)
- * · รายจ่ายถึงกำหนด · ห้องว่าง/มีผู้เช่า · พนักงาน · ราคา
- * - home: หน้าแรกเมื่อเลือกสาขานี้ไว้ด้านบน (ไม่มีปุ่มย้อนกลับ ไม่มีปุ่มลบสาขา มี "งานวันนี้" บนสุด)
- * - ไม่ใช่ home: หน้าจัดการสาขาจากหน้ารายชื่อสาขา
+ * สาขาเดียว 2 หน้า ใช้ข้อมูลชุดเดียวกัน
+ * - home: หน้าแรกเมื่อเลือกสาขานี้ไว้ด้านบน = งานวันนี้ (การ์ดดำ) · ประตูที่ให้เช่า · เงินเดือนนี้พร้อมรายจ่ายถึงกำหนด
+ * - ไม่ใช่ home: หน้าจัดการสาขาจากหน้ารายชื่อสาขา = รูป เงิน ทางลัด รายจ่าย ห้องว่าง พนักงาน ราคา ลบสาขา
  * เรียกได้เฉพาะเจ้าของ (ผู้เรียกตรวจสิทธิ์แล้ว)
  */
 export async function BranchHome({ id, home = false }: { id: string; home?: boolean }) {
@@ -77,8 +78,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
     { label: "มีผู้เช่า", value: occ, cls: "" },
     { label: "ว่าง", value: count("available"), cls: "text-ok" },
     { label: "ปิดปรับปรุง", value: count("maintenance"), cls: "text-muted" },
-    // หน้าแรกของสาขา: ไม่โชว์ช่องที่เป็น 0 (เช่น ไม่มีห้องปิดปรับปรุง) ให้ดูโล่งขึ้น
-  ].filter((st, i) => !home || i === 0 || st.value > 0);
+  ];
   const rate = counted.length ? Math.round((occ / counted.length) * 100) : 0;
   const expiring = active.filter((u) => u.is_expiring).length;
   const unpaidTotal = unpaid.reduce((a, i) => a + Number(i.outstanding), 0);
@@ -144,10 +144,12 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
     },
   ];
 
-  return (
-    <>
-      {home ? (
-        // หน้าแรกของสาขา: หัวกะทัดรัด ชื่อ + ปุ่มแก้ไขเล็กบรรทัดเดียว ที่อยู่/เบอร์บรรทัดเดียว (งานวันนี้ขึ้นมาเห็นเร็ว)
+  // สาขานี้มีสถานที่รายวันไหม (ไม่มี = ไม่เตือนให้เก็บค่าที่รายวัน)
+  const dailyTypes = new Set(typeCats.filter((t) => flowOf({ category: t.category, rate_period: t.rate_period }) === "daily").map((t) => t.code));
+  if (home)
+    return (
+      <div className="overview">
+        {/* หัวกะทัดรัด: ชื่อ + ปุ่มแก้ไขบรรทัดเดียว ที่อยู่/เบอร์อีกบรรทัด (งานวันนี้ขึ้นมาเห็นเร็ว) */}
         <header className="mb-4 sm:mb-5">
           <div className="flex items-start justify-between gap-3">
             <h1 className="min-w-0 text-2xl font-bold tracking-tight sm:text-[1.75rem]">
@@ -162,7 +164,34 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
             </p>
           )}
         </header>
-      ) : (
+        <div className="branch-home">
+          <TodayWork mode={nav.mode} hasDaily={active.some((u) => dailyTypes.has(u.unit_type_code))} />
+          <BranchDoors branchId={b.id} units={active} types={typeCats} />
+          <section className="branch-money card card-dark p-4 sm:p-5" aria-label="รายรับ รายจ่าย คงเหลือ">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">รายรับ − รายจ่าย <span className="whitespace-nowrap">· {shortMonth(month)}</span></h2>
+              {expensesReady && (
+                <AddExpenseButton
+                  ctx={ctx}
+                  branchId={b.id}
+                  triggerClassName="-my-2 inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-white/10 px-3.5 text-[13px] font-semibold hover:bg-white/16"
+                >
+                  <Plus className="size-4" /> รายจ่าย
+                </AddExpenseButton>
+              )}
+            </div>
+            <MoneyFlowCard income={summary.income} expense={summary.expense} />
+            {expensesReady && <DueRows ctx={ctx} due={due} names={names} month={month} today={today} />}
+            <Link href="/expenses" className="mt-2 -mb-2 inline-flex min-h-10 items-center gap-0.5 text-[13px] text-muted hover:text-ink">
+              ดูรายจ่ายทั้งหมด <ChevronRight className="size-4" />
+            </Link>
+          </section>
+        </div>
+      </div>
+    );
+
+  return (
+    <>
       <PageHeader
         back={{ href: "/branches", label: "สาขา" }}
         title={
@@ -186,11 +215,8 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         }
         actions={<EditBranchButton branch={b} unitTypes={unitTypes} />}
       />
-      )}
 
-      {home && <TodayWork mode={nav.mode} />}
-
-      {!home && <BranchPhoto branchId={b.id} url={photo} canEdit />}
+      <BranchPhoto branchId={b.id} url={photo} canEdit />
 
       {/* เงินเดือนนี้ของสาขา */}
       <Card className="mb-4 p-4 sm:p-5">
@@ -211,9 +237,7 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         )}
       </Card>
 
-      {/* ทางลัดจัดการสาขา: เฉพาะหน้าจัดการสาขา · หน้าแรกไม่มี เพราะซ้ำกับเมนูล่าง/เมนูข้าง และงานวันนี้บอกยอดค้าง/ใกล้หมดแล้ว */}
-      {!home && (
-      <>
+      {/* ทางลัดจัดการสาขา */}
       <h2 className="mb-2 px-1 text-xs font-semibold text-muted">จัดการสาขา</h2>
       <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((t) => (
@@ -239,8 +263,6 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
           </Link>
         ))}
       </div>
-      </>
-      )}
 
       {expensesReady && <DueList ctx={ctx} due={due} names={names} month={month} today={today} showBranch={false} />}
 
@@ -264,11 +286,9 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         </div>
       </Card>
 
-      {/* หน้าแรกของสาขาเหลือแค่ งานวันนี้ · เงินเดือนนี้ · รายจ่ายถึงกำหนด · อัตราการเช่า
-          พนักงาน รายจ่ายล่าสุด และราคา ดูที่หน้าสาขา (เมนูสาขา) หรือหน้ารายจ่าย */}
-      {!home && <BranchStaffCard branchId={b.id} month={month} />}
+      <BranchStaffCard branchId={b.id} month={month} />
 
-      {!home && expensesReady && (
+      {expensesReady && (
         <ExpenseList
           ctx={ctx}
           rows={summary.expenses.slice(0, 5)}
@@ -286,7 +306,6 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
         />
       )}
 
-      {!home && (
       <Card className="mb-4">
         <CardHeader title="ราคา" description="ของสาขานี้ · แก้ได้ที่ปุ่ม “แก้ไข” ด้านบน" />
         <ul className="divide-y divide-line">
@@ -304,9 +323,8 @@ export async function BranchHome({ id, home = false }: { id: string; home?: bool
           ))}
         </ul>
       </Card>
-      )}
 
-      {preview && !home && (
+      {preview && (
         <div className="mt-8 flex justify-end">
           <PurgeButton kind="branch" id={b.id} name={b.name} preview={preview} />
         </div>
