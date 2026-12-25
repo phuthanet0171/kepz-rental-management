@@ -72,6 +72,7 @@ export function BottomNavView({ pathname, items }: { pathname: string; items: Na
             <Link
               key={href}
               href={href}
+              aria-current={on ? "page" : undefined}
               className={clsx(
                 "flex min-w-0 flex-col items-center gap-1 pt-1.5 pb-1.5 font-medium whitespace-nowrap transition active:opacity-70",
                 six ? "text-[11px]" : "text-xs",

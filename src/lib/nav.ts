@@ -10,7 +10,7 @@
  * เมนูที่ซ่อนยังเปิดได้จาก "เมนูอื่น" ในหน้าเมนู
  *
  * เมนูแบ่ง 2 กลุ่ม:
- * - งานประจำ (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน รายจ่าย พนักงาน แสดงเฉพาะสาขาที่เลือกด้านบน · สาขา (รายชื่อทุกสาขา)
+ * - งานประจำ (ใช้ทุกวัน): ภาพรวม การเช่า ห้อง/ของ ผู้เช่า การเงิน (รวมรายจ่าย) พนักงาน แสดงเฉพาะสาขาที่เลือกด้านบน · สาขา (รายชื่อทุกสาขา)
  * - ทั้งกิจการ: ภาพรวมทุกสาขา รายงาน ตั้งค่า
  * กิจการหลายสาขาที่ยังไม่เลือกสาขา (ดูภาพรวมทุกสาขา): งานประจำเหลือ ภาพรวมทุกสาขา รายจ่ายรวม สาขา
  */
@@ -149,7 +149,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   const short = (it: NavItem, label: string): NavItem => ({ ...it, label });
 
   // งานของสาขา: เรียงตามที่ใช้บ่อย · ใบเสนอราคาเป็นปุ่มในหน้าสัญญา/ผู้เช่า · จองสิ่งของอย่างเดียวไม่มีบิล: ไม่มีเมนูการเงิน
-  // รายจ่าย (รวมเงินเดือนพนักงาน) เป็นเมนูของตัวเองเสมอ (เจ้าของเท่านั้น) ไม่ซ่อนเป็นแท็บใต้การเงิน
+  // รายจ่าย (รวมเงินเดือนพนักงาน): จุดที่ 4 ในหน้าการเงิน (เจ้าของสั่ง 26 ธ.ค. 2569) · เป็นเมนูเองเฉพาะที่ไม่มีเมนูการเงิน (ดูทุกสาขา · จองสิ่งของอย่างเดียว)
   const rent = many ? I.rentals : f.booking ? I.today : f.daily ? I.daily : I.contracts;
   const onlyBooking = f.booking && !many;
   const onlyMonth = f.month && !many;
@@ -159,7 +159,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
     ? owner
       ? [I.home, I.expenses, I.branches]
       : []
-    : [I.home, rent, I.units, I.people, ...(onlyBooking ? [] : [I.money]), ...(owner ? [I.expenses, I.team, I.branches] : [])];
+    : [I.home, rent, I.units, I.people, ...(onlyBooking ? [] : [I.money]), ...(owner ? [...(onlyBooking ? [I.expenses] : []), I.team, I.branches] : [])];
 
   // ทั้งกิจการ (เจ้าของ) · ประวัติการแก้ไขเปิดจากหน้าตั้งค่า
   const manage: NavItem[] = owner ? [...(multi && !overview ? [I.allBranches] : []), I.reports, I.settings] : [];
@@ -187,9 +187,9 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
 export function activeHref(pathname: string, items: NavItem[]): string | null {
   const has = (href: string) => items.some((i) => i.href === href);
   let path = pathname.startsWith("/payments") && has("/invoices") ? "/invoices" : pathname;
-  // ใบวางบิลอยู่ใต้ "การเงิน" ที่เปิดหน้าใบเสร็จ (กิจการที่ไม่มีสัญญารายเดือน)
-  // รายจ่ายเป็นเมนูของตัวเอง: บนมือถือเปิดจาก "เมนู" จึงไม่ไฮไลต์ "การเงิน" (กดการเงินแล้วหารายจ่ายไม่เจอ)
+  // ใบวางบิลอยู่ใต้ "การเงิน" ที่เปิดหน้าใบเสร็จ (กิจการที่ไม่มีสัญญารายเดือน) · รายจ่ายไม่มีเมนูของตัวเอง = อยู่ใต้ "การเงิน"
   if (path.startsWith("/invoices") && has("/payments")) path = "/payments";
+  if (path.startsWith("/expenses") && !has("/expenses")) path = has("/invoices") ? "/invoices" : has("/payments") ? "/payments" : path;
   // บัญชีผู้ใช้อยู่ใต้ "พนักงาน" · ใบเสนอราคาเปิดจากหน้าการเช่า/สัญญา
   if (path.startsWith("/users") && has("/staff")) path = "/staff";
   if (path.startsWith("/quotations")) path = "/contracts";

@@ -3,8 +3,9 @@ import { cache } from "react";
 import { extrasFor, extrasTotal } from "./bill-extras";
 import { fetchAll, getSettings } from "./data";
 import { dueAmount, type DueExtra } from "./due-bill";
-import { getIncomeRows } from "./expenses-server";
-import { addDays, addMonths, money, todayTH } from "./format";
+import { duePlans } from "./expenses";
+import { getExpensePlans, getMonthExpenses, getMonthIncome, getPaidForPeriod } from "./expenses-server";
+import { addDays, money, todayTH } from "./format";
 import { getNavContext } from "./nav-context";
 import { createClient } from "./supabase/server";
 import { defaultTax, type TaxChoice } from "./tax";
@@ -73,16 +74,22 @@ export const getDueBills = cache(async (branch: string | null) => {
   return { rows, extras, taxes, sum: rows.reduce((a, r) => a + dueAmount(r, extras[r.contract_id], taxes[r.contract_id]), 0) };
 });
 
-/** รายรับของเดือน (สูตรเดียวกับหน้าภาพรวมและรายงาน) */
-export const getMonthIncome = cache((month: string) => getIncomeRows(`${month}-01`, addMonths(`${month}-01`, 1)));
+/** รายจ่ายของเดือน: ยอดที่จ่ายแล้ว + จำนวนรายจ่ายประจำที่ถึงกำหนดแต่ยังไม่จ่าย (นับแบบเดียวกับกระดิ่ง) */
+async function getMonthOut(month: string, branch: string | null) {
+  const [spent, plans, paid] = await Promise.all([getMonthExpenses(month, branch), getExpensePlans(branch), getPaidForPeriod(month)]);
+  const today = todayTH();
+  return { n: duePlans(plans.rows, paid, month).filter((d) => d.dueOn <= today).length, sum: spent.rows.reduce((a, e) => a + Number(e.amount), 0) };
+}
 
-/** ตัวเลขบนเส้นทางเงิน 3 จุด · bills = null เมื่อไม่มีเช่ารายเดือนและไม่มีบิลค้าง · got = null สำหรับพนักงาน */
+/** ตัวเลขบนเส้นทางเงิน 4 จุด · due = null เมื่อไม่มีเช่ารายเดือนและไม่มีบิลค้าง · got, out = null สำหรับพนักงาน */
 export async function getMoneyPath({ branch, owner, month }: { branch: string | null; owner: boolean; month: string }) {
-  const [nav, due, unpaid, income] = await Promise.all([getNavContext(), getDueBills(branch), getUnpaid(branch), owner ? getMonthIncome(month) : null]);
+  const [nav, due, unpaid, income, out] = await Promise.all([getNavContext(), getDueBills(branch), getUnpaid(branch), owner ? getMonthIncome(month) : null, owner ? getMonthOut(month, branch) : null]);
   const bills = (nav.flows?.month ?? true) || !owner || due.rows.length > 0 || unpaid.length > 0;
   return {
     due: bills ? { n: due.rows.length, sum: due.sum } : null,
     owe: { n: unpaid.length, sum: unpaid.reduce((a, i) => a + Number(i.outstanding), 0) },
     got: income && income.filter((r) => !branch || r.branch_id === branch).reduce((a, r) => a + r.amount, 0),
+    out,
+    month: month === todayTH().slice(0, 7) ? null : month,
   };
 }

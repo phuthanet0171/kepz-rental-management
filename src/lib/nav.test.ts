@@ -20,6 +20,28 @@ describe("เมนูสาขาอยู่ในงานประจำ", (
       expect(hrefs([...nav.work, ...nav.manage, ...nav.bottom])).not.toContain("/branches");
     }
   });
+  it("รายจ่ายอยู่ใต้การเงิน · เป็นเมนูเองเฉพาะที่ไม่มีเมนูการเงิน", () => {
+    const both = { month: true, daily: true, booking: true };
+    const daily = { month: false, daily: true, booking: false };
+    const things = { month: false, daily: false, booking: true };
+    for (const [c, money] of [
+      [ctx(), "/invoices"],
+      [ctx({ mode: "both", flows: both, multi: true, branchName: "สาขา 1" }), "/invoices"],
+      [ctx({ mode: "both", flows: daily }), "/payments"],
+    ] as const) {
+      const nav = buildNav(c);
+      expect(hrefs([...nav.work, ...nav.manage, ...nav.more])).not.toContain("/expenses");
+      // แถบข้างและแถบล่างไฮไลต์การเงิน
+      expect(activeHref("/expenses", [...nav.work, ...nav.manage])).toBe(money);
+      expect(activeHref("/expenses", nav.bottom)).toBe(money);
+    }
+    // ดูทุกสาขา · จองสิ่งของอย่างเดียว
+    for (const c of [ctx({ multi: true }), ctx({ mode: "short", flows: things })]) {
+      const nav = buildNav(c);
+      expect(hrefs(nav.work)).toContain("/expenses");
+      expect(activeHref("/expenses", nav.work)).toBe("/expenses");
+    }
+  });
   it("หน้าของสาขาหนึ่งไฮไลต์เมนูสาขา", () => {
     expect(activeHref("/branches/abc", buildNav(ctx()).work)).toBe("/branches");
   });

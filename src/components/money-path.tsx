@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { bahtShort, shortDay } from "@/lib/format";
 
-export type MoneyStop = "due" | "owe" | "got";
+export type MoneyStop = "due" | "owe" | "got" | "out";
 
 const ICON: Record<MoneyStop, ReactNode> = {
   due: (
@@ -27,17 +27,31 @@ const ICON: Record<MoneyStop, ReactNode> = {
       <circle cx="30" cy="30" r="7" fill="#fff" />
     </>
   ),
+  // เงินออก: ธนบัตรกับลูกศรชี้ออก
+  out: (
+    <>
+      <rect x="5" y="14" width="46" height="26" rx="4" fill="#ffd9cc" />
+      <circle cx="24" cy="27" r="6" fill="#fff" />
+      <circle cx="47" cy="17" r="13" fill="#ff8a65" />
+      <path d="M42 22 52 12M44 12h8v8" fill="none" />
+    </>
+  ),
 };
 
+/** ตั้งแต่ร้อยล้านย่อเป็น "ล้าน" ให้พอดีช่อง 4 จุดบนจอ 320px */
+const stopValue = (n: number) => (n >= 1e8 ? `${bahtShort(n / 1e6)} ล้าน` : bahtShort(n));
+
 /**
- * หน้าการเงิน แบบ "เส้นทาง" (เจ้าของเลือก 26 ธ.ค. 2569): เงินเดินทาง 3 ขั้น ต้องออกบิล → ค้างจ่าย → รับแล้ว
- * แทนแท็บเดิมที่ซ้อนกัน 2 ชั้น · พนักงานไม่เห็น "รับแล้ว" · ไม่มีเช่ารายเดือน (และไม่มีบิลค้าง) = เหลือ "รับแล้ว" จุดเดียว
+ * หน้าการเงิน แบบ "เส้นทาง" (เจ้าของเลือก 26 ธ.ค. 2569): ต้องออกบิล → ค้างจ่าย → รับแล้ว → รายจ่าย (จุดที่ 4 เจ้าของให้ย้ายจากเมนูมาอยู่ตรงนี้)
+ * พนักงานเห็นแค่ 2 จุดแรก · ไม่มีเช่ารายเดือน (และไม่มีบิลค้าง) = เหลือ รับแล้ว กับ รายจ่าย
  */
 export function MoneyPath({
   active,
   due,
   owe,
   got,
+  out,
+  month,
   branch,
 }: {
   /** null = ดูใบวางบิลทั้งเดือน (ไม่ได้อยู่จุดไหน) */
@@ -47,21 +61,28 @@ export function MoneyPath({
   owe: { n: number; sum: number };
   /** รายได้ของเดือน · null = ไม่แสดง (พนักงาน) */
   got: number | null;
+  /** รายจ่ายของเดือน (n = ถึงกำหนดแล้วยังไม่จ่าย) · null = ไม่แสดง (พนักงาน) */
+  out: { n: number; sum: number } | null;
+  /** เดือนที่ดูอยู่ (YYYY-MM) · null = เดือนนี้ · รับแล้ว กับ รายจ่าย เปิดเดือนเดียวกัน */
+  month: string | null;
   /** ลิงก์ระบุสาขามา = พาไปด้วย */
   branch?: string | null;
 }) {
   const b = branch ? `&branch=${branch}` : "";
+  const q = new URLSearchParams({ ...(month && { month }), ...(branch && { branch }) }).toString();
+  const monthly = q ? `?${q}` : "";
   const stops = [
     ...(due !== null
       ? [
-          { key: "due" as const, label: "ต้องออกบิล", value: bahtShort(due.sum), href: `/invoices?tab=due${b}`, n: due.n },
-          { key: "owe" as const, label: "ค้างจ่าย", value: bahtShort(owe.sum), href: `/invoices?tab=unpaid${b}`, n: owe.n },
+          { key: "due" as const, label: "ต้องออกบิล", value: stopValue(due.sum), href: `/invoices?tab=due${b}`, n: due.n },
+          { key: "owe" as const, label: "ค้างจ่าย", value: stopValue(owe.sum), href: `/invoices?tab=unpaid${b}`, n: owe.n },
         ]
       : []),
-    ...(got !== null ? [{ key: "got" as const, label: "รับแล้ว", value: bahtShort(got), href: `/payments${branch ? `?branch=${branch}` : ""}`, n: 0 }] : []),
+    ...(got !== null ? [{ key: "got" as const, label: "รับแล้ว", value: stopValue(got), href: `/payments${monthly}`, n: 0 }] : []),
+    ...(out !== null ? [{ key: "out" as const, label: "รายจ่าย", value: stopValue(out.sum), href: `/expenses${monthly}`, n: out.n }] : []),
   ];
   return (
-    <nav className="money-path no-print" aria-label="ขั้นของเงิน" style={{ "--n": stops.length } as React.CSSProperties}>
+    <nav className={clsx("money-path no-print", stops.length > 3 && "is-four")} aria-label="ขั้นของเงิน" style={{ "--n": stops.length } as React.CSSProperties}>
       {stops.map((s) => (
         <Link key={s.key} href={s.href} aria-current={active === s.key ? "page" : undefined} className="money-stop">
           <span className="money-dot">

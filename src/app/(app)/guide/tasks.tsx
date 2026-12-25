@@ -424,7 +424,14 @@ export function guideTasks(ctx: NavContext): TaskGroup[] {
           title: "บันทึกรายจ่าย",
           when: "จ่ายค่าซ่อม ค่าน้ำไฟ หรือค่าอื่นๆ",
           steps: [
-            go("/expenses"),
+            // ไม่มีเมนูรายจ่ายของตัวเอง = จุดที่ 4 ในหน้าการเงิน
+            now.work.some((i) => i.href === "/expenses") ? (
+              go("/expenses")
+            ) : (
+              <>
+                {go(flows.month ? "/invoices" : "/payments")} แล้วกด <Key>รายจ่าย</Key>
+              </>
+            ),
             <>
               กด <Key>เพิ่มรายจ่าย</Key>
             </>,

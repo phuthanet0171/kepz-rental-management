@@ -23,7 +23,7 @@ export function UnitFilter({
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <label className={clsx("relative block sm:inline-block sm:min-w-64", pending && "opacity-60")}>
+    <label className={clsx("relative block min-w-0 flex-1 md:min-w-64 md:flex-none", pending && "opacity-60")}>
       <span className="sr-only">{label}</span>
       <select
         value={value}

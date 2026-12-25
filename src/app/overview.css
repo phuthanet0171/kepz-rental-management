@@ -646,7 +646,7 @@
   }
 }
 
-/* การเงิน: เส้นทางเงิน 3 จุด บนการ์ดดำ */
+/* การเงิน: เส้นทางเงิน สูงสุด 4 จุด บนการ์ดดำ */
 .money-path {
   position: relative;
   display: grid;
@@ -725,6 +725,36 @@
 }
 .money-stop[aria-current] .money-value {
   color: var(--color-brand);
+}
+/* 4 จุดบนมือถือ: ช่องละ 68–82px วงกลมและตัวเลขเล็กลงให้มีที่ของเส้นประ */
+@media (max-width: 639px) {
+  .money-path.is-four {
+    padding-inline: 4px;
+    --edge: calc((100% - 8px) / 8 + 4px);
+  }
+  .is-four .money-dot {
+    width: 54px;
+    height: 54px;
+  }
+  .is-four .money-dot svg {
+    width: 37px;
+    height: 31px;
+  }
+  .is-four .money-count {
+    left: calc(50% + 9px);
+  }
+  .is-four .money-value {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  .is-four .money-value.is-long {
+    font-size: clamp(11px, 3.4vw, 17px);
+  }
+  .is-four.money-path::before {
+    top: 42px;
+  }
+  .is-four .money-coin {
+    top: 34px;
+  }
 }
 /* เหรียญวิ่งจากจุดแรกไปจุดสุดท้าย (ปิดภาพเคลื่อนไหว = ไม่มีเหรียญ) */
 .money-coin {
@@ -977,6 +1007,9 @@
   .money-coin {
     animation: money-coin 3.4s 0.5s ease-in-out 2;
   }
+  .is-four .money-coin {
+    animation-name: money-coin-four;
+  }
   .money-dot {
     transition:
       background 0.2s,
@@ -1113,6 +1146,23 @@
   45%,
   55% {
     left: 50%;
+  }
+  100% {
+    left: calc(100% - var(--edge));
+  }
+}
+@keyframes money-coin-four {
+  6%,
+  94% {
+    opacity: 1;
+  }
+  30%,
+  36% {
+    left: calc(var(--edge) + (100% - 2 * var(--edge)) / 3);
+  }
+  63%,
+  69% {
+    left: calc(var(--edge) + (100% - 2 * var(--edge)) * 2 / 3);
   }
   100% {
     left: calc(100% - var(--edge));

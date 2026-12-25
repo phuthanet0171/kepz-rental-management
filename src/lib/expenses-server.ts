@@ -1,7 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { fetchAll, getBranches } from "./data";
 import { categoryChoices, monthRange, type Expense, type ExpensePlan, type ExpenseUnit } from "./expenses";
-import { dateOfTH, todayTH } from "./format";
+import { addMonths, dateOfTH, todayTH } from "./format";
 import { depositShares, getPaymentsInRange } from "./reports";
 import { createClient } from "./supabase/server";
 
@@ -39,15 +40,15 @@ export async function getExpenses({ from, to, branchId, unitId }: { from: string
 }
 
 /** รายจ่ายประจำของเดือนหนึ่งที่จ่ายแล้ว (ไม่ว่าจะจ่ายวันไหน) */
-export async function getPaidForPeriod(ym: string) {
+export const getPaidForPeriod = cache(async (ym: string) => {
   const supabase = await createClient();
   const res = await loadAll<Pick<Expense, "plan_id" | "period">>((a, b) =>
     supabase.from("expenses").select("plan_id, period").eq("period", `${ym}-01`).order("id").range(a, b),
   );
   return res.rows;
-}
+});
 
-export async function getExpensePlans(branchId?: string | null) {
+export const getExpensePlans = cache(async (branchId?: string | null) => {
   const supabase = await createClient();
   const res = await loadAll<ExpensePlan>((a, b) => {
     let q = supabase.from("expense_plans").select("*");
@@ -55,7 +56,13 @@ export async function getExpensePlans(branchId?: string | null) {
     return q.order("day_of_month").order("created_at").range(a, b);
   });
   return { rows: res.rows, missing: expensesMissing(res.error) };
-}
+});
+
+/** รายจ่ายทั้งเดือน (ใช้ร่วมกันในคำขอเดียว: หน้ารายจ่ายกับเส้นทางเงิน) */
+export const getMonthExpenses = cache((ym: string, branchId: string | null) => getExpenses({ ...monthRange(ym), branchId }));
+
+/** รายรับของเดือน ทุกสาขา (สูตรเดียวกับหน้าภาพรวมและรายงาน) */
+export const getMonthIncome = cache((ym: string) => getIncomeRows(`${ym}-01`, addMonths(`${ym}-01`, 1)));
 
 /** หมวดที่กิจการนี้เคยใช้ (ล่าสุดก่อน) */
 export async function getUsedCategories() {
@@ -171,7 +178,9 @@ export async function getIncomeByBranch(from: string, to: string) {
 /** สรุปเดือนของสาขาเดียว ห้องเดียว (หรือทุกสาขาเมื่อไม่ระบุ): รายรับ รายจ่าย คงเหลือ */
 export async function getMonthSummary(ym: string, branchId?: string | null, unitId?: string | null) {
   const { from, to } = monthRange(ym);
-  const [income, expenses] = await Promise.all([getIncomeRows(from, to, unitId), getExpenses({ from, to, branchId, unitId })]);
+  const [income, expenses] = await Promise.all(
+    unitId ? [getIncomeRows(from, to, unitId), getExpenses({ from, to, branchId, unitId })] : [getMonthIncome(ym), getMonthExpenses(ym, branchId ?? null)],
+  );
   const inc = income.filter((r) => !branchId || r.branch_id === branchId).reduce((a, r) => a + r.amount, 0);
   const out = expenses.rows.reduce((a, e) => a + Number(e.amount), 0);
   return { income: inc, expense: out, net: inc - out, expenses: expenses.rows, missing: expensesMissing(expenses.error) };

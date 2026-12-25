@@ -10,9 +10,9 @@ import { getBranchScope, pageBranchInfo } from "@/lib/branch-scope";
 import { getDailyFees } from "@/lib/daily-fees";
 import { fetchAll, getBranches } from "@/lib/data";
 import { isMonth, shiftMonth } from "@/lib/expenses";
-import { bookingIncome } from "@/lib/expenses-server";
+import { bookingIncome, getMonthIncome } from "@/lib/expenses-server";
 import { PAYMENT_METHOD_LABEL, addMonths, bahtTrim, dateOfTH, shortMonth, thDate, todayTH } from "@/lib/format";
-import { getMoneyPath, getMonthIncome } from "@/lib/money-path-server";
+import { getMoneyPath } from "@/lib/money-path-server";
 import { createClient } from "@/lib/supabase/server";
 import type { Payment, PaymentMethod } from "@/lib/types";
 

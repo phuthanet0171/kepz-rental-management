@@ -12,9 +12,9 @@ test.beforeEach(async ({ page }) => {
   await page.goto(BRANCH);
 });
 
-test("เส้นทางเงิน: 3 จุด ตัวเลขตรงกับรายการของแต่ละจุด", async ({ page }) => {
+test("เส้นทางเงิน: 4 จุด ตัวเลขตรงกับรายการของแต่ละจุด", async ({ page }) => {
   await page.goto("/invoices?tab=unpaid");
-  await expect(path(page).getByRole("link")).toHaveCount(3);
+  await expect(path(page).getByRole("link")).toHaveCount(4);
   await expect(path(page).locator("[aria-current]")).toContainText("ค้างจ่าย");
   const sums = page.locator(".row-sum:visible");
   const rows = (await sums.allInnerTexts()).map(baht);
@@ -31,6 +31,28 @@ test("เส้นทางเงิน: 3 จุด ตัวเลขตรง
   await expect(page).toHaveURL(/\/payments/);
   const got = await path(page).locator("[aria-current] .money-value").innerText();
   await expect(page.locator("dl:visible", { hasText: "รายได้เดือนนี้" })).toContainText(got);
+});
+
+test("รายจ่ายเป็นจุดที่ 4: ยอดตรงกับใบเสร็จ เดือนตามกันกับรับแล้ว และไม่มีเมนูแยก", async ({ page }) => {
+  await page.goto("/payments");
+  await page.getByRole("link", { name: "เดือนก่อน" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/month=/);
+  const month = new URL(page.url()).searchParams.get("month");
+  await path(page).getByRole("link", { name: /รายจ่าย/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/expenses\\?month=${month}`));
+  const out = baht(await path(page).locator("[aria-current] .money-value").innerText());
+  const receipt = page.getByRole("region", { name: "จ่ายไปแล้ว" }).filter({ visible: true });
+  expect(baht(await receipt.locator("p", { hasText: /^รวม/ }).last().innerText())).toBe(out);
+  // แถบล่างไฮไลต์การเงิน · หน้าเมนูไม่มีรายจ่ายซ้ำ
+  await expect(page.locator("nav a[aria-current=page]:visible", { hasText: "การเงิน" })).toBeVisible();
+  await page.getByRole("link", { name: "กลับเดือนนี้" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.goto("/menu");
+  await expect(page.locator("main a[href='/expenses']:visible")).toHaveCount(0);
+  // ดูทุกสาขา: ไม่มีเมนูการเงิน รายจ่ายยังเป็นเมนูเอง
+  await page.goto("/branch/all");
+  await page.goto("/menu");
+  await expect(page.locator("main a[href='/expenses']:visible")).toBeVisible();
 });
 
 test("ออกบิล: เอาติ๊กออกแล้วยอดในหน้าต่างยืนยันลดตาม", async ({ page }) => {
