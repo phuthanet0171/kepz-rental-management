@@ -1,0 +1,67 @@
+/* หน้าวิธีใช้งาน: ข้อความ 2 ชุด (มือถือ / คอม) แสดงทีละชุด
+   auto = ตามความกว้างจอ (แถบล่างกลายเป็นเมนูซ้ายที่ 1024px) · phone / pc = ผู้ใช้กดเลือกเอง */
+.guide[data-device="phone"] .on-pc,
+.guide[data-device="pc"] .on-phone {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .guide[data-device="auto"] .on-phone {
+    display: none;
+  }
+}
+@media (max-width: 1023.98px) {
+  .guide[data-device="auto"] .on-pc {
+    display: none;
+  }
+}
+
+/* ชื่อปุ่มในข้อความ: หน้าตาเหมือนปุ่ม จะได้มองหาบนจอเจอ */
+.guide-key {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.5em;
+  line-height: 1.6;
+  border-radius: 0.5em;
+  background: var(--color-brand-soft);
+  box-shadow: inset 0 0 0 1px rgb(17 17 17 / 0.12);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* หมุดเลขบนภาพหน้าจอ: กระเพื่อมไล่ทีละอันตามลำดับที่อธิบาย */
+.guide-pin {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #111,
+    0 2px 6px rgb(0 0 0 / 0.35);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #111;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide-pin {
+    animation: guide-pin 7.2s ease-in-out infinite;
+    animation-delay: calc(var(--k) * 1.2s);
+  }
+}
+@keyframes guide-pin {
+  0%,
+  16%,
+  100% {
+    transform: none;
+    background: #fff;
+  }
+  5%,
+  11% {
+    transform: scale(1.28);
+    background: #ffd21f;
+  }
+}

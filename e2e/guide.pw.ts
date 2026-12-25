@@ -1,0 +1,73 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * หน้าวิธีใช้งาน: ชื่อปุ่มในคู่มือต้องมีอยู่จริงบนหน้านั้น (เปลี่ยนชื่อปุ่มในแอปแล้วลืมแก้คู่มือ = ไม่ผ่าน)
+ * และปุ่มสลับ มือถือ / คอมพิวเตอร์ แสดงขั้นตอนทีละแบบ
+ */
+const BRANCH = "/branch/b0000001-0000-4000-8000-000000000001";
+
+/** หน้าปลายทาง → ปุ่มที่คู่มือบอกให้กด */
+const ON_PAGE: [path: string, keys: string[]][] = [
+  ["/units", ["เพิ่มสิ่งที่ให้เช่า"]],
+  ["/settings", ["บัญชีรับเงิน"]],
+  ["/tenants/new", ["บันทึกผู้เช่า"]],
+  ["/contracts/new", ["ผู้เช่าใหม่", "สร้างสัญญาเช่า"]],
+  ["/invoices?tab=due", ["ถึงเวลาออกบิล", "ออกบิล", "จดมิเตอร์น้ำ / ไฟ"]],
+  ["/invoices?tab=unpaid", ["ค้างชำระ", "รับเงิน"]],
+  ["/contracts?tab=expiring", ["รายเดือน", "ใกล้หมดสัญญา", "ต่อสัญญา"]],
+  ["/bookings", ["สิ่งของ", "วันนี้", "ตารางว่าง"]],
+  ["/expenses", ["เพิ่มรายจ่าย"]],
+  ["/reports", ["PDF", "CSV"]],
+  ["/staff", ["เพิ่มพนักงาน", "จ่าย"]],
+];
+
+const openAll = (page: Page) =>
+  page.evaluate(() =>
+    document.querySelectorAll<HTMLDetailsElement>(".guide details").forEach((d) => {
+      d.removeAttribute("name");
+      d.open = true;
+    }),
+  );
+
+test("ปุ่มที่คู่มือบอก มีอยู่จริงในแอป", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BRANCH);
+  await page.goto("/guide");
+  await expect(page.locator(".guide")).toHaveAttribute("data-device", "phone");
+  await openAll(page);
+  const keys = new Set((await page.locator(".guide .guide-key:visible").allInnerTexts()).map((k) => k.trim()));
+
+  for (const [path, want] of ON_PAGE) {
+    await page.goto(path);
+    for (const key of want) {
+      expect(keys, `คู่มือไม่ได้พูดถึง "${key}" แล้ว`).toContain(key);
+      await expect(page.locator("main").getByText(key).filter({ visible: true }).first(), `${path} ไม่มี "${key}"`).toBeVisible();
+    }
+  }
+});
+
+test("ปุ่ม + มีรายการตรงกับคู่มือ", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BRANCH);
+  await page.goto("/guide");
+  await openAll(page);
+  const keys = (await page.locator(".guide .guide-key:visible").allInnerTexts()).map((k) => k.trim());
+  await page.goto("/tenants");
+  await page.getByRole("button", { name: "ทำรายการใหม่" }).filter({ visible: true }).click();
+  for (const label of ["เพิ่มผู้เช่า", "เช่ารายเดือน (ทำสัญญา)", "เก็บค่าที่รายวัน", "เช่าของรายวัน (จองใหม่)"]) {
+    expect(keys).toContain(label);
+    await expect(page.getByRole("dialog").getByText(label, { exact: true })).toBeVisible();
+  }
+});
+
+test("สลับดูแบบคอมพิวเตอร์บนมือถือได้", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/guide");
+  await expect(page.locator(".guide")).toHaveAttribute("data-device", "phone");
+  await page.locator("summary", { hasText: "เพิ่มผู้เช่า" }).click();
+  const step = page.locator("details[open] ol li").first();
+  await expect(step).toContainText("มุมขวาล่าง");
+  await page.getByRole("button", { name: "คอมพิวเตอร์" }).click();
+  await expect(step.locator(".on-pc").first()).toBeVisible();
+  await expect(step.locator(".on-phone").first()).toBeHidden();
+});
