@@ -57,7 +57,7 @@ export default function WelcomePage() {
 }
 
 /**
- * ส่วนบน (หน้าตาตามตัวอย่างที่เจ้าของเลือก 25 ธ.ค. 2569): หัวข้อ 3 บรรทัด ("เช่า" ตัวใหญ่ขีดปากกา · การ์ดคำสลับอยู่บรรทัดกลาง) + คำอธิบาย + ปุ่มแสงรุ้ง อยู่กลางจอ · การ์ดรูปจริงไหลอยู่ด้านล่าง (มือถือแถวเดียว จอกว้าง 2 แถว)
+ * ส่วนบน (หน้าตาตามตัวอย่างที่เจ้าของเลือก 25 ธ.ค. 2569): หัวข้อ 2 บรรทัด ("เช่า" สติกเกอร์ขอบขาว · การ์ดคำสลับท้ายบรรทัดแรก) + คำอธิบาย + ปุ่มแสงรุ้ง อยู่กลางจอ · การ์ดรูปจริงไหลอยู่ด้านล่าง (มือถือแถวเดียว จอกว้าง 2 แถว)
  * - มือถือ: สูงเต็มจอใหญ่ (lvh) + ส่วนโค้งของส่วนถัดไป ส่วนถัดไปจึงไม่โผล่ใต้แถบเครื่องมือโปร่งของ Safari
  *   ระยะใต้การ์ดบวกความสูงแถบเครื่องมือ (lvh − svh) ไว้ด้วย การ์ดจึงอยู่เหนือแถบเสมอ
  * - data-opening = ชิ้นที่ฉากเปิด (opening-scene.tsx) ซ่อนไว้แล้วค่อยให้ขึ้นมา
@@ -66,28 +66,23 @@ function Hero() {
   return (
     <section id="top" className="relative flex min-h-[calc(100lvh+2rem)] flex-col overflow-hidden bg-brand pt-[66px] md:min-h-[calc(100svh+2rem)]">
       <div className="flex flex-1 flex-col items-center justify-center gap-3.5 px-4 py-8 text-center">
-        <h1 className="text-[min(6.4vw,40px,8svh)] leading-[1.5] font-bold whitespace-nowrap">
+        <h1 className="text-[min(5.6vw,36px,8svh)] leading-[1.5] font-bold whitespace-nowrap">
           <span data-opening="rise" className="intro block" style={intro(0)}>
             ไม่ว่าคุณจะปล่อย
-            <span className="relative isolate ml-[0.06em] inline-block text-[1.85em] leading-[1.15] tracking-[-0.02em]">
+            <span className="rent-word" data-text="เช่า">
               เช่า
-              <svg aria-hidden viewBox="0 0 100 14" preserveAspectRatio="none" className="pen-line absolute -bottom-[0.08em] left-[-4%] -z-10 h-[0.24em] w-[108%] overflow-visible">
-                <path d="M3 9C28 3 62 3 97 6" pathLength={1} fill="none" stroke="#fff" strokeWidth={9} strokeLinecap="round" />
-              </svg>
             </span>
             <span className="sr-only">อะไร</span>
-          </span>{" "}
-          <span data-opening="rise" className="intro block" style={intro(70)}>
             <RotatingWord />
           </span>{" "}
-          <span data-opening="rise" className="intro block" style={intro(140)}>
+          <span data-opening="rise" className="intro mt-[0.22em] block text-[1.16em]" style={intro(70)}>
             ก็จัดการได้ในแบบของคุณ
           </span>
         </h1>
-        <p data-opening="rise" className="intro text-[clamp(15px,1.6vw,18px)] text-ink/75" style={intro(210)}>
+        <p data-opening="rise" className="intro text-[clamp(15px,1.6vw,18px)] text-ink/75" style={intro(140)}>
           ระบบจัดการธุรกิจให้เช่าครบวงจร
         </p>
-        <div data-opening="rise" className="intro mt-3" style={intro(280)}>
+        <div data-opening="rise" className="intro mt-3" style={intro(210)}>
           <StartButton />
         </div>
       </div>

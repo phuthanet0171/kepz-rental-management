@@ -1001,22 +1001,46 @@ dialog::backdrop {
   }
 }
 
-/* ===== หัวข้อหน้าแรก: เส้นปากกาขาวใต้คำว่า "เช่า" (วาดครั้งเดียวหลังฉากเปิดจบ) ===== */
-.pen-line path {
-  stroke-dasharray: 1;
+/* ===== หัวข้อหน้าแรก: "เช่า" แบบสติกเกอร์ขอบขาว ขยับเบาๆ (เริ่มหลังฉากเปิดจบ) ===== */
+.rent-word {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  margin-right: 0.07em;
+  margin-left: 0.09em;
+  font-size: 1.9em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  transform: rotate(-4deg);
+}
+/* ขอบขาว + เงา: ตัวหนังสือชุดเดียวกันซ้อนอยู่ข้างหลัง (โปรแกรมอ่านหน้าจอไม่อ่านซ้ำ) */
+.rent-word::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #fff;
+  -webkit-text-stroke: 0.2em #fff;
+  stroke-linejoin: round;
+  filter: drop-shadow(0.05em 0.06em 0 var(--color-ink));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pen-line path {
-    animation: pen-line 0.7s 0.5s ease-out backwards;
+  .rent-word {
+    animation: rent-word 3s ease-in-out infinite;
   }
 }
-.opening .pen-line path,
-.opening-on .pen-line path {
+.opening .rent-word,
+.opening-on .rent-word {
   animation-play-state: paused;
 }
-@keyframes pen-line {
-  from {
-    stroke-dashoffset: 1;
+@keyframes rent-word {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-1deg) scale(1.05);
   }
 }
 
