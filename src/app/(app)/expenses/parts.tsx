@@ -2,6 +2,7 @@
 import clsx from "clsx";
 import { CalendarClock, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
+import { Money } from "@/components/overview-parts";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
 import { HideIfDeleting } from "@/components/ui/toast";
 import { byCategory, EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
@@ -17,7 +18,7 @@ function place(names: Names, r: { branch_id: string; unit_id: string | null }, s
 }
 
 /** รายรับ / รายจ่าย / คงเหลือ ของเดือน */
-export function MoneySummary({ income, expense, className }: { income: number; expense: number; className?: string }) {
+export function MoneySummary({ income, expense, className, soft }: { income: number; expense: number; className?: string; /** หน้าภาพรวม: มุมมนขึ้น เศษสตางค์ตัวเล็ก */ soft?: boolean }) {
   const net = income - expense;
   const items = [
     { label: "รายรับ", value: baht(income), cls: "text-ok" },
@@ -27,9 +28,9 @@ export function MoneySummary({ income, expense, className }: { income: number; e
   return (
     <div className={clsx("grid grid-cols-3 gap-2 sm:gap-3", className)}>
       {items.map((it, i) => (
-        <div key={it.label} className={clsx("min-w-0 rounded-xl px-2.5 py-2.5 sm:px-4 sm:py-3", i === 2 ? "bg-brand-soft" : "bg-canvas")}>
+        <div key={it.label} className={clsx("min-w-0 px-2.5 py-2.5 sm:px-4 sm:py-3", soft ? "rounded-2xl" : "rounded-xl", i === 2 ? "bg-brand-soft" : "bg-canvas")}>
           <div className="text-xs text-muted">{it.label}</div>
-          <div className={clsx("tabular mt-0.5 text-[13px] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] min-[400px]:text-sm sm:text-xl", it.cls)}>{it.value}</div>
+          <div className={clsx("tabular mt-0.5 text-[13px] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] min-[400px]:text-sm sm:text-xl", it.cls)}>{soft ? <Money value={it.value} /> : it.value}</div>
         </div>
       ))}
     </div>

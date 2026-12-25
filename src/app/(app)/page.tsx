@@ -1,22 +1,9 @@
 import clsx from "clsx";
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Building2,
-  ChevronRight,
-  ClipboardList,
-  Clock,
-  Coins,
-  MapPin,
-  ReceiptText,
-  ShieldCheck,
-  Users,
-  Warehouse,
-} from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ArtName } from "@/components/art-icon";
 import { MonthPicker, OccupancyDonut, TrendChart } from "@/components/dashboard-overview";
+import { ArtTile, BranchScene, DarkCard, IncomeCard, Money } from "@/components/overview-parts";
 import { Card, EmptyState } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
 import { getNavContext } from "@/lib/nav-context";
@@ -27,7 +14,7 @@ import { GettingStarted } from "./getting-started";
 import { ProfitStrip } from "./profit-strip";
 import { fetchAll, getBranches, getMonthlyTypeCodes, getParkingTypeCodes, getSettings } from "@/lib/data";
 import { getIncomeRows, type IncomeRow } from "@/lib/expenses-server";
-import { addMonths, baht, shortMonth, thMonth, todayTH } from "@/lib/format";
+import { addMonths, shortMonth, thMonth, todayTH } from "@/lib/format";
 import { depositShares } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, UnitView } from "@/lib/types";
@@ -176,12 +163,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const topId = topBranch && topBranch[1].now > 0 ? topBranch[0] : null;
 
   return (
-    <>
+    <div className="overview">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
           ภาพรวมธุรกิจ <span className="font-medium text-muted">({scope})</span>
         </h1>
-        <MonthPicker value={month} options={monthOptions} />
+        <MonthPicker value={month} options={monthOptions} pill />
       </header>
       {owner && <GettingStarted mode={mode} />}
 
@@ -193,24 +180,26 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3"
             aria-label="รายได้"
           >
-            <div className="col-span-2 flex flex-col justify-center rounded-card border-2 border-brand-strong bg-brand px-3 py-3 shadow-[0_8px_24px_-12px_rgb(255_210_31/0.9)] sm:col-span-1 sm:px-4 sm:py-3.5">
+            <IncomeCard className="col-span-2 sm:col-span-1">
               <div className="text-xs leading-tight font-semibold text-ink/80 sm:text-sm">
                 รายได้รวม{active.length > 1 ? <span className="max-sm:hidden">ทุกสาขา</span> : null}
                 <span className="block text-[11px] font-medium text-ink/65 sm:inline sm:text-xs"> (รวมเงินประกัน)</span>
               </div>
-              <div className="tabular mt-0.5 text-[1.7rem] leading-tight font-bold tracking-tight sm:text-2xl md:text-[1.7rem] xl:text-[2rem]">{baht(totalNow)}</div>
-              <Change value={totalChange} className="mt-0.5" sameDays={isCurrent} />
-            </div>
-            <MoneyCard
-              icon={<Coins className="size-4" />}
+              <div className="tabular mt-0.5 text-[1.7rem] leading-tight font-bold tracking-tight sm:text-2xl md:text-[1.7rem] xl:text-[2rem]">
+                <Money value={totalNow} />
+              </div>
+              <Change value={totalChange} className="mt-1.5" sameDays={isCurrent} />
+            </IncomeCard>
+            <DarkCard
+              icon="money"
               label="ค่าเช่ารวม"
-              value={sumMonth(rentRows, month)}
+              value={<Money value={sumMonth(rentRows, month)} />}
               title="ค่าเช่าตามใบเสร็จ (ไม่รวมเงินประกัน) รวมค่าเช่ารายวัน"
             />
-            <MoneyCard
-              icon={<ShieldCheck className="size-4" />}
+            <DarkCard
+              icon="deposit"
               label="เงินประกันรับ"
-              value={sumMonth(depRows, month)}
+              value={<Money value={sumMonth(depRows, month)} />}
               title="เงินประกันที่รับเดือนนี้ (ต้องคืนผู้เช่าเมื่อย้ายออก)"
             />
           </section>
@@ -226,15 +215,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
       <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3">
         <Card className="card-dark p-3 sm:p-4">
-          <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold sm:gap-2 sm:text-[15px]">
-            <Warehouse className="size-4 shrink-0" /> สถานะห้อง <span className="font-normal text-muted max-sm:hidden">({scope})</span>
+          <h2 className="mb-3 text-[15px] font-semibold">
+            สถานะห้อง <span className="font-normal text-muted max-sm:hidden">({scope})</span>
           </h2>
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:gap-5">
             <OccupancyDonut {...mix} />
             <ul className="w-full space-y-1.5 text-[13px] sm:w-auto sm:min-w-[10rem] sm:flex-1 sm:space-y-2 sm:text-sm">
               <MixRow dot="bg-brand" label="มีผู้เช่า" value={countText(units.filter((u) => u.status === "occupied"))} />
-              <MixRow dot="bg-[#9ca3af]" label="ว่าง" value={countText(units.filter((u) => u.status === "available"))} />
-              <MixRow dot="bg-[#e5e7eb]" label="ปิดปรับปรุง" value={countText(units.filter((u) => u.status === "maintenance"))} />
+              <MixRow dot="bg-[#8f8a7d]" label="ว่าง" value={countText(units.filter((u) => u.status === "available"))} />
+              <MixRow dot="bg-[#f1eee6]" label="ปิดปรับปรุง" value={countText(units.filter((u) => u.status === "maintenance"))} />
               <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-2 font-semibold sm:pt-2.5">
                 <span className="whitespace-nowrap">ทั้งหมด</span>
                 <MixValue text={countText(units)} />
@@ -243,24 +232,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           </div>
         </Card>
 
-        <Card className="card-dark p-3 sm:p-4">
-          <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold sm:mb-2 sm:gap-2 sm:text-[15px]">
-            <ClipboardList className="size-4 shrink-0" /> <span>
-              สรุป<span className="max-sm:hidden">ธุรกิจ</span>เดือน {shortMonth(month)}
-            </span>
+        <Card className="card-dark flex flex-col p-3 sm:p-4">
+          <h2 className="mb-2.5 text-[15px] font-semibold">
+            สรุป<span className="max-sm:hidden">ธุรกิจ</span>เดือน {shortMonth(month)}
           </h2>
-          <ul className="divide-y divide-line text-[13px] sm:text-sm">
-            <SummaryRow icon={<Users className="size-4" />} label="ผู้เช่าทั้งหมด" shortLabel="ผู้เช่า" value={`${new Set(leasesNow.map((l) => l.tenant_id)).size} ราย`} />
-            <SummaryRow icon={<ReceiptText className="size-4" />} label="สัญญาที่มีผล" shortLabel="สัญญา" value={`${leasesNow.length} สัญญา`} />
+          {/* 4 แถวสูงเท่ากัน เต็มการ์ดเท่ากับการ์ดสถานะห้องข้างๆ */}
+          <ul className="grid flex-1 auto-rows-fr grid-cols-[minmax(0,1fr)] gap-[7px] text-[13px] sm:text-sm">
+            <SummaryRow icon="people" label="ผู้เช่าทั้งหมด" shortLabel="ผู้เช่า" value={`${new Set(leasesNow.map((l) => l.tenant_id)).size} ราย`} />
+            <SummaryRow icon="contract" label="สัญญาที่มีผล" shortLabel="สัญญา" value={`${leasesNow.length} สัญญา`} />
             <SummaryRow
-              icon={<AlertTriangle className="size-4" />}
+              icon="late"
               label={`ค้างชำระ${isCurrent ? "" : " (ตอนนี้)"}`}
               value={`${overdueTenants} ราย`}
               tone={overdueTenants ? "bad" : undefined}
               href="/invoices?tab=unpaid"
             />
             <SummaryRow
-              icon={<Clock className="size-4" />}
+              icon="expiring"
               label={`ใกล้หมดสัญญา (${settings.expiring_soon_days} วัน)`}
               shortLabel="ใกล้หมดสัญญา"
               value={`${expiring.count ?? 0} ราย`}
@@ -274,11 +262,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       {/* รายได้แต่ละสาขา กดเพื่อเข้าไปจัดการสาขานั้น (สาขาเดียวไม่ต้องแสดง ตัวเลขซ้ำกับด้านบน) */}
       {active.length > 1 && (
         <section className="mb-5" aria-label="รายได้รายสาขา">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-bold tracking-tight">
-            <MapPin className="size-4" /> {owner ? "รายได้รายสาขา" : "สาขา"} <span className="font-medium text-muted">({shortMonth(month)})</span>
+          <h2 className="mb-3 text-base font-bold tracking-tight">
+            {owner ? "รายได้รายสาขา" : "สาขา"} <span className="font-medium text-muted">({shortMonth(month)})</span>
           </h2>
           <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
-            {active.map((b) => {
+            {active.map((b, index) => {
               const bu = units.filter((u) => u.branch_id === b.id);
               const taken = bu.filter((u) => u.status === "occupied").length;
               const m = branchMoney.get(b.id) ?? { now: 0, before: 0 };
@@ -290,18 +278,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <a
                     href={`/branch/${b.id}`}
                     className={clsx(
-                      "card card-dark group block overflow-hidden transition hover:shadow-md",
-                      owner && b.id === topId ? "border-2 border-brand-strong shadow-[0_8px_24px_-14px_rgb(255_210_31/0.9)]" : "hover:border-ink/25",
+                      "branch-ticket group block overflow-hidden bg-surface transition hover:-translate-y-0.5",
+                      owner && b.id === topId && "is-top",
                     )}
                   >
-                    <div className="relative h-24 bg-[#111] sm:h-28">
+                    <div className="branch-ticket-top h-26 sm:h-30">
                       {photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={photo} alt={`รูปสาขา ${b.name}`} className="size-full object-cover" />
                       ) : (
-                        <div className="grid size-full place-items-center bg-[linear-gradient(135deg,#1b1a17,#3a372f)] text-brand">
-                          <Building2 className="size-8" strokeWidth={1.5} />
-                        </div>
+                        <BranchScene index={index} rate={bu.length ? taken / bu.length : 0} />
                       )}
                     </div>
                     <div className="p-3.5">
@@ -311,18 +297,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                       </div>
                       {owner && (
                         <div className="mt-1 flex items-baseline justify-between gap-2">
-                          <span className="tabular text-xl font-bold sm:text-2xl">{baht(m.now)}</span>
+                          <span className="tabular text-xl font-bold sm:text-2xl">
+                            <Money value={m.now} />
+                          </span>
                           <Change value={change(m.now, m.before)} small />
                         </div>
                       )}
                       <dl className="mt-2 space-y-1.5 text-[13px]">
-                        <Stat icon={<Building2 className="size-3.5" />} label="ทั้งหมด" value={countText(bu)} />
+                        <Stat label="ทั้งหมด" value={countText(bu)} />
                         <Stat
-                          icon={<Users className="size-3.5" />}
                           label="มีผู้เช่า"
                           value={`${countText(bu.filter((u) => u.status === "occupied"))} (${bu.length ? Math.round((taken / bu.length) * 100) : 0}%)`}
                         />
-                        <Stat icon={<ReceiptText className="size-3.5" />} label="ค้างชำระ" value={`${late} ราย`} bad={late > 0} />
+                        <Stat label="ค้างชำระ" value={`${late} ราย`} bad={late > 0} />
                       </dl>
                     </div>
                   </a>
@@ -336,10 +323,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       {owner && !isCurrent && (
         <p className="mt-3 text-xs text-muted">กำลังดูเดือน {thMonth(month)} · สถานะห้อง ค้างชำระ และสัญญาใกล้หมด เป็นข้อมูล ณ ตอนนี้</p>
       )}
-    </>
+    </div>
   );
 }
 
+/** % เทียบเดือนก่อน: ปกติ = ป้ายดำบนการ์ดเหลือง · small = ตัวหนังสือบนการ์ดสาขา */
 function Change({ value, small, sameDays, className }: { value: number | null; small?: boolean; sameDays?: boolean; className?: string }) {
   if (value === null) return <span className={clsx("text-xs text-ink/75", className)}>ไม่มีข้อมูลเดือนก่อน</span>;
   const up = value >= 0;
@@ -347,31 +335,15 @@ function Change({ value, small, sameDays, className }: { value: number | null; s
     <span
       className={clsx(
         "inline-flex items-center gap-0.5 font-semibold",
-        small ? "text-xs" : "text-xs sm:text-sm",
-        // ตัวใหญ่อยู่บนการ์ดเหลือง: ใช้เขียว/แดงเข้มกว่าปกติ ให้อ่านชัด
-        small ? (up ? "text-ok" : "text-bad") : up ? "text-[#0b5a29]" : "text-[#8f1414]",
+        small ? clsx("text-xs", up ? "text-ok" : "text-bad") : clsx("self-start rounded-full bg-ink py-1 pr-2.5 pl-1.5 text-xs whitespace-nowrap", up ? "text-[#ffe27a]" : "text-[#ffaba4]"),
         className,
       )}
     >
       {up ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
       {up ? "+" : ""}
       {value.toFixed(1)}%
-      {!small && <span className="font-medium max-sm:hidden">{sameDays ? " เทียบช่วงเดียวกันเดือนก่อน" : " จากเดือนก่อน"}</span>}
+      {!small && <span className="font-medium max-xl:hidden">&nbsp;{sameDays ? "เทียบช่วงเดียวกันเดือนก่อน" : "จากเดือนก่อน"}</span>}
     </span>
-  );
-}
-
-function MoneyCard({ icon, label, value, sub, title }: { icon: ReactNode; label: string; value: number; sub?: string; title?: string }) {
-  return (
-    // การ์ดดำคู่กับการ์ดเหลือง (สีแบรนด์)
-    <div className="flex flex-col justify-center rounded-card bg-ink px-3 py-3 text-white sm:px-4 sm:py-3.5" title={title}>
-      <div className="flex flex-col items-start gap-1.5 text-xs leading-tight text-white/75 sm:flex-row sm:items-center sm:gap-2 sm:text-sm">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-ink">{icon}</span>
-        {label}
-      </div>
-      <div className="tabular mt-1 text-lg font-bold tracking-tight sm:mt-1.5 md:text-xl xl:text-2xl">{baht(value)}</div>
-      {sub && <div className="tabular mt-0.5 text-xs leading-tight text-white/70">{sub}</div>}
-    </div>
   );
 }
 
@@ -411,7 +383,7 @@ function SummaryRow({
   tone,
   href,
 }: {
-  icon: ReactNode;
+  icon: ArtName;
   label: string;
   /** ชื่อสั้นบนมือถือ (การ์ดครึ่งจอ) */
   shortLabel?: string;
@@ -419,11 +391,12 @@ function SummaryRow({
   tone?: "bad" | "warn";
   href?: string;
 }) {
+  // มือถือ (การ์ดครึ่งจอ): ชื่ออยู่บนตัวเลข · จอกว้าง: ชื่อซ้าย ตัวเลขขวา
   const body = (
     <>
-      <span className="flex min-w-0 items-center gap-1.5 text-ink-2 sm:gap-2.5">
-        <span className="shrink-0 max-sm:[&>svg]:size-3.5">{icon}</span>
-        <span className="truncate">
+      <ArtTile name={icon} className="size-7 rounded-[10px]" iconClassName="size-4.5" />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <span className="text-ink-2 max-sm:text-xs">
           {shortLabel ? (
             <>
               <span className="sm:hidden">{shortLabel}</span>
@@ -433,30 +406,27 @@ function SummaryRow({
             label
           )}
         </span>
+        <span className={clsx("tabular shrink-0 font-bold", tone === "bad" && "text-bad", tone === "warn" && "text-warn")}>{value}</span>
       </span>
-      <span className={clsx("tabular shrink-0 font-bold", tone === "bad" && "text-bad", tone === "warn" && "text-warn")}>{value}</span>
     </>
   );
   return (
-    <li>
+    <li className="grid rounded-[14px] bg-ink/6">
       {href ? (
-        <Link href={href} className="flex min-h-10 items-center justify-between gap-2 py-1.5 hover:underline sm:gap-3 sm:py-2">
+        <Link href={href} className="flex min-h-11 items-center gap-2 rounded-[14px] px-2 py-1.5 transition hover:bg-ink/8 sm:gap-2.5 sm:px-2.5">
           {body}
         </Link>
       ) : (
-        <div className="flex min-h-10 items-center justify-between gap-2 py-1.5 sm:gap-3 sm:py-2">{body}</div>
+        <div className="flex min-h-11 items-center gap-2 px-2 py-1.5 sm:gap-2.5 sm:px-2.5">{body}</div>
       )}
     </li>
   );
 }
 
-function Stat({ icon, label, value, bad }: { icon?: ReactNode; label: string; value: string; bad?: boolean }) {
+function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="flex items-center gap-1.5 text-muted">
-        {icon}
-        {label}
-      </dt>
+      <dt className="text-muted">{label}</dt>
       <dd className={clsx("tabular font-medium", bad && "font-semibold text-bad")}>{value}</dd>
     </div>
   );

@@ -1,0 +1,51 @@
+/* ===== หน้าภาพรวม แบบ "ดำนุ่ม" + การ์ดสาขาแบบ "ตั๋วกระดาษ" (เจ้าของเลือก 25 ธ.ค. 2569) ===== */
+@layer components {
+  .overview {
+    --radius-card: 24px;
+  }
+  .overview .card {
+    border-color: transparent;
+    box-shadow: 0 14px 32px -18px rgb(60 50 10 / 0.28);
+  }
+  .overview .card-dark {
+    box-shadow: 0 16px 30px -20px rgb(30 25 5 / 0.55);
+  }
+
+  /* การ์ดสาขา: กระดาษขาว เส้นประ รูปตึกลายเส้น · is-top = รายได้สูงสุดของเดือน */
+  .overview .branch-ticket {
+    --dash: #d9d2bd;
+    border: 2px solid #ebe5d3;
+    border-radius: 18px;
+    box-shadow: 0 10px 22px -18px rgb(60 50 10 / 0.35);
+  }
+  .overview .branch-ticket.is-top {
+    border-color: var(--color-brand);
+  }
+  .branch-ticket-top {
+    border-bottom: 2px dashed var(--dash);
+  }
+}
+
+/* ตอนเปิดหน้า: แท่งกราฟโตขึ้น วงแหวนวิ่งเต็ม (ครั้งเดียว) */
+.trend-bar {
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trend-bar {
+    animation: trend-bar 0.8s cubic-bezier(0.2, 1.1, 0.4, 1) backwards;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+  .donut-arc {
+    animation: donut-arc 1s 0.15s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+}
+@keyframes trend-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes donut-arc {
+  from {
+    stroke-dasharray: 0 300;
+  }
+}

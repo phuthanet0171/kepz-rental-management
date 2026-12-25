@@ -7,6 +7,7 @@
 @import "./letter.css";
 @import "./opening-scene.css";
 @import "./enter.css";
+@import "./overview.css";
 
 /* จอคอมเตี้ย (โน้ตบุ๊ก 768px): เมนูซ้ายชิดกันขึ้น ให้เห็นเมนูครบโดยไม่ต้องเลื่อน */
 @custom-variant short (@media (max-height: 859px));
@@ -21,6 +22,8 @@
   --color-ink-2: #3a3a3a;
   /* พื้นดำของหน้าแรก (ส่วนเอกสาร + แถบโลโก้) เจ้าของเลือก Carbon Black 25 ธ.ค. 2569 */
   --color-carbon: #1a1a1a;
+  /* การ์ดดำของหน้าภาพรวม ดำอุ่นกว่าแถบเมนู */
+  --color-coal: #201f1c;
   --color-muted: #6b6b6b;
   --color-line: #e7e5df;
   --color-canvas: #f6f5f1;
@@ -144,11 +147,11 @@ textarea.input {
 /* การ์ดพื้นดำ (หน้าภาพรวม): สลับสีตัวอักษร เส้น และสีสถานะในการ์ดเป็นโทนสว่าง
    ชิ้นส่วนข้างในใช้คลาสสีเดิมได้เลย (text-ink, text-muted, border-line ...) */
 .card-dark {
-  --color-surface: #111111;
+  --color-surface: var(--color-coal);
   --color-ink: #ffffff;
   --color-ink-2: rgb(255 255 255 / 0.82);
   --color-muted: rgb(255 255 255 / 0.6);
-  --color-line: rgb(255 255 255 / 0.13);
+  --color-line: rgb(255 255 255 / 0.12);
   --color-ok: #4ade80;
   --color-bad: #f87171;
   --color-warn: #fbbf24;

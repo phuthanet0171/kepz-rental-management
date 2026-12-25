@@ -11,7 +11,7 @@ import { baht, shortMonth, thMonth } from "@/lib/format";
 
 
 /** เลือกเดือนที่ต้องการดู (ย้อนหลัง 12 เดือน) ตัวเลขทั้งหน้าเปลี่ยนตาม */
-export function MonthPicker({ value, options, basePath = "/" }: { value: string; options: string[]; basePath?: string }) {
+export function MonthPicker({ value, options, basePath = "/", pill }: { value: string; options: string[]; basePath?: string; /** หน้าภาพรวม: ช่องมนเต็ม มีเงานุ่ม */ pill?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -21,7 +21,10 @@ export function MonthPicker({ value, options, basePath = "/" }: { value: string;
         aria-label="เลือกเดือน"
         value={value}
         onChange={(e) => start(() => router.push(e.target.value === options[0] ? basePath : `${basePath}?month=${e.target.value}`))}
-        className="h-10 w-full appearance-none rounded-xl border border-line bg-surface pr-9 pl-9 text-base font-semibold sm:pointer-fine:text-sm outline-none focus:border-ink focus:ring-2 focus:ring-brand/60"
+        className={clsx(
+          "h-10 w-full appearance-none border bg-surface pr-9 pl-9 text-base font-semibold sm:pointer-fine:text-sm outline-none focus:border-ink focus:ring-2 focus:ring-brand/60",
+          pill ? "rounded-full border-transparent shadow-[0_6px_18px_-10px_rgb(60_50_10/0.35)]" : "rounded-xl border-line",
+        )}
       >
         {options.map((m) => (
           <option key={m} value={m}>
@@ -40,7 +43,7 @@ function short(n: number) {
   return `${k >= 100 ? Math.round(k) : +k.toFixed(1)}K`;
 }
 
-/** กราฟแท่ง 6 เดือน สลับดู รายได้ / อัตราการเช่า · เดือนที่เลือกเป็นสีเหลืองเข้ม */
+/** กราฟแท่ง 6 เดือน สลับดู รายได้ / อัตราการเช่า · เดือนที่เลือกเป็นสีเหลือง เดือนอื่นสีเทาจาง */
 export function TrendChart({ months, revenue, occupancy }: { months: string[]; revenue: number[]; occupancy: number[] }) {
   const [mode, setMode] = useState<"revenue" | "occupancy">("revenue");
   const values = mode === "revenue" ? revenue : occupancy;
@@ -53,13 +56,13 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 sm:gap-3">
-        <h2 className="min-w-0 text-sm font-semibold sm:text-[15px]">
+        <h2 className="min-w-0 text-[15px] font-semibold">
           {mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"}{" "}
           <span className="font-normal text-muted max-sm:hidden">
             {mode === "revenue" ? "(รวมเงินประกัน · ย้อนหลัง 6 เดือน)" : "(ย้อนหลัง 6 เดือน)"}
           </span>
         </h2>
-        <div className="inline-grid grid-cols-2 rounded-xl bg-line/50 p-1 text-[13px] font-medium" role="tablist">
+        <div className="inline-grid grid-cols-2 rounded-full bg-ink/8 p-1 text-[13px] font-medium" role="tablist">
           {(
             [
               ["revenue", "รายได้"],
@@ -72,7 +75,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
               role="tab"
               aria-selected={mode === k}
               onClick={() => setMode(k)}
-              className={clsx("rounded-lg px-2.5 py-1.5 whitespace-nowrap transition sm:px-3", mode === k ? "bg-brand text-[#111] shadow-sm" : "text-muted hover:text-ink")}
+              className={clsx("rounded-full px-2.5 py-1.5 whitespace-nowrap transition max-[359px]:px-1.5 max-[359px]:text-xs sm:px-3", mode === k ? "bg-brand text-[#111] shadow-sm" : "text-muted hover:text-ink")}
             >
               {l}
             </button>
@@ -92,7 +95,7 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
           {/* เส้นตาราง */}
           <div className="absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between" aria-hidden>
             {ticks.map((t) => (
-              <span key={t} className="border-t border-line" />
+              <span key={t} className="border-t border-dashed border-line" />
             ))}
           </div>
           <div className="relative grid h-full grid-cols-6 gap-2 sm:gap-4" role="img" aria-label={`${mode === "revenue" ? "รายได้รวม" : "อัตราการเช่า"}ย้อนหลัง 6 เดือน`}>
@@ -123,11 +126,20 @@ export function TrendChart({ months, revenue, occupancy }: { months: string[]; r
                       )}
                     </span>
                     <div
-                      className={clsx("absolute inset-x-0.5 bottom-0 rounded-t-lg transition-[height] duration-500 sm:inset-x-2", cur ? "bg-brand" : "bg-brand/70")}
-                      style={{ height: pct ? `${pct}%` : "2px" }}
+                      className={clsx(
+                        "trend-bar absolute inset-x-0 bottom-0 mx-auto w-[76%] max-w-[58px] transition-[height] duration-500",
+                        // แท่งเตี้ยมาก: มุมเล็กลง ไม่งั้นบีบเป็นวงรี
+                        pct >= 20 ? "rounded-xl" : "rounded",
+                        cur ? "bg-brand shadow-[0_0_26px_rgb(255_210_31/0.35)]" : "bg-ink/17",
+                      )}
+                      style={{ height: pct ? `${pct}%` : "2px", ["--i" as string]: i }}
                     />
                   </div>
-                  <span className={clsx("mt-1.5 h-4.5 text-xs whitespace-nowrap", cur ? "font-bold text-ink" : "text-ink-2")}>{shortMonth(m)}</span>
+                  <span className={clsx("mt-1.5 h-4.5 text-xs whitespace-nowrap", cur ? "font-bold text-ink" : "text-ink-2")}>
+                    {shortMonth(m).split(" ")[0]}
+                    {/* จอแคบมาก: ไม่ใส่ปี ไม่งั้นชื่อเดือนชนกัน */}
+                    <span className="max-[359px]:hidden"> {shortMonth(m).split(" ")[1]}</span>
+                  </span>
                 </div>
               );
             })}
@@ -145,46 +157,52 @@ function niceMax(v: number) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 }
 
-/** วงแหวนสัดส่วนห้อง: มีผู้เช่า (เหลือง) · ว่าง (เทา) · ปิดปรับปรุง (เทาอ่อน) */
+/** วงแหวนสัดส่วนห้อง: มีผู้เช่า (เหลือง) · ว่าง (เทา) · ปิดปรับปรุง (ขาวนวล) · ปลายมน เว้นช่องระหว่างส่วน */
 export function OccupancyDonut({ occupied, available, maintenance }: { occupied: number; available: number; maintenance: number }) {
   const total = occupied + available + maintenance;
   const rate = total ? Math.round((occupied / total) * 100) : 0;
-  const r = 42;
+  const r = 43;
+  const w = 10;
   const c = 2 * Math.PI * r;
-  const segs = [
+  const parts = [
     { n: occupied, color: "#ffd21f" },
-    { n: available, color: "#9ca3af" },
-    { n: maintenance, color: "#e5e7eb" },
-  ];
-  let offset = 0;
+    { n: available, color: "#8f8a7d" },
+    { n: maintenance, color: "#f1eee6" },
+  ].filter((p) => p.n > 0);
+  const arcs = parts.map((p, i) => {
+    const start = (parts.slice(0, i).reduce((a, x) => a + x.n, 0) / total) * c;
+    const len = (p.n / total) * c;
+    // ปลายมนยื่นออกข้างละครึ่งความหนา จึงหักออกจากความยาว · ส่วนที่สั้นเกินใช้ปลายตัด
+    const inner = len - w - 4;
+    if (parts.length === 1) return { color: p.color, dash: c, at: 0, round: false };
+    if (inner > 0.5) return { color: p.color, dash: inner, at: start + (len - inner) / 2, round: true };
+    const flat = Math.max(1.5, len - 4);
+    return { color: p.color, dash: flat, at: start + (len - flat) / 2, round: false };
+  });
   return (
-    <div className="relative size-24 shrink-0 sm:size-28">
+    <div className="relative size-26 shrink-0 sm:size-28">
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" className="stroke-line" strokeWidth="12" />
-        {total > 0 &&
-          segs.map((s, i) => {
-            const len = (s.n / total) * c;
-            const el = (
-              <circle
-                key={i}
-                cx="50"
-                cy="50"
-                r={r}
-                fill="none"
-                stroke={s.color}
-                strokeWidth="12"
-                strokeDasharray={`${len} ${c - len}`}
-                strokeDashoffset={-offset}
-              />
-            );
-            offset += len;
-            return el;
-          })}
+        {total === 0 && <circle cx="50" cy="50" r={r} fill="none" className="stroke-line" strokeWidth={w} />}
+        {arcs.map((a) => (
+          <circle
+            key={a.color}
+            className="donut-arc"
+            cx="50"
+            cy="50"
+            r={r}
+            fill="none"
+            stroke={a.color}
+            strokeWidth={w}
+            strokeLinecap={a.round ? "round" : "butt"}
+            strokeDasharray={`${a.dash} ${c}`}
+            strokeDashoffset={-a.at}
+          />
+        ))}
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
           <div className="tabular text-xl leading-none font-bold sm:text-2xl">{rate}%</div>
-          <div className="mt-0.5 text-xs text-muted">อัตราการเช่า</div>
+          <div className="mt-0.5 text-[11px] text-muted">อัตราการเช่า</div>
         </div>
       </div>
     </div>

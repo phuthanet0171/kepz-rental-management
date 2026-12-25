@@ -1,12 +1,13 @@
 import clsx from "clsx";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, PackageCheck, Truck, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, PackageCheck, Truck } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MonthPicker } from "@/components/dashboard-overview";
+import { DarkCard, IncomeCard, Money } from "@/components/overview-parts";
 import { Card, CardHeader } from "@/components/ui";
 import { isoToLocal, type BookingView } from "@/lib/bookings";
 import { fetchAll, getBranches } from "@/lib/data";
-import { addMonths, baht, thMonth, todayTH } from "@/lib/format";
+import { addMonths, thMonth, todayTH } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./bookings/booking-parts";
 import { GettingStarted } from "./getting-started";
@@ -101,30 +102,32 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
   const scope = branches.length > 1 ? "ทุกสาขา" : (branches[0]?.name ?? "");
 
   return (
-    <>
+    <div className="overview">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
           ภาพรวมธุรกิจ {scope && <span className="font-medium text-muted">({scope})</span>}
         </h1>
-        {owner && <MonthPicker value={month} options={monthOptions} />}
+        {owner && <MonthPicker value={month} options={monthOptions} pill />}
       </header>
       {owner && <GettingStarted mode="short" />}
 
       {owner && (
         <section className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]" aria-label="รายได้">
-          <div className="col-span-2 rounded-card border-2 border-brand-strong bg-brand px-4 py-3.5 lg:col-span-1">
+          <IncomeCard className="col-span-2 lg:col-span-1">
             <div className="text-xs font-semibold text-ink/75 sm:text-sm">รายได้ {thMonth(month)}</div>
-            <div className="tabular mt-0.5 text-3xl font-bold tracking-tight sm:text-[2rem]">{baht(income)}</div>
+            <div className="tabular mt-0.5 text-3xl font-bold tracking-tight sm:text-[2rem]">
+              <Money value={income} />
+            </div>
             {pct !== null && (
-              <span className={clsx("inline-flex items-center gap-0.5 text-sm font-semibold", pct >= 0 ? "text-[#0b5a29]" : "text-[#8f1414]")}>
+              <span className={clsx("mt-1.5 inline-flex items-center gap-0.5 self-start rounded-full bg-ink py-1 pr-2.5 pl-1.5 text-xs font-semibold", pct >= 0 ? "text-[#ffe27a]" : "text-[#ffaba4]")}>
                 {pct >= 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
                 {pct >= 0 ? "+" : ""}
                 {pct.toFixed(1)}% จากเดือนก่อน
               </span>
             )}
-          </div>
-          <Dark icon={<CalendarDays className="size-4" />} label="การจองเดือนนี้" value={`${bookings} รายการ`} />
-          <Dark icon={<Wallet className="size-4" />} label="มัดจำที่ถือไว้" value={baht(depositHeld)} />
+          </IncomeCard>
+          <DarkCard icon="book" label="การจองเดือนนี้" value={`${bookings} รายการ`} />
+          <DarkCard icon="deposit" label="มัดจำที่ถือไว้" value={<Money value={depositHeld} />} />
         </section>
       )}
 
@@ -171,18 +174,6 @@ export async function BookingDashboard({ month, monthOptions, owner }: { month: 
           </ul>
         )}
       </Card>
-    </>
-  );
-}
-
-function Dark({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="flex flex-col justify-center rounded-card bg-ink px-4 py-3.5 text-white">
-      <div className="flex items-center gap-2 text-sm text-white/65">
-        <span className="grid size-7 place-items-center rounded-lg bg-brand text-ink">{icon}</span>
-        {label}
-      </div>
-      <div className="tabular mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">{value}</div>
     </div>
   );
 }
