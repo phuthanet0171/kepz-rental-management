@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   // ปิดรับสมัครเอง: หน้าสมัครทั้งหมดพาไปหน้าเข้าสู่ระบบ (บัญชีสร้างโดยผู้ดูแลระบบ)
-  if (!SIGNUP_OPEN && (pathname === "/enter" || pathname === "/signup" || pathname.startsWith("/signup/"))) {
+  if (!SIGNUP_OPEN && (pathname === "/enter" || pathname.startsWith("/enter/") || pathname === "/signup" || pathname.startsWith("/signup/"))) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 

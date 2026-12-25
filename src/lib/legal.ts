@@ -8,7 +8,7 @@ export const LEGAL = {
   /** อีเมลรับคำขอเรื่องข้อมูลส่วนบุคคล · ว่าง = ให้ติดต่อผ่านหน้า "บัญชีของฉัน" แทน */
   contactEmail: "",
   /** วันที่มีผลของฉบับปัจจุบัน */
-  effective: "18 ธันวาคม 2569",
+  effective: "25 ธันวาคม 2569",
 } as const;
 
-export const PRIVACY_VERSION = "2026-12-18";
+export const PRIVACY_VERSION = "2026-12-25";

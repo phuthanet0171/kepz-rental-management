@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { AuthShell, AuthSwitch } from "@/components/auth-shell";
 import { GateScene } from "@/components/gate-scene";
 import { SIGNUP_OPEN } from "@/lib/features";
+import { GoogleButton } from "../enter/google-button";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
@@ -34,6 +35,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/login">["searc
         </p>
       )}
       <LoginForm next={next} />
+      {SIGNUP_OPEN && <GoogleButton next={next} className="mt-3" />}
     </>
   );
 }

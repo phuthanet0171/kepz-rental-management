@@ -33,6 +33,15 @@
   font-weight: 700;
   letter-spacing: -0.03em;
 }
+/* จอเตี้ย: เว้นที่ให้ปุ่ม Google */
+@media (max-height: 600px) {
+  .photo-pile {
+    width: 19dvh;
+  }
+  .photo-pile-name {
+    font-size: 5.2dvh;
+  }
+}
 @media (min-width: 1024px), (min-width: 560px) and (max-height: 480px) {
   .photo-pile {
     width: min(25vw, 21rem, 46dvh);

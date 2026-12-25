@@ -4,9 +4,8 @@ import clsx from "clsx";
 import { Check, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FIELD_ICON, FieldDone, PasswordRule, ShowPassword } from "@/components/auth-fields";
-import { PrivacyContent } from "@/components/privacy-content";
+import { PrivacyAccept } from "@/components/privacy-accept";
 import { Alert } from "@/components/ui";
-import { Sheet } from "@/components/ui/client";
 import { passwordScore } from "@/components/ui/password-fields";
 import { safeAction } from "@/lib/client-errors";
 import { emptyDraft, loadDraft, saveDraft } from "@/lib/onboarding";
@@ -186,56 +185,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
             {tried && confirm.length === 0 && <span className="mt-1.5 block text-sm text-bad">กรุณาพิมพ์รหัสผ่านอีกครั้ง</span>}
           </div>
 
-          {/* ยอมรับนโยบาย: อ่านได้ในหน้าต่าง ไม่ต้องออกจากหน้าสมัคร (ที่กรอกไว้ไม่หาย) */}
-          <div
-            className={clsx(
-              "flex items-start gap-3 rounded-2xl py-2 transition",
-              tried && !accepted && "bg-bad-soft px-3.5 ring-1 ring-bad/40",
-            )}
-          >
-            {/* พื้นที่แตะรอบช่องติ๊ก 44px */}
-            <label className="-m-3 grid size-11 shrink-0 cursor-pointer place-items-center">
-            <input
-              id="su-accept"
-              name="accept_privacy"
-              type="checkbox"
-              checked={accepted}
-              onChange={(e) => setAccepted(e.target.checked)}
-              aria-label="ยอมรับนโยบายความเป็นส่วนตัว"
-              className="size-5.5 shrink-0 accent-ink"
-            />
-            </label>
-            <p className="text-sm leading-relaxed">
-              <label htmlFor="su-accept" className="cursor-pointer">
-                ฉันอ่านและยอมรับ
-              </label>{" "}
-              <Sheet
-                trigger="นโยบายความเป็นส่วนตัว"
-                triggerClassName="-my-1 inline py-1 font-semibold text-ink underline decoration-brand decoration-2 underline-offset-4"
-                title="นโยบายความเป็นส่วนตัว"
-                description="Kepz เก็บและดูแลข้อมูลของคุณอย่างไร"
-              >
-                {(close) => (
-                  <>
-                    <PrivacyContent compact />
-                    <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-surface px-5 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAccepted(true);
-                          close();
-                        }}
-                        className="btn btn-primary h-12 w-full text-base"
-                      >
-                        <Check className="size-5" /> อ่านแล้ว ยอมรับ
-                      </button>
-                    </div>
-                  </>
-                )}
-              </Sheet>
-              {tried && !accepted && <span className="mt-1 block text-bad">ติ๊กยอมรับก่อนสมัคร</span>}
-            </p>
-          </div>
+          <PrivacyAccept accepted={accepted} onChange={setAccepted} missing={tried && !accepted} />
 
           <button type="submit" className="btn btn-primary h-13 w-full rounded-2xl text-lg disabled:opacity-100" disabled={pending}>
             {pending ? (
