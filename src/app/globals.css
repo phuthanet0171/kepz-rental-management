@@ -1001,33 +1001,22 @@ dialog::backdrop {
   }
 }
 
-/* ===== คำที่สลับในหัวข้อหน้าแรก: พลิกขึ้นแบบป้ายบอกเวลา ===== */
+/* ===== หัวข้อหน้าแรก: เส้นปากกาขาวใต้คำว่า "เช่า" (วาดครั้งเดียวหลังฉากเปิดจบ) ===== */
+.pen-line path {
+  stroke-dasharray: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .word-in {
-    animation: word-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .word-out {
-    animation: word-out 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  .pen-line path {
+    animation: pen-line 0.7s 0.5s ease-out backwards;
   }
 }
-@keyframes word-in {
-  from {
-    transform: translateY(115%);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
+.opening .pen-line path,
+.opening-on .pen-line path {
+  animation-play-state: paused;
 }
-@keyframes word-out {
+@keyframes pen-line {
   from {
-    transform: none;
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-115%);
-    opacity: 0;
+    stroke-dashoffset: 1;
   }
 }
 
