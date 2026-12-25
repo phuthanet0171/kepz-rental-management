@@ -3,13 +3,12 @@ import { CatFace, DogFace, Paw } from "@/components/pets";
 const INK = "#111";
 
 /**
- * ภาพหน้าเข้าสู่ระบบ / ลืมรหัสผ่าน / ตั้งรหัสผ่านใหม่: อาคาร Kepz ที่ค่อยๆ เปิดตามสิ่งที่กรอก
+ * ภาพหน้าเข้าสู่ระบบ / ส่งลิงก์ยืนยันอีกครั้ง: อาคาร Kepz ที่ค่อยๆ เปิดตามสิ่งที่กรอก
  * การขยับทั้งหมดอยู่ใน app/gate-scene.css (คลาส gate-*) ดูจากช่องอีเมล ช่องรหัสผ่าน และปุ่มส่งในหน้าเดียวกัน
- * open = เปิดหน้าต่างรอไว้เลย (หน้าที่ไม่มีช่องอีเมล)
  */
-export function GateScene({ open = false }: { open?: boolean }) {
+export function GateScene() {
   return (
-    <div aria-hidden className={`relative mt-2 -mb-1 lg:mt-auto lg:mb-0 lg:px-6 lg:pb-5 ${open ? "gate-ready" : ""}`}>
+    <div aria-hidden className="relative mt-2 -mb-1 lg:mt-auto lg:mb-0 lg:px-6 lg:pb-5">
       <Cloud className="top-[2%] right-[2%] w-14 [animation-delay:-3s] lg:-top-[12%] lg:w-24" />
       <Cloud className="top-[14%] left-[2%] w-[4.6rem] lg:-top-[2%] lg:w-32" />
       <svg viewBox="0 0 340 236" className="relative mx-auto block w-[min(20rem,88vw,46dvh)] overflow-visible lg:w-[min(96%,84dvh,56rem)]">
@@ -97,9 +96,9 @@ function PawUp({ pet, x, y }: { pet: "cat" | "dog"; x: number; y: number }) {
   );
 }
 
-function Cloud({ className }: { className: string }) {
+export function Cloud({ className }: { className: string }) {
   return (
-    <svg viewBox="0 0 80 40" className={`gate-cloud absolute opacity-90 ${className}`}>
+    <svg viewBox="0 0 80 40" className={`gate-cloud absolute overflow-visible opacity-90 ${className}`}>
       <path d="M10 34a14 14 0 0 1 4-27 20 20 0 0 1 36-3 15 15 0 0 1 20 14 9 9 0 0 1-2 16z" fill="#fff" />
     </svg>
   );

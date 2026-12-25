@@ -22,7 +22,7 @@
   transform-box: fill-box;
   transform-origin: center;
 }
-.gate:has(input[type="email"]:is(:valid, :autofill), input[name="code"], .gate-ready) {
+.gate:has(input[type="email"]:is(:valid, :autofill)) {
   & .gate-lit {
     fill: #fff3b0;
   }

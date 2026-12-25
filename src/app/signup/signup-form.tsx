@@ -1,8 +1,9 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { Check, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useActionState, useState } from "react";
+import { FIELD_ICON, FieldDone, PasswordRule, ShowPassword } from "@/components/auth-fields";
 import { PrivacyContent } from "@/components/privacy-content";
 import { Alert } from "@/components/ui";
 import { Sheet } from "@/components/ui/client";
@@ -13,7 +14,6 @@ import { signUp } from "./actions";
 import { CheckEmail } from "./check-email";
 
 const safeSignUp = safeAction(signUp, "สมัครไม่สำเร็จ");
-const ICON = "pointer-events-none absolute top-[15px] left-3.5 size-[18px] text-muted";
 const STRENGTH = ["", "พอใช้", "ปลอดภัยดี", "ปลอดภัยมาก"];
 /** รูปแบบเดียวกับที่เซิร์ฟเวอร์ตรวจ (actions.ts) */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,7 +74,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
               ชื่อของคุณ
             </label>
             <div className="relative">
-              <UserRound className={ICON} />
+              <UserRound className={FIELD_ICON} />
               <input
                 id="su-name"
                 name="name"
@@ -91,7 +91,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
                 className="input h-12 pr-12 pl-11"
                 placeholder="เช่น สมชาย ใจดี"
               />
-              {left.name && nameOk && <Done />}
+              {left.name && nameOk && <FieldDone />}
             </div>
           </div>
           <div>
@@ -99,7 +99,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
               อีเมล
             </label>
             <div className="relative">
-              <Mail className={ICON} />
+              <Mail className={FIELD_ICON} />
               <input
                 id="su-email"
                 name="email"
@@ -121,7 +121,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
                 className="input h-12 pr-12 pl-11"
                 placeholder="name@example.com"
               />
-              {left.email && emailOk && <Done />}
+              {left.email && emailOk && <FieldDone />}
             </div>
             <p id="su-email-hint" className={clsx("mt-1.5 text-sm", emailBad ? "text-bad" : "text-muted")}>
               {emailBad ? "อีเมลยังไม่ครบ เช่น name@example.com" : "ใช้เข้าสู่ระบบ และรับรหัสยืนยัน"}
@@ -132,7 +132,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
               ตั้งรหัสผ่าน
             </label>
             <div className="relative">
-              <LockKeyhole className={ICON} />
+              <LockKeyhole className={FIELD_ICON} />
               <input
                 id="password"
                 name="password"
@@ -146,23 +146,15 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
                 aria-describedby="pw-rules"
                 className="input h-12 pr-12 pl-11"
               />
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                className="absolute top-1 right-1.5 grid size-10 place-items-center rounded-lg text-muted transition hover:bg-canvas hover:text-ink"
-                aria-label={show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                aria-pressed={show}
-              >
-                {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
-              </button>
+              <ShowPassword show={show} onToggle={() => setShow((s) => !s)} />
             </div>
             <ul id="pw-rules" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <Rule ok={longEnough} bad={tried}>
+              <PasswordRule ok={longEnough} bad={tried}>
                 อย่างน้อย 8 ตัว
-              </Rule>
-              <Rule ok={hasNumber} bad={tried}>
+              </PasswordRule>
+              <PasswordRule ok={hasNumber} bad={tried}>
                 มีตัวเลข
-              </Rule>
+              </PasswordRule>
               {score > 0 && <li className="ml-auto text-xs font-semibold text-ok">{STRENGTH[score]}</li>}
             </ul>
           </div>
@@ -171,7 +163,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
               ยืนยันรหัสผ่าน
             </label>
             <div className="relative">
-              <LockKeyhole className={ICON} />
+              <LockKeyhole className={FIELD_ICON} />
               <input
                 id="su-confirm"
                 name="confirm_password"
@@ -184,7 +176,7 @@ export function SignupForm({ name, onName }: { name: string; onName: (name: stri
                 aria-invalid={(tried || confirm.length >= password.length) && confirm.length > 0 && confirm !== password ? true : undefined}
                 className="input h-12 pr-12 pl-11"
               />
-              {matched && longEnough && hasNumber && <Done />}
+              {matched && longEnough && hasNumber && <FieldDone />}
             </div>
             {confirm.length > 0 && (
               <span role="status" className={clsx("mt-1.5 block text-sm", matched ? "text-ok" : "text-bad")}>
@@ -276,25 +268,5 @@ function Steps({ at }: { at: number }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** ติ๊กถูกท้ายช่องที่กรอกเสร็จแล้ว */
-function Done() {
-  return (
-    <span aria-hidden className="field-done pointer-events-none absolute top-3 right-3.5 grid size-6 place-items-center rounded-full bg-ok text-white">
-      <Check className="size-3.5" strokeWidth={4} />
-    </span>
-  );
-}
-
-function Rule({ ok, bad, children }: { ok: boolean; bad: boolean; children: React.ReactNode }) {
-  return (
-    <li className={clsx("flex items-center gap-1.5 transition-colors", ok ? "text-ok" : bad ? "text-bad" : "text-muted")}>
-      <span className={clsx("grid size-4 place-items-center rounded-full border-2 transition", ok ? "border-ok bg-ok text-white" : "border-current")}>
-        {ok && <Check className="size-2.5" strokeWidth={4} />}
-      </span>
-      {children}
-    </li>
   );
 }
