@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { contractSteps, invoiceSteps } from "./progress-steps";
 
-const inv = { status: "unpaid", outstanding: 3500, is_overdue: false, days_overdue: 0 };
+const inv = { status: "unpaid", is_overdue: false };
 const con = { status: "active", deposit_amount: 5000, deposit_balance: 5000, is_expiring: false, daysLeft: 200, daysToStart: -30 };
 const show = (s: { label: string; state: string }[] | null) => s?.map((x) => `${x.label}:${x.state}`);
 const moving = (s: { state: string }[]) => s.filter((x) => x.state === "now" || x.state === "late").length;
 
 describe("ขั้นตอนของบิล", () => {
   it("รอรับเงิน", () => expect(show(invoiceSteps(inv))).toEqual(["ออกบิลแล้ว:done", "รอรับเงิน:now", "ใบเสร็จ:later"]));
-  it("เกินกำหนด = แดง บอกจำนวนวัน", () =>
-    expect(show(invoiceSteps({ ...inv, is_overdue: true, days_overdue: 31 }))![1]).toBe("ค้าง 31 วัน:late"));
-  it("จ่ายบางส่วนบอกยอดที่ขาด และยังแดงถ้าเกินกำหนด", () => {
-    expect(show(invoiceSteps({ ...inv, status: "partial", outstanding: 1200 }))![1]).toMatch(/^ขาดอีก 1,200.*:now$/);
-    expect(invoiceSteps({ ...inv, status: "partial", is_overdue: true, days_overdue: 3 })![1].state).toBe("late");
+  it("เกินกำหนด = แดง", () =>
+    expect(show(invoiceSteps({ ...inv, is_overdue: true }))![1]).toBe("รอรับเงิน:late"));
+  it("จ่ายบางส่วน และยังแดงถ้าเกินกำหนด", () => {
+    expect(show(invoiceSteps({ ...inv, status: "partial" }))![1]).toBe("รับแล้วบางส่วน:now");
+    expect(invoiceSteps({ ...inv, status: "partial", is_overdue: true })![1].state).toBe("late");
   });
   it("มีสลิปรอตรวจ", () => expect(invoiceSteps({ ...inv, slips: 1 })![1].label).toBe("รอตรวจสลิป"));
   it("จ่ายครบ = เขียวหมด · ยกเลิก = ไม่มีขั้นตอน", () => {

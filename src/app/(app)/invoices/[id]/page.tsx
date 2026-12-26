@@ -1,11 +1,11 @@
 import { OtherBranchNote } from "@/components/branch-note";
-import { FileText, Paperclip, Phone, Printer, ReceiptText, Send, StickyNote, Wallet } from "lucide-react";
+import { CheckCircle2, FileText, Lock, Paperclip, Phone, Printer, ReceiptText, Send, UserRound, Wallet } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { InvoiceStatusBadge } from "@/components/status";
+import { DARK_BADGE, QuickLinks, type Quick } from "@/components/quick-links";
 import { Alert, Badge, Card, CardHeader, FormActions, PageHeader } from "@/components/ui";
 import { IconSteps } from "@/components/ui/icon-steps";
 import { invoiceSteps } from "@/lib/progress-steps";
@@ -16,7 +16,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { InvoiceItem, InvoiceView, Payment } from "@/lib/types";
 import { RecordPaymentButton, VoidInvoiceButton, VoidPaymentButton } from "./payment-actions";
 import { InvoiceTaxPanel } from "./tax-panel";
-import { formatPhone } from "@/lib/thai-validate";
 import { payLinkReady, payUrl } from "@/lib/pay-link";
 import { getInvoiceNotices } from "@/lib/payment-notices";
 import { NoticesPanel, ShareBillLink } from "./notices";
@@ -25,8 +24,9 @@ export const metadata: Metadata = { title: "ใบวางบิล" };
 
 const STEP_ICON = { bill: FileText, pay: Wallet, receipt: ReceiptText };
 
-export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+/** บิล 1 ใบ: การ์ดดำ (ค้างเท่าไร ของใคร + ปุ่มลัด) → ขั้นตอน → รายการ → ใบเสร็จ · หน้าต่างรับเงินเปิดเมื่อกดปุ่มรับเงินในหน้านี้เท่านั้น */
+export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
+  const { id } = await params;
   const supabase = await createClient();
 
   const [{ data: invData }, { data: itemData }, { data: payData }, settings] = await Promise.all([
@@ -39,7 +39,6 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const inv = invData as InvoiceView;
   const items = (itemData ?? []) as InvoiceItem[];
   const payments = (payData ?? []) as Payment[];
-  // ที่อยู่ผู้เช่า แสดงในกรอบผู้เช่า (ชื่อ เบอร์ ที่อยู่ อยู่ที่เดียว)
   const { data: tenantRow } = inv.tenant_id
     ? await supabase.from("tenants").select("address").eq("id", inv.tenant_id).maybeSingle()
     : { data: null };
@@ -64,7 +63,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     canPay && payLinkReady() ? payUrl(inv.id) : Promise.resolve(null),
   ]);
   const hasActivePayments = payments.some((p) => !p.is_void);
-  // ใบเสร็จล่าสุด: ปุ่มพิมพ์อยู่บนสุดของหน้า (เดิมต้องเลื่อนลงไปหาในประวัติการรับชำระ)
+  // ใบเสร็จล่าสุด: ปุ่มอยู่บนการ์ดดำ (เดิมต้องเลื่อนลงไปหาในประวัติการรับชำระ)
   const lastReceipt = payments.findLast((p) => !p.is_void);
   const depositSum = items.filter((it) => it.item_type === "deposit").reduce((a, it) => a + Number(it.amount), 0);
   const itemsSum = items.reduce((a, it) => a + Number(it.amount), 0) - depositSum;
@@ -80,11 +79,34 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
   const steps = invoiceSteps({
     status: inv.status,
-    outstanding: Number(inv.outstanding),
     is_overdue: inv.is_overdue,
-    days_overdue: inv.days_overdue,
     slips: notices.length,
   });
+
+  const owed = canPay ? Number(inv.outstanding) : 0;
+  const paidPart = canPay && Number(inv.paid_amount) > 0;
+  const actions: Quick[] = [
+    ...(inv.status === "paid" && lastReceipt ? [{ href: `/print/receipt/${lastReceipt.id}`, icon: Printer, label: "พิมพ์ใบเสร็จ", main: true }] : []),
+    ...(inv.status !== "void" ? [{ href: `/print/invoice/${inv.id}`, icon: Send, label: canPay ? "ส่งบิล" : "ใบวางบิล", main: canPay }] : []),
+    ...(inv.tenant_phone ? [{ href: `tel:${inv.tenant_phone}`, icon: Phone, label: "โทร" }] : []),
+    ...(canPay && lastReceipt ? [{ href: `/print/receipt/${lastReceipt.id}`, icon: Printer, label: "ใบเสร็จ" }] : []),
+    { href: `/tenants/${inv.tenant_id}`, icon: UserRound, label: "ผู้เช่า" },
+  ];
+  // ปุ่มเดียวกัน 2 ที่: มือถือติดล่างจอ · คอมอยู่ใต้การ์ดดำ (จ่ายครบแล้วซ่อนปุ่ม แต่คงหน้าต่างไว้ให้ปิดและขึ้นข้อความได้)
+  const payButton = (className: string) => (
+    <RecordPaymentButton
+      invoiceId={inv.id}
+      outstanding={Number(inv.outstanding)}
+      today={todayTH()}
+      label={
+        <>
+          รับเงิน <span className="tabular">{money(inv.outstanding)} บาท</span>
+        </>
+      }
+      triggerClassName={className}
+      hidden={!canPay}
+    />
+  );
 
   return (
     <>
@@ -92,104 +114,107 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       <PageHeader
         back={{ href: `/contracts/${inv.contract_id}`, label: inv.contract_no }}
         title={
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center">
-              {inv.invoice_no}
-              <CopyButton text={inv.invoice_no} label="คัดลอกเลขบิล" className="-my-2 ml-0.5" />
-            </span>
-            <InvoiceStatusBadge status={inv.status} overdue={inv.is_overdue} days={inv.days_overdue} />
+          <span className="inline-flex items-center">
+            {inv.invoice_no}
+            <CopyButton text={inv.invoice_no} label="คัดลอกเลขบิล" className="-my-2 ml-0.5" />
           </span>
-        }
-        subtitle={`${inv.unit_code} · ${inv.tenant_name}`}
-        actions={
-          lastReceipt && (
-            <>
-              <Link href={`/print/receipt/${lastReceipt.id}`} className={`btn ${canPay ? "btn-outline" : "btn-brand"}`}>
-                <Printer className="size-4" /> {payments.filter((p) => !p.is_void).length > 1 ? "ใบเสร็จล่าสุด" : "พิมพ์ใบเสร็จ"}
-              </Link>
-              <Link href={`/print/invoice/${inv.id}`} className="btn btn-outline">
-                <Send className="size-4" /> ใบวางบิล
-              </Link>
-            </>
-          )
         }
       />
 
-      {inv.status === "void" && (
-        <Alert tone="bad" className="mb-4">
-          ใบวางบิลนี้ถูกยกเลิกเมื่อ {thDateTime(inv.voided_at)} · เหตุผล: {inv.void_reason}
-        </Alert>
-      )}
+      {/* มือถือเรียงเป็นแถวเดียวตาม order · คอม: ซ้าย = ยอดและปุ่ม ขวา = รายการและใบเสร็จ */}
+      <div className="soft-cards grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="max-lg:contents lg:space-y-4">
+          <Card className="card-dark order-1 overflow-hidden">
+            <div className="p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{inv.tenant_name}</div>
+                  <div className="text-[13px] text-muted">{inv.unit_code}</div>
+                </div>
+                <BillBadge inv={inv} />
+              </div>
+              <div className="mt-4 text-[13px] text-muted">{inv.status === "void" ? "ยอดตามบิล" : canPay ? "ยอดค้าง" : "รับเงินครบแล้ว"}</div>
+              <div className="tabular flex items-center gap-2 text-[2rem] leading-tight font-bold">
+                <span className={inv.status === "void" ? "text-muted line-through" : undefined}>{money(canPay ? owed : inv.total)}</span>
+                <span className="text-base font-medium">บาท</span>
+                {inv.status === "paid" && <CheckCircle2 className="size-6 text-ok" aria-hidden />}
+              </div>
+              <div className="mt-1 text-sm text-ink-2">
+                ครบกำหนด <span className={inv.is_overdue ? "font-semibold text-bad" : "font-semibold"}>{thDate(inv.due_date)}</span>
+              </div>
+              {paidPart && (
+                <div className="tabular text-sm text-ink-2">
+                  รับแล้ว {money(inv.paid_amount)} จาก {money(inv.total)}
+                </div>
+              )}
+            </div>
+            <QuickLinks items={actions} />
+          </Card>
 
-      {late && (
-        <Alert tone="warn" className="mb-4">
-          {late.open ? "ค้างชำระเกินกำหนด" : "ชำระช้ากว่ากำหนด"} {late.days} วัน · ค่าปรับ {money(late.rate)} บาท/วัน รวม{" "}
-          <b className="tabular">{money(late.amount)} บาท</b>
-          {late.open ? " (ยังเพิ่มขึ้นทุกวันจนกว่าจะชำระ)" : ""} · ระบบใส่ในบิลถัดไปของสัญญานี้ให้ ลบออกได้ตอนออกบิล
-        </Alert>
-      )}
+          {inv.status !== "void" && <div className={canPay ? "max-lg:hidden" : "hidden"}>{payButton("btn btn-brand w-full")}</div>}
 
-      <NoticesPanel notices={notices} outstanding={Number(inv.outstanding)} />
+          {steps && (
+            <Card className="order-3 px-2 py-3.5">
+              <IconSteps compact steps={steps.map((s) => ({ ...s, icon: STEP_ICON[s.key] }))} />
+            </Card>
+          )}
 
-      {/* ข้อมูลหลักของบิล ไว้บนสุดให้เห็นทันทีที่เข้าหน้า */}
-      <Card className="mb-4 overflow-hidden">
-        {steps && (
-          <div className="border-b border-line px-2 py-4">
-            <IconSteps steps={steps.map((s) => ({ ...s, icon: STEP_ICON[s.key] }))} className="mx-auto max-w-xl" />
-          </div>
-        )}
-        <div className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
-          <InfoTile label={inv.status === "void" ? "ยอดตามบิล" : "ยอดคงค้าง"} highlight={inv.status !== "void" && Number(inv.outstanding) > 0}>
-            <span className="tabular">{money(inv.status === "void" ? inv.total : inv.outstanding)}</span>
-            <span className="ml-1 text-sm font-medium">บาท</span>
-          </InfoTile>
-          <InfoTile label="ครบกำหนดชำระ">
-            <span className={inv.is_overdue ? "text-bad" : undefined}>{thDate(inv.due_date)}</span>
-            {inv.is_overdue && <span className="block text-xs font-medium text-bad">เกินกำหนด {inv.days_overdue} วัน</span>}
-          </InfoTile>
-          <InfoTile label="รอบบิล">
-            {inv.period_start ? (
-              <span className="text-[15px]">
-                {thDate(inv.period_start)} – {thDate(inv.period_end)}
-              </span>
-            ) : (
-              <span className="text-[15px]">{EXTRA_BILL_LABEL}</span>
-            )}
-            <span className="block text-xs font-normal text-muted">ออกเมื่อ {thDate(inv.issue_date)}</span>
-          </InfoTile>
-          <InfoTile label="ผู้เช่า">
-            <Link href={`/tenants/${inv.tenant_id}`} className="block truncate text-[15px] underline-offset-2 hover:underline">
-              {inv.tenant_name}
-            </Link>
-            <span className="flex flex-wrap items-center gap-0.5">
-              <a href={`tel:${inv.tenant_phone}`} className="tap tabular gap-1 text-sm font-medium whitespace-nowrap text-ink-2 underline-offset-2 hover:underline">
-                <Phone className="size-3.5 shrink-0" /> {formatPhone(inv.tenant_phone)}
-              </a>
-              <CopyButton text={inv.tenant_phone} label="คัดลอกเบอร์" className="-my-2 h-8 min-w-8 max-sm:hidden" />
-            </span>
-            {tenantAddress && (
-              <span className="mt-1 block text-xs leading-snug font-normal whitespace-pre-line text-muted">
-                ที่อยู่ {tenantAddress}
-              </span>
-            )}
-          </InfoTile>
+          {late && (
+            <section aria-label="ค่าปรับจ่ายช้า" className="order-4 rounded-card border border-warn/25 bg-warn-soft px-4 py-3">
+              <div className="flex items-baseline justify-between gap-3 font-semibold">
+                <span>ค่าปรับจ่ายช้า {late.days} วัน</span>
+                <span className="tabular shrink-0">{money(late.amount)} บาท</span>
+              </div>
+              <p className="mt-0.5 text-[13px] text-ink-2">
+                วันละ {money(late.rate)} บาท{late.open ? " จนกว่าจะจ่าย" : ""} · รวมในบิลใบถัดไปให้เอง
+              </p>
+            </section>
+          )}
+
+          {link && (
+            <div className="order-5">
+              <ShareBillLink
+                url={link}
+                text={`ใบวางบิล ${inv.invoice_no} ${settings.business_name}\nยอดที่ต้องชำระ ${money(inv.outstanding)} บาท ครบกำหนด ${thDate(inv.due_date)}\nดูบิล สแกนจ่าย และแนบสลิปได้ที่ลิงก์นี้`}
+              />
+            </div>
+          )}
+
+          {canPay && !taxLocked && (
+            <div className="order-8">
+              <InvoiceTaxPanel
+                key={`${inv.vat_rate}-${inv.vat_inclusive}-${inv.wht_rate}`}
+                invoiceId={inv.id}
+                itemsSum={itemsSum}
+                depositSum={depositSum}
+                initial={{ vat: hasVat, inclusive: inv.vat_inclusive, wht: hasWht }}
+                hasTaxId={Boolean(settings.tax_id)}
+              />
+            </div>
+          )}
+
+          {/* ยกเลิกบิลอยู่ท้ายหน้าโดยตั้งใจ ไม่ให้กดพลาด */}
+          {inv.status !== "void" && !hasActivePayments && (
+            <div className="order-9 text-center">
+              <VoidInvoiceButton invoiceId={inv.id} />
+            </div>
+          )}
         </div>
-        {inv.note && (
-          <div className="flex gap-2 border-t border-line bg-canvas/60 px-4 py-2.5 text-sm sm:px-5">
-            <StickyNote className="mt-0.5 size-4 shrink-0 text-muted" />
-            <span>
-              <span className="text-muted">หมายเหตุ: </span>
-              {inv.note}
-            </span>
-          </div>
-        )}
-      </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* มือถือ: รายการ → พิมพ์/รับชำระ → ประวัติใบเสร็จ · คอม: ซ้าย 2 ส่วน ขวา 1 ส่วน */}
-        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
-          <Card className="overflow-hidden max-lg:order-1">
-            <CardHeader title="รายการ" />
+        <div className="max-lg:contents lg:space-y-4">
+          {inv.status === "void" && (
+            <Alert tone="bad" className="order-2">
+              ยกเลิกเมื่อ {thDateTime(inv.voided_at)} · เหตุผล: {inv.void_reason}
+            </Alert>
+          )}
+
+          <NoticesPanel notices={notices} outstanding={Number(inv.outstanding)} />
+
+          <Card className="order-6 overflow-hidden">
+            <CardHeader
+              title="รายการในบิล"
+              description={inv.period_start ? `รอบ ${thDate(inv.period_start)} – ${thDate(inv.period_end)}` : EXTRA_BILL_LABEL}
+            />
             <ul className="divide-y divide-line">
               {items.map((it) => (
                 <li key={it.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
@@ -238,24 +263,34 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                 <span>{hasWht ? "ยอดชำระสุทธิ" : "ยอดรวมทั้งสิ้น"}</span>
                 <span className="tabular">{money(inv.total)}</span>
               </div>
-              <div className="flex justify-between text-ok">
-                <span>ชำระแล้ว</span>
-                <span className="tabular">{money(inv.paid_amount)}</span>
-              </div>
-              {inv.status !== "void" && (
-                <div className={`flex justify-between font-semibold ${Number(inv.outstanding) > 0 ? "text-bad" : "text-ok"}`}>
-                  <span>คงค้าง</span>
-                  <span className="tabular">{money(inv.outstanding)}</span>
-                </div>
+              {paidPart && (
+                <>
+                  <div className="flex justify-between text-ok">
+                    <span>รับแล้ว</span>
+                    <span className="tabular">{money(inv.paid_amount)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-bad">
+                    <span>ค้างอยู่</span>
+                    <span className="tabular">{money(inv.outstanding)}</span>
+                  </div>
+                </>
               )}
             </div>
+            <dl className="space-y-1 border-t border-line px-4 py-3 text-[13px] sm:px-5">
+              <Info label="ออกบิลเมื่อ">{thDate(inv.issue_date)}</Info>
+              {tenantAddress && <Info label="ที่อยู่ผู้เช่า">{tenantAddress}</Info>}
+              {inv.note && <Info label="หมายเหตุ">{inv.note}</Info>}
+              {taxLocked && canPay && (
+                <p className="flex items-start gap-1.5 text-muted">
+                  <Lock className="mt-0.5 size-3.5 shrink-0" /> {taxLocked}
+                </p>
+              )}
+            </dl>
           </Card>
 
-          <Card className="max-lg:order-3">
-            <CardHeader title="การรับเงิน / ใบเสร็จ" description={`${payments.length} รายการ`} />
-            {payments.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-muted">ยังไม่มีการชำระ</p>
-            ) : (
+          {payments.length > 0 && (
+            <Card className="order-7">
+              <CardHeader title="ใบเสร็จ" />
               <ul className="divide-y divide-line">
                 {payments.map((p) => (
                   <li key={p.id} className="px-4 py-3 sm:px-5">
@@ -278,12 +313,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {!p.is_void && (
-                        <Link href={`/print/receipt/${p.id}`} className="btn btn-outline btn-sm">
+                        <Link href={`/print/receipt/${p.id}`} className="btn btn-outline btn-sm min-h-10">
                           <Printer className="size-3.5" /> ใบเสร็จ
                         </Link>
                       )}
                       {p.slip_path && slipUrls.get(p.slip_path) && (
-                        <a href={slipUrls.get(p.slip_path)} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">
+                        <a href={slipUrls.get(p.slip_path)} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm min-h-10">
                           <Paperclip className="size-3.5" /> ดูสลิป
                         </a>
                       )}
@@ -292,95 +327,29 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-        </div>
-
-        {/* มือถือ: แยกการ์ดในคอลัมน์ขวาออกมาเรียงเอง · ภาษีพับเป็นบรรทัดเดียวใต้รายการ (ส่วนใหญ่ไม่ใช้) */}
-        <div className="max-lg:contents lg:space-y-4">
-          {link && (
-            <div className="max-lg:order-2">
-              <ShareBillLink
-                url={link}
-                text={`ใบวางบิล ${inv.invoice_no} ${settings.business_name}\nยอดที่ต้องชำระ ${money(inv.outstanding)} บาท ครบกำหนด ${thDate(inv.due_date)}\nดูบิล สแกนจ่าย และแนบสลิปได้ที่ลิงก์นี้`}
-              />
-            </div>
+            </Card>
           )}
-          <div className="max-lg:order-2">
-          <InvoiceTaxPanel
-            key={`${inv.vat_rate}-${inv.vat_inclusive}-${inv.wht_rate}`}
-            invoiceId={inv.id}
-            itemsSum={itemsSum}
-            depositSum={depositSum}
-            initial={{ vat: hasVat, inclusive: inv.vat_inclusive, wht: hasWht }}
-            lockedReason={taxLocked}
-            hasTaxId={Boolean(settings.tax_id)}
-            mobileBar={!taxLocked && canPay}
-            paid={inv.status === "paid"}
-            payButton={
-              inv.status !== "void" && (
-                <RecordPaymentButton
-                  invoiceId={inv.id}
-                  outstanding={Number(inv.outstanding)}
-                  today={todayTH()}
-                  label="รับเงิน"
-                  triggerClassName={`btn btn-brand w-full ${!taxLocked && canPay ? "max-lg:hidden" : ""}`}
-                  hidden={!canPay}
-                  autoOpen={canPay && sp.pay === "1"}
-                />
-              )
-            }
-            voidButton={
-              inv.status !== "void" &&
-              !hasActivePayments && <VoidInvoiceButton invoiceId={inv.id} triggerClassName="btn btn-danger w-full" />
-            }
-          />
-          </div>
         </div>
       </div>
 
-      {/* มือถือ: ปุ่มยกเลิกบิลอยู่ท้ายหน้า ไม่ปนกับการ์ดภาษี (เงื่อนไขเดียวกับ mobileBar ของการ์ดภาษี) */}
-      {!taxLocked && canPay && (
-        <div className="mt-4 lg:hidden">
-          <VoidInvoiceButton invoiceId={inv.id} triggerClassName="btn btn-danger w-full" />
-        </div>
-      )}
-
-      {/* มือถือ: ปุ่มรับชำระติดล่างจอ ไม่ต้องเลื่อนผ่านรายการก่อน (ซ่อนเมื่อชำระครบ แต่คงหน้าต่างไว้ให้เปิดใบเสร็จต่อได้) */}
-      {inv.status !== "void" && (
-        <FormActions
-          className={canPay ? "mt-4 lg:hidden" : "hidden"}
-          summary={
-            <>
-              <span className="text-muted">ยอดคงค้าง</span>
-              <span className="tabular font-bold">{money(inv.outstanding)} บาท</span>
-            </>
-          }
-        >
-          {canPay && (
-            <Link href={`/print/invoice/${inv.id}`} className="btn btn-outline max-lg:flex-none!">
-              <Send className="size-4" /> ส่งบิล
-            </Link>
-          )}
-          <RecordPaymentButton
-            invoiceId={inv.id}
-            outstanding={Number(inv.outstanding)}
-            today={todayTH()}
-            label="รับเงิน"
-            triggerClassName="btn btn-brand"
-            hidden={!canPay}
-          />
-        </FormActions>
-      )}
+      {/* มือถือ: ปุ่มรับเงินติดล่างจอ ไม่ต้องเลื่อนหา */}
+      {inv.status !== "void" && <FormActions className={canPay ? "mt-4 lg:hidden" : "hidden"}>{payButton("btn btn-brand")}</FormActions>}
     </>
   );
 }
 
-function InfoTile({ label, highlight, children }: { label: string; highlight?: boolean; children: ReactNode }) {
+function BillBadge({ inv }: { inv: InvoiceView }) {
+  if (inv.status === "paid") return <Badge className={DARK_BADGE}>จ่ายครบ</Badge>;
+  if (inv.status === "void") return <Badge className={DARK_BADGE}>ยกเลิกแล้ว</Badge>;
+  if (inv.is_overdue) return <Badge className="shrink-0 bg-bad! text-[#111]! ring-transparent!">เลยกำหนด {inv.days_overdue} วัน</Badge>;
+  return <Badge className={DARK_BADGE}>{inv.status === "partial" ? "รับแล้วบางส่วน" : "รอรับเงิน"}</Badge>;
+}
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={`min-w-0 border-b border-line px-4 py-3.5 sm:border-b-0 sm:px-5 ${highlight ? "bg-brand-soft" : ""}`}>
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-0.5 text-lg leading-snug font-bold">{children}</div>
+    <div className="flex gap-3">
+      <dt className="w-20 shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 whitespace-pre-line">{children}</dd>
     </div>
   );
 }

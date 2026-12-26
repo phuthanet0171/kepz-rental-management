@@ -2,8 +2,7 @@
 
 import { PayMethodField, type PayMethod } from "@/components/pay-method-field";
 import { Ban, Camera, CheckCircle2, ChevronDown, Loader2, Wallet, X } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { toast } from "@/components/ui/toast";
@@ -127,7 +126,7 @@ function MethodAndDetails({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** บันทึกรับเงินแล้วอยู่หน้าบิลเดิม · ใบเสร็จเปิดเมื่อกดปุ่มเอง (เจ้าของขอ 24 ธ.ค. 2569: เดิมพาไปหน้าใบเสร็จทันที ใช้ยาก) */
+/** หน้าต่างเปิดเมื่อกดปุ่มในหน้าบิลเท่านั้น ไม่เด้งเอง (เจ้าของขอ 26 ธ.ค. 2569) · บันทึกรับเงินแล้วอยู่หน้าบิลเดิม · ใบเสร็จเปิดเมื่อกดปุ่มเอง (เจ้าของขอ 24 ธ.ค. 2569: เดิมพาไปหน้าใบเสร็จทันที ใช้ยาก) */
 export function RecordPaymentButton({
   invoiceId,
   outstanding,
@@ -135,33 +134,19 @@ export function RecordPaymentButton({
   label = "รับเงิน",
   triggerClassName = "btn btn-brand",
   hidden = false,
-  autoOpen = false,
 }: {
   invoiceId: string;
   outstanding: number;
   today: string;
-  label?: string;
+  label?: ReactNode;
   triggerClassName?: string;
-  /** เปิดกล่องรับชำระทันที (มาจากปุ่ม "รับเงิน" ในรายการบิลค้าง/กระดิ่ง) */
-  autoOpen?: boolean;
   /** ซ่อนปุ่ม (บิลชำระครบแล้ว) แต่ยังคงหน้าต่างไว้ เพื่อให้ปิดหน้าต่างและขึ้นข้อความหลังบันทึกได้ */
   hidden?: boolean;
 }) {
-  const router = useRouter();
   return (
     <Sheet
-      autoOpen={autoOpen}
-      // เปิดจากปุ่ม "รับเงิน" (?pay=1): ปิดหน้าต่างแล้วลบ ?pay=1 ออกจากลิงก์ รีเฟรช/ย้อนกลับมาจะไม่เด้งหน้าต่างซ้ำ
-      // (ลบตอนปิด ไม่ใช่ตอนเปิด: เปลี่ยนลิงก์ระหว่างเปิด Next จะโหลดหน้าใหม่และหน้าต่างหายไป)
-      onClose={() => {
-        if (!autoOpen) return;
-        const url = new URL(window.location.href);
-        if (!url.searchParams.has("pay")) return;
-        url.searchParams.delete("pay");
-        router.replace(url.pathname + url.search, { scroll: false });
-      }}
       title="บันทึกรับเงิน"
-      description={`ยอดค้าง ${money(outstanding)} บาท · ตรวจยอด เลือกช่องทาง แล้วกดบันทึก`}
+      description={`ยอดค้าง ${money(outstanding)} บาท`}
       triggerClassName={hidden ? "hidden" : triggerClassName}
       trigger={
         <>
@@ -201,14 +186,14 @@ export function RecordPaymentButton({
   );
 }
 
-export function VoidInvoiceButton({ invoiceId, triggerClassName = "btn btn-danger" }: { invoiceId: string; triggerClassName?: string }) {
+export function VoidInvoiceButton({ invoiceId, triggerClassName = "btn btn-ghost text-bad" }: { invoiceId: string; triggerClassName?: string }) {
   return (
     <Sheet
       title="ยกเลิกใบวางบิล"
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <Ban className="size-4" /> ยกเลิกบิล
+          <Ban className="size-4" /> ยกเลิกบิลนี้
         </>
       }
     >
@@ -233,7 +218,7 @@ export function VoidPaymentButton({ paymentId, receiptNo }: { paymentId: string;
   return (
     <Sheet
       title={`ยกเลิกใบเสร็จ ${receiptNo}`}
-      triggerClassName="btn btn-ghost btn-sm text-bad"
+      triggerClassName="btn btn-ghost btn-sm min-h-10 text-bad"
       trigger="ยกเลิก"
     >
       {(close) => (

@@ -67,7 +67,7 @@ export default async function TenantsPage({ searchParams }: PageProps<"/tenants"
     const o = owed.get(tenant) ?? { sum: 0, links: [] };
     owed.set(tenant, { sum: o.sum + amount, links: [...o.links, link] });
   };
-  for (const i of unpaid) addOwed(i.tenant_id, Number(i.outstanding), `/invoices/${i.id}?pay=1`);
+  for (const i of unpaid) addOwed(i.tenant_id, Number(i.outstanding), `/invoices/${i.id}`);
   for (const b of bookings) addOwed(b.tenant_id, Number(b.due_amount), `/bookings/${b.id}`);
 
   // ค้นหาได้ทั้งชื่อ เบอร์ (พิมพ์ขีดหรือไม่ก็ได้) LINE ID และเลขห้องที่เช่าอยู่

@@ -278,7 +278,7 @@ export function Sheet({
   title: ReactNode;
   description?: ReactNode;
   children: (close: () => void) => ReactNode;
-  /** เปิดหน้าต่างให้ทันทีครั้งแรกที่เข้าหน้า (เช่น กด "รับเงิน" จากรายการบิลค้าง) */
+  /** เปิดหน้าต่างให้ทันทีครั้งแรกที่เข้าหน้า (เช่น แตะแผงบนผังแล้วมาเก็บค่าเช่ารายวัน) */
   autoOpen?: boolean;
   /** เรียกทุกครั้งที่หน้าต่างปิด (ปิดเอง กดนอกหน้าต่าง หรือบันทึกเสร็จ) */
   onClose?: () => void;
@@ -332,7 +332,7 @@ export function Sheet({
                 <X className="size-5" />
               </button>
             </div>
-            <div className="safe-bottom px-5 pt-4 pb-6">{open && children(close)}</div>
+            <div className="px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{open && children(close)}</div>
           </dialog>,
           document.body,
         )}

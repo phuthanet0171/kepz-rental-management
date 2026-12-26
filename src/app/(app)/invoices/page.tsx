@@ -169,7 +169,7 @@ function InvoiceRow({ i, today, all, showBranch, receipt }: { i: InvoiceView; to
   const pay = payable(i);
   const left = daysBetween(today, i.due_date);
   const actions: RowAction[] = [
-    ...(pay ? [{ label: "รับเงิน", href: `/invoices/${i.id}?pay=1`, icon: "wallet", tone: "brand" } as const] : []),
+    ...(pay ? [{ label: "รับเงิน", href: `/invoices/${i.id}`, icon: "wallet", tone: "brand" } as const] : []),
     // จ่ายครบแล้ว: ใบเสร็จขึ้นก่อน (สิ่งที่ผู้เช่าขอบ่อยที่สุดหลังจ่าย)
     ...(receipt && !voided ? [{ label: "ใบเสร็จ", href: `/print/receipt/${receipt}`, icon: "receipt", tone: pay ? "ok" : "brand" } as const] : []),
     ...(i.tenant_phone ? [{ label: "โทร", href: `tel:${i.tenant_phone}`, icon: "phone", tone: "ok" } as const] : []),
@@ -211,7 +211,7 @@ function InvoiceRow({ i, today, all, showBranch, receipt }: { i: InvoiceView; to
         )}
         <RowMenuButton className={pay ? "max-[359px]:hidden" : undefined} />
         {pay && (
-          <Link href={`/invoices/${i.id}?pay=1`} className="btn btn-brand" aria-label={`รับเงิน ${i.invoice_no}`}>
+          <Link href={`/invoices/${i.id}`} className="btn btn-brand" aria-label={`รับเงิน ${i.invoice_no}`}>
             รับเงิน
           </Link>
         )}

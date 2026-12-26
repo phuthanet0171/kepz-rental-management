@@ -194,7 +194,7 @@ function ActionMenu({ title, actions, onClose }: { title: string; actions: RowAc
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-surface p-0 text-ink shadow-2xl backdrop:bg-ink/40 sm:m-auto sm:max-w-sm sm:rounded-3xl"
     >
-      <div className="safe-bottom px-3 pt-3 pb-3">
+      <div className="px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <span className="min-w-0 truncate text-sm font-semibold text-muted">{title}</span>
           <button type="button" onClick={() => ref.current?.close()} aria-label="ปิด" className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/5">

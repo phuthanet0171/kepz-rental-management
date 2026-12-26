@@ -63,7 +63,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
         .eq("contract_id", current.id)
         .in("status", ["unpaid", "partial"])
         .limit(2);
-      payHref = owed?.length === 1 ? `/invoices/${owed[0].id}?pay=1` : `/invoices?tab=unpaid&q=${encodeURIComponent(current.unit_code)}`;
+      payHref = owed?.length === 1 ? `/invoices/${owed[0].id}` : `/invoices?tab=unpaid&q=${encodeURIComponent(current.unit_code)}`;
     }
   }
 

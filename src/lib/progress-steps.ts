@@ -1,5 +1,3 @@
-import { money } from "./format";
-
 /** done = เสร็จแล้ว · now = ต้องทำต่อ (ขยับ) · late = เลยกำหนด (แดง ขยับ) · here = อยู่ขั้นนี้ ไม่ต้องทำอะไร · later = ยังไม่ถึง */
 export type StepState = "done" | "now" | "late" | "here" | "later";
 export type Step<K extends string> = { key: K; label: string; state: StepState };
@@ -7,9 +5,7 @@ export type Step<K extends string> = { key: K; label: string; state: StepState }
 /** บิล: ออกบิล → รับเงิน → ใบเสร็จ · บิลที่ยกเลิกแล้วไม่มีขั้นตอน (null) */
 export function invoiceSteps(inv: {
   status: string;
-  outstanding: number;
   is_overdue: boolean;
-  days_overdue: number;
   /** สลิปที่ผู้เช่าส่งมาแล้วรอตรวจ */
   slips?: number;
 }): Step<"bill" | "pay" | "receipt">[] | null {
@@ -20,10 +16,8 @@ export function invoiceSteps(inv: {
   const label = inv.slips
     ? "รอตรวจสลิป"
     : inv.status === "partial"
-      ? `ขาดอีก ${money(inv.outstanding)}`
-      : inv.is_overdue
-        ? `ค้าง ${inv.days_overdue} วัน`
-        : "รอรับเงิน";
+      ? "รับแล้วบางส่วน"
+      : "รอรับเงิน";
   return [bill, { key: "pay", label, state: inv.is_overdue ? "late" : "now" }, { key: "receipt", label: "ใบเสร็จ", state: "later" }];
 }
 

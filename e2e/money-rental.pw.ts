@@ -71,7 +71,7 @@ test("ออกบิล: เอาติ๊กออกแล้วยอดใ
   await expect(dialog.locator("input[name=contract_id]")).toHaveCount(n - 1);
 });
 
-test("ค้างจ่าย: กรองเลยกำหนด ค้นหา และเปิดรับเงินได้", async ({ page }) => {
+test("ค้างจ่าย: กรองเลยกำหนด ค้นหา กดรับเงินเข้าหน้าบิลก่อน หน้าต่างไม่เด้งเอง", async ({ page }) => {
   await page.goto("/invoices?tab=unpaid");
   const late = await count(page, "เลยกำหนด");
   await page.locator("main nav:visible a", { hasText: "เลยกำหนด" }).click();
@@ -82,8 +82,19 @@ test("ค้างจ่าย: กรองเลยกำหนด ค้น�
   await expect(page.locator(".money-row:visible")).toHaveCount(1);
   await expect(page).toHaveURL(/show=late/);
   await page.locator(".money-row:visible").getByRole("link", { name: /รับเงิน/ }).click();
-  await expect(page).toHaveURL(/\/invoices\/.+pay=1/);
-  await expect(page.getByRole("dialog").getByText("บันทึกรับเงิน").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/invoices\/i[\w-]+$/);
+  const pay = page.getByRole("button", { name: /^รับเงิน [\d,.]+ บาท$/ }).filter({ visible: true });
+  await expect(pay).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // กดปุ่มเอง = หน้าต่างเปิด ยอดตรงกับปุ่ม และปุ่มบันทึกไม่ชิดขอบล่างของหน้าต่าง
+  const amount = (await pay.innerText()).match(/[\d,.]+/)![0];
+  await pay.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "บันทึกรับเงิน" })).toBeVisible();
+  await expect(dialog.getByText(`ยอดค้าง ${amount} บาท`)).toBeVisible();
+  const gap = await dialog.evaluate((d) => d.getBoundingClientRect().bottom - [...d.querySelectorAll("button")].at(-1)!.getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThanOrEqual(16);
 });
 
 /** ปุ่มงานอื่นของหน้าต้องเห็นในจอแรก ไม่ต้องเลื่อนลงไปหา */

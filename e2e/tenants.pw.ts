@@ -49,10 +49,11 @@ test("คนค้างจ่าย: ค้างมากขึ้นก่อ
 test("กดรับเงิน โทร และไปเติมบัตรได้", async ({ page }) => {
   await page.goto("/tenants?q=L02");
   await expect(page.getByRole("link", { name: "โทรหา คุณกิตติ วงศ์ดี" }).filter({ visible: true })).toHaveAttribute("href", /^tel:/);
-  // ค้างบิลเดียว = กล่องรับเงินเปิดเลย
+  // ค้างบิลเดียว = เข้าหน้าบิล (หน้าต่างรับเงินไม่เด้งเอง)
   await page.getByRole("link", { name: "รับเงิน คุณกิตติ วงศ์ดี" }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/invoices\/.+pay=1/);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(/\/invoices\/i[\w-]+$/);
+  await expect(page.getByRole("button", { name: /^รับเงิน [\d,.]+ บาท$/ }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // ค้างหลายรายการ = หน้าผู้เช่า เลือกรายการที่จะรับ
   await page.goto("/tenants?q=S04");

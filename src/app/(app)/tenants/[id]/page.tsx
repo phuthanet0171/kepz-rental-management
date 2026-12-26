@@ -7,13 +7,13 @@ import {
   Phone,
   ReceiptText,
   UserRound,
-  type LucideIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OtherBranchNote } from "@/components/branch-note";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { DARK_BADGE, QuickLinks, type Quick } from "@/components/quick-links";
 import { TenantAvatar } from "@/components/tenant-avatar";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
@@ -69,7 +69,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   // ค้างจ่ายอะไรบ้าง: บิลที่ยังไม่ครบ + เงินจองที่ยังรับไม่ครบ · แต่ละรายการมีปุ่มรับเงินของตัวเอง
   const owed: Owed[] = [
     ...((unpaidData ?? []) as InvoiceView[]).map((i) => ({
-      href: `/invoices/${i.id}?pay=1`,
+      href: `/invoices/${i.id}`,
       code: i.unit_code,
       amount: Number(i.outstanding),
       note: i.is_overdue ? `เลยกำหนด ${i.days_overdue} วัน` : `ครบกำหนด ${thDate(i.due_date)}`,
@@ -87,7 +87,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   const canBook = nav.mode !== "month";
   const canContract = nav.mode !== "short";
   const actions: Quick[] = [
-    ...(t.phone ? [{ href: `tel:${t.phone}`, icon: Phone, label: "โทร" }] : []),
+    ...(t.phone ? [{ href: `tel:${t.phone}`, icon: Phone, label: "โทร", main: true }] : []),
     ...(t.line_id ? [{ href: lineUrl(t.line_id), icon: MessageCircle, label: "LINE", external: true }] : []),
     ...(canContract ? [{ href: `/contracts/new?tenant=${t.id}`, icon: FileSignature, label: "ทำสัญญา" }] : []),
     { href: `/tenants/${t.id}/info`, icon: UserRound, label: "ข้อมูลผู้เช่า", alert: missing.length ? `ยังขาด ${missing.join(" และ ")}` : undefined },
@@ -117,11 +117,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
                 </div>
               </div>
             </div>
-            <nav aria-label="ทำรายการ" className="flex border-t border-line">
-              {actions.map((a) => (
-                <QuickLink key={a.label} {...a} />
-              ))}
-            </nav>
+            <QuickLinks items={actions} />
           </Card>
 
           {owed.length > 0 && (
@@ -256,42 +252,7 @@ function lineUrl(id: string) {
   return `https://line.me/R/ti/p/${v.startsWith("@") ? "" : "~"}${encodeURIComponent(v)}`;
 }
 
-const QUICK =
-  "group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-1 py-3 text-xs font-medium hover:bg-white/5";
-const DARK_BADGE = "bg-white/12! text-white! ring-transparent!";
-const QUICK_ICON = "grid size-11 place-items-center rounded-full transition group-active:scale-90";
-
 type Owed = { href: string; code: string; amount: number; note: string };
-type Quick = { href: string; icon: LucideIcon; label: string; external?: boolean; /** จุดเตือนบนปุ่ม พร้อมข้อความบอกว่าขาดอะไร */ alert?: string };
-
-function QuickLink({ href, icon: Icon, label, external, alert }: Quick) {
-  const body = (
-    <>
-      <span className={clsx("relative", QUICK_ICON, label === "โทร" ? "bg-brand text-[#111]" : "bg-white/12")}>
-        <Icon className="size-5" strokeWidth={1.8} />
-        {alert && (
-          <span title={alert} className="absolute -top-0.5 -right-0.5 grid size-4.5 place-items-center rounded-full bg-bad text-xs font-bold text-[#111]">
-            <span aria-hidden>!</span>
-            <span className="sr-only">{alert}</span>
-          </span>
-        )}
-      </span>
-      <span className="max-w-full truncate">{label}</span>
-    </>
-  );
-  if (/^(tel|https):/.test(href))
-    return (
-      <a href={href} className={QUICK} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
-        {body}
-      </a>
-    );
-  return (
-    <Link href={href} className={QUICK}>
-      {body}
-    </Link>
-  );
-}
-
 function Row({ href, code, title, sub, dim, children }: { href: string; code: string; title: ReactNode; sub: ReactNode; dim?: boolean; children: ReactNode }) {
   return (
     <li>

@@ -156,7 +156,7 @@ export const getOpenTasks = cache(async (limit = 6): Promise<TaskGroup[]> => {
         pill: `เกิน ${i.days_overdue} วัน`,
         tone: "bad",
         phone: i.tenant_phone || undefined,
-        payHref: `/invoices/${i.id}?pay=1`,
+        payHref: `/invoices/${i.id}`,
       })),
     },
     {
