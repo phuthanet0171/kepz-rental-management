@@ -169,6 +169,7 @@ function Trigger({
   id,
   label,
   popupId,
+  word,
   onClick,
   onKeyDown,
 }: {
@@ -183,6 +184,8 @@ function Trigger({
   id?: string;
   label?: string;
   popupId: string;
+  /** คำบนป้ายเหลืองท้ายช่อง */
+  word: string;
   onClick: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
 }) {
@@ -199,14 +202,21 @@ function Trigger({
       onClick={readOnly ? undefined : onClick}
       onKeyDown={onKeyDown}
       className={clsx(
-        "input flex items-center justify-between gap-2 text-left",
+        "input @container flex items-center justify-between gap-1.5 pr-2! text-left",
         readOnly && "cursor-default",
         invalid && "border-bad ring-2 ring-bad/30",
         className,
       )}
     >
       <span className={clsx("truncate", !text && "text-muted")}>{text || placeholder}</span>
-      <CalendarDays className="size-4 shrink-0 text-muted" aria-hidden />
+      {/* ป้ายเหลือง: เห็นชัดว่าแตะแล้วระบุวันเองได้ · ช่องแคบเหลือแค่ไอคอน แคบกว่านั้นไม่แสดง (วันที่ต้องอ่านได้ครบก่อน) */}
+      <span
+        aria-hidden
+        className={clsx("-my-1 hidden h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold @min-[8.5rem]:flex", disabled || readOnly ? "text-muted" : "bg-brand text-ink")}
+      >
+        {!disabled && !readOnly && <span className="hidden @min-[10.75rem]:inline">{word}</span>}
+        <CalendarDays className="size-4" />
+      </span>
     </button>
   );
 }
@@ -238,7 +248,7 @@ const navBtn = "grid size-10 place-items-center rounded-xl text-ink-2 transition
 
 /** ช่องเลือกวันที่ภาษาไทย ปี พ.ศ. */
 export function DateInput(props: BaseProps) {
-  const { name, min, max, required, disabled, readOnly, className, id, placeholder = "เลือกวันที่" } = props;
+  const { name, min, max, required, disabled, readOnly, className, id, placeholder = "ยังไม่ได้ระบุ" } = props;
   const { current, set, resetTo } = usePickerValue(props);
   const { open, setOpen, wrapRef } = usePopover();
   const [invalid, setInvalid] = useState(false);
@@ -290,6 +300,7 @@ export function DateInput(props: BaseProps) {
         id={id}
         label={props["aria-label"]}
         popupId={popupId}
+        word="ระบุวัน"
         onClick={openPicker}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
       />
@@ -399,7 +410,7 @@ export function DateInput(props: BaseProps) {
 
 /** ช่องเลือกเดือนภาษาไทย ปี พ.ศ. (ค่าเป็น YYYY-MM) */
 export function MonthInput(props: BaseProps) {
-  const { name, min, max, required, disabled, readOnly, className, id, placeholder = "เลือกเดือน" } = props;
+  const { name, min, max, required, disabled, readOnly, className, id, placeholder = "ยังไม่ได้ระบุ" } = props;
   const { current, set, resetTo } = usePickerValue(props);
   const { open, setOpen, wrapRef } = usePopover();
   const [invalid, setInvalid] = useState(false);
@@ -426,6 +437,7 @@ export function MonthInput(props: BaseProps) {
         id={id}
         label={props["aria-label"]}
         popupId={popupId}
+        word="ระบุเดือน"
         onClick={() => {
           setYear(Number((validMonth(current) ? current : thisMonth).slice(0, 4)));
           setOpen((o) => !o);
@@ -543,7 +555,7 @@ export function DateTimeInput({
         aria-label={ariaLabel ? `${ariaLabel} วันที่` : "วันที่"}
       />
       <select
-        className="input w-[7.75rem] shrink-0 max-[359px]:w-[6.5rem] max-[359px]:pr-7 max-[359px]:pl-2.5"
+        className="input w-[7.75rem] shrink-0 max-sm:w-[6.5rem] max-sm:pr-7 max-sm:pl-2.5"
         value={time}
         required={required}
         onChange={(e) => emit(date, e.target.value)}

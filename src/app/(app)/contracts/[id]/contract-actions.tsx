@@ -50,7 +50,7 @@ function RenewForm({ contract, onDone }: { contract: ContractView; onDone: () =>
       <PickChips
         className="mt-0!"
         label="ปุ่มลัดระยะที่ต่อ"
-        options={[1, 3, 6, 12, 24].map((m) => {
+        options={[3, 6, 12].map((m) => {
           const iso = endAfterMonths(base, m);
           return { key: String(m), label: m < 12 ? `+${m} เดือน` : `+${m / 12} ปี`, on: end === iso, pick: () => setEnd(iso) };
         })}

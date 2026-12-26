@@ -169,7 +169,7 @@ test("ส่วนลดของการจอง: ใส่ตอนจอง
   const pay = page.locator("input[name=received_amount]").first();
   const before = Number(await pay.inputValue());
   const rent = Number(await page.locator("input[name=rent_amount]").first().inputValue());
-  await page.locator("main button:visible", { hasText: "ส่วนลด" }).click();
+  await page.locator('[id="row-money"]:visible button[aria-expanded]').first().click();
   await page.getByRole("button", { name: "20%", exact: true }).filter({ visible: true }).click();
   await expect(pay).toHaveValue(String(before - rent * 0.2));
   await expect(page.locator("input[name=discount]").first()).toHaveValue(String(rent * 0.2));

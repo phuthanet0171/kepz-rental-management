@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * บรรทัดเดียวต่อ 1 เรื่องในฟอร์ม: ไอคอน + ชื่อเรื่อง + ค่าที่ตั้งไว้ แตะแล้วช่องกรอกกางออก
@@ -14,6 +14,7 @@ export function EditRow({
   value,
   sub,
   need = false,
+  needLabel = "เลือก",
   open,
   onOpenChange,
   children,
@@ -26,6 +27,7 @@ export function EditRow({
   sub?: ReactNode;
   /** ยังไม่ได้เลือก (จำเป็น): พื้นเหลืองและปุ่ม "เลือก" */
   need?: boolean;
+  needLabel?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
@@ -52,7 +54,7 @@ export function EditRow({
           {sub && <span className="block text-[13px] text-muted">{sub}</span>}
         </span>
         {need && !open ? (
-          <span className="shrink-0 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">เลือก</span>
+          <span className="shrink-0 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">{needLabel}</span>
         ) : (
           <ChevronDown className={clsx("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
         )}
@@ -63,4 +65,38 @@ export function EditRow({
       {after}
     </div>
   );
+}
+
+/** บรรทัดไหนกางอยู่บ้าง + พาไปบรรทัดที่ยังขาด + เลือกแล้วพับกลับขึ้นไปเห็นการ์ดดำ (ใช้คู่กับ EditRow) */
+export function useEditRows<K extends string>(initial: K[] = []) {
+  const [open, setOpen] = useState<ReadonlySet<K>>(() => new Set(initial));
+  const topRef = useRef<HTMLDivElement>(null);
+  const toggle = (key: K, on: boolean) =>
+    setOpen((cur) => {
+      if (cur.has(key) === on) return cur;
+      const next = new Set(cur);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  return {
+    open,
+    /** วางที่การ์ดดำบนสุด */
+    topRef,
+    row: (key: K) => ({ id: `row-${key}`, open: open.has(key), onOpenChange: (on: boolean) => toggle(key, on) }),
+    /** ปุ่มล่างตอนยังเลือกไม่ครบ: กางบรรทัดนั้นแล้วเลื่อนไปหา (ช่องที่มี data-first = พิมพ์ได้เลย) */
+    goTo: (key: K) => {
+      toggle(key, true);
+      setTimeout(() => {
+        const el = document.getElementById(`row-${key}`);
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        el?.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
+      }, 0);
+    },
+    /** เลือกแล้ว: พับรายการยาวๆ กลับ แล้วเลื่อนขึ้นให้เห็นยอดบนการ์ดดำ */
+    picked: (key: K) => {
+      toggle(key, false);
+      setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    },
+  };
 }

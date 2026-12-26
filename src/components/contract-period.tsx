@@ -4,9 +4,9 @@ import { Field } from "@/components/ui";
 import { DateInput } from "@/components/ui/date-input";
 import { PickChips } from "@/components/ui/pick-chips";
 import { endAfterMonths, shiftEnd, spanText } from "@/lib/date-span";
-import { addDays, addMonths, thDate } from "@/lib/format";
+import { addMonths, thDate } from "@/lib/format";
 
-const DURATIONS = [1, 3, 6, 12, 24];
+const DURATIONS = [3, 6, 12];
 const monthsLabel = (m: number) => (m % 12 ? `${m} เดือน` : `${m / 12} ปี`);
 
 /** วันเริ่มและวันสิ้นสุดสัญญา: เลือกวันเองได้ทั้งสองช่อง ปุ่มลัดใต้ช่องช่วยเติมให้ */
@@ -34,14 +34,13 @@ export function ContractPeriod({
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <Field label="วันเริ่มสัญญา" required>
+        <Field label="ระบุวันเริ่มสัญญา" required>
           <DateInput name={startName} required className="input" aria-label="วันเริ่มสัญญา" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
         <PickChips
           label="ปุ่มลัดวันเริ่มสัญญา"
           options={[
             { key: "today", label: "วันนี้", iso: today },
-            { key: "tomorrow", label: "พรุ่งนี้", iso: addDays(today, 1) },
             { key: "first", label: thDate(first).replace(/ \d{4}$/, ""), iso: first },
           ]
             .filter((o, i, all) => all.findIndex((x) => x.iso === o.iso) === i)
@@ -49,7 +48,7 @@ export function ContractPeriod({
         />
       </div>
       <div>
-        <Field label="วันสิ้นสุดสัญญา" required>
+        <Field label="ระบุวันสิ้นสุดสัญญา" required>
           <DateInput
             name={endName}
             required

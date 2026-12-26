@@ -7,7 +7,7 @@ import { rentalsLabel } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import type { UnitView } from "@/lib/types";
-import { QuotationForm } from "./quotation-form";
+import { QuotationForm, QuoteHistory } from "./quotation-form";
 
 export const metadata: Metadata = { title: "ใบเสนอราคา" };
 
@@ -36,7 +36,8 @@ export default async function QuotationsPage() {
       <PageHeader
         back={{ href: "/contracts", label: contractsLabel }}
         title="ใบเสนอราคา"
-        subtitle="เสนอราคาค่าเช่าให้ผู้เช่าใหม่ แล้วบันทึกเป็นรูป PDF หรือพิมพ์ส่งได้ทันที"
+        inlineActions
+        actions={<QuoteHistory userId={me?.id ?? ""} />}
       />
       {/* เปิดมาเป็นสาขาที่ทำงานอยู่ (ด้านบน) ไม่ใช่สาขาแรกในรายการ */}
       <QuotationForm

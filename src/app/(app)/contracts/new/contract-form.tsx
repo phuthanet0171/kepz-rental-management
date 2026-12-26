@@ -3,8 +3,8 @@
 import clsx from "clsx";
 import { Banknote, CalendarDays, Package, PiggyBank, ReceiptText, SlidersHorizontal, UserPlus, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { EditRow } from "@/components/edit-row";
+import { useState } from "react";
+import { EditRow, useEditRows } from "@/components/edit-row";
 import { HeroCard } from "@/components/hero-card";
 import { TaxPicker } from "@/components/tax-picker";
 import { Alert, Card, Field, FormActions } from "@/components/ui";
@@ -94,8 +94,7 @@ export function ContractForm({
   // เงินประกันคิดเป็นกี่เดือนของค่าเช่า (แก้ค่าเช่าแล้วคิดใหม่ให้) · null = พิมพ์ยอดเอง ไม่คิดทับ
   const [depositCount, setDepositCount] = useState<number | null>(draft.deposit === undefined ? depositMonths : null);
   const [depositText, setDepositText] = useState(draft.deposit ?? "");
-  const topRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<ReadonlySet<RowKey>>(() => new Set<RowKey>(defaultUnit ? [] : ["unit"]));
+  const { open, topRef, row, goTo, picked } = useEditRows<RowKey>(defaultUnit ? [] : ["unit"]);
   // ครบกำหนดบิลแรก: ตั้งต้น = วันทำสัญญา หรือวันเริ่มสัญญาถ้าเริ่มทีหลัง · แก้เองแล้วไม่เปลี่ยนตามวันเริ่ม
   const [dueEdit, setDueEdit] = useState<string | null>(draft.due ?? null);
   const firstDue = dueEdit ?? (start > today ? start : today);
@@ -152,28 +151,6 @@ export function ContractForm({
     }).filter(([, v]) => v),
   )}`;
 
-  const row = (key: RowKey) => ({
-    id: `row-${key}`,
-    open: open.has(key),
-    onOpenChange: (on: boolean) =>
-      setOpen((cur) => {
-        if (cur.has(key) === on) return cur;
-        const next = new Set(cur);
-        if (on) next.add(key);
-        else next.delete(key);
-        return next;
-      }),
-  });
-  /** ปุ่มล่างตอนยังเลือกไม่ครบ: กางบรรทัดนั้นแล้วเลื่อนไปหา */
-  const goTo = (key: RowKey) => {
-    row(key).onOpenChange(true);
-    setTimeout(() => document.getElementById(`row-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
-  };
-  /** เลือกแล้ว: พับรายการยาวๆ กลับ แล้วเลื่อนขึ้นให้เห็นยอดบนการ์ดดำ */
-  const picked = (key: RowKey) => {
-    row(key).onOpenChange(false);
-    setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
-  };
   const missing: RowKey | null = !unit ? "unit" : !tenant ? "tenant" : null;
   // บัตรที่ต้องแนบยังไม่มี = ช่องแนบขึ้นใต้ชื่อเลย · มีแล้วเก็บไว้ในบรรทัดผู้เช่า
   const docStat = tenant && doc ? docStatus(doc, tenant.docs, start) : null;
@@ -406,7 +383,7 @@ export function ContractForm({
 
         <EditRow {...row("due")} icon={ReceiptText} label="บิลแรกจ่ายภายใน" value={firstDue ? `${thDate(firstDue)}${firstDue === today ? " (วันนี้)" : ""}` : "ยังไม่ได้เลือกวัน"}>
           <div>
-            <Field label="บิลแรกครบกำหนดวันไหน" required hint="บิลรอบถัดไปครบกำหนดตามที่ตั้งไว้ในตั้งค่า">
+            <Field label="ระบุวันครบกำหนดบิลแรก" required>
               <DateInput name="first_due" required min={today} className="input" aria-label="บิลแรกครบกำหนดวันไหน" value={firstDue} onChange={(e) => setDueEdit(e.target.value)} />
             </Field>
             <PickChips
@@ -414,7 +391,6 @@ export function ContractForm({
               options={[
                 { key: "today", label: "วันนี้", iso: today },
                 ...(start > today ? [{ key: "start", label: "วันเริ่มสัญญา", iso: start }] : []),
-                { key: "3", label: "อีก 3 วัน", iso: addDays(today, 3) },
                 { key: "7", label: "อีก 7 วัน", iso: addDays(today, 7) },
               ]
                 .filter((o, i, all) => all.findIndex((x) => x.iso === o.iso) === i)

@@ -1,11 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, ChevronDown, Tag } from "lucide-react";
+import { Banknote, CalendarDays, Package, SlidersHorizontal, UserPlus, UserRound, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { DiscountField } from "@/components/discount-field";
+import { EditRow, useEditRows } from "@/components/edit-row";
+import { HeroCard } from "@/components/hero-card";
 import { PayMethodField } from "@/components/pay-method-field";
-import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { Alert, Card, Field, FormActions } from "@/components/ui";
 import { PickChips } from "@/components/ui/pick-chips";
 import { DateTimeInput } from "@/components/ui/date-input";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
@@ -25,10 +27,11 @@ import {
   type ShortPeriod,
 } from "@/lib/bookings";
 import { discountAmount, NO_DISCOUNT, type Discount } from "@/lib/discount";
-import { addDays, baht, todayTH } from "@/lib/format";
+import { addDays, baht, money, todayTH } from "@/lib/format";
 import { DocInputs, RentalDocField } from "@/components/rental-doc-field";
 import { TenantPicker } from "@/components/tenant-picker";
-import { docLabel, type DocKind, type TenantDocs } from "@/lib/rental-docs";
+import { docLabel, docStatus, type DocKind, type TenantDocs } from "@/lib/rental-docs";
+import { formatPhone } from "@/lib/thai-validate";
 import { Choice, IdNumberInput } from "../../tenants/tenant-fields";
 import { createBooking } from "../actions";
 
@@ -37,8 +40,15 @@ export type ItemOption = { id: string; code: string; branch_id: string; unit_typ
 export type BusySlot = { unit_id: string; start_at: string; end_at: string; booking_no: string; tenant_name: string; status: string };
 type TenantOption = { id: string; full_name: string; phone: string; docs: TenantDocs };
 
-const QUICK: Record<ShortPeriod, number[]> = { day: [1, 2, 3, 5, 7, 14] };
+const QUICK: Record<ShortPeriod, number[]> = { day: [1, 3, 7] };
 
+/** เรื่องละ 1 บรรทัด แตะแล้วกางออก */
+type RowKey = "when" | "item" | "tenant" | "money" | "pay" | "note";
+
+/**
+ * จองของรายวัน: การ์ดดำบอกยอดรวม แล้วเรื่องละบรรทัดที่ระบบใส่ค่าให้ก่อน แตะเฉพาะเรื่องที่ต้องแก้ (แบบเดียวกับหน้าทำสัญญา)
+ * ปุ่มล่างพาไปเลือกเรื่องที่ยังขาด ครบแล้วจึงเป็นปุ่มบันทึก พร้อมบอกยอดที่จะบันทึกว่ารับแล้ว
+ */
 export function BookingForm({
   types,
   items,
@@ -94,10 +104,11 @@ export function BookingForm({
 
   const [rentEdit, setRentEdit] = useState<string | null>(null);
   const [depositEdit, setDepositEdit] = useState<string | null>(null);
-  // ส่วนลด (โปร): null = ยังไม่ได้กด
-  const [discount, setDiscount] = useState<Discount | null>(null);
+  const [discount, setDiscount] = useState<Discount>(NO_DISCOUNT);
   const [payNow, setPayNow] = useState<"none" | "deposit" | "all" | "custom">("all");
   const [payCustom, setPayCustom] = useState("");
+  const [newName, setNewName] = useState("");
+  const [note, setNote] = useState("");
 
   const tenant = tenants.find((t) => t.id === tenantId);
   // ผู้เช่าใหม่ต้องมีรูปบัตรเสมอ แม้ของที่เช่าไม่ต้องแนบท้ายสัญญา
@@ -134,68 +145,51 @@ export function BookingForm({
   const total = round2(rentNum + depositNum);
   const received = payNow === "all" ? total : payNow === "deposit" ? depositNum : payNow === "custom" ? Number(payCustom) || 0 : 0;
 
-
   const resetMoney = () => {
     setRentEdit(null);
     setDepositEdit(null);
   };
+  const { open, topRef, row, goTo, picked } = useEditRows<RowKey>();
+  const newDocReady = ready[newDoc];
+  const whoMissing = newCustomer ? !newName.trim() : !tenant;
+  const missing: RowKey | null = !validTime ? "when" : !chosen ? "item" : whoMissing ? "tenant" : null;
+  const days = `${periods} ${PERIOD_UNIT[period]}`;
+  const from = validTime ? { day: thDay(localToIso(start)), time: thTime(localToIso(start)) } : null;
+  const to = validTime ? { day: thDay(localToIso(end)), time: thTime(localToIso(end)) } : null;
+  // บัตรที่ต้องแนบยังไม่มี = ช่องแนบขึ้นใต้ชื่อเลย · มีแล้วเก็บไว้ในบรรทัดผู้เช่า
+  const docStat = !newCustomer && tenant && type.doc ? docStatus(type.doc, tenant.docs, start) : null;
+  const docShown = docStat && (open.has("tenant") || (ready[type.doc!] ? docStat === "missing" || docStat === "expired" : owner));
+  const branchName = branches.length > 1 && branches.find((b) => b.id === branchId)?.name;
 
   return (
-    <ActionForm action={createBooking} className="space-y-5">
-      {/* 1. เช่าอะไร */}
-      <Card>
-        <CardHeader title="1. เช่าอะไร" />
-        <div className="space-y-4 p-4 sm:p-5">
-          {branches.length > 1 && (
-            <Field label="สาขา">
-              <select
-                className="input"
-                value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  setUnitId("");
-                }}
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+    <ActionForm action={createBooking} className="soft-cards space-y-4">
+      {/* ใคร เช่าอะไร กี่วัน รวมเท่าไร: เปลี่ยนตามที่แก้ด้านล่างทันที */}
+      <div ref={topRef} className="scroll-mt-20">
+        <HeroCard
+          title={(newCustomer ? newName.trim() : tenant?.full_name) || "ยังไม่ได้เลือกผู้เช่า"}
+          sub={chosen ? [chosen.code, type.name, branchName].filter(Boolean).join(" · ") : "ยังไม่ได้เลือกของที่จะเช่า"}
+          label="รวมค่าเช่าและมัดจำ"
+          amount={money(total)}
+        >
+          {from && to && (
+            <p className="mt-1 text-sm text-ink-2">
+              {from.day} → {to.day} · {days}
+            </p>
           )}
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="ประเภทของ">
-            {here.length === 0 && <p className="text-sm text-muted">สาขานี้ยังไม่มีของให้เช่ารายวัน</p>}
-            {here.map((t) => (
-              <button
-                key={t.code}
-                type="button"
-                role="radio"
-                aria-checked={t.code === type.code}
-                onClick={() => {
-                  setTypeCode(t.code);
-                  setUnitId("");
-                  resetMoney();
-                }}
-                className={clsx(
-                  "rounded-full border-2 px-4 py-2 text-sm font-semibold transition",
-                  t.code === type.code ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                )}
-              >
-                {t.name}
-                <span className="ml-1.5 font-normal opacity-70">{RATE_PERIOD_LABEL[t.rate_period]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </Card>
+        </HeroCard>
+      </div>
 
-      {/* 2. เมื่อไร */}
-      <Card>
-        <CardHeader title="2. รับของและคืนของเมื่อไร" />
-        <div className="space-y-4 p-4 sm:p-5">
+      <Card className="divide-y divide-line overflow-hidden">
+        <EditRow
+          {...row("when")}
+          icon={CalendarDays}
+          label="รับและคืนของ"
+          value={from && to ? `${from.day} → ${to.day}` : "เวลาคืนของต้องหลังเวลารับของ"}
+          sub={from && to && `${days} · รับ ${from.time} น. คืน ${to.time} น.`}
+          need={!validTime}
+        >
           <div>
-            <Field label="รับของ" required hint={isLocalDateTime(start) ? `${thDay(localToIso(start))} ${thTime(localToIso(start))}` : undefined}>
+            <Field label="ระบุวันรับของ" required>
               <DateTimeInput name="start_local" required aria-label="รับของ" value={start} onChange={(e) => changeStart(e.target.value)} />
             </Field>
             <PickChips
@@ -203,7 +197,6 @@ export function BookingForm({
               options={[
                 { key: "today", label: "วันนี้", n: 0 },
                 { key: "tomorrow", label: "พรุ่งนี้", n: 1 },
-                { key: "after", label: "มะรืน", n: 2 },
               ].map((o) => {
                 const day = addDays(today, o.n);
                 return { key: o.key, label: o.label, on: start.slice(0, 10) === day, pick: () => changeStart(`${day}T${start.slice(11, 16) || "09:00"}`) };
@@ -211,11 +204,7 @@ export function BookingForm({
             />
           </div>
           <div>
-            <Field
-              label="คืนของ"
-              required
-              hint={validTime ? `${thDay(localToIso(end))} ${thTime(localToIso(end))} · เช่า ${periods} ${PERIOD_UNIT[period]}` : undefined}
-            >
+            <Field label="ระบุวันคืนของ" required>
               <DateTimeInput
                 name="end_local"
                 required
@@ -248,27 +237,73 @@ export function BookingForm({
               />
             )}
           </div>
-          {!validTime && <p className="text-sm font-medium text-bad">เวลาคืนของต้องหลังเวลารับของ</p>}
-        </div>
-      </Card>
+        </EditRow>
 
-      {/* 3. ชิ้นไหน */}
-      <Card>
-        <CardHeader
-          title="3. เลือกชิ้น"
-          description={validTime ? `ว่าง ${freePieces.length} จาก ${pieces.length} ชิ้น ในช่วงเวลานี้` : undefined}
-        />
-        <div className="p-4 sm:p-5">
+        <EditRow
+          {...row("item")}
+          icon={Package}
+          label="ของที่เช่า"
+          value={chosen?.code ?? "ยังไม่ได้เลือก"}
+          sub={validTime && `${type.name} · ว่าง ${freePieces.length} จาก ${pieces.length} ชิ้น`}
+          need={!chosen}
+          after={
+            wanted &&
+            chosen &&
+            wanted.id !== chosen.id && (
+              <div className="px-4 pb-4 sm:px-5">
+                <Alert tone="warn">
+                  <b>{wanted.code}</b> ไม่ว่างในช่วงนี้ เลือก <b>{chosen.code}</b> ให้แทน
+                </Alert>
+              </div>
+            )
+          }
+        >
           <input type="hidden" name="unit_id" value={chosen?.id ?? ""} />
-          {wanted && chosen && wanted.id !== chosen.id && (
-            <Alert tone="warn" className="mb-3">
-              <b>{wanted.code}</b> ไม่ว่างในช่วงนี้ เลือก <b>{chosen.code}</b> ให้แทน · เปลี่ยนชิ้นหรือเปลี่ยนวันได้
-            </Alert>
+          {branches.length > 1 && (
+            <Field label="สาขา">
+              <select
+                className="input"
+                value={branchId}
+                onChange={(e) => {
+                  setBranchId(e.target.value);
+                  setUnitId("");
+                  resetMoney();
+                }}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
           )}
-          {pieces.length === 0 ? (
-            <p className="text-sm text-muted">สาขานี้ยังไม่มี{type.name}</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {here.length === 0 && <p className="text-sm text-muted">สาขานี้ยังไม่มีของให้เช่ารายวัน</p>}
+          {here.length > 1 && (
+            <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="radiogroup" aria-label="ประเภทของ">
+              {here.map((t) => (
+                <button
+                  key={t.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={t.code === type.code}
+                  onClick={() => {
+                    setTypeCode(t.code);
+                    setUnitId("");
+                    resetMoney();
+                  }}
+                  className={clsx(
+                    "h-10 shrink-0 rounded-full border-2 px-3.5 text-sm font-semibold transition",
+                    t.code === type.code ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                  )}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {pieces.length > 0 && (
+            <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto overscroll-contain sm:grid-cols-3">
               {pieces.map((p) => {
                 const clash = clashes.get(p.id);
                 const on = chosen?.id === p.id;
@@ -278,54 +313,65 @@ export function BookingForm({
                     type="button"
                     disabled={!!clash}
                     onClick={() => {
+                      // แตะชิ้นเดิม = แค่พับกลับ ราคาและมัดจำที่แก้ไว้ยังอยู่
+                      if (!on) resetMoney();
                       setUnitId(p.id);
-                      setRentEdit(null);
+                      picked("item");
                     }}
                     aria-pressed={on}
                     className={clsx(
-                      "relative rounded-2xl border-2 px-3 py-2.5 text-left transition",
+                      "min-w-0 rounded-2xl border-2 px-3 py-2.5 text-left transition",
                       clash
                         ? "cursor-not-allowed border-line bg-canvas text-muted"
                         : on
-                          ? "border-ink bg-brand-soft shadow-[3px_3px_0_0_var(--color-ink)]"
+                          ? "border-ink bg-brand-soft"
                           : "border-line bg-surface hover:border-ink/30",
                     )}
                   >
-                    <span className="block font-semibold">{p.code}</span>
+                    <span className="block truncate font-semibold">{p.code}</span>
                     <span className="block text-xs">
-                      {clash ? (isOverdueOut(clash) ? `ยังไม่คืน · ${clash.tenant_name}` : `ติดจองถึง ${thDay(clash.end_at)} ${thTime(clash.end_at)}`) : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
+                      {clash
+                        ? isOverdueOut(clash)
+                          ? `ยังไม่คืน · ${clash.tenant_name}`
+                          : `ติดจองถึง ${thDay(clash.end_at)} ${thTime(clash.end_at)}`
+                        : `${baht(p.effective_price)} ${RATE_PERIOD_LABEL[period]}`}
                     </span>
-                    {on && <Check className="absolute top-2.5 right-2.5 size-4" />}
                   </button>
                 );
               })}
             </div>
           )}
-          {pieces.length > 0 && freePieces.length === 0 && validTime && (
-            <p className="mt-3 text-sm font-medium text-bad">ช่วงเวลานี้ไม่มีชิ้นว่าง ลองเปลี่ยนเวลา</p>
-          )}
-        </div>
-      </Card>
+          {pieces.length > 0 && freePieces.length === 0 && validTime && <p className="text-sm font-medium text-bad">ช่วงเวลานี้ไม่มีชิ้นว่าง ลองเปลี่ยนวัน</p>}
+        </EditRow>
 
-      {/* 4. ผู้เช่า */}
-      <Card>
-        <CardHeader
-          title="4. ผู้เช่า"
-          action={
-            tenants.length > 0 && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setNewCustomer((v) => !v)}>
-                {newCustomer ? "เลือกผู้เช่าเดิม" : "ผู้เช่าใหม่"}
-              </button>
+        <EditRow
+          {...row("tenant")}
+          icon={UserRound}
+          label="ผู้เช่า"
+          value={newCustomer ? newName.trim() || "ผู้เช่าใหม่" : (tenant?.full_name ?? "ยังไม่ได้เลือก")}
+          sub={newCustomer ? newName.trim() && "ผู้เช่าใหม่" : tenant && formatPhone(tenant.phone)}
+          need={whoMissing}
+          after={
+            !newCustomer &&
+            tenant &&
+            type.doc && (
+              <div hidden={!docShown} className="px-4 pt-1 pb-4 sm:px-5">
+                <RentalDocField key={`${tenant.id}:${type.doc}`} kind={type.doc} docs={tenant.docs} on={start} owner={owner} ready={ready[type.doc]} />
+              </div>
             )
           }
-        />
-        <div className="space-y-3 p-4 sm:p-5">
+        >
           {newCustomer ? (
             <>
               <input type="hidden" name="tenant_id" value="" />
+              {tenants.length > 0 && (
+                <button type="button" className="btn btn-outline w-full" onClick={() => setNewCustomer(false)}>
+                  <UserRound className="size-4" /> เลือกผู้เช่าเดิม
+                </button>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="ชื่อผู้เช่า" required>
-                  <input name="new_name" required maxLength={120} className="input" autoComplete="off" />
+                  <input name="new_name" data-first required maxLength={120} className="input" autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
                 </Field>
                 <Field label="เบอร์โทร" required>
                   <input name="new_phone" required maxLength={30} inputMode="tel" className="input" autoComplete="off" />
@@ -342,164 +388,143 @@ export function BookingForm({
               />
               <IdNumberInput key={passport ? "passport" : "thai"} name="new_id_number" kind={passport ? "passport" : "thai"} required />
               {/* รูปเดียวพอ: รถ = ใบขับขี่ (มีเลขบัตรอยู่แล้ว) · ของอื่น = บัตรประชาชน/พาสปอร์ต */}
-              {ready[newDoc] ? (
+              {newDocReady ? (
                 <DocInputs key={newDoc} kind={newDoc} label={docLabel(newDoc, { passport })} min={start.slice(0, 10) || undefined} />
               ) : (
                 <RentalDocField kind={newDoc} docs={null} on={start} owner={owner} ready={false} />
               )}
             </>
           ) : (
-            <>
-              <Field label="ผู้เช่า" required>
-                <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
-              </Field>
-              {tenant && type.doc && (
-                <RentalDocField key={`${tenant.id}:${type.doc}`} kind={type.doc} docs={tenant.docs} on={start} owner={owner} ready={ready[type.doc]} />
-              )}
-            </>
-          )}
-        </div>
-      </Card>
-
-      {/* 5. เงิน */}
-      <Card>
-        <CardHeader title="5. ค่าเช่าและมัดจำ" />
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="ค่าเช่า"
-              required
-              hint={chosen && periods > 0 ? `${baht(rate)} × ${periods} ${PERIOD_UNIT[period]}${rentEdit !== null ? " (แก้เอง)" : ""}` : undefined}
-            >
-              <input
-                name="rent_amount"
-                inputMode="decimal"
-                required
-                className="input tabular"
-                value={rent}
-                onChange={(e) => setRentEdit(e.target.value.replace(/[^\d.]/g, ""))}
-              />
-            </Field>
-            <Field label="มัดจำ" hint="คืนตอนรับของคืน หลังหักค่าปรับหรือค่าเสียหาย (ถ้ามี)">
-              <input
-                name="deposit_amount"
-                inputMode="decimal"
-                className="input tabular"
-                value={deposit}
-                onChange={(e) => setDepositEdit(e.target.value.replace(/[^\d.]/g, ""))}
-              />
-            </Field>
-          </div>
-
-          <input type="hidden" name="discount" value={String(off)} />
-          {discount ? (
-            <div className="rounded-2xl border border-line p-3.5">
-              <DiscountField base={fullRent} value={discount} onChange={setDiscount} autoFocus />
-              <button type="button" onClick={() => setDiscount(null)} className="btn btn-ghost btn-sm mt-1 min-h-10 text-bad">
-                ไม่ลดแล้ว
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setDiscount(NO_DISCOUNT)} className="btn btn-outline btn-sm min-h-10">
-              <Tag className="size-4" /> ส่วนลด
-            </button>
-          )}
-
-          <fieldset id="booking-pay-now" className="scroll-mt-24">
-            <legend className="label">รับเงินตอนนี้</legend>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ["all", `ทั้งหมด ${baht(total)}`],
-                  ...(depositNum > 0 ? [["deposit", `เฉพาะมัดจำ ${baht(depositNum)}`]] : []),
-                  ["custom", "จำนวนอื่น"],
-                  ["none", "ยังไม่รับ"],
-                ] as [typeof payNow, string][]
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setPayNow(k)}
-                  aria-pressed={payNow === k}
-                  className={clsx(
-                    "h-10 rounded-full border-2 px-3 text-sm font-semibold transition",
-                    payNow === k ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                  )}
-                >
-                  {label}
+            <TenantPicker
+              inline
+              tenants={tenants}
+              value={tenantId}
+              onChange={(id) => {
+                setTenantId(id);
+                picked("tenant");
+              }}
+              action={
+                <button type="button" className="btn btn-outline shrink-0" onClick={() => setNewCustomer(true)}>
+                  <UserPlus className="size-4" /> ผู้เช่าใหม่
                 </button>
-              ))}
-            </div>
-            {payNow === "custom" && (
-              <input
-                inputMode="decimal"
-                aria-label="จำนวนเงินที่รับ"
-                placeholder="0"
-                className="input tabular mt-3 sm:max-w-xs"
-                value={payCustom}
-                onChange={(e) => setPayCustom(e.target.value.replace(/[^\d.]/g, ""))}
-              />
-            )}
-            <input type="hidden" name="received_amount" value={String(round2(received))} />
-          </fieldset>
-          {received > 0 && <PayMethodField />}
+              }
+            />
+          )}
+        </EditRow>
 
-          <div className="rounded-2xl bg-canvas p-4 text-sm">
-            {off > 0 && (
-              <div className="mb-1 flex justify-between">
-                <span className="text-muted">ส่วนลด</span>
-                <span className="tabular text-bad">− {baht(off)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-muted">รวมค่าเช่าและมัดจำ</span>
-              <b className="tabular">{baht(total)}</b>
+        <EditRow
+          {...row("money")}
+          icon={Banknote}
+          label="ค่าเช่าและมัดจำ"
+          value={<span className="tabular">{chosen ? `${money(rentNum)}${depositNum > 0 ? ` + มัดจำ ${money(depositNum)}` : ""}` : "ใส่ให้เมื่อเลือกของ"}</span>}
+          sub={
+            chosen &&
+            periods > 0 && (
+              <span className="tabular">{[rentEdit === null ? `${money(rate)} × ${days}` : "แก้ราคาเอง", off > 0 && `ลด ${money(off)}`].filter(Boolean).join(" · ")}</span>
+            )
+          }
+        >
+          <div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="ค่าเช่า" required>
+                <input
+                  name="rent_amount"
+                  inputMode="decimal"
+                  required
+                  className="input tabular"
+                  value={rent}
+                  onChange={(e) => setRentEdit(e.target.value.replace(/[^\d.]/g, ""))}
+                />
+              </Field>
+              <Field label="มัดจำ">
+                <input
+                  name="deposit_amount"
+                  inputMode="decimal"
+                  className="input tabular"
+                  value={deposit}
+                  onChange={(e) => setDepositEdit(e.target.value.replace(/[^\d.]/g, ""))}
+                />
+              </Field>
             </div>
-            <div className="mt-1 flex justify-between">
-              <span className="text-muted">รับแล้ว</span>
-              <span className="tabular">{baht(received)}</span>
-            </div>
-            <div className="mt-2 flex justify-between border-t border-line pt-2 text-base">
-              <span>เก็บเพิ่มตอนส่งของ</span>
-              <b className="tabular">{baht(Math.max(total - received, 0))}</b>
-            </div>
-            {chosen && chosen.late_fee > 0 && (
-              <p className="mt-2 text-xs text-muted">
-                คืนช้า ปรับ {baht(chosen.late_fee)} ต่อ{PERIOD_UNIT[period]}
-              </p>
-            )}
+            <p className="mt-1 text-xs text-muted">
+              มัดจำคืนตอนรับของคืน{chosen && chosen.late_fee > 0 && ` · คืนช้า ปรับ ${baht(chosen.late_fee)} ต่อ${PERIOD_UNIT[period]}`}
+            </p>
           </div>
+          <input type="hidden" name="discount" value={String(off)} />
+          <DiscountField optional base={fullRent} value={discount} onChange={setDiscount} />
+        </EditRow>
 
-          <Field label="หมายเหตุ">
-            <textarea name="note" rows={2} maxLength={500} className="input" placeholder="เช่น ไซซ์ที่ผู้เช่าต้องการ ส่งของที่ไหน" />
-          </Field>
-        </div>
+        <EditRow
+          {...row("pay")}
+          icon={Wallet}
+          label="รับเงินตอนนี้"
+          value={<span className="tabular">{received > 0 ? `${money(received)} บาท` : "ยังไม่รับ"}</span>}
+          sub={total > received && <span className="tabular">เก็บเพิ่มตอนส่งของ {money(total - received)}</span>}
+        >
+          <div role="group" aria-label="รับเงินตอนนี้" className="flex flex-wrap gap-2">
+            {(
+              [
+                ["all", `ทั้งหมด ${baht(total)}`],
+                ...(depositNum > 0 ? [["deposit", `เฉพาะมัดจำ ${baht(depositNum)}`]] : []),
+                ["custom", "จำนวนอื่น"],
+                ["none", "ยังไม่รับ"],
+              ] as [typeof payNow, string][]
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setPayNow(k)}
+                aria-pressed={payNow === k}
+                className={clsx(
+                  "h-10 rounded-full border-2 px-3 text-sm font-semibold transition",
+                  payNow === k ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {payNow === "custom" && (
+            <input
+              inputMode="decimal"
+              aria-label="จำนวนเงินที่รับ"
+              placeholder="0"
+              className="input tabular sm:max-w-xs"
+              value={payCustom}
+              onChange={(e) => setPayCustom(e.target.value.replace(/[^\d.]/g, ""))}
+            />
+          )}
+          <input type="hidden" name="received_amount" value={String(round2(received))} />
+          {received > 0 && <PayMethodField />}
+        </EditRow>
+
+        <EditRow {...row("note")} icon={SlidersHorizontal} label="หมายเหตุ (ไม่ใส่ก็ได้)" value={<span className="line-clamp-1">{note.trim() || "ไม่มี"}</span>}>
+          <textarea
+            name="note"
+            rows={2}
+            maxLength={500}
+            aria-label="หมายเหตุ"
+            className="input min-h-0"
+            placeholder="เช่น ไซซ์ที่ต้องการ ส่งของที่ไหน"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </EditRow>
       </Card>
 
-      <FormActions
-        summary={
-          // มือถือ: ช่อง "รับเงินตอนนี้" อยู่ท้ายฟอร์ม (ตั้งไว้ "ทั้งหมด") แต่ปุ่มบันทึกติดล่างจอตั้งแต่แรก
-          // จึงบอกยอดที่จะบันทึกว่ารับแล้วไว้ตรงนี้ แตะเพื่อเลื่อนไปแก้
-          chosen && (
-            <button
-              type="button"
-              onClick={() => document.getElementById("booking-pay-now")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-              className="-my-1 flex min-h-9 w-full items-center justify-between gap-3 text-left"
-            >
-              <span className="min-w-0 text-muted">
-                รับเงินตอนนี้ <span className="text-xs">(รวม {baht(total)})</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1">
-                <b className={clsx("tabular", received === 0 && "text-muted")}>{received > 0 ? baht(received) : "ยังไม่รับ"}</b>
-                <ChevronDown className="size-4 text-muted" aria-hidden />
-              </span>
-            </button>
-          )
-        }
-      >
-        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังบันทึกการจอง…" disabled={!chosen || !validTime}>
-          {chosen ? "บันทึกการจอง" : "เลือกของที่จะเช่าก่อน"}
-        </SubmitButton>
+      <FormActions>
+        {missing ? (
+          <button key="next" type="button" onClick={() => goTo(missing)} className="btn btn-brand min-h-12 text-base sm:min-w-64">
+            {missing === "when" ? "เลือกวันคืนของ" : missing === "item" ? "เลือกของที่จะเช่า" : newCustomer ? "ใส่ชื่อผู้เช่า" : "เลือกผู้เช่า"}
+          </button>
+        ) : (
+          // บอกยอดที่จะบันทึกว่ารับแล้วไว้บนปุ่ม: ตั้งต้นคือรับทั้งหมด ถ้ายังไม่ได้รับจะได้เห็นก่อนกด
+          <SubmitButton key="save" className="btn btn-brand min-h-12 text-base sm:min-w-64" pendingText="กำลังบันทึกการจอง…">
+            <span>
+              บันทึกการจอง <span className="tabular whitespace-nowrap">· {received > 0 ? `รับ ${baht(received)}` : "ยังไม่รับเงิน"}</span>
+            </span>
+          </SubmitButton>
+        )}
       </FormActions>
     </ActionForm>
   );

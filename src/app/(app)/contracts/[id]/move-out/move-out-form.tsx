@@ -2,7 +2,7 @@
 
 import { ArtIcon } from "@/components/art-icon";
 import clsx from "clsx";
-import { CalendarDays, Droplets, LogOut, Plus, Trash2, Zap } from "lucide-react";
+import { Droplets, LogOut, Plus, Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -151,17 +151,13 @@ export function MoveOutForm({
         <CardHeader title="1. วันย้ายออก" description="เปลี่ยนวันที่แล้ว ระบบคิดค่าเช่า ค่าปรับ และค่าน้ำไฟถึงวันนั้นให้ใหม่" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <Field label="วันที่ย้ายออก" required hint={`สัญญา ${thDate(contract.start_date)} – ${thDate(contract.end_date)}`}>
-            <span className="relative flex items-center">
-              <CalendarDays className="pointer-events-none absolute left-3 size-4 text-ink-2" />
-              <DateInput
-               
-                value={date}
-                min={contract.start_date}
-                max={maxDate}
-                onChange={(e) => e.target.value && go(e.target.value)}
-                className="input tabular pl-9"
-              />
-            </span>
+            <DateInput
+              value={date}
+              min={contract.start_date}
+              max={maxDate}
+              onChange={(e) => e.target.value && go(e.target.value)}
+              className="input tabular"
+            />
           </Field>
           <fieldset>
             <legend className="label">ประเภท</legend>

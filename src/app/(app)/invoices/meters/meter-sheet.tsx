@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarDays, Droplets, FileText, Save, Zap } from "lucide-react";
+import { Droplets, FileText, Save, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -129,17 +129,14 @@ export function MeterSheet({
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-muted">วันที่จด</span>
-            <span className="relative inline-flex items-center">
-              <CalendarDays className="pointer-events-none absolute left-3 size-4 text-ink-2" />
-              <DateInput
-               
-                value={date}
-                max={today}
-                onChange={(e) => e.target.value && go({ date: e.target.value })}
-                className="input tabular h-11 pl-9"
-                aria-label="วันที่จดมิเตอร์"
-              />
-            </span>
+            <DateInput
+              value={date}
+              max={today}
+              onChange={(e) => e.target.value && go({ date: e.target.value })}
+              className="input tabular h-11"
+              wrapperClassName="w-52"
+              aria-label="วันที่จดมิเตอร์"
+            />
           </label>
           <p className="min-w-0 flex-1 pb-2 text-sm text-ink-2">{thDate(date)}{date === today ? " (วันนี้)" : ""}</p>
         </div>

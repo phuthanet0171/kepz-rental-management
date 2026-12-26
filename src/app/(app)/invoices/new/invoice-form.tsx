@@ -433,7 +433,7 @@ export function InvoiceForm({
                   label="ปุ่มลัดวันครบกำหนด"
                   options={[
                     ...(defaultDue >= issue ? [{ key: "rule", label: "ตามที่ตั้งไว้", iso: defaultDue }] : []),
-                    ...[3, 7, 15].map((n) => ({ key: String(n), label: `${n} วัน`, iso: addDays(issue, n) })),
+                    ...[7, 15].map((n) => ({ key: String(n), label: `${n} วัน`, iso: addDays(issue, n) })),
                   ]
                     .filter((o, i, all) => all.findIndex((x) => x.iso === o.iso) === i)
                     .map((o) => ({ key: o.key, label: o.label, on: due === o.iso, pick: () => setDue(o.iso) }))}

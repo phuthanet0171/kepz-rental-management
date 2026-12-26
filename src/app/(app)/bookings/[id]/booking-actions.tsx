@@ -432,7 +432,7 @@ function RescheduleForm({ b, reserved, onDone }: { b: BookingView; reserved: boo
         </Field>
         <PickChips
           label="ปุ่มลัดวันคืน"
-          options={[1, 2, 3, 7].map((n) => {
+          options={[1, 3, 7].map((n) => {
             const v = addLocal(oldEnd, b.rate_period, n);
             return {
               key: String(n),

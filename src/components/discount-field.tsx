@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { PickChips } from "@/components/ui/pick-chips";
-import { discountAmount, type Discount } from "@/lib/discount";
+import { discountAmount, NO_DISCOUNT, type Discount } from "@/lib/discount";
 import { money } from "@/lib/format";
 
 const UNITS = [
@@ -18,6 +18,7 @@ export function DiscountField({
   value,
   onChange,
   autoFocus,
+  optional = false,
 }: {
   /** % คิดจากยอดนี้ (ค่าเช่า ไม่รวมค่าน้ำไฟและค่าปรับ) */
   base: number;
@@ -27,6 +28,8 @@ export function DiscountField({
   value: Discount;
   onChange: (d: Discount) => void;
   autoFocus?: boolean;
+  /** ว่าง = ไม่ลด (มีปุ่ม "ไม่ลด") */
+  optional?: boolean;
 }) {
   const amount = discountAmount(value, base);
   const over = amount > max;
@@ -36,7 +39,7 @@ export function DiscountField({
       <div className="flex gap-2">
         <input
           inputMode="decimal"
-          required
+          required={!optional}
           autoFocus={autoFocus}
           placeholder="0"
           aria-label={value.unit === "percent" ? "ส่วนลดกี่เปอร์เซ็นต์" : "ส่วนลดกี่บาท"}
@@ -61,12 +64,15 @@ export function DiscountField({
       </div>
       <PickChips
         label="ส่วนลดที่ใช้บ่อย"
-        options={["5", "10", "15", "20"].map((p) => ({
-          key: p,
-          label: `${p}%`,
-          on: value.unit === "percent" && value.text === p,
-          pick: () => onChange({ unit: "percent", text: p }),
-        }))}
+        options={[
+          ...(optional ? [{ key: "0", label: "ไม่ลด", on: amount === 0, pick: () => onChange(NO_DISCOUNT) }] : []),
+          ...["5", "10", "20"].map((p) => ({
+            key: p,
+            label: `${p}%`,
+            on: value.unit === "percent" && value.text === p,
+            pick: () => onChange({ unit: "percent", text: p }),
+          })),
+        ]}
       />
       {amount > 0 && (
         <p className={clsx("mt-2 text-[13px]", over ? "font-medium text-bad" : "text-ink-2")}>
