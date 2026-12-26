@@ -12,7 +12,6 @@ const ON_PAGE: [path: string, keys: string[]][] = [
   ["/branches", ["เพิ่มสาขา"]],
   ["/settings", ["บัญชีรับเงิน"]],
   ["/tenants/new", ["บันทึกผู้เช่า"]],
-  ["/contracts/new", ["ผู้เช่าใหม่", "สร้างสัญญาเช่า"]],
   ["/invoices?tab=due", ["ต้องออกบิล", "ออกบิล", "จดมิเตอร์น้ำ / ไฟ"]],
   ["/invoices?tab=unpaid", ["ค้างจ่าย", "รับเงิน"]],
   ["/contracts?tab=expiring", ["รายเดือน", "ใกล้หมด", "ต่อสัญญา"]],
@@ -45,6 +44,15 @@ test("ปุ่มที่คู่มือบอก มีอยู่จร�
       await expect(page.locator("main").getByText(key).filter({ visible: true }).first(), `${path} ไม่มี "${key}"`).toBeVisible();
     }
   }
+
+  // ทำสัญญา: ปุ่มอยู่ในบรรทัดผู้เช่า และปุ่มสร้างขึ้นเมื่อเลือกครบ (ลำดับเดียวกับที่คู่มือบอก)
+  for (const key of ["ผู้เช่าใหม่", "สร้างสัญญาเช่า"]) expect(keys, `คู่มือไม่ได้พูดถึง "${key}" แล้ว`).toContain(key);
+  await page.goto("/contracts/new");
+  await page.locator('[id="row-unit"]:visible button[aria-pressed="false"]').last().click();
+  await page.getByRole("button", { name: "เลือกผู้เช่า", exact: true }).filter({ visible: true }).click();
+  await expect(page.locator("main").getByRole("link", { name: "ผู้เช่าใหม่" }).filter({ visible: true })).toBeVisible();
+  await page.locator('[id="row-tenant"]:visible').getByRole("option").first().click();
+  await expect(page.locator("main").getByRole("button", { name: "สร้างสัญญาเช่า" }).filter({ visible: true })).toBeVisible();
 });
 
 test("ปุ่ม + มีรายการตรงกับคู่มือ", async ({ page }) => {

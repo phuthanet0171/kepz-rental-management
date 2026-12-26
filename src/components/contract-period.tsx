@@ -17,6 +17,7 @@ export function ContractPeriod({
   today,
   startName,
   endName,
+  summary = true,
 }: {
   start: string;
   end: string;
@@ -24,6 +25,8 @@ export function ContractPeriod({
   today: string;
   startName?: string;
   endName?: string;
+  /** บรรทัดสรุประยะใต้ช่อง (ปิดเมื่อหน้านั้นบอกไว้ที่อื่นแล้ว) */
+  summary?: boolean;
 }) {
   const setStart = (s: string) => onChange(s, shiftEnd(start, end, s));
   const first = addMonths(`${today.slice(0, 8)}01`, 1);
@@ -67,7 +70,7 @@ export function ContractPeriod({
           />
         )}
       </div>
-      {span && (
+      {summary && span && (
         <p className="rounded-xl bg-canvas px-3.5 py-2.5 text-sm sm:col-span-2" aria-live="polite">
           <span className="text-muted">ระยะสัญญา </span>
           <b>{span}</b>

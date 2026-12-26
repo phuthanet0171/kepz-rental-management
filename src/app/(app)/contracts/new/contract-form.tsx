@@ -1,26 +1,30 @@
 "use client";
 
 import clsx from "clsx";
-import { UserPlus } from "lucide-react";
+import { Banknote, CalendarDays, Package, PiggyBank, ReceiptText, SlidersHorizontal, UserPlus, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { EditRow } from "@/components/edit-row";
+import { HeroCard } from "@/components/hero-card";
 import { TaxPicker } from "@/components/tax-picker";
-import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
+import { Alert, Card, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { purposeFieldOf, type Category } from "@/lib/categories";
 import { rentLine } from "@/lib/due-date";
 import { ContractPeriod } from "@/components/contract-period";
 import { PickChips } from "@/components/ui/pick-chips";
 import { UnitPicker } from "@/components/unit-picker";
-import { endAfterMonths } from "@/lib/date-span";
+import { endAfterMonths, spanText } from "@/lib/date-span";
 import { addDays, addMonths, baht, BILLING_CYCLE_LABEL, BILLING_CYCLE_MONTHS, money, thDate } from "@/lib/format";
+import { roundMoney } from "@/lib/money";
+import { formatPhone } from "@/lib/thai-validate";
 import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { BillingCycle } from "@/lib/types";
 import { createContract } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
 import { RentalDocField } from "@/components/rental-doc-field";
 import { TenantPicker } from "@/components/tenant-picker";
-import { docFor, type DocKind, type TenantDocs } from "@/lib/rental-docs";
+import { docFor, docStatus, type DocKind, type TenantDocs } from "@/lib/rental-docs";
 
 export type UnitOption = {
   id: string;
@@ -37,6 +41,13 @@ export type TenantOption = { id: string; full_name: string; phone: string; docs:
 /** ค่าที่กรอกไว้ก่อนไปเพิ่มผู้เช่าใหม่ (กลับมาแล้วไม่ต้องกรอกซ้ำ) */
 export type ContractDraft = { start?: string; end?: string; rent?: string; deposit?: string; cycle?: BillingCycle; cut?: string; due?: string };
 
+/** เรื่องละ 1 บรรทัด แตะแล้วกางออก */
+type RowKey = "unit" | "tenant" | "period" | "rent" | "deposit" | "due" | "more";
+
+/**
+ * ทำสัญญาเช่า: การ์ดดำบอกยอดบิลแรก แล้วเรื่องละบรรทัดที่ระบบใส่ค่าให้ก่อน แตะเฉพาะเรื่องที่ต่างจากปกติ
+ * ที่ต้องเลือกเองมีแค่ของที่เช่ากับผู้เช่า (พื้นเหลือง) ปุ่มล่างพาไปเลือกเรื่องที่ยังขาด ครบแล้วจึงเป็นปุ่มสร้างสัญญา
+ */
 export function ContractForm({
   units,
   tenants,
@@ -80,10 +91,11 @@ export function ContractForm({
   const [cycle, setCycle] = useState<BillingCycle>(draft.cycle ?? "monthly");
   const [cutDay, setCutDay] = useState(draft.cut ?? (cycleDay ? String(cycleDay) : ""));
   const [rent, setRent] = useState(draft.rent ?? (defaultUnit ? String(defaultUnit.effective_price) : ""));
-  const depositFor = (price: number) => (depositMonths > 0 && price > 0 ? String(price * depositMonths) : "");
-  const [deposit, setDeposit] = useState(draft.deposit ?? (defaultUnit ? depositFor(defaultUnit.effective_price) : ""));
-  // แก้เงินประกันเองแล้ว = ไม่คำนวณทับ
-  const [depositTouched, setDepositTouched] = useState(draft.deposit !== undefined);
+  // เงินประกันคิดเป็นกี่เดือนของค่าเช่า (แก้ค่าเช่าแล้วคิดใหม่ให้) · null = พิมพ์ยอดเอง ไม่คิดทับ
+  const [depositCount, setDepositCount] = useState<number | null>(draft.deposit === undefined ? depositMonths : null);
+  const [depositText, setDepositText] = useState(draft.deposit ?? "");
+  const topRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<ReadonlySet<RowKey>>(() => new Set<RowKey>(defaultUnit ? [] : ["unit"]));
   // ครบกำหนดบิลแรก: ตั้งต้น = วันทำสัญญา หรือวันเริ่มสัญญาถ้าเริ่มทีหลัง · แก้เองแล้วไม่เปลี่ยนตามวันเริ่ม
   const [dueEdit, setDueEdit] = useState<string | null>(draft.due ?? null);
   const firstDue = dueEdit ?? (start > today ? start : today);
@@ -94,8 +106,9 @@ export function ContractForm({
   // เช่าสิ่งของรายเดือน: รถ = ใบขับขี่ · ของอื่น = บัตรประชาชน · สถานที่ = ไม่แนบในสัญญา
   const doc = unit ? docFor(unit.category, unit.unit_type_name) : null;
 
-
   const rentNum = Number(rent) || 0;
+  const deposit = depositCount === null ? depositText : String(roundMoney(rentNum * depositCount));
+  const depositNum = Number(deposit) || 0;
   // ตัดรอบวันเดียวกันทุกห้อง: รอบแรก = วันเริ่มสัญญา ถึงก่อนวันตัดรอบถัดไป (คิดค่าเช่าตามจำนวนวัน)
   const aligned = cycle === "monthly" && cutDay ? Number(cutDay) : null;
   const nextCut = (() => {
@@ -122,7 +135,7 @@ export function ContractForm({
   const firstRent = firstLine?.amount ?? rentNum * BILLING_CYCLE_MONTHS[cycle];
   // ภาษีของสัญญา: ใส่ในบิลแรก แล้วบิลถัดๆ ไป (รวมออกบิลทั้งเดือน) ใช้ตามใบก่อนหน้าเอง
   const [tax, setTax] = useState<TaxChoice>(defaultTax);
-  const firstTax = computeTax(firstRent, tax, VAT_RATE, Number(deposit) || 0);
+  const firstTax = computeTax(firstRent, tax, VAT_RATE, depositNum);
   // ช่องข้อความพิมพ์ลงสัญญา ตามหมวด (หอพักไม่มีช่องนี้ · ยังไม่เลือกห้อง = ยังไม่แสดง)
   const purposeField = unit ? purposeFieldOf(unit.category, unit.kind === "parking") : null;
   // ไปเพิ่มผู้เช่าใหม่แล้วกลับมา ค่าที่กรอกไว้ยังอยู่ (มีแต่ห้อง วันที่ และตัวเลข ไม่มีข้อมูลส่วนตัว)
@@ -132,18 +145,87 @@ export function ContractForm({
       start,
       end,
       rent,
-      deposit: depositTouched ? deposit : "",
+      deposit: depositCount === depositMonths ? "" : deposit,
       cycle,
       cut: cutDay || "0",
       due: dueEdit ?? "",
     }).filter(([, v]) => v),
   )}`;
 
+  const row = (key: RowKey) => ({
+    id: `row-${key}`,
+    open: open.has(key),
+    onOpenChange: (on: boolean) =>
+      setOpen((cur) => {
+        if (cur.has(key) === on) return cur;
+        const next = new Set(cur);
+        if (on) next.add(key);
+        else next.delete(key);
+        return next;
+      }),
+  });
+  /** ปุ่มล่างตอนยังเลือกไม่ครบ: กางบรรทัดนั้นแล้วเลื่อนไปหา */
+  const goTo = (key: RowKey) => {
+    row(key).onOpenChange(true);
+    setTimeout(() => document.getElementById(`row-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  /** เลือกแล้ว: พับรายการยาวๆ กลับ แล้วเลื่อนขึ้นให้เห็นยอดบนการ์ดดำ */
+  const picked = (key: RowKey) => {
+    row(key).onOpenChange(false);
+    setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  const missing: RowKey | null = !unit ? "unit" : !tenant ? "tenant" : null;
+  // บัตรที่ต้องแนบยังไม่มี = ช่องแนบขึ้นใต้ชื่อเลย · มีแล้วเก็บไว้ในบรรทัดผู้เช่า
+  const docStat = tenant && doc ? docStatus(doc, tenant.docs, start) : null;
+  const docShown = docStat && (open.has("tenant") || (ready[doc!] ? docStat === "missing" || docStat === "expired" : owner));
+  const startDay = Number(start.slice(8, 10)) || "-";
+  const taxText = [tax.vat && `VAT ${VAT_RATE}%`, tax.wht && `หัก ณ ที่จ่าย ${WHT_RATE}%`].filter(Boolean).join(" · ");
+
   return (
-    <ActionForm action={createContract} className="space-y-5">
-      <Card>
-        <CardHeader title="1. เช่าที่ไหน" />
-        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+    <ActionForm action={createContract} className="soft-cards space-y-4">
+      {/* ใคร เช่าอะไร บิลแรกเท่าไร: เปลี่ยนตามที่แก้ด้านล่างทันที */}
+      <div ref={topRef} className="scroll-mt-20">
+        <HeroCard
+          title={tenant?.full_name ?? "ยังไม่ได้เลือกผู้เช่า"}
+          sub={unit ? `${unit.code} · ${unit.unit_type_name} · ${unit.branch_name}` : "ยังไม่ได้เลือกของที่จะเช่า"}
+          label="บิลแรกที่ออกให้พร้อมสัญญา"
+          amount={money(unit ? firstTax.total : 0)}
+        >
+          {unit && rentNum > 0 && (
+            <div className="mt-1 space-y-0.5 text-sm text-ink-2">
+              <div className="tabular">
+                ค่าเช่า {money(firstRent)}
+                {depositNum > 0 && ` + เงินประกัน ${money(depositNum)}`}
+              </div>
+              {(firstTax.vat > 0 || firstTax.wht > 0) && (
+                <div className="tabular">
+                  {[
+                    firstTax.vat > 0 && (tax.inclusive ? `รวม VAT ${VAT_RATE}% แล้ว (${money(firstTax.vat)})` : `+ VAT ${VAT_RATE}% ${money(firstTax.vat)}`),
+                    firstTax.wht > 0 && `− หัก ณ ที่จ่าย ${WHT_RATE}% ${money(firstTax.wht)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                </div>
+              )}
+              {firstLine?.perDay && (
+                <div>
+                  รอบแรก {thDate(start)} – {thDate(firstBillEnd)} คิดค่าเช่า {firstLine.quantity} วัน
+                </div>
+              )}
+            </div>
+          )}
+        </HeroCard>
+      </div>
+
+      <Card className="divide-y divide-line overflow-hidden">
+        <EditRow
+          {...row("unit")}
+          icon={Package}
+          label="ของที่เช่า"
+          value={unit?.code ?? "ยังไม่ได้เลือก"}
+          sub={unit && [unit.unit_type_name, branches.length > 1 && unit.branch_name].filter(Boolean).join(" · ")}
+          need={!unit}
+        >
           {branches.length > 1 && (
             <Field label="สาขา">
               <select
@@ -162,52 +244,66 @@ export function ContractForm({
               </select>
             </Field>
           )}
-          <div className="sm:col-span-2">
-            <UnitPicker
-              name="unit_id"
-              units={branchUnits}
-              value={unitId}
-              onChange={(id) => {
+          <UnitPicker
+            inline
+            name="unit_id"
+            units={branchUnits}
+            value={unitId}
+            onChange={(id) => {
+              const u = units.find((x) => x.id === id);
+              // แตะชิ้นเดิม = แค่พับกลับ ราคาที่แก้ไว้ยังอยู่
+              if (u && id !== unitId) {
                 setUnitId(id);
-                const u = units.find((x) => x.id === id);
-                if (u) {
-                  setRent(String(u.effective_price));
-                  if (!depositTouched) setDeposit(depositFor(u.effective_price));
-                }
-              }}
-            />
-          </div>
-          {purposeField && (
-            <Field label={purposeField.label} className="sm:col-span-2" hint="พิมพ์ลงในสัญญา เว้นว่างได้ (จะเว้นจุดไว้ให้เขียนด้วยมือ)">
-              <input name="purpose" maxLength={200} placeholder={purposeField.placeholder} className="input" />
-            </Field>
-          )}
-        </div>
-      </Card>
+                setRent(String(u.effective_price));
+              }
+              picked("unit");
+            }}
+          />
+        </EditRow>
 
-      <Card>
-        <CardHeader
-          title="2. ผู้เช่า"
-          action={
-            <Link href={`/tenants/new?return=${encodeURIComponent(returnTo)}`} className="btn btn-outline btn-sm">
-              <UserPlus className="size-3.5" /> ผู้เช่าใหม่
-            </Link>
+        <EditRow
+          {...row("tenant")}
+          icon={UserRound}
+          label="ผู้เช่า"
+          value={tenant?.full_name ?? "ยังไม่ได้เลือก"}
+          sub={tenant && formatPhone(tenant.phone)}
+          need={!tenant}
+          after={
+            tenant &&
+            doc && (
+              <div hidden={!docShown} className="px-4 pt-1 pb-4 sm:px-5">
+                <RentalDocField key={`${tenant.id}:${doc}`} kind={doc} docs={tenant.docs} on={start} owner={owner} ready={ready[doc]} />
+              </div>
+            )
           }
-        />
-        <div className="space-y-3 p-4 sm:p-5">
-          <Field label="ผู้เช่า" required>
-            <TenantPicker tenants={tenants} value={tenantId} onChange={setTenantId} />
-          </Field>
-          {tenant && doc && <RentalDocField key={`${tenant.id}:${doc}`} kind={doc} docs={tenant.docs} on={start} owner={owner} ready={ready[doc]} />}
-        </div>
-      </Card>
+        >
+          <TenantPicker
+            inline
+            tenants={tenants}
+            action={
+              <Link href={`/tenants/new?return=${encodeURIComponent(returnTo)}`} className="btn btn-outline shrink-0">
+                <UserPlus className="size-4" /> ผู้เช่าใหม่
+              </Link>
+            }
+            value={tenantId}
+            onChange={(id) => {
+              setTenantId(id);
+              picked("tenant");
+            }}
+          />
+        </EditRow>
 
-      <Card>
-        <CardHeader title="3. ระยะสัญญาและรอบชำระ" />
-        <div className="space-y-4 p-4 sm:p-5">
+        <EditRow
+          {...row("period")}
+          icon={CalendarDays}
+          label="ระยะสัญญา"
+          value={spanText(start, end) || "ยังไม่ได้เลือกวัน"}
+          sub={start && end && `${thDate(start)} – ${thDate(end)}`}
+        >
           <ContractPeriod
             startName="start_date"
             endName="end_date"
+            summary={false}
             today={today}
             start={start}
             end={end}
@@ -216,6 +312,32 @@ export function ContractForm({
               setEnd(e);
             }}
           />
+        </EditRow>
+
+        <EditRow
+          {...row("rent")}
+          icon={Banknote}
+          label="ค่าเช่า"
+          value={<span className="tabular">{rentNum > 0 ? `${money(rentNum)} บาท/เดือน` : "ยังไม่ได้ใส่"}</span>}
+          sub={`จ่าย${BILLING_CYCLE_LABEL[cycle]}`}
+        >
+          <Field
+            label="ค่าเช่าต่อเดือน (บาท)"
+            required
+            hint={unit ? `ราคาตั้งต้นของ ${unit.code} ${baht(unit.effective_price)} ปรับเฉพาะสัญญานี้ได้` : undefined}
+          >
+            <input
+              name="monthly_rent"
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+              step="0.01"
+              required
+              className="input tabular"
+              value={rent}
+              onChange={(e) => setRent(e.target.value)}
+            />
+          </Field>
           <div>
             <span className="label">รอบการชำระ</span>
             <div className="grid grid-cols-3 gap-2">
@@ -223,7 +345,7 @@ export function ContractForm({
                 <label
                   key={c}
                   className={clsx(
-                    "cursor-pointer rounded-xl border-2 px-2 py-2.5 text-center transition",
+                    "cursor-pointer rounded-xl border-2 px-1.5 py-2.5 text-center transition",
                     cycle === c ? "border-ink bg-brand-soft" : "border-line hover:border-ink/30",
                   )}
                 >
@@ -236,76 +358,24 @@ export function ContractForm({
                     className="sr-only"
                   />
                   <span className="block text-sm font-semibold">{BILLING_CYCLE_LABEL[c]}</span>
-                  {rentNum > 0 && (
-                    <span className="tabular block text-xs text-muted">{money(rentNum * BILLING_CYCLE_MONTHS[c])} บาท/รอบ</span>
-                  )}
+                  {rentNum > 0 && <span className="tabular block text-xs text-muted">{money(rentNum * BILLING_CYCLE_MONTHS[c])}</span>}
                 </label>
               ))}
             </div>
           </div>
-          {/* วันตัดรอบใช้ค่าจากหน้าตั้งค่าอยู่แล้ว: ซ่อนไว้ กดเปิดเมื่ออยากเปลี่ยนเฉพาะสัญญานี้ */}
-          {cycleDay !== undefined && cycle === "monthly" && (
-            <details className="group rounded-xl border border-line px-3.5 py-2.5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm select-none">
-                <span>
-                  <span className="text-muted">ออกบิล: </span>
-                  <b>{aligned ? `ทุกวันที่ ${aligned}` : `ตามวันเริ่มสัญญา (วันที่ ${Number(start.slice(8, 10)) || "-"})`}</b>
-                </span>
-                <span className="text-xs font-medium underline underline-offset-2 group-open:hidden">เปลี่ยน</span>
-              </summary>
-              <div className="pt-3">
-            <Field
-              label="ออกบิลวันไหน"
-              help="เลือกวันเดียวกับสัญญาอื่น จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวันให้"
-              hint={
-                aligned
-                  ? `ออกบิลทุกวันที่ ${aligned} พร้อมสัญญาอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
-                  : "ออกบิลทุกเดือนตรงกับวันเริ่มสัญญา"
-              }
-            >
-              <select name="cycle_day" value={cutDay} onChange={(e) => setCutDay(e.target.value)} className="input sm:max-w-xs">
-                <option value="">ตามวันเริ่มสัญญา (วันที่ {Number(start.slice(8, 10)) || "-"})</option>
-                {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    ทุกวันที่ {n} ของเดือน
-                  </option>
-                ))}
-              </select>
-            </Field>
-              </div>
-            </details>
-          )}
-        </div>
-      </Card>
+        </EditRow>
 
-      <Card>
-        <CardHeader title="4. ค่าเช่าและเงินประกัน" />
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field
-              label="ค่าเช่าต่อเดือน (บาท)"
-              required
-              hint={unit ? `ราคาตั้งต้นของ ${unit.code} ${baht(unit.effective_price)} ปรับเฉพาะสัญญานี้ได้` : undefined}
-            >
-              <input
-                name="monthly_rent"
-                type="number"
-                inputMode="decimal"
-                min={0.01}
-                step="0.01"
-                required
-                className="input tabular"
-                value={rent}
-                onChange={(e) => {
-                  setRent(e.target.value);
-                  if (!depositTouched) setDeposit(depositFor(Number(e.target.value) || 0));
-                }}
-              />
-            </Field>
+        <EditRow
+          {...row("deposit")}
+          icon={PiggyBank}
+          label="เงินประกัน"
+          value={<span className="tabular">{deposit === "" ? "ยังไม่ได้ใส่" : depositCount && !rentNum ? `ค่าเช่า ${depositCount} เดือน` : depositNum > 0 ? `${money(depositNum)} บาท` : "ไม่เก็บ"}</span>}
+          sub={depositNum > 0 && "คืนตอนย้ายออก"}
+        >
+          <div>
             <Field
               label="เงินประกัน (บาท)"
               required
-              hint={depositMonths > 0 && !depositTouched ? `คิดให้ ${depositMonths} เดือนตามที่ตั้งไว้ แก้ได้` : "ไม่เก็บใส่ 0"}
               help="เงินที่เก็บไว้ก่อน คืนตอนย้ายออก (หักค่าเสียหายหรือค่าค้างได้) · Kepz ใส่ไว้ในบิลแรกให้เอง"
               example="ค่าเช่า 3,000 เก็บ 2 เดือน = 6,000 บิลแรกจะมีค่าเช่า 3,000 + เงินประกัน 6,000"
             >
@@ -320,33 +390,23 @@ export function ContractForm({
                 className="input tabular"
                 value={deposit}
                 onChange={(e) => {
-                  setDeposit(e.target.value);
-                  setDepositTouched(true);
+                  setDepositText(e.target.value);
+                  setDepositCount(null);
                 }}
               />
             </Field>
+            <PickChips
+              label="ปุ่มลัดเงินประกัน"
+              options={[...new Set([0, 1, 2, depositMonths])]
+                .sort((a, b) => a - b)
+                .map((n) => ({ key: String(n), label: n ? `${n} เดือน` : "ไม่เก็บ", on: depositCount === n, pick: () => setDepositCount(n) }))}
+            />
           </div>
+        </EditRow>
 
-          {/* ส่วนใหญ่ไม่มีภาษี: ย่อไว้ กดเปิดเมื่อต้องใช้ (ค่าที่เลือกยังส่งไปกับฟอร์ม) */}
-          <details className="group rounded-xl border border-line px-3.5 py-2.5">
-            <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 text-sm select-none">
-              <span>
-                <span className="text-muted">ภาษีในบิล: </span>
-                <b>{[tax.vat && `VAT ${VAT_RATE}%`, tax.wht && `หัก ณ ที่จ่าย ${WHT_RATE}%`].filter(Boolean).join(" · ") || "ไม่มี"}</b>
-              </span>
-              <span className="text-xs font-medium underline underline-offset-2 group-open:hidden">เปลี่ยน</span>
-            </summary>
-            <div className="pt-3 pb-1">
-              <p className="mb-2 text-xs text-muted">ใช้กับบิลแรกและบิลทุกรอบของสัญญานี้ (ผู้เช่าเป็นบริษัทมักต้องหัก ณ ที่จ่าย) · แก้ทีหลังได้ที่หน้าบิล</p>
-              <TaxPicker value={tax} onChange={setTax} />
-            </div>
-          </details>
-          {tax.vat && !hasTaxId && (
-            <Alert tone="warn">ยังไม่ได้กรอกเลขประจำตัวผู้เสียภาษีของกิจการ กรุณากรอกที่ ตั้งค่า → ข้อมูลกิจการ ก่อนออกบิลแบบมี VAT</Alert>
-          )}
-
+        <EditRow {...row("due")} icon={ReceiptText} label="บิลแรกจ่ายภายใน" value={firstDue ? `${thDate(firstDue)}${firstDue === today ? " (วันนี้)" : ""}` : "ยังไม่ได้เลือกวัน"}>
           <div>
-            <Field label="บิลแรกครบกำหนดวันไหน" required hint="ค่าเช่างวดแรกและเงินประกัน · บิลรอบถัดไปครบกำหนดตามที่ตั้งไว้ในตั้งค่า">
+            <Field label="บิลแรกครบกำหนดวันไหน" required hint="บิลรอบถัดไปครบกำหนดตามที่ตั้งไว้ในตั้งค่า">
               <DateInput name="first_due" required min={today} className="input" aria-label="บิลแรกครบกำหนดวันไหน" value={firstDue} onChange={(e) => setDueEdit(e.target.value)} />
             </Field>
             <PickChips
@@ -361,93 +421,65 @@ export function ContractForm({
                 .map((o) => ({ key: o.key, label: o.label, on: firstDue === o.iso, pick: () => setDueEdit(o.iso) }))}
             />
           </div>
+        </EditRow>
 
+        <EditRow
+          {...row("more")}
+          icon={SlidersHorizontal}
+          label="อื่นๆ (ไม่ใส่ก็ได้)"
+          value={[purposeField?.label, "ภาษี", "หมายเหตุ"].filter(Boolean).join(" · ")}
+          sub={[cycle === "monthly" && `ออกบิลทุกวันที่ ${aligned ?? startDay}`, taxText || "ไม่มีภาษี"].filter(Boolean).join(" · ")}
+        >
+          {purposeField && (
+            <Field label={purposeField.label} hint="พิมพ์ลงในสัญญา เว้นว่างได้ (จะเว้นจุดไว้ให้เขียนด้วยมือ)">
+              <input name="purpose" maxLength={200} placeholder={purposeField.placeholder} className="input" />
+            </Field>
+          )}
+          {cycleDay !== undefined && cycle === "monthly" && (
+            <Field
+              label="ออกบิลวันไหน"
+              help="เลือกวันเดียวกับสัญญาอื่น จะออกบิลพร้อมกันได้ทีเดียว · เดือนแรกที่ไม่เต็มเดือน คิดค่าเช่าตามจำนวนวันให้"
+              hint={
+                aligned
+                  ? `ออกบิลทุกวันที่ ${aligned} พร้อมสัญญาอื่น · รอบแรก ${thDate(start)} – ${thDate(firstBillEnd)} คิดค่าเช่าตามจำนวนวัน`
+                  : "ออกบิลทุกเดือนตรงกับวันเริ่มสัญญา"
+              }
+            >
+              <select name="cycle_day" value={cutDay} onChange={(e) => setCutDay(e.target.value)} className="input sm:max-w-xs">
+                <option value="">ตามวันเริ่มสัญญา (วันที่ {startDay})</option>
+                {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    ทุกวันที่ {n} ของเดือน
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <div>
+            <span className="label">ภาษีในบิล</span>
+            <p className="mb-2 text-xs text-muted">ใช้กับบิลแรกและบิลทุกรอบของสัญญานี้ (ผู้เช่าเป็นบริษัทมักต้องหัก ณ ที่จ่าย) · แก้ทีหลังได้ที่หน้าบิล</p>
+            <TaxPicker value={tax} onChange={setTax} />
+          </div>
           <Field label="หมายเหตุ / เงื่อนไขเพิ่มเติม">
             <textarea name="note" rows={2} className="input min-h-0" />
           </Field>
-        </div>
+        </EditRow>
       </Card>
 
-      {unit && end && rentNum > 0 && (
-        <Card className="border-ink bg-ink p-4 text-white sm:p-5">
-          <div className="text-sm text-white/60">สรุปสัญญา</div>
-          <div className="mt-1 text-lg font-semibold">
-            {unit.code} · {unit.branch_name}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <div className="text-white/60">ระยะสัญญา</div>
-              <div>
-                {thDate(start)} – {thDate(end)}
-              </div>
-            </div>
-            <div>
-              <div className="text-white/60">ค่าเช่า</div>
-              <div className="tabular">{money(rentNum)} บาท/เดือน</div>
-            </div>
-            <div>
-              <div className="text-white/60">เงินประกัน</div>
-              <div className="tabular">{money(Number(deposit) || 0)} บาท</div>
-            </div>
-          </div>
-          {/* ใบวางบิลแรกที่ระบบออกให้พร้อมสัญญา */}
-          <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm">
-            <div className="mb-1.5 font-semibold text-brand">ใบวางบิลแรก (ออกให้อัตโนมัติ)</div>
-            <div className="flex justify-between gap-3">
-              <span className="text-white/80">
-                ค่าเช่า {thDate(start)} – {thDate(firstBillEnd)}
-                {firstLine?.perDay && ` (${firstLine.quantity} วัน)`}
-              </span>
-              <span className="tabular">{money(firstRent)}</span>
-            </div>
-            {Number(deposit) > 0 && (
-              <div className="flex justify-between gap-3">
-                <span className="text-white/80">เงินประกัน</span>
-                <span className="tabular">{money(Number(deposit))}</span>
-              </div>
-            )}
-            {firstTax.vat > 0 && (
-              <div className="flex justify-between gap-3">
-                <span className="text-white/80">
-                  ภาษีมูลค่าเพิ่ม {VAT_RATE}%{tax.inclusive ? " (รวมในค่าเช่าแล้ว)" : ""}
-                </span>
-                <span className="tabular">{tax.inclusive ? `(${money(firstTax.vat)})` : money(firstTax.vat)}</span>
-              </div>
-            )}
-            {firstTax.wht > 0 && (
-              <div className="flex justify-between gap-3">
-                <span className="text-white/80">หัก ณ ที่จ่าย {WHT_RATE}%</span>
-                <span className="tabular">−{money(firstTax.wht)}</span>
-              </div>
-            )}
-            <div className="mt-1.5 flex justify-between gap-3 border-t border-white/20 pt-1.5 font-semibold">
-              <span>
-                รวมที่ต้องชำระ <span className="font-normal text-white/80">ภายใน {thDate(firstDue)}</span>
-              </span>
-              <span className="tabular text-brand">{money(firstTax.total)} บาท</span>
-            </div>
-          </div>
-        </Card>
+      {tax.vat && !hasTaxId && (
+        <Alert tone="warn">ยังไม่ได้กรอกเลขประจำตัวผู้เสียภาษีของกิจการ กรุณากรอกที่ ตั้งค่า → ข้อมูลกิจการ ก่อนออกบิลแบบมี VAT</Alert>
       )}
 
-      <FormActions
-        summary={
-          rentNum > 0 && (
-            <>
-              <span className="text-muted">
-                ชำระแรกเข้ารวม
-                {(tax.vat || tax.wht) && (
-                  <span className="text-xs"> ({[tax.vat && `VAT ${VAT_RATE}%`, tax.wht && `หัก ${WHT_RATE}%`].filter(Boolean).join(" · ")})</span>
-                )}
-              </span>
-              <b className="tabular">{money(firstTax.total)} บาท</b>
-            </>
-          )
-        }
-      >
-        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังสร้างสัญญา…">
-          สร้างสัญญาเช่า
-        </SubmitButton>
+      <FormActions>
+        {missing ? (
+          <button key="next" type="button" onClick={() => goTo(missing)} className="btn btn-brand min-h-12 text-base sm:min-w-64">
+            {missing === "unit" ? "เลือกของที่จะเช่า" : "เลือกผู้เช่า"}
+          </button>
+        ) : (
+          <SubmitButton key="save" className="btn btn-brand min-h-12 text-base sm:min-w-64" pendingText="กำลังสร้างสัญญา…">
+            สร้างสัญญาเช่า
+          </SubmitButton>
+        )}
       </FormActions>
     </ActionForm>
   );

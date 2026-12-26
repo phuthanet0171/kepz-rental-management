@@ -1119,6 +1119,12 @@ dialog::backdrop {
     transform: translateY(-6px);
   }
 }
+/* ช่องกรอกที่กางใต้บรรทัด (components/edit-row.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .edit-row-panel {
+    animation: fade-in 0.2s ease-out;
+  }
+}
 
 /*
  * มือถือ: ลิงก์ตัวเล็กในข้อความ (ชื่อผู้เช่า เบอร์โทร เลขห้อง เลขบิล) สูงแค่ ~18px กดพลาดง่าย

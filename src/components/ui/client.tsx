@@ -213,8 +213,11 @@ export function ActionForm({
         markInvalid(el);
         if (firstInvalid.current) return;
         firstInvalid.current = true;
-        setTimeout(() => (firstInvalid.current = false), 0);
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        // รอให้แถวที่พับอยู่กางก่อน (ช่องที่ยังซ่อนอยู่เลื่อนไปหาไม่ได้)
+        setTimeout(() => {
+          firstInvalid.current = false;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 0);
         setTimeout(() => el.focus({ preventScroll: true }), 350);
       }}
       onInputCapture={(e) => {

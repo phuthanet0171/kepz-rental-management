@@ -12,11 +12,14 @@ export function UnitPicker({
   value,
   onChange,
   name,
+  inline = false,
 }: {
   units: PickerUnit[];
   value: string;
   onChange: (id: string) => void;
   name?: string;
+  /** แสดงรายการไว้ตลอด ชิ้นที่เลือกมีกรอบเข้ม (ใช้ในบรรทัดที่พับได้ ซึ่งบอกชิ้นที่เลือกอยู่แล้ว) */
+  inline?: boolean;
 }) {
   const [type, setType] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -30,7 +33,7 @@ export function UnitPicker({
       <span className="label">
         เลือกที่ว่าง<span className="ml-0.5 text-bad">*</span>
       </span>
-      {chosen ? (
+      {chosen && !inline ? (
         <div className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-brand-soft px-3.5 py-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg leading-tight font-bold">{chosen.code}</div>
@@ -69,8 +72,12 @@ export function UnitPicker({
               <button
                 key={u.id}
                 type="button"
+                aria-pressed={u.id === value}
                 onClick={() => onChange(u.id)}
-                className="min-w-0 rounded-2xl border-2 border-line bg-surface px-3 py-2.5 text-left transition hover:border-ink/30"
+                className={clsx(
+                  "min-w-0 rounded-2xl border-2 px-3 py-2.5 text-left transition",
+                  u.id === value ? "border-ink bg-brand-soft" : "border-line bg-surface hover:border-ink/30",
+                )}
               >
                 <span className="block truncate font-semibold">{u.code}</span>
                 {!active && types.length > 1 && <span className="block truncate text-xs text-muted">{u.unit_type_name}</span>}
