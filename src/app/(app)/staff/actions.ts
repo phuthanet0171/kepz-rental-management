@@ -60,7 +60,7 @@ async function syncPayrollExpenses(
     if (error) return `แต่ลบรายจ่ายค่าจ้างเดิมไม่สำเร็จ: ${thaiError(error, "ลองอีกครั้ง")}`;
   }
   if (!added.length) return null;
-  if (!e.branchId) return "ยังไม่ได้ลงเป็นรายจ่าย เพราะยังไม่ระบุสาขาของพนักงาน (ระบุได้ที่แท็บประวัติ)";
+  if (!e.branchId) return "ยังไม่ได้ลงเป็นรายจ่าย เพราะยังไม่ระบุสาขาของพนักงาน (ระบุได้ที่ข้อมูลส่วนตัว)";
   const name = fullName(e) || "พนักงาน";
   const rows = added
     .map((m) => ({ m, p: payroll(e, m) }))

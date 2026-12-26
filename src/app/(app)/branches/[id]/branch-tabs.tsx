@@ -3,8 +3,9 @@
 import clsx from "clsx";
 import { useSearchParams } from "next/navigation";
 import type { KeyboardEvent, ReactNode } from "react";
+import { FormActions } from "@/components/ui";
 
-export type BranchTab = { key: string; label: string; /** เรื่องที่ค้างในแท็บนี้ (จุดแดงบนชื่อแท็บ) */ alert?: string; panel: ReactNode };
+export type BranchTab = { key: string; label: string; /** เรื่องที่ค้างในแท็บนี้ (จุดแดงบนชื่อแท็บ) */ alert?: string; panel: ReactNode; /** ปุ่มหลักของแท็บ: มือถือติดล่างจอ · คอมอยู่ขวาของแท็บ */ action: ReactNode };
 
 /** แท็บของหน้าจัดการสาขา: สลับทันทีไม่โหลดใหม่ · จำแท็บไว้ใน URL (?tab=) กดย้อนกลับมาแล้วอยู่แท็บเดิม */
 export function BranchTabs({ tabs }: { tabs: BranchTab[] }) {
@@ -34,7 +35,7 @@ export function BranchTabs({ tabs }: { tabs: BranchTab[] }) {
         role="tablist"
         aria-label="เรื่องของสาขา"
         onKeyDown={onKey}
-        className="card my-3 grid gap-1 rounded-[18px] p-[5px] sm:my-4 lg:max-w-xl"
+        className="card my-3 grid gap-1 rounded-[18px] p-[5px] sm:my-4 lg:w-full lg:max-w-xl"
         style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       >
         {tabs.map((t, i) => (
@@ -67,6 +68,13 @@ export function BranchTabs({ tabs }: { tabs: BranchTab[] }) {
           {t.panel}
         </div>
       ))}
+      <FormActions className="branch-action">
+        {tabs.map((t, i) => (
+          <div key={t.key} hidden={i !== on} className="grid">
+            {t.action}
+          </div>
+        ))}
+      </FormActions>
     </>
   );
 }

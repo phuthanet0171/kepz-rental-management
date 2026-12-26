@@ -41,7 +41,7 @@ export function BranchPhoto({ branchId, url, children }: { branchId: string; url
     <div className="shrink-0">
       <label
         title={url ? "เปลี่ยนรูปสาขา" : "เพิ่มรูปสาขา"}
-        className="relative block size-20 cursor-pointer rounded-[20px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white sm:size-24"
+        className="relative block size-20 max-[359px]:size-14 cursor-pointer rounded-[20px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white sm:size-24"
       >
         <span className={clsx("block size-full overflow-hidden rounded-[20px] border-2 border-brand bg-[#fffaf0]", pending && "animate-pulse")}>
           {url ? (

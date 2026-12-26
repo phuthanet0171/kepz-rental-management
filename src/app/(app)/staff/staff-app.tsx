@@ -1,38 +1,24 @@
 "use client";
 
 import clsx from "clsx";
-import {
-  CalendarX,
-  Camera,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Eye,
-  EyeOff,
-  HandCoins,
-  IdCard,
-  Plus,
-  Star,
-  Trash2,
-  UserRound,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import Link from "next/link";
+import { CalendarX, Camera, Check, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, HandCoins, IdCard, Star, Trash2, UserRound, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TeamSwitch } from "@/components/money-switch";
-import { Alert, Card, CardHeader, Field, PageHeader } from "@/components/ui";
-import { isDemo } from "@/lib/demo/mode";
-import { baht, money, thDate, thMonth, thMonthLong, todayTH } from "@/lib/format";
-import { shiftMonth } from "@/lib/expenses";
+import { Alert, Card, CardHeader, Field, FormActions, PageHeader } from "@/components/ui";
+import { ActionForm, SubmitButton } from "@/components/ui/client";
+import { DateInput } from "@/components/ui/date-input";
+import { FoldRow, OpenRow } from "@/components/ui/fold-row";
+import { deleteWithUndo, toast, useHiddenRows } from "@/components/ui/toast";
 import { safeAction } from "@/lib/client-errors";
+import { isDemo } from "@/lib/demo/mode";
+import { shiftMonth } from "@/lib/expenses";
+import { baht, money, thDate, thMonth, thMonthLong, todayTH } from "@/lib/format";
 import {
   attendanceCount,
   clearLegacyStaff,
   employedIn,
-  emptyEmployee,
   fullName,
+  initials,
   loadStaff,
   NATIONALITIES,
   payroll,
@@ -43,25 +29,14 @@ import {
   withPaid,
   type Employee,
 } from "@/lib/staff";
+import type { ActionState } from "@/lib/types";
 import { deleteStaffMember, importStaff, saveStaffMember } from "./actions";
-import { AdvanceTab, AttendanceTab, EvaluationTab, OtTab, SalaryTab } from "./staff-records";
-import { DateInput } from "@/components/ui/date-input";
-import { deleteWithUndo, HideIfDeleting, toast } from "@/components/ui/toast";
+import { AddStaffButton } from "./add-staff";
+import { AdvancePanel, AttendancePanel, attendanceText, EvaluationTab, OtPanel, PayPanel, type Change } from "./staff-records";
 
 const saveRemote = safeAction(saveStaffMember, "บันทึกข้อมูลพนักงานไม่สำเร็จ");
 const deleteRemote = safeAction(deleteStaffMember, "ลบพนักงานไม่สำเร็จ");
 const importRemote = safeAction(importStaff, "นำเข้าข้อมูลพนักงานไม่สำเร็จ");
-
-type Tab = "resume" | "salary" | "ot" | "advance" | "attendance" | "evaluation";
-/** เรียงตามที่ใช้บ่อย: ค่าจ้างก่อน ข้อมูลส่วนตัว (กรอกครั้งเดียว) ไว้ท้าย */
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-  { key: "salary", label: "ค่าจ้าง", icon: Wallet },
-  { key: "ot", label: "OT", icon: Clock },
-  { key: "advance", label: "เบิกเงิน", icon: HandCoins },
-  { key: "attendance", label: "ขาด ลา สาย", icon: CalendarX },
-  { key: "evaluation", label: "ประเมิน", icon: Star },
-  { key: "resume", label: "ข้อมูลส่วนตัว", icon: UserRound },
-];
 
 // เดือนตามเวลาไทย (เวลา UTC จะได้เดือนก่อนหน้าช่วงเที่ยงคืนถึง 7 โมงเช้าวันที่ 1)
 const thisMonth = () => todayTH().slice(0, 7);
@@ -69,7 +44,8 @@ const thisMonth = () => todayTH().slice(0, 7);
 type Branch = { id: string; name: string };
 
 /**
- * หน้าพนักงาน: รายชื่อ → เปิดดูทีละคน (แท็บ ประวัติ เงินเดือน OT เบิกล่วงหน้า ขาดลาสาย ประเมิน)
+ * หน้าพนักงาน (แบบ ข · 26 ธ.ค. 2569): เลือกคนด้านบน → การ์ดดำ = รับสุทธิของเดือนกับปุ่มจ่าย → เรื่องละแถว แตะแล้วกาง
+ * ประเมินและข้อมูลส่วนตัวเปิดเป็นอีกหน้า (ฟอร์มยาว) · เปลี่ยนคนแล้วแถวที่กางไว้ยังกางอยู่ (ลง OT หลายคนต่อกันได้)
  * ใช้งานจริง: ข้อมูลอยู่ในฐานข้อมูลของกิจการ (initial มาจากเซิร์ฟเวอร์) ทุกการแก้บันทึกทันที
  * โหมดทดลอง (initial = null): ข้อมูลตัวอย่างในเครื่อง
  */
@@ -77,6 +53,7 @@ export function StaffApp({
   initial,
   branches = [],
   initialBranch = null,
+  initialWho = null,
   locked = false,
 }: {
   initial: Employee[] | null;
@@ -84,6 +61,8 @@ export function StaffApp({
   branches?: Branch[];
   /** เปิดหน้ามาพร้อมกรองสาขา (จากหน้าสาขา) */
   initialBranch?: string | null;
+  /** เปิดมาที่คนนี้เลย (แตะชื่อจากหน้าสาขา) */
+  initialWho?: string | null;
   /** เลือกสาขาไว้ด้านบนแล้ว: แสดงเฉพาะพนักงานของสาขานั้น ไม่มีปุ่มสาขาอื่น */
   locked?: boolean;
 }) {
@@ -91,12 +70,11 @@ export function StaffApp({
   const [list, setList] = useState<Employee[] | null>(initial);
   const [branchFilter, setBranchFilter] = useState<string | null>(initialBranch);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<Tab>("salary");
+  const [who, setWho] = useState<string | null>(initialWho);
+  const [view, setView] = useState<"main" | "resume" | "evaluation">("main");
   const [month, setMonth] = useState(thisMonth);
   const [full, setFull] = useState(false);
-  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const hiddenRows = useHiddenRows();
   const [legacy, setLegacy] = useState<Employee[]>([]);
   const [legacyMsg, setLegacyMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -113,30 +91,29 @@ export function StaffApp({
     latest.current = list;
   }, [list]);
 
-  /** แสดงผลทันที แล้วบันทึกลงฐานข้อมูล ถ้าไม่สำเร็จ ย้อนกลับและแจ้งเหตุผล · คืน true เมื่อบันทึกได้ */
-  const persist = async (next: Employee[], save: () => Promise<{ error?: string; message?: string } | null>) => {
+  /** แสดงผลทันที แล้วบันทึกลงฐานข้อมูล · ไม่สำเร็จ = ย้อนกลับ และคืนเหตุผลให้ฟอร์มที่เรียกแสดง */
+  const persist = async (next: Employee[], save: () => Promise<ActionState>): Promise<ActionState> => {
     const prev = latest.current;
     latest.current = next;
     setList(next);
-    setSaveErr(null);
     setNotice(null);
     if (local) {
       setFull(!saveStaff(next));
-      return true;
+      return { ok: true };
     }
     const res = await save();
     if (res?.error) {
       latest.current = prev;
       setList(prev);
-      setSaveErr(res.error);
-      return false;
+      return res;
     }
     if (res?.message) setNotice(res.message);
-    return true;
+    return res;
   };
   /** ลบพนักงาน: ซ่อนทันที กด "เลิกทำ" ได้ 5 วินาที แล้วจึงลบจริง (แทนกล่อง confirm ของเบราว์เซอร์) */
   const remove = (e: Employee) => {
-    setOpenId(null);
+    setView("main");
+    setWho(null);
     deleteWithUndo({
       key: `staff:${e.id}`,
       message: `ลบ ${fullName(e) || "พนักงาน"} แล้ว`,
@@ -155,134 +132,73 @@ export function StaffApp({
       },
     });
   };
-  const commitOne = (e: Employee, next: Employee[]) => persist(next, () => saveRemote(e));
-  const update = (e: Employee) => commitOne(e, (latest.current ?? []).map((x) => (x.id === e.id ? e : x)));
+  const change = async (id: string, fn: (e: Employee) => Employee): Promise<ActionState> => {
+    const cur = (latest.current ?? []).find((x) => x.id === id);
+    if (!cur) return { error: "ไม่พบพนักงานคนนี้แล้ว ลองโหลดหน้านี้ใหม่" };
+    const next = fn(cur);
+    return persist((latest.current ?? []).map((x) => (x.id === id ? next : x)), () => saveRemote(next));
+  };
   /** บันทึก/ยกเลิกว่าจ่ายค่าจ้างเดือนนั้น พร้อมปุ่มเลิกทำ */
   const setPaid = async (e: Employee, m: string, paid: boolean) => {
-    const cur = (latest.current ?? []).find((x) => x.id === e.id) ?? e;
-    const ok = await update(withPaid(cur, m, paid));
-    if (!ok) return;
+    const save = async (on: boolean) => {
+      const res = await change(e.id, (x) => withPaid(x, m, on));
+      if (res?.error) toast(res.error, { tone: "bad", ms: 6000 });
+      return !res?.error;
+    };
+    if (!(await save(paid))) return;
     const name = fullName(e) || "พนักงาน";
-    toast(paid ? `จ่ายค่าจ้าง ${name} รอบ ${thMonth(m)} แล้ว` : `ยกเลิกการจ่ายของ ${name} แล้ว`, {
-      undo: () => {
-        const now = (latest.current ?? []).find((x) => x.id === e.id);
-        if (now) void update(withPaid(now, m, !paid));
-      },
-    });
+    toast(paid ? `จ่ายค่าจ้าง ${name} รอบ ${thMonth(m)} แล้ว` : `ยกเลิกการจ่ายของ ${name} แล้ว`, { undo: () => void save(!paid) });
   };
-  const errBox = (saveErr || notice) && (
-    <Alert tone={saveErr ? "bad" : "warn"} className="mb-4">
-      {saveErr ?? notice}
-    </Alert>
-  );
   const branchName = (id: string | null | undefined) => (id ? (branches.find((b) => b.id === id)?.name ?? null) : null);
 
   if (!list) return <div className="h-40" />;
 
-  const open = list.find((e) => e.id === openId);
+  const shown = list.filter(
+    (e) => !hiddenRows.has(`staff:${e.id}`) && (branchFilter === null || (branchFilter === "none" ? !branchName(e.branchId) : e.branchId === branchFilter)),
+  );
+  const open = shown.find((e) => e.id === who) ?? shown[0];
 
-  if (adding) {
+  if (open && view !== "main") {
     return (
       <>
-        <BackButton onClick={() => setAdding(false)}>พนักงานทั้งหมด</BackButton>
-        <PageHeader title="เพิ่มพนักงาน" />
-        <ResumeForm
-          initial={{ ...emptyEmployee(), branchId: branchFilter && branchFilter !== "none" ? branchFilter : branches.length === 1 ? branches[0].id : null }}
-          branches={branches}
-          submitLabel="บันทึกพนักงาน"
-          onCancel={() => setAdding(false)}
-          onSave={(e) => {
-            void commitOne(e, [...list, e]);
-            setAdding(false);
-            setOpenId(e.id);
-            setTab("resume");
-          }}
-        />
-      </>
-    );
-  }
-
-  if (open) {
-    return (
-      <>
-        <BackButton onClick={() => setOpenId(null)}>พนักงานทั้งหมด</BackButton>
-        <ProfileHead e={open} month={thisMonth()} branch={branches.length > 1 ? branchName(open.branchId) : undefined} />
+        <BackButton onClick={() => setView("main")}>{open.nickname || open.firstName || "พนักงาน"}</BackButton>
+        <PageHeader title={view === "resume" ? "ข้อมูลส่วนตัว" : "ประเมิน"} subtitle={fullName(open)} />
         {full && <StorageFull />}
-        {errBox}
-        {/* แท็บเป็นตาราง 3 ช่อง เห็นครบบนมือถือ ไม่ต้องเลื่อนข้าง */}
-        <nav className="my-4 grid grid-cols-3 gap-2 sm:grid-cols-6" role="tablist" aria-label="ข้อมูลพนักงาน">
-          {TABS.map((t) => {
-            const n = tabCount(open, t.key, thisMonth());
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
-                className={clsx(
-                  "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2 text-xs font-semibold transition sm:text-sm",
-                  tab === t.key ? "border-ink bg-ink text-white shadow-sm" : "border-line bg-surface text-ink-2 hover:border-ink/30",
-                )}
-              >
-                <t.icon className={clsx("size-5", tab === t.key ? "text-brand" : "text-muted")} />
-                {t.label}
-                {n && (
-                  <span
-                    className={clsx(
-                      "tabular absolute top-1.5 right-1.5 rounded-full px-1.5 text-[11px] leading-5 font-bold",
-                      tab === t.key ? "bg-brand text-ink" : "bg-canvas text-ink-2",
-                    )}
-                  >
-                    {n}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-        {tab === "resume" && (
+        {view === "resume" ? (
           <ResumeForm
             key={open.id}
             initial={open}
             branches={branches}
-            submitLabel="บันทึกการแก้ไข"
-            onSave={update}
+            // แก้เฉพาะช่องในฟอร์มนี้ (OT เบิกเงิน การจ่าย ใช้ค่าล่าสุดเสมอ)
+            onSave={(f) => change(open.id, (x) => ({ ...f, ot: x.ot, advances: x.advances, attendance: x.attendance, evaluations: x.evaluations, paidMonths: x.paidMonths }))}
+            onDone={() => setView("main")}
             onDelete={() => remove(open)}
           />
+        ) : (
+          <EvaluationTab key={open.id} e={open} onChange={(fn) => change(open.id, fn)} />
         )}
-        {tab === "salary" && (
-          <SalaryTab
-            e={open}
-            onChange={update}
-            onPaid={(m, paid) => setPaid(open, m, paid)}
-            branchName={branches.length ? branchName(open.branchId) : undefined}
-          />
-        )}
-        {tab === "ot" && <OtTab e={open} onChange={update} />}
-        {tab === "advance" && <AdvanceTab e={open} onChange={update} />}
-        {tab === "attendance" && <AttendanceTab e={open} onChange={update} />}
-        {tab === "evaluation" && <EvaluationTab e={open} onChange={update} />}
       </>
     );
   }
 
-  const m = month;
-  const shown =
-    branchFilter === null
-      ? list
-      : branchFilter === "none"
-        ? list.filter((e) => !branchName(e.branchId))
-        : list.filter((e) => e.branchId === branchFilter);
   return (
     <>
       <PageHeader
         title="พนักงาน"
-        subtitle="ค่าจ้าง OT เบิกเงิน ขาด ลา สาย และประวัติพนักงาน"
+        inlineActions
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> เพิ่มพนักงาน
-          </button>
+          <AddStaffButton
+            branches={branches}
+            branchId={branchFilter && branchFilter !== "none" ? branchFilter : branches.length === 1 ? branches[0].id : null}
+            onSave={async (e) => {
+              const res = await persist([...(latest.current ?? []), e], () => saveRemote(e));
+              if (res?.error) return res;
+              setWho(e.id);
+              // เลือกสาขาอื่นในฟอร์ม: ย้ายไปดูสาขานั้น ไม่งั้นคนที่เพิ่งเพิ่มหายไปจากหน้า
+              setBranchFilter((b) => (b === null ? b : (e.branchId ?? "none")));
+              return res;
+            }}
+          />
         }
       />
       <TeamSwitch active="staff" />
@@ -291,7 +207,11 @@ export function StaffApp({
           โหมดทดลอง: ข้อมูลตัวอย่าง เก็บไว้ในเครื่องนี้เท่านั้น
         </Alert>
       )}
-      {errBox}
+      {notice && (
+        <Alert tone="warn" className="mb-4">
+          {notice}
+        </Alert>
+      )}
       {legacy.length > 0 && (
         <Alert tone="info" className="mb-4">
           <p>
@@ -351,7 +271,7 @@ export function StaffApp({
               type="button"
               onClick={() => setBranchFilter(b.id)}
               className={clsx(
-                "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition",
+                "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition",
                 branchFilter === b.id ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface text-ink-2 hover:border-ink/30",
               )}
             >
@@ -361,139 +281,207 @@ export function StaffApp({
           ))}
         </nav>
       )}
-      {shown.length > 0 && <PayrollHero list={shown} month={m} onMonth={setMonth} />}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((e) => {
-          const p = payroll(e, m);
-          const c = attendanceCount(e, m);
-          const started = employedIn(e, m);
-          const branch = branchName(e.branchId);
-          return (
-            <HideIfDeleting key={e.id} id={`staff:${e.id}`}>
-              <li className="card relative flex items-center gap-3 p-3.5 transition hover:border-ink/25 hover:shadow-sm">
-                <Avatar e={e} className="size-12" />
-                <div className="min-w-0 flex-1">
-                  {/* ทั้งการ์ดกดเปิดได้ (ยกเว้นปุ่มจ่าย) */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenId(e.id);
-                      setTab("salary");
-                    }}
-                    className="block w-full truncate text-left font-semibold after:absolute after:inset-0 after:rounded-[inherit]"
-                  >
-                    {fullName(e) || "ยังไม่ใส่ชื่อ"}
-                    {e.nickname && <span className="font-normal text-muted"> ({e.nickname})</span>}
-                  </button>
-                  <span className="block truncate text-xs text-muted">
-                    {e.position || "ยังไม่ระบุตำแหน่ง"}
-                    {branches.length > 1 && branch && ` · ${branch}`}
-                  </span>
-                  {(p.otHours > 0 || c.absent + c.late > 0 || (branches.length > 1 && !branch)) && (
-                    <span className="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
-                      {branches.length > 1 && !branch && <Pill tone="warn">ยังไม่ระบุสาขา</Pill>}
-                      {p.otHours > 0 && <Pill>OT {p.otHours} ชม.</Pill>}
-                      {c.absent + c.late > 0 && <Pill tone="warn">ขาด/สาย {c.absent + c.late}</Pill>}
-                    </span>
-                  )}
-                </div>
-                <div className="relative z-10 shrink-0 text-right">
-                  {started ? (
-                    <>
-                      <div className="tabular font-bold">{money(p.net)}</div>
-                      {p.paid ? (
-                        <button
-                          type="button"
-                          onClick={() => setPaid(e, m, false)}
-                          title="กดเพื่อยกเลิกการจ่าย"
-                          className="mt-0.5 inline-flex items-center gap-0.5 text-xs font-semibold text-ok"
-                        >
-                          <Check className="size-3.5" strokeWidth={3} /> จ่ายแล้ว
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => setPaid(e, m, true)} className="btn btn-brand btn-sm mt-1 min-h-8 px-3">
-                          จ่าย
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-xs text-muted">เริ่มงาน {thDate(e.startDate)}</span>
-                  )}
-                </div>
-              </li>
-            </HideIfDeleting>
-          );
-        })}
-      </ul>
-      {list.length === 0 && (
-        <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงาน กด &quot;เพิ่มพนักงาน&quot; เพื่อเริ่ม</Card>
+      {open && (
+        <>
+          {shown.length > 1 && <People list={shown} who={open.id} month={month} onPick={setWho} />}
+          <Person
+            e={open}
+            month={month}
+            onMonth={setMonth}
+            branch={branches.length > 1 ? branchName(open.branchId) : undefined}
+            alone={shown.length === 1}
+            onChange={(fn) => change(open.id, fn)}
+            onPaid={(paid) => void setPaid(open, month, paid)}
+            onOpen={(v) => {
+              setView(v);
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </>
       )}
-      {list.length > 0 && shown.length === 0 && <Card className="p-8 text-center text-sm text-muted">ยังไม่มีพนักงานในสาขานี้</Card>}
+      {!open && (
+        <Card className="p-8 text-center text-sm text-muted">
+          {list.length === 0 ? <>ยังไม่มีพนักงาน กด &quot;เพิ่มพนักงาน&quot; เพื่อเริ่ม</> : "ยังไม่มีพนักงานในสาขานี้"}
+        </Card>
+      )}
     </>
   );
 }
 
-/** สรุปค่าจ้างทั้งทีมของเดือน: รวมเท่าไหร่ จ่ายแล้วกี่คน ยังต้องจ่ายเท่าไหร่ */
-function PayrollHero({ list, month, onMonth }: { list: Employee[]; month: string; onMonth: (m: string) => void }) {
+/** เลือกคน: เหลือง = ยังไม่จ่าย · เทามีเครื่องหมายถูก = จ่ายแล้ว · บรรทัดล่างคือยอดของทั้งทีม */
+function People({ list, who, month, onPick }: { list: Employee[]; who: string; month: string; onPick: (id: string) => void }) {
   const t = teamPayroll(list, month);
-  const now = thisMonth();
   return (
-    <section className="mb-4 rounded-3xl bg-ink p-4 text-white sm:p-5" aria-label="สรุปค่าจ้าง">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => onMonth(shiftMonth(month, -1))} className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="เดือนก่อน">
-          <ChevronLeft className="size-5" />
-        </button>
-        <div className="text-center">
-          <div className="text-xs text-white/60">ค่าจ้างเดือน</div>
-          <div className="font-semibold">{thMonthLong(month)}</div>
-          {month !== now && (
-            <button type="button" onClick={() => onMonth(now)} className="text-xs text-brand underline underline-offset-2">
-              กลับเดือนนี้
-            </button>
+    <section aria-label="เลือกพนักงาน" className="mb-3">
+      <ul className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+        {list.map((e) => {
+          const paid = e.paidMonths.includes(month);
+          return (
+            <li key={e.id} className="shrink-0">
+              <button
+                type="button"
+                aria-pressed={e.id === who}
+                onClick={() => onPick(e.id)}
+                className={clsx("flex w-19 flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2 text-[13px] font-semibold", e.id === who ? "border-ink bg-surface" : "border-transparent")}
+              >
+                <span className="relative">
+                  <Avatar e={e} className={clsx("size-12", paid && "grayscale")} />
+                  {paid && (
+                    <span aria-hidden className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-ok text-white ring-2 ring-canvas">
+                      <Check className="size-3" strokeWidth={3.5} />
+                    </span>
+                  )}
+                </span>
+                <span className="w-full truncate text-center">{e.nickname || e.firstName || "ไม่มีชื่อ"}</span>
+                {paid && <span className="sr-only"> จ่ายแล้ว</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {t.n > 0 && (
+        <p className="tabular mt-1.5 px-1 text-[13px] text-ink-2">
+          {t.paidN === t.n ? (
+            "จ่ายครบทุกคนแล้ว"
+          ) : (
+            <>
+              จ่ายแล้ว {t.paidN} จาก {t.n} คน · เหลือจ่ายอีก <b>{baht(t.dueNet)}</b>
+            </>
           )}
-        </div>
-        <button type="button" onClick={() => onMonth(shiftMonth(month, 1))} className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="เดือนถัดไป">
-          <ChevronRight className="size-5" />
-        </button>
-      </div>
-      <div className="mt-3 text-center">
-        <div className="tabular text-3xl font-bold tracking-tight">{baht(t.cost)}</div>
-        <div className="text-xs text-white/60">เงินเดือน + OT ของ {t.n} คน</div>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-white/10 p-3">
-          <div className="text-xs text-white/60">จ่ายแล้ว</div>
-          <div className="tabular text-lg font-bold">
-            {t.paidN}/{t.n} <span className="text-sm font-medium">คน</span>
-          </div>
-          <div className="tabular text-xs text-white/60">{baht(t.paidCost)}</div>
-        </div>
-        <div className={clsx("rounded-2xl p-3", t.paidN === t.n ? "bg-ok text-white" : "bg-brand text-ink")}>
-          <div className="text-xs opacity-70">{t.paidN === t.n ? "เดือนนี้" : "ยังต้องจ่าย"}</div>
-          <div className="tabular text-lg font-bold">{t.paidN === t.n ? "จ่ายครบแล้ว" : baht(t.dueNet)}</div>
-          <div className="text-xs opacity-70">{t.paidN === t.n ? "ทุกคน" : "หักเบิกล่วงหน้าแล้ว"}</div>
-        </div>
-      </div>
-      <Link href={`/expenses${month !== now ? `?month=${month}` : ""}`} className="mt-3 flex items-center justify-center gap-0.5 text-xs text-white/70 hover:text-white">
-        จ่ายแล้ว = ลงรายจ่าย &quot;ค่าจ้าง&quot; ให้อัตโนมัติ · ดูรายจ่าย <ChevronRight className="size-3.5" />
-      </Link>
+        </p>
+      )}
     </section>
   );
 }
 
-/** ตัวเลขบนแท็บ: OT ชั่วโมงเดือนนี้ · ขาด/ลา/สายเดือนนี้ · เบิกที่หักเดือนนี้ */
-function tabCount(e: Employee, t: Tab, m: string): string | null {
-  if (t === "ot") {
-    const h = payroll(e, m).otHours;
-    return h ? `${h}` : null;
-  }
-  if (t === "attendance") {
-    const c = attendanceCount(e, m);
-    const n = c.absent + c.sick + c.personal + c.vacation + c.late;
-    return n ? `${n}` : null;
-  }
-  if (t === "advance") return e.advances.some((a) => a.deductMonth === m) ? "•" : null;
-  return null;
+function Person({
+  e,
+  month,
+  onMonth,
+  branch,
+  alone,
+  onChange,
+  onPaid,
+  onOpen,
+}: {
+  e: Employee;
+  month: string;
+  onMonth: (m: string) => void;
+  /** null = มีหลายสาขาแต่ยังไม่ระบุ · undefined = สาขาเดียว ไม่ต้องบอก */
+  branch?: string | null;
+  /** มีคนเดียว: ไม่มีแถวเลือกคน รูปจึงอยู่ในการ์ดแทน */
+  alone: boolean;
+  onChange: Change;
+  onPaid: (paid: boolean) => void;
+  onOpen: (v: "resume" | "evaluation") => void;
+}) {
+  const p = payroll(e, month);
+  const started = employedIn(e, month);
+  const away = attendanceCount(e, month);
+  const awayN = Object.values(away).reduce((a, n) => a + n, 0);
+  const before = shiftMonth(month, -1);
+  const unpaidBefore = started && employedIn(e, before) && !e.paidMonths.includes(before) ? before : null;
+  const worked = tenure(e.startDate, todayTH());
+  const last = e.evaluations[0];
+  const panel = { e, month, onChange, onMonth };
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-4">
+      <section className="card card-dark p-4 sm:p-5" aria-label="ค่าจ้าง">
+        <div className="flex items-center justify-between gap-2">
+          <MonthButton label="เดือนก่อน" onClick={() => onMonth(before)}>
+            <ChevronLeft className="size-5" />
+          </MonthButton>
+          <div className="text-center">
+            <div className="font-semibold">{thMonthLong(month)}</div>
+            {month !== thisMonth() && (
+              <button type="button" onClick={() => onMonth(thisMonth())} className="-my-1.5 min-h-10 px-2 text-[13px] text-brand underline underline-offset-2">
+                กลับเดือนนี้
+              </button>
+            )}
+          </div>
+          <MonthButton label="เดือนถัดไป" onClick={() => onMonth(shiftMonth(month, 1))}>
+            <ChevronRight className="size-5" />
+          </MonthButton>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          {alone && <Avatar e={e} className="size-12" />}
+          <div className="min-w-0">
+            <h2 className="text-xl leading-tight font-bold [overflow-wrap:anywhere]">
+              {fullName(e) || "ยังไม่ใส่ชื่อ"}
+              {alone && e.nickname && <span className="text-base font-normal text-muted"> ({e.nickname})</span>}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">{[e.position || "ยังไม่ระบุตำแหน่ง", branch].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+        {started ? (
+          <>
+            <div className="mt-3 text-[13px] text-muted">รับสุทธิ</div>
+            <div className="tabular text-3xl leading-tight font-bold tracking-tight">{baht(p.net)}</div>
+            {p.paid ? (
+              <div className="mt-3 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-white/10 pr-1 pl-4">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Check className="size-5 text-brand" strokeWidth={3} aria-hidden /> จ่ายแล้ว
+                </span>
+                <button type="button" onClick={() => onPaid(false)} className="min-h-10 px-3 text-[13px] underline underline-offset-2">
+                  ยกเลิกการจ่าย
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => onPaid(true)} className="btn btn-brand mt-3 min-h-12 w-full text-[#111]!">
+                จ่าย {baht(p.net)}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="mt-3 text-[15px]">เริ่มงาน {thDate(e.startDate)}</p>
+        )}
+      </section>
+
+      <div className="grid gap-3">
+        {branch === null && (
+          <Alert tone="warn">
+            ยังไม่ระบุสาขา ค่าจ้างที่จ่ายจะยังไม่ลงเป็นรายจ่าย{" "}
+            <button type="button" onClick={() => onOpen("resume")} className="min-h-10 font-semibold underline underline-offset-2">
+              ระบุสาขา
+            </button>
+          </Alert>
+        )}
+        <Card className="divide-y divide-line overflow-hidden">
+          {started && (
+            <FoldRow
+              icon={<Wallet />}
+              title="ค่าจ้าง"
+              bad={!!unpaidBefore}
+              sub={unpaidBefore ? `${thMonth(unpaidBefore)} ยังไม่จ่าย` : `เงินเดือน ${money(p.base)}`}
+              value={money(p.net)}
+            >
+              <PayPanel e={e} month={month} unpaidBefore={unpaidBefore} onMonth={onMonth} />
+            </FoldRow>
+          )}
+          <FoldRow icon={<Clock />} title="OT" sub={p.otHours ? `${p.otHours} ชม.` : "ยังไม่มี"} value={p.otPay ? `+${money(p.otPay)}` : undefined}>
+            <OtPanel {...panel} />
+          </FoldRow>
+          <FoldRow icon={<HandCoins />} title="เบิกเงิน" sub={p.advances ? "หักเดือนนี้" : "ยังไม่มี"} value={p.advances ? `−${money(p.advances)}` : undefined}>
+            <AdvancePanel {...panel} />
+          </FoldRow>
+          <FoldRow icon={<CalendarX />} title="ขาด ลา สาย" sub={attendanceText(e, month) || "ไม่มี"} value={awayN ? `${awayN} ครั้ง` : undefined}>
+            <AttendancePanel {...panel} />
+          </FoldRow>
+          <OpenRow icon={<Star />} title="ประเมิน" sub={last?.period} onOpen={() => onOpen("evaluation")} />
+          <OpenRow icon={<UserRound />} title="ข้อมูลส่วนตัว" sub={worked ? `ทำงานมา ${worked}` : undefined} onOpen={() => onOpen("resume")} />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function MonthButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
+      {children}
+    </button>
+  );
 }
 
 /** ย้อนกลับในหน้าเดียวกัน (ไม่เปลี่ยนที่อยู่เว็บ ใช้ได้ทั้ง /staff และหน้าทดลอง) */
@@ -502,7 +490,7 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="-ml-1 mb-2 inline-flex items-center gap-0.5 rounded-lg px-1 py-0.5 text-sm text-muted hover:text-ink"
+      className="no-print -ml-1 mb-1 inline-flex min-h-10 items-center gap-0.5 rounded-lg px-1 text-sm text-muted hover:text-ink"
     >
       <ChevronLeft className="size-4" /> {children}
     </button>
@@ -517,21 +505,13 @@ function StorageFull() {
   );
 }
 
-export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "warn" }) {
-  return (
-    <span className={clsx("rounded-full px-2 py-0.5", tone === "warn" ? "bg-warn-soft text-warn" : "bg-canvas text-ink-2")}>
-      {children}
-    </span>
-  );
-}
-
-function Avatar({ e, className }: { e: Pick<Employee, "photo" | "firstName">; className?: string }) {
+function Avatar({ e, className }: { e: Pick<Employee, "photo" | "firstName" | "nickname">; className?: string }) {
   return e.photo ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={e.photo} alt="" className={clsx("shrink-0 rounded-2xl object-cover", className)} />
+    <img src={e.photo} alt="" className={clsx("shrink-0 rounded-full object-cover", className)} />
   ) : (
-    <span className={clsx("grid shrink-0 place-items-center rounded-2xl bg-brand text-xl font-bold text-ink", className)}>
-      {e.firstName.charAt(0) || <UserRound className="size-6" />}
+    <span aria-hidden className={clsx("grid shrink-0 place-items-center rounded-full bg-brand text-[15px] font-bold text-[#111]", className)}>
+      {initials(e.nickname || e.firstName) || <UserRound className="size-6" />}
     </span>
   );
 }
@@ -548,99 +528,56 @@ function tenure(start: string, today: string) {
   return [y ? `${y} ปี` : "", mo ? `${mo} เดือน` : ""].filter(Boolean).join(" ");
 }
 
-function ProfileHead({ e, month, branch }: { e: Employee; month: string; branch?: string | null }) {
-  const p = payroll(e, month);
-  const worked = tenure(e.startDate, todayTH());
-  return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-center gap-4">
-        <Avatar e={e} className="size-16 sm:size-20" />
-        <div className="min-w-0">
-          <h1 className="text-xl leading-tight font-bold tracking-tight sm:text-2xl">
-            {fullName(e)}
-            {e.nickname && <span className="text-base font-normal text-muted"> ({e.nickname})</span>}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted">
-            {e.position || "ยังไม่ระบุตำแหน่ง"}
-            {branch && ` · ${branch}`}
-          </p>
-          {e.startDate && (
-            <p className="text-xs text-muted">
-              เริ่มงาน {thDate(e.startDate)}
-              {worked && ` · ทำงานมา ${worked}`}
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-canvas px-3 py-2.5">
-          <div className="text-xs text-muted">เงินเดือนตามสัญญา</div>
-          <div className="tabular font-bold">{baht(e.salary)}</div>
-        </div>
-        <div className={clsx("rounded-xl px-3 py-2.5", p.paid ? "bg-ok-soft" : "bg-brand-soft")}>
-          <div className="text-xs text-muted">
-            รับสุทธิ {thMonth(month)} ·{" "}
-            <span className={clsx("font-semibold", p.paid ? "text-ok" : "text-warn")}>{p.paid ? "จ่ายแล้ว" : "ยังไม่จ่าย"}</span>
-          </div>
-          <div className="tabular font-bold">{baht(p.net)}</div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 /* ===== ประวัติย่อ (เจ้าของเป็นคนกรอก) ===== */
 
 function ResumeForm({
   initial,
   branches,
-  submitLabel,
   onSave,
-  onCancel,
+  onDone,
   onDelete,
 }: {
   initial: Employee;
   branches: Branch[];
-  submitLabel: string;
-  onSave: (e: Employee) => void;
-  onCancel?: () => void;
-  onDelete?: () => void;
+  onSave: (e: Employee) => Promise<ActionState>;
+  onDone: () => void;
+  onDelete: () => void;
 }) {
   const [f, setF] = useState(initial);
-  const [err, setErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const set = (patch: Partial<Employee>) => {
-    setF((x) => ({ ...x, ...patch }));
-    setSaved(false);
-  };
+  // ActionForm จำ action ตัวแรกไว้ จึงอ่านค่าที่กรอกล่าสุดผ่าน ref
+  const now = useRef(f);
+  useEffect(() => {
+    now.current = f;
+  }, [f]);
+  const set = (patch: Partial<Employee>) => setF((x) => ({ ...x, ...patch }));
+  const badPhoto = (m: string) => toast(m, { tone: "bad", ms: 6000 });
   const otherNationality = !NATIONALITIES.includes(f.nationality);
 
-  const submit = () => {
-    if (!f.firstName.trim() || !f.lastName.trim()) return setErr("กรุณาใส่ชื่อและนามสกุล");
-    if (!(f.salary > 0)) return setErr("กรุณาใส่เงินเดือนตามสัญญา");
-    setErr(null);
-    onSave(f);
-    setSaved(true);
-  };
-
   return (
-    <form
-      onSubmit={(ev) => {
-        ev.preventDefault();
-        submit();
+    <ActionForm
+      quiet
+      resetOnSuccess={false}
+      action={async () => {
+        const e = now.current;
+        if (!e.firstName.trim() || !e.lastName.trim()) return { error: "กรุณาใส่ชื่อและนามสกุล" };
+        if (!(e.salary > 0)) return { error: "กรุณาใส่เงินเดือนตามสัญญา" };
+        return onSave(e);
       }}
-      className="space-y-4"
+      onSuccess={() => {
+        toast("บันทึกข้อมูลส่วนตัวแล้ว");
+        onDone();
+      }}
     >
       <Card>
         <CardHeader title="ข้อมูลส่วนตัว" />
         <div className="grid gap-4 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-5">
-          <PhotoInput label="รูปพนักงาน" value={f.photo} onChange={(photo) => set({ photo })} onError={setErr} square />
+          <PhotoInput label="รูปพนักงาน" value={f.photo} onChange={(photo) => set({ photo })} onError={badPhoto} square />
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="ชื่อ" required>
-              <input className="input" value={f.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+              <input className="input" required value={f.firstName} onChange={(e) => set({ firstName: e.target.value })} />
             </Field>
             <Field label="นามสกุล" required>
-              <input className="input" value={f.lastName} onChange={(e) => set({ lastName: e.target.value })} />
+              <input className="input" required value={f.lastName} onChange={(e) => set({ lastName: e.target.value })} />
             </Field>
             <Field label="ชื่อเล่น">
               <input className="input" value={f.nickname} onChange={(e) => set({ nickname: e.target.value })} />
@@ -686,7 +623,7 @@ function ResumeForm({
       <Card>
         <CardHeader title="รูปบัตรประชาชน" description="ข้อมูลสำคัญ แสดงแบบเบลอไว้ก่อน กดเพื่อดู" />
         <div className="p-4 sm:p-5">
-          <PhotoInput label="รูปถ่ายบัตรประชาชน" value={f.idCardPhoto} onChange={(idCardPhoto) => set({ idCardPhoto })} onError={setErr} secret />
+          <PhotoInput label="รูปถ่ายบัตรประชาชน" value={f.idCardPhoto} onChange={(idCardPhoto) => set({ idCardPhoto })} onError={badPhoto} secret />
         </div>
       </Card>
 
@@ -741,6 +678,7 @@ function ResumeForm({
             <input
               className="input tabular"
               inputMode="decimal"
+              required
               value={f.salary || ""}
               onChange={(e) => set({ salary: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })}
             />
@@ -748,24 +686,15 @@ function ResumeForm({
         </div>
       </Card>
 
-      {err && <Alert tone="bad">{err}</Alert>}
-      {saved && !err && <Alert tone="ok">บันทึกแล้ว</Alert>}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary max-sm:flex-1">
-          {submitLabel}
+      <FormActions>
+        <SubmitButton className="btn btn-primary">บันทึก</SubmitButton>
+      </FormActions>
+      <div className="flex justify-center">
+        <button type="button" className="btn btn-danger" onClick={onDelete}>
+          <Trash2 className="size-4" /> ลบพนักงาน
         </button>
-        {onCancel && (
-          <button type="button" className="btn btn-outline max-sm:flex-1" onClick={onCancel}>
-            ยกเลิก
-          </button>
-        )}
-        {onDelete && (
-          <button type="button" className="btn btn-danger ml-auto" onClick={onDelete}>
-            <Trash2 className="size-4" /> ลบพนักงาน
-          </button>
-        )}
       </div>
-    </form>
+    </ActionForm>
   );
 }
 

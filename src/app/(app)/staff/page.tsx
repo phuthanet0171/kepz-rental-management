@@ -25,8 +25,9 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   const allBranches = await getBranches();
   const branches = allBranches.map((b) => ({ id: b.id, name: b.is_active ? b.name : `${b.name} (ปิดใช้งาน)` }));
   const initialBranch = branchParam === "none" || branches.some((b) => b.id === branchParam) ? branchParam : null;
+  const who = typeof sp.who === "string" ? sp.who : null;
   const locked = Boolean(scopeId) && initialBranch === scopeId;
-  if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} locked={locked} />;
+  if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} initialWho={who} locked={locked} />;
 
   // เฉพาะพนักงานของกิจการตัวเอง (กฎแยกกิจการในฐานข้อมูลบังคับอีกชั้น)
   const supabase = await createClient();
@@ -59,5 +60,5 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
     }
     throw loadError("โหลดข้อมูลพนักงาน", error);
   }
-  return <StaffApp initial={(data ?? []).map((r) => withBranch(r.data as Employee, allBranches))} branches={branches} initialBranch={initialBranch} locked={locked} />;
+  return <StaffApp initial={(data ?? []).map((r) => withBranch(r.data as Employee, allBranches))} branches={branches} initialBranch={initialBranch} initialWho={who} locked={locked} />;
 }

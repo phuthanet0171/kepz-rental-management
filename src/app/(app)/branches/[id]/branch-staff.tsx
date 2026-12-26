@@ -1,10 +1,10 @@
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
 import { getBranches } from "@/lib/data";
 import { isDemo } from "@/lib/demo/mode";
 import { baht, thMonthLong } from "@/lib/format";
-import { fullName, payroll, sampleStaff, withBranch, type Employee } from "@/lib/staff";
+import { fullName, initials, payroll, sampleStaff, withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 
 /** เฉพาะช่องที่ต้องใช้คิดเงินเดือน (ไม่ดึงรูปและเอกสาร ซึ่งใหญ่) */
@@ -69,7 +69,8 @@ export function BranchStaffCard({ staff, branchId, month }: { staff: StaffLite[]
         <>
           <ul className="mt-3 divide-y divide-line border-t border-line">
             {rows.map(({ e, p }) => (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+              <li key={e.id}>
+                <Link href={`${href}&who=${encodeURIComponent(e.id)}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas/60 active:bg-canvas sm:px-5">
                 <span aria-hidden className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-brand text-sm font-bold">
                   {initials(e.nickname || e.firstName || "?")}
                 </span>
@@ -84,6 +85,8 @@ export function BranchStaffCard({ staff, branchId, month }: { staff: StaffLite[]
                   <span className="tabular font-semibold">{baht(p.cost)}</span>
                   <Badge tone={p.paid ? "ok" : "warn"}>{p.paid ? "จ่ายแล้ว" : "ยังไม่จ่าย"}</Badge>
                 </span>
+                <ChevronRight className="size-4 shrink-0 text-muted max-[359px]:hidden" aria-hidden />
+                </Link>
               </li>
             ))}
           </ul>
@@ -97,9 +100,4 @@ export function BranchStaffCard({ staff, branchId, month }: { staff: StaffLite[]
       )}
     </Card>
   );
-}
-
-/** ชื่อเล่นสั้นๆ ในวงกลม: เต็มคำถ้าไม่เกิน 4 ตัว ไม่งั้นตัวแรก (ข้ามสระหน้า เช่น เ แ โ) */
-function initials(name: string) {
-  return name.length <= 4 ? name : (name.match(/[ก-ฮA-Za-z0-9]/)?.[0] ?? name[0]);
 }

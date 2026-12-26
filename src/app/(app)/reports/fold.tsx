@@ -3,40 +3,8 @@
 import clsx from "clsx";
 import { Check, ChevronDown, Download } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Sheet } from "@/components/ui/client";
-
-/** เรื่องละบรรทัด: ชื่อ + ตัวเลขสำคัญ แตะแล้วรายละเอียดกางออก · ตอนพิมพ์กางครบทุกบรรทัด */
-export function FoldRow({ icon, title, sub, bad, value, children }: { icon: ReactNode; title: string; sub?: ReactNode; /** ข้อความรองเป็นสีแดง (เกินกำหนด) */ bad?: boolean; value: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const panel = useId();
-  return (
-    <section>
-      <h2>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={() => setOpen(!open)}
-          className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left font-normal sm:px-5"
-        >
-          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-canvas [&>svg]:size-5">
-            {icon}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block leading-snug font-semibold">{title}</span>
-            {sub && <span className={clsx("tabular block text-[13px]", bad ? "font-medium text-bad" : "text-muted")}>{sub}</span>}
-          </span>
-          <span className="tabular shrink-0 font-bold whitespace-nowrap">{value}</span>
-          <ChevronDown className={clsx("no-print size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
-        </button>
-      </h2>
-      <div id={panel} className={clsx("edit-row-panel px-4 pb-4 sm:px-5", !open && "hidden print:block")}>
-        {children}
-      </div>
-    </section>
-  );
-}
 
 /** รายการยาว: แสดงส่วนแรกก่อน กดแล้วเห็นครบ */
 export function ShowMore({ label, children }: { label: string; children: ReactNode }) {

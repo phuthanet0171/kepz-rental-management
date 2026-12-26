@@ -143,6 +143,21 @@ export async function updateBranch(_: ActionState, fd: FormData): Promise<Action
   return { ok: true };
 }
 
+/** แก้เฉพาะราคาและขนาดของสาขา (ช่องไหนไม่ได้ส่งมา = ไม่แตะ · ข้อมูลอื่นของสาขาไม่เปลี่ยน) */
+export async function updateBranchPrices(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const supabase = await createClient();
+  const { data: types } = await supabase.from("unit_types").select("code, name");
+  const prices = readBranchPrices(fd, types ?? []);
+  if ("error" in prices) return { error: prices.error };
+  if (!prices.length) return { error: "ไม่พบราคาที่จะแก้ ลองโหลดหน้านี้ใหม่" };
+  const error = await saveBranchPrices(supabase, reqStr(fd, "id"), prices);
+  if (error) return { error };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 /**
  * รูปสาขา (แสดงบนการ์ดในหน้าภาพรวม) เก็บใน bucket "branch-photos"
  * ต้องรัน 0018_branch_photo.sql ก่อน ยังไม่รัน = แจ้งให้รันไฟล์

@@ -1,10 +1,12 @@
 "use client";
 
 import { Droplets, Pencil, Zap } from "lucide-react";
+import type { ReactNode } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import type { Branch, UnitType } from "@/lib/types";
-import { updateBranch } from "../actions";
+import { toast } from "@/components/ui/toast";
+import { updateBranch, updateBranchPrices } from "../actions";
 import { ContractTermsFields } from "./contract-terms-fields";
 import { RateFields } from "./rate-fields";
 import { BranchPriceFields } from "../branch-price-fields";
@@ -18,13 +20,17 @@ function hasOverrides(b: Branch) {
 export function EditBranchButton({
   branch,
   unitTypes,
-  label = "แก้ไข",
+  iconOnly = false,
   triggerClassName = "btn btn-outline min-h-10 shrink-0 px-3 text-sm",
+  remove,
 }: {
   branch: Branch;
   unitTypes: UnitType[];
-  label?: string;
+  /** ปุ่มเหลือแค่ดินสอ (การ์ดดำหน้าจัดการสาขา) */
+  iconOnly?: boolean;
   triggerClassName?: string;
+  /** ปุ่มลบสาขา: ท้ายหน้าต่าง (เฉพาะหน้าจัดการสาขา) */
+  remove?: ReactNode;
 }) {
   return (
     <Sheet
@@ -32,11 +38,12 @@ export function EditBranchButton({
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <Pencil className="size-4" /> {label}
+          <Pencil className={iconOnly ? "size-5" : "size-4"} aria-hidden /> <span className={iconOnly ? "sr-only" : undefined}>{iconOnly ? "แก้ไขสาขา" : "แก้ไข"}</span>
         </>
       }
     >
       {(close) => (
+        <>
         <ActionForm action={updateBranch} onSuccess={close}>
           <input type="hidden" name="id" value={branch.id} />
           <Field label="ชื่อสาขา" required>
@@ -94,6 +101,26 @@ export function EditBranchButton({
             </span>
           </label>
           <SubmitButton className="btn btn-primary w-full">บันทึก</SubmitButton>
+        </ActionForm>
+        {/* อยู่นอกฟอร์ม: ลบสาขามีหน้าต่างยืนยันและฟอร์มของตัวเอง */}
+        {remove && <div className="mt-6 flex justify-center border-t border-line pt-4">{remove}</div>}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** แก้ราคาอย่างเดียว: ทุกแบบ หรือเฉพาะแบบที่แตะ */
+export function EditPricesButton({ branchId, unitTypes, triggerClassName, children }: { branchId: string; unitTypes: UnitType[]; triggerClassName: string; children: ReactNode }) {
+  return (
+    <Sheet title="แก้ราคา" description="ใช้กับสัญญาที่ทำหลังจากนี้ สัญญาเดิมราคาเท่าเดิม" triggerClassName={triggerClassName} trigger={children}>
+      {(close) => (
+        <ActionForm action={updateBranchPrices} onSuccess={() => (close(), toast("บันทึกราคาแล้ว"))} quiet>
+          <input type="hidden" name="id" value={branchId} />
+          <div className="-mx-5 -mt-2">
+            <BranchPriceFields unitTypes={unitTypes} />
+          </div>
+          <SubmitButton className="btn btn-primary w-full">บันทึกราคา</SubmitButton>
         </ActionForm>
       )}
     </Sheet>

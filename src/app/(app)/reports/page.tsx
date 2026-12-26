@@ -21,7 +21,8 @@ import {
 } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import type { UnitView } from "@/lib/types";
-import { DownloadButton, FoldRow, ShowMore, YearButton, type ReportDoc } from "./fold";
+import { FoldRow } from "@/components/ui/fold-row";
+import { DownloadButton, ShowMore, YearButton, type ReportDoc } from "./fold";
 import { ProfitCard } from "./profit-card";
 import { signed } from "./signed";
 

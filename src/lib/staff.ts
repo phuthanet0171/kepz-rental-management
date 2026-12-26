@@ -169,6 +169,11 @@ export function fullName(e: Pick<Employee, "firstName" | "lastName">) {
   return `${e.firstName} ${e.lastName}`.trim();
 }
 
+/** ชื่อเล่นสั้นๆ ในวงกลม: เต็มคำถ้าไม่เกิน 4 ตัว ไม่งั้นตัวแรก (ข้ามสระหน้า เช่น เ แ โ) */
+export function initials(name: string) {
+  return name.length <= 4 ? name : (name.match(/[ก-ฮA-Za-z0-9]/)?.[0] ?? name[0]);
+}
+
 /* ===== เก็บในเครื่อง ===== */
 
 const KEY = "kepz:staff";
@@ -183,7 +188,9 @@ export function sampleStaff(): Employee[] {
 
 function seed(): Employee[] {
   const a = emptyEmployee();
+  // รหัสคงที่: หน้าสาขา (เซิร์ฟเวอร์) กับหน้าพนักงาน (ในเครื่อง) อ้างถึงคนเดียวกันได้
   Object.assign(a, {
+    id: "demo-1",
     firstName: "สมศรี",
     lastName: "ตัวอย่าง",
     nickname: "ศรี",
@@ -220,6 +227,7 @@ function seed(): Employee[] {
   });
   const b = emptyEmployee();
   Object.assign(b, {
+    id: "demo-2",
     firstName: "ชาย",
     lastName: "ตัวอย่าง",
     nickname: "ชาย",

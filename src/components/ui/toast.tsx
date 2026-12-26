@@ -16,6 +16,7 @@ type ToastItem = { id: number; message: string; tone: "ok" | "bad" | "info"; und
 
 let toasts: ToastItem[] = [];
 let hidden = new Set<string>();
+const NONE: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
 const pending = new Map<number, { run: () => void; timer: ReturnType<typeof setTimeout> }>();
 let seq = 0;
@@ -54,6 +55,15 @@ export function useHiddenRow(key: string) {
     subscribe,
     () => hidden.has(key),
     () => false,
+  );
+}
+
+/** แถวทั้งหมดที่ซ่อนไว้ระหว่างรอลบ (หน้าที่ต้องเลือกคน/รายการถัดไปแทนแถวที่ซ่อน) */
+export function useHiddenRows(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    subscribe,
+    () => hidden,
+    () => NONE,
   );
 }
 

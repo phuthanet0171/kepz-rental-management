@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BranchScene } from "@/components/overview-parts";
@@ -15,7 +15,8 @@ import type { UnitType } from "@/lib/types";
 import { statusToday, typeSlots } from "@/lib/unit-doors";
 import { AddExpenseButton } from "../../expenses/expense-forms";
 import { DueList, ExpenseList } from "../../expenses/parts";
-import { EditBranchButton } from "./branch-actions";
+import { AddBranchStaffButton } from "../../staff/add-staff";
+import { EditBranchButton, EditPricesButton } from "./branch-actions";
 import { busyToday, flowByCode, loadBranch } from "./branch-data";
 import { BranchPhoto } from "./branch-photo";
 import { BranchStaffCard, getBranchStaff } from "./branch-staff";
@@ -26,7 +27,7 @@ type TypeRow = { t: UnitType; category: TypeCategory["category"] | null; monthly
 
 /**
  * หน้าจัดการสาขา (จากเมนูสาขา · เจ้าของเลือกแบบ "แท็บ" 26 ธ.ค. 2569)
- * การ์ดดำ = ชื่อ รูป จำนวน · แท็บ ที่ให้เช่า / ราคา / พนักงาน / รายจ่าย · งานและเงินรวมอยู่หน้าแรกของสาขา ไม่ซ้ำที่นี่
+ * การ์ดดำ = ชื่อ รูป จำนวน · แท็บ ที่ให้เช่า / ราคา / พนักงาน / รายจ่าย · ปุ่มหลักของแต่ละแท็บติดล่างจอ · งานและเงินรวมอยู่หน้าแรกของสาขา ไม่ซ้ำที่นี่
  */
 export async function BranchManage({ id }: { id: string }) {
   const supabase = await createClient();
@@ -73,6 +74,11 @@ export async function BranchManage({ id }: { id: string }) {
     {
       key: "units",
       label: "ที่ให้เช่า",
+      action: (
+        <Link href={`/units/add?branch=${id}`} className="btn btn-brand">
+          <Plus className="size-4" /> เพิ่มสิ่งที่ให้เช่า
+        </Link>
+      ),
       panel: here.length ? (
         here.map((g, i) => (
           <Box key={g.title} title={`ให้เช่า${g.title} ${g.rows.reduce((a, r) => a + r.slots!.total, 0)}`} action={i === 0 && planLink}>
@@ -87,25 +93,31 @@ export async function BranchManage({ id }: { id: string }) {
         ))
       ) : (
         <Card>
-          <EmptyState scene="vacant" title="สาขานี้ยังไม่มีที่ให้เช่า" description="กด “เพิ่มสิ่งที่ให้เช่า” ด้านล่างเพื่อเริ่ม" />
+          <EmptyState scene="vacant" title="สาขานี้ยังไม่มีที่ให้เช่า" description="กด “เพิ่มสิ่งที่ให้เช่า” เพื่อเริ่ม" />
         </Card>
       ),
     },
     {
       key: "prices",
       label: "ราคา",
+      action: (
+        <EditPricesButton branchId={id} unitTypes={unitTypes} triggerClassName="btn btn-brand">
+          <Pencil className="size-4" /> แก้ราคา
+        </EditPricesButton>
+      ),
       panel: groups
         .filter((g) => g.rows.length)
-        .map((g, i) => (
-          <Box
-            key={g.title}
-            title={`ราคา${g.title}`}
-            action={i === 0 && <EditBranchButton branch={b} unitTypes={unitTypes} label="แก้ราคา" triggerClassName={PILL} />}
-          >
+        .map((g) => (
+          <Box key={g.title} title={`ราคา${g.title}`}>
             <ul className="divide-y divide-line">
               {g.rows.map(({ t }) => (
-                <li key={t.code} className="flex min-h-[54px] items-center justify-between gap-3 py-1.5 text-[15px]">
-                  <span className="min-w-0">
+                <li key={t.code}>
+                  <EditPricesButton
+                    branchId={id}
+                    unitTypes={[t]}
+                    triggerClassName="-mx-2 flex min-h-[54px] w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left text-[15px] transition hover:bg-canvas active:bg-canvas"
+                  >
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{t.name}</span>
                     {t.size_label && <span className="block text-[13px] text-muted">{t.size_label}</span>}
                   </span>
@@ -113,18 +125,21 @@ export async function BranchManage({ id }: { id: string }) {
                     {baht(t.default_monthly_price)}
                     <span className="text-[13px] font-normal text-muted">{periodSuffix(t.rate_period)}</span>
                   </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                  </EditPricesButton>
                 </li>
               ))}
             </ul>
           </Box>
         )),
     },
-    ...(staff ? [{ key: "staff", label: "พนักงาน", panel: <BranchStaffCard staff={staff} branchId={id} month={month} /> }] : []),
+    ...(staff ? [{ key: "staff", label: "พนักงาน", action: <AddBranchStaffButton branchId={id} />, panel: <BranchStaffCard staff={staff} branchId={id} month={month} /> }] : []),
     ...(expensesReady
       ? [
           {
             key: "expenses",
             label: "รายจ่าย",
+            action: <AddExpenseButton ctx={ctx} branchId={id} triggerClassName="btn btn-brand" />,
             alert: due.length ? `ถึงกำหนดจ่าย ${due.length} รายการ` : undefined,
             panel: (
               <>
@@ -137,7 +152,6 @@ export async function BranchManage({ id }: { id: string }) {
                     showBranch={false}
                     title={`รายจ่ายเดือนนี้ ${baht(summary.expense)}`}
                     empty="เดือนนี้ยังไม่มีรายจ่ายของสาขานี้"
-                    action={<AddExpenseButton ctx={ctx} branchId={id} triggerClassName={PILL} />}
                   />
                   <Link href={`/expenses?branch=${id}`} className="btn btn-outline mt-3 w-full">
                     ดูรายจ่ายทั้งหมด
@@ -151,7 +165,7 @@ export async function BranchManage({ id }: { id: string }) {
   ];
 
   return (
-    <div>
+    <div className="branch-manage">
       <BackLink href="/branches" label="สาขา" />
       <div className="overview">
         <header className="branch-head card card-dark p-4 sm:p-5">
@@ -161,7 +175,7 @@ export async function BranchManage({ id }: { id: string }) {
             </span>
           </BranchPhoto>
           <div className="min-w-0">
-            <h1 className="text-[22px] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] sm:text-[1.75rem]">
+            <h1 className="text-[22px] leading-tight text-balance max-[359px]:text-lg font-bold tracking-tight [overflow-wrap:anywhere] sm:text-[1.75rem]">
               {b.name} {!b.is_active && <Badge>ปิดใช้งาน</Badge>}
             </h1>
             {b.address && <p className="mt-1 text-[13px] text-muted">{b.address}</p>}
@@ -175,18 +189,13 @@ export async function BranchManage({ id }: { id: string }) {
           <EditBranchButton
             branch={b}
             unitTypes={unitTypes}
-            triggerClassName="branch-edit inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white/10 px-5 text-sm font-semibold transition hover:bg-white/16"
+            iconOnly
+            triggerClassName="branch-edit grid size-11 place-items-center rounded-full bg-white/10 transition hover:bg-white/16"
+            remove={preview && <PurgeButton kind="branch" id={id} name={b.name} preview={preview} />}
           />
         </header>
 
         <BranchTabs tabs={tabs} />
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <Link href={`/units/add?branch=${id}`} className="btn btn-brand">
-            <Plus className="size-4" /> เพิ่มสิ่งที่ให้เช่า
-          </Link>
-          {preview && <PurgeButton kind="branch" id={id} name={b.name} preview={preview} />}
-        </div>
       </div>
     </div>
   );
