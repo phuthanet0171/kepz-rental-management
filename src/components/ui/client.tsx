@@ -30,6 +30,7 @@ export function SubmitButton({
   value,
   formNoValidate,
   disabled,
+  form,
 }: {
   children: ReactNode;
   pendingText?: string;
@@ -38,11 +39,13 @@ export function SubmitButton({
   value?: string;
   formNoValidate?: boolean;
   disabled?: boolean;
+  /** id ของฟอร์ม เมื่อปุ่มอยู่ในหน้าต่าง Sheet (อยู่นอกฟอร์มใน DOM) */
+  form?: string;
 }) {
   const status = useFormStatus();
   const pending = useContext(PendingContext) || status.pending;
   return (
-    <button type="submit" className={className} disabled={pending || disabled} name={name} value={value} formNoValidate={formNoValidate}>
+    <button type="submit" form={form} className={className} disabled={pending || disabled} name={name} value={value} formNoValidate={formNoValidate}>
       {pending ? (
         <>
           <span className="size-4 animate-spin rounded-full border-2 border-current/25 border-t-current in-[.btn-primary]:border-t-brand" />
@@ -149,9 +152,11 @@ function markInvalid(el: Control) {
 }
 
 function clearInvalid(el: Control) {
-  if (el.getAttribute("aria-invalid") !== "true" || !el.checkValidity()) return;
+  const note = sibling(errorAnchor(el), "data-field-error");
+  // ไม่มีข้อความของฟอร์มนี้ = หน้านั้นตรวจและทำกรอบแดงเอง (เช่น เลขมิเตอร์น้อยกว่าเดิม) ห้ามล้างแทน
+  if (!note || el.getAttribute("aria-invalid") !== "true" || !el.checkValidity()) return;
   el.removeAttribute("aria-invalid");
-  sibling(errorAnchor(el), "data-field-error")?.remove();
+  note.remove();
 }
 
 /**
@@ -159,6 +164,7 @@ function clearInvalid(el: Control) {
  * ถ้า action สำเร็จและคืนค่า ok จะเรียก onSuccess (เช่น ปิดหน้าต่าง)
  */
 export function ActionForm({
+  id,
   action,
   children,
   className,
@@ -167,6 +173,7 @@ export function ActionForm({
   resetOnSuccess = true,
   quiet = false,
 }: {
+  id?: string;
   action: Action;
   children: ReactNode;
   className?: string;
@@ -203,6 +210,7 @@ export function ActionForm({
 
   return (
     <form
+      id={id}
       ref={formRef}
       className={clsx("space-y-4", className)}
       encType={encType}

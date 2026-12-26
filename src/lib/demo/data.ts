@@ -459,6 +459,20 @@ function build(t: string): DemoDb {
     });
   }
 
+  // มิเตอร์: คิดค่าน้ำไฟเฉพาะสาขารังสิต (อีก 2 สาขาไม่คิด) · 2 ห้องมีเลขที่ออกบิลไปแล้วเดือนก่อน
+  Object.assign(branches[2], { water_rate: 18, water_min: 0, electric_rate: 8, electric_min: 0 });
+  const v_meter_readings: Row[] = [58, 52].flatMap((n) =>
+    (["water", "electric"] as const).map((kind, i) => ({
+      id: uid("r0000001", n * 10 + i),
+      unit_id: uid("u0000001", n),
+      kind,
+      read_on: addDays(t, -30),
+      value: kind === "water" ? 118 : 2340,
+      invoice_id: null,
+      billed: true,
+    })),
+  );
+
   const db: DemoDb = {
     daily_fees,
     bookings,
@@ -476,6 +490,7 @@ function build(t: string): DemoDb {
     tenants,
     contracts,
     contract_renewals: [],
+    v_meter_readings,
     deposit_transactions: [],
     invoices,
     invoice_items,

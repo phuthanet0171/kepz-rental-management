@@ -24,7 +24,8 @@ import { MoveOutForm, type MoveOutMeter } from "./move-out-form";
 export const metadata: Metadata = { title: "ย้ายออก" };
 
 /**
- * ย้ายออกในหน้าเดียว: ค่าเช่าถึงวันย้ายออก + ค่าน้ำไฟงวดสุดท้าย + ค่าปรับ + ค่าทำความสะอาด/ซ่อม
+ * ย้ายออกทีละขั้น (วันย้าย → มิเตอร์ → ค่าเสียหาย → คืนเงิน) บันทึกครั้งเดียวตอนท้าย
+ * ค่าเช่าถึงวันย้ายออก + ค่าน้ำไฟงวดสุดท้าย + ค่าปรับ + ค่าทำความสะอาด/ซ่อม
  * → หักเงินประกัน → คืนส่วนที่เหลือ → ปิดสัญญา (ห้องกลับเป็นว่าง)
  */
 export default async function MoveOutPage({ params, searchParams }: PageProps<"/contracts/[id]/move-out">) {
@@ -64,8 +65,8 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
 
   const header = (
     <PageHeader
-      title="ย้ายออก / สิ้นสุดสัญญา"
-      subtitle={`${c.contract_no} · ${c.unit_code} · ${c.tenant_name}`}
+      title={`ย้ายออก ${c.unit_code}`}
+      subtitle={c.tenant_name}
       back={{ href: `/contracts/${id}`, label: "สัญญาเช่า" }}
     />
   );
@@ -110,7 +111,8 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
   // มิเตอร์: เลขก่อนหน้า เลขที่จะใช้เป็นฐาน และเลขวันย้ายออก (ถ้าจดไว้แล้ว)
   const rate = rates.byBranch.get(c.branch_id) ?? rates.base;
   const readings = readingsAll.filter((r) => r.read_on <= date);
-  const kinds = (["water", "electric"] as MeterKind[]).filter((k) => usesMeter(rate, k) || readings.some((r) => r.kind === k));
+  // สัญญาที่ยังไม่เริ่ม: จดเลขล่วงหน้าไม่ได้ จึงไม่ถาม
+  const kinds = (["water", "electric"] as MeterKind[]).filter((k) => date <= today && (usesMeter(rate, k) || readings.some((r) => r.kind === k)));
   const pendingNow = utilityCharges(c.unit_id, readings.filter((r) => r.read_on !== date), rate, c.start_date);
   const meters: MoveOutMeter[] = kinds.map((k) => {
     const all = readings.filter((r) => r.kind === k);
@@ -137,7 +139,6 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
     <>
       {header}
       <MoveOutForm
-        key={date}
         contract={{
           id: c.id,
           unit_code: c.unit_code,

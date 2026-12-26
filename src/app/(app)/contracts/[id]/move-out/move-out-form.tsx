@@ -1,21 +1,22 @@
 "use client";
 
-import { ArtIcon } from "@/components/art-icon";
 import clsx from "clsx";
-import { Droplets, LogOut, Plus, Trash2, Zap } from "lucide-react";
+import { Banknote, CalendarDays, ChevronLeft, Droplets, Gauge, LogOut, Plus, Trash2, Wrench, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Alert, Card, CardHeader, Field } from "@/components/ui";
-import { ActionForm, SubmitButton } from "@/components/ui/client";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Card, Field, FormActions } from "@/components/ui";
+import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
+import { DateInput } from "@/components/ui/date-input";
+import { IconSteps } from "@/components/ui/icon-steps";
+import { PickChips } from "@/components/ui/pick-chips";
 import { money, thDate } from "@/lib/format";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, utilityItem } from "@/lib/meter-calc";
-import { computeTax, type TaxChoice } from "@/lib/tax";
-import { moveOut } from "./actions";
-import { MoveOutSteps } from "./move-out-steps";
-import { DateInput } from "@/components/ui/date-input";
 import { roundMoney } from "@/lib/money";
 import { type OpenBill, settleOpenBills, splitRentCredit } from "@/lib/move-out";
+import { computeTax, type TaxChoice } from "@/lib/tax";
+import type { ActionState } from "@/lib/types";
+import { moveOut } from "./actions";
 
 export type MoveOutMeter = {
   kind: MeterKind;
@@ -30,11 +31,25 @@ export type MoveOutMeter = {
   priced: boolean;
 };
 
-type Extra = { key: number; description: string; amount: string };
+/** fixed = มาจากปุ่มลัด (ชื่อรายการไม่ต้องพิมพ์) */
+type Extra = { key: number; description: string; amount: string; fixed: boolean };
+type StepKey = "date" | "meter" | "extra" | "money";
 
-const ICON: Record<MeterKind, typeof Droplets> = { water: Droplets, electric: Zap };
+const FORM_ID = "move-out-form";
+const STEP: Record<StepKey, { icon: LucideIcon; label: string }> = {
+  date: { icon: CalendarDays, label: "วันย้าย" },
+  meter: { icon: Gauge, label: "มิเตอร์" },
+  extra: { icon: Wrench, label: "ค่าเสียหาย" },
+  money: { icon: Banknote, label: "คืนเงิน" },
+};
+const ICON: Record<MeterKind, LucideIcon> = { water: Droplets, electric: Zap };
 const METER_WORD: Record<MeterKind, string> = { water: "มิเตอร์น้ำ", electric: "มิเตอร์ไฟ" };
 const PRESETS = ["ค่าทำความสะอาด", "ค่าซ่อมแซม", "ค่าเสียหาย", "ค่ากุญแจ/คีย์การ์ด", "ค่าปรับผิดสัญญา"];
+const REFUND = [
+  ["transfer", "โอนคืนแล้ว"],
+  ["cash", "คืนเงินสดแล้ว"],
+  ["", "คืนทีหลัง"],
+] as const;
 const r2 = roundMoney;
 const toNum = (v: string) => {
   const t = v.replace(/,/g, "").trim();
@@ -42,6 +57,52 @@ const toNum = (v: string) => {
   const n = Number(t);
   return Number.isFinite(n) ? n : NaN;
 };
+const seedMeters = (meters: MoveOutMeter[]): Record<string, string> =>
+  Object.fromEntries(meters.map((m) => [m.kind, m.cur ? String(m.cur.value) : ""]));
+
+/** หนึ่งบรรทัดของรายการหักเงิน */
+function Line({ label, sub, children }: { label: ReactNode; sub?: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex min-h-13 items-center justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <div className="text-[15px]">{label}</div>
+        {sub && <div className="text-[13px] text-muted">{sub}</div>}
+      </div>
+      <div className="tabular shrink-0 text-right font-semibold">{children}</div>
+    </li>
+  );
+}
+
+/** สวิตช์ในฟอร์ม: เปิด = ส่ง name=1 */
+function FormSwitch({ name, on, set, label, sub }: { name: string; on: boolean; set: (v: boolean) => void; label: ReactNode; sub?: ReactNode }) {
+  return (
+    <>
+      {on && <input type="hidden" name={name} value="1" />}
+      <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex min-h-13 w-full items-center justify-between gap-3 py-2 text-left">
+        <span className="min-w-0">
+          <span className="block text-[15px]">{label}</span>
+          {sub && <span className="block text-[13px] text-muted">{sub}</span>}
+        </span>
+        <span className={clsx("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-ink" : "bg-line")}>
+          <span className={clsx("absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform", on && "translate-x-5")} />
+        </span>
+      </button>
+    </>
+  );
+}
+
+/** ปุ่มแดงในหน้าต่างยืนยัน · บันทึกไม่สำเร็จ (ended เปลี่ยน) = ปิดหน้าต่าง ให้เห็นข้อความบนฟอร์ม */
+function ConfirmButton({ ended, close }: { ended: number; close: () => void }) {
+  const first = useRef(ended);
+  useEffect(() => {
+    if (ended !== first.current) close();
+  }, [ended, close]);
+  return (
+    <SubmitButton form={FORM_ID} name="confirm" value="1" className="btn min-h-12 w-full bg-bad text-base text-white hover:bg-bad/90" pendingText="กำลังบันทึกการย้ายออก…">
+      <LogOut className="size-4.5" /> ยืนยันย้ายออก
+    </SubmitButton>
+  );
+}
 
 export function MoveOutForm({
   contract,
@@ -73,33 +134,51 @@ export function MoveOutForm({
 }) {
   const router = useRouter();
   const [navPending, startNav] = useTransition();
-  const [rentOn, setRentOn] = useState(Boolean(rent));
-  const [rentAmount, setRentAmount] = useState(rent ? rent.amount.toFixed(2) : "");
-  const [lateOn, setLateOn] = useState(late.length > 0);
-  const [creditOn, setCreditOn] = useState(Boolean(credit));
-  const [creditAmount, setCreditAmount] = useState(credit ? credit.amount.toFixed(2) : "");
-  const [meterVals, setMeterVals] = useState<Record<string, string>>(() =>
-    Object.fromEntries(meters.map((m) => [m.kind, m.cur ? String(m.cur.value) : ""])),
-  );
+  const [step, setStep] = useState<StepKey>("date");
+  const [status, setStatus] = useState<"ended" | "cancelled">("ended");
+  const [rentAmount, setRentAmount] = useState(rent ? money(rent.amount) : "");
+  const [lateOn, setLateOn] = useState(true);
+  const [creditAmount, setCreditAmount] = useState(credit ? money(credit.amount) : "");
+  const [seed, setSeed] = useState(() => seedMeters(meters));
+  const [meterVals, setMeterVals] = useState(seed);
   const [extras, setExtras] = useState<Extra[]>([]);
   const [nextKey, setNextKey] = useState(1);
+  /** กดต่อไปทั้งที่ยังใส่ค่าเสียหายไม่ครบ: เริ่มเตือนช่องที่ว่าง */
+  const [tried, setTried] = useState(false);
   const balance = contract.deposit_balance;
   const [useDeposit, setUseDeposit] = useState(balance > 0);
   const [refund, setRefund] = useState<"transfer" | "cash" | "">("transfer");
+  /** จำนวนครั้งที่ส่งบันทึกแล้วได้คำตอบกลับมา */
+  const [ended, setEnded] = useState(0);
+
+  // เปลี่ยนวันย้ายออก: ยอดที่คิดจากวันที่เริ่มใหม่ ส่วนที่กรอกเอง (ค่าเสียหาย หมายเหตุ เลขมิเตอร์) ยังอยู่
+  const [forDate, setForDate] = useState(date);
+  if (forDate !== date) {
+    const fresh = seedMeters(meters);
+    setForDate(date);
+    setRentAmount(rent ? money(rent.amount) : "");
+    setCreditAmount(credit ? money(credit.amount) : "");
+    setMeterVals((v) =>
+      Object.fromEntries(meters.map((m) => [m.kind, m.cur || (v[m.kind] ?? "") === (seed[m.kind] ?? "") ? fresh[m.kind] : v[m.kind]])),
+    );
+    setSeed(fresh);
+  }
 
   // ---- ยอดบิลสุดท้าย (ประมาณจากที่กรอก · เซิร์ฟเวอร์คำนวณซ้ำตอนบันทึก) ----
-  const rentValue = rentOn ? (toNum(rentAmount) ?? 0) : 0;
-  const lateTotal = lateOn ? r2(late.reduce((a, f) => a + f.amount, 0)) : 0;
+  const rentNum = rent ? (toNum(rentAmount) ?? 0) : 0;
+  const rentBad = Number.isNaN(rentNum) || rentNum < 0;
+  const rentValue = rentBad ? 0 : r2(rentNum);
+  const lateAll = r2(late.reduce((a, f) => a + f.amount, 0));
+  const lateTotal = lateOn ? lateAll : 0;
   const meterInfo = meters.map((m) => {
-    const raw = meterVals[m.kind] ?? "";
-    const v = toNum(raw);
+    const v = toNum(meterVals[m.kind] ?? "");
     const bad = v !== null && (Number.isNaN(v) || v < 0);
     if (m.cur?.billed) return { m, v, bad: false, usage: null, amount: 0, note: "ออกบิลค่านี้ไปแล้ว" };
     if (v === null || bad) {
       // ไม่ใส่เลขวันย้ายออก: ยังเก็บเลขที่จดไว้แล้วแต่ยังไม่ได้คิด
       return { m, v, bad, usage: m.pending?.usage ?? null, amount: m.pending?.amount ?? 0, note: null };
     }
-    if (!m.base) return { m, v, bad, usage: null, amount: 0, note: "ยังไม่มีเลขตั้งต้นของผู้เช่าคนนี้ คิดเงินไม่ได้ (ใส่เป็นรายการเพิ่มเองได้)" };
+    if (!m.base) return { m, v, bad, usage: null, amount: 0, note: "ไม่มีเลขตั้งต้นของผู้เช่าคนนี้ คิดเงินไม่ได้ เพิ่มเป็นรายการเองได้ในขั้นถัดไป" };
     const usage = r2(v - m.base.value);
     if (usage < 0) return { m, v, bad: true, usage, amount: 0, note: `น้อยกว่าเลขเดิม (${fmtMeter(m.base.value)}) ตรวจเลขอีกครั้ง` };
     const est = m.priced ? utilityItem(m.kind, usage, m.base.value, v, rates) : { amount: 0, item: null };
@@ -107,461 +186,490 @@ export function MoveOutForm({
   });
   const meterTotal = r2(meterInfo.reduce((a, x) => a + x.amount, 0));
   const extraValues = extras.map((e) => ({ ...e, n: toNum(e.amount) }));
+  const extraBad = extraValues.some((e) => !e.description.trim() || !(e.n && e.n > 0));
   const extraTotal = r2(extraValues.reduce((a, e) => a + (e.n && e.n > 0 ? e.n : 0), 0));
   const charges = r2(rentValue + lateTotal + meterTotal + extraTotal);
   // ค่าเช่าที่คืน: หักในบิลสุดท้ายได้ไม่เกินค่าใช้จ่าย ส่วนที่เกินลดบิลที่ยังค้างก่อน
   // เหลือจึงคืนเป็นเงินพร้อมเงินประกัน (เซิร์ฟเวอร์คิดซ้ำแบบเดียวกัน)
-  const creditValue = creditOn ? (toNum(creditAmount) ?? 0) : 0;
-  const creditBad = creditOn && credit !== null && (Number.isNaN(creditValue) || creditValue < 0 || creditValue > credit.amount);
+  const creditValue = credit ? (toNum(creditAmount) ?? 0) : 0;
+  const creditBad = credit !== null && (Number.isNaN(creditValue) || creditValue < 0 || creditValue > credit.amount);
   const split = splitRentCredit(creditBad ? 0 : creditValue, charges);
   const itemsSum = r2(charges - split.discount);
   const finalTotal = itemsSum > 0 ? computeTax(itemsSum, tax, vatRate).total : 0;
   const taxed = tax.vat || tax.wht;
+  const taxDiff = r2(finalTotal - itemsSum);
   const open = settleOpenBills(unpaid, split.extra);
   const creditCash = open.cash > 0 ? (taxed ? computeTax(open.cash, tax, vatRate).total : open.cash) : 0;
   const creditOnBills = r2(open.bills.reduce((a, b) => a + b.creditTotal, 0));
 
   // ---- เงินประกัน ----
   const oldAll = r2(open.bills.reduce((a, u) => a + u.owed, 0));
-  const settle = useDeposit ? Math.min(balance, r2(oldAll + finalTotal)) : 0;
+  const due = r2(oldAll + finalTotal);
+  const settle = useDeposit ? Math.min(balance, due) : 0;
   const leftover = r2(balance - settle);
-  const owed = r2(oldAll + finalTotal - settle);
-  const anyBadMeter = meterInfo.some((x) => x.bad);
-  const blocked = anyBadMeter || creditBad;
+  const owed = r2(due - settle);
+  const back = r2(leftover + creditCash);
+  const netLabel = owed > 0 ? "ผู้เช่าต้องจ่ายเพิ่ม" : "คืนเงินให้ผู้เช่า";
+  const net = money(owed > 0 ? owed : back);
 
-  const go = (d: string) => startNav(() => router.push(`/contracts/${contract.id}/move-out${d === today ? "" : `?date=${d}`}`));
+  // ---- ขั้นตอน ----
+  const steps: StepKey[] = ["date", ...(meters.length ? (["meter"] as const) : []), "extra", "money"];
+  // เปลี่ยนวันแล้วขั้นมิเตอร์หายไป: ไปขั้นถัดไปแทน
+  const now: StepKey = steps.includes(step) ? step : "extra";
+  const at = steps.indexOf(now);
+  const meterBad = meterInfo.some((x) => x.bad);
+  const badStep: StepKey | null = meterBad ? "meter" : extraBad ? "extra" : rentBad || creditBad ? "money" : null;
+
+  const goTo = (k: StepKey) => {
+    setStep(k);
+    // ขั้นใหม่เริ่มอ่านจากบนสุดเสมอ
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      document.getElementById("mo-head")?.focus({ preventScroll: true });
+    });
+  };
+  const next = () => {
+    // ขั้นนี้ยังกรอกไม่ครบ/ไม่ถูก: ช่องที่ผิดขึ้นแดงพร้อมบอกเหตุ ยังไม่ไปต่อ
+    if (badStep === now) {
+      setTried(true);
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#mo-${now} [aria-invalid="true"]`)?.focus());
+      return;
+    }
+    if (at < steps.length - 1) goTo(steps[at + 1]);
+  };
+  const pickDate = (d: string) =>
+    startNav(() => router.replace(`/contracts/${contract.id}/move-out${d === today ? "" : `?date=${d}`}`, { scroll: false }));
 
   function addExtra(description = "") {
-    setExtras((xs) => [...xs, { key: nextKey, description, amount: "" }]);
+    setExtras((xs) => [...xs, { key: nextKey, description, amount: "", fixed: Boolean(description) }]);
     setNextKey((k) => k + 1);
   }
+  const editExtra = (key: number, patch: Partial<Extra>) => setExtras((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+
+  // บันทึกเสร็จหรือไม่สำเร็จ: ปิดหน้าต่างยืนยัน (ข้อความผิดพลาดอยู่บนสุดของฟอร์ม)
+  const [save] = useState(() => async (prev: ActionState, fd: FormData) => {
+    try {
+      return await moveOut(prev, fd);
+    } finally {
+      setEnded((n) => n + 1);
+    }
+  });
+
+  const amountBox = "input tabular h-11 w-32 px-3 text-right font-semibold";
+  const nextWord =
+    now === "meter" && meters.every((m) => !(meterVals[m.kind] ?? "").trim() && !m.pending) ? "ข้าม" : now === "extra" && !extras.length ? "ไม่มี" : "ต่อไป";
 
   return (
-    <ActionForm action={moveOut} className={clsx("space-y-4", navPending && "opacity-60 transition-opacity")} resetOnSuccess={false}>
+    <ActionForm id={FORM_ID} action={save} className={clsx("max-w-2xl", navPending && "opacity-60 transition-opacity")} resetOnSuccess={false}>
       <input type="hidden" name="contract_id" value={contract.id} />
       <input type="hidden" name="moved_out_on" value={date} />
+      <input type="hidden" name="status" value={status} />
 
-      <MoveOutSteps
-        ids={["mo-date", ...(unpaid.length > 0 ? ["mo-bills"] : []), "mo-costs", "mo-deposit", "mo-confirm"]}
-        badId={blocked ? "mo-costs" : null}
-      />
-
-      {/* 1) วันที่และประเภท */}
-      <Card id="mo-date" className="scroll-mt-40 lg:scroll-mt-28">
-        <CardHeader title="1. วันย้ายออก" description="เปลี่ยนวันที่แล้ว ระบบคิดค่าเช่า ค่าปรับ และค่าน้ำไฟถึงวันนั้นให้ใหม่" />
-        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          <Field label="วันที่ย้ายออก" required hint={`สัญญา ${thDate(contract.start_date)} – ${thDate(contract.end_date)}`}>
-            <DateInput
-              value={date}
-              min={contract.start_date}
-              max={maxDate}
-              onChange={(e) => e.target.value && go(e.target.value)}
-              className="input tabular"
-            />
-          </Field>
-          <fieldset>
-            <legend className="label">ประเภท</legend>
-            <div className="grid gap-2">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 py-2 has-checked:border-ink has-checked:bg-brand-soft">
-                <input type="radio" name="status" value="ended" defaultChecked className="size-4 accent-ink" />
-                <span className="text-sm">
-                  <b>ย้ายออกตามปกติ</b> <span className="text-muted">ครบสัญญา / แจ้งล่วงหน้าแล้ว</span>
-                </span>
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 py-2 has-checked:border-ink has-checked:bg-brand-soft">
-                <input type="radio" name="status" value="cancelled" className="size-4 accent-ink" />
-                <span className="text-sm">
-                  <b>ยกเลิกสัญญาก่อนกำหนด</b> <span className="text-muted">บอกเลิก / ผิดเงื่อนไข</span>
-                </span>
-              </label>
-            </div>
-          </fieldset>
-          <Field label="เหตุผล / หมายเหตุ" className="sm:col-span-2">
-            <input name="note" className="input" maxLength={300} placeholder="เช่น ย้ายที่ทำงาน · คืนกุญแจครบ 2 ดอก" />
-          </Field>
-        </div>
-      </Card>
-
-      {/* 2) บิลที่ยังค้าง */}
-      {unpaid.length > 0 && (
-        <Card id="mo-bills" className="scroll-mt-40 lg:scroll-mt-28">
-          <CardHeader title="2. บิลที่ยังค้างชำระ" description="ค้างอยู่ก่อนย้ายออก หักจากเงินประกันได้ในข้อ 4" />
-          <ul className="divide-y divide-line text-sm">
-            {open.bills.map((u) => (
-              <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-                <span className="min-w-0">
-                  <Link href={`/invoices/${u.id}`} className="font-medium underline underline-offset-2">
-                    {u.invoice_no}
-                  </Link>
-                  <span className="block text-xs text-muted">
-                    ครบกำหนด {thDate(u.due_date)}
-                  </span>
-                  {u.waived > 0 && <span className="block text-xs text-ok">ไม่เก็บเงินประกันที่ยังไม่จ่าย −{money(u.waived)}</span>}
-                  {u.creditTotal > 0 && <span className="block text-xs text-ok">หักค่าเช่าหลังวันย้ายออก −{money(u.creditTotal)}</span>}
-                </span>
-                <span className="shrink-0 text-right">
-                  {u.owed !== u.outstanding && <span className="tabular block text-xs text-muted line-through">{money(u.outstanding)}</span>}
-                  <span className={clsx("tabular font-semibold", u.owed > 0 ? "text-bad" : "text-ok")}>{money(u.owed)}</span>
-                </span>
-              </li>
-            ))}
-            <li className="flex justify-between gap-3 bg-canvas/60 px-4 py-2.5 font-semibold sm:px-5">
-              <span>รวมค้างชำระ</span>
-              <span className="tabular">{money(oldAll)}</span>
-            </li>
-          </ul>
-        </Card>
-      )}
-
-      {/* 3) ค่าใช้จ่ายตอนย้ายออก */}
-      <Card id="mo-costs" className="scroll-mt-40 lg:scroll-mt-28">
-        <CardHeader
-          title={`${unpaid.length ? 3 : 2}. ค่าใช้จ่ายตอนย้ายออก`}
-          description="ออกเป็นบิลสุดท้ายใบเดียว ติ๊กออกหรือแก้ยอดได้"
+      <div
+        // มือถือ: ขั้นที่เนื้อหาสั้นก็สูงเต็มจอ แถบปุ่มล่างจึงอยู่ที่เดิมทุกขั้น
+        className="space-y-4 max-lg:min-h-[calc(100dvh-22.5rem)]"
+        // Enter ในช่อง = ไปขั้นถัดไป ไม่ใช่บันทึก (บันทึกได้จากปุ่มแดงในหน้าต่างยืนยันเท่านั้น)
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          next();
+        }}
+      >
+        <IconSteps
+          compact
+          steps={steps.map((k, i) => ({
+            key: k,
+            ...STEP[k],
+            state: k === badStep && k !== now ? "late" : i < at ? "done" : i > at ? "later" : badStep && badStep !== now ? "here" : "now",
+            onClick: () => goTo(k),
+          }))}
         />
-        <div className="space-y-3 p-4 sm:p-5">
-          {rent && (
-            <div className="rounded-xl border border-line p-3">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  name="rent_on"
-                  value="1"
-                  checked={rentOn}
-                  onChange={(e) => setRentOn(e.target.checked)}
-                  className="mt-0.5 size-4 accent-ink"
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  <b>ค่าเช่าถึงวันย้ายออก</b>
-                  <span className="block text-xs text-muted">{rent.description} · ยังไม่ได้ออกบิล</span>
-                </span>
-              </label>
-              {rentOn && (
-                <div className="mt-2 flex items-center gap-2 pl-6.5">
+        <div id="mo-head" tabIndex={-1} className="sr-only">
+          ขั้นที่ {at + 1} จาก {steps.length} {STEP[now].label}
+        </div>
+
+        {/* ทุกขั้นอยู่ในฟอร์มตลอด (ซ่อนขั้นที่ไม่ได้ดู) ค่าที่กรอกจึงส่งครบตอนบันทึก */}
+        <Card id="mo-date" hidden={now !== "date"} className="space-y-4 p-4 sm:p-5">
+          <h2 className="text-xl font-bold">ย้ายออกวันไหน</h2>
+          <DateInput
+            required
+            value={date}
+            min={contract.start_date}
+            max={maxDate}
+            aria-label="วันที่ย้ายออก"
+            onChange={(e) => e.target.value && e.target.value !== date && pickDate(e.target.value)}
+            className="input tabular"
+          />
+          <div>
+            <span className="label">ย้ายออกแบบไหน</span>
+            <PickChips
+              label="ย้ายออกแบบไหน"
+              options={[
+                { key: "ended", label: "ตามปกติ", on: status === "ended", pick: () => setStatus("ended") },
+                { key: "cancelled", label: "ก่อนครบสัญญา", on: status === "cancelled", pick: () => setStatus("cancelled") },
+              ]}
+            />
+            <p className="mt-2 text-[13px] text-muted">สัญญาถึง {thDate(contract.end_date)}</p>
+          </div>
+          <Field label="หมายเหตุ (ไม่บังคับ)">
+            <input name="note" className="input" maxLength={300} placeholder="เช่น คืนกุญแจครบ 2 ดอก" />
+          </Field>
+        </Card>
+
+        {meters.length > 0 && (
+          <Card id="mo-meter" hidden={now !== "meter"} className="space-y-5 p-4 sm:p-5">
+            <h2 className="text-xl font-bold">เลขมิเตอร์วันย้ายออก</h2>
+            {meterInfo.map((x) => {
+              const m = x.m;
+              const Icon = ICON[m.kind];
+              return (
+                <div key={m.kind}>
+                  <label htmlFor={`mo-${m.kind}`} className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 text-[15px] font-semibold">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon className="size-4.5 text-muted" /> เลข{METER_WORD[m.kind]}
+                    </span>
+                    <span className="tabular text-[13px] font-normal text-muted">
+                      {m.prev ? `ครั้งก่อน ${fmtMeter(m.prev.value)} · ${thDate(m.prev.date)}` : "ยังไม่เคยจด"}
+                    </span>
+                  </label>
+                  <input
+                    id={`mo-${m.kind}`}
+                    name={`meter_${m.kind}`}
+                    value={meterVals[m.kind] ?? ""}
+                    onChange={(e) => setMeterVals((s) => ({ ...s, [m.kind]: e.target.value }))}
+                    disabled={Boolean(m.cur?.billed)}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="เลขวันย้ายออก"
+                    aria-invalid={x.bad || undefined}
+                    aria-describedby={`mo-${m.kind}-note`}
+                    className="input tabular h-12 text-lg font-semibold"
+                  />
+                  <p id={`mo-${m.kind}-note`} className={clsx("mt-1 text-[13px]", x.bad ? "font-medium text-bad" : "text-muted")}>
+                    {x.note ??
+                      (x.bad
+                        ? "ใส่เป็นตัวเลข"
+                        : x.v === null
+                          ? m.pending
+                            ? `จดไว้ถึง ${fmtMeter(m.pending.to)} ยังไม่ได้เก็บ ${fmtMeter(m.pending.usage)} หน่วย${m.pending.amount ? ` ${money(m.pending.amount)} บาท` : ""}`
+                            : "ไม่ใส่ = ไม่คิดค่านี้"
+                          : `ใช้ ${fmtMeter(x.usage ?? 0)} หน่วย ${
+                              m.priced ? `${money(x.amount)} บาท${"min" in x && x.min ? " (ขั้นต่ำ)" : ""}` : "ยังไม่ได้ตั้งราคา ไม่คิดเงิน"
+                            }`)}
+                  </p>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+
+        <Card id="mo-extra" hidden={now !== "extra"} className="space-y-3 p-4 sm:p-5">
+          <h2 className="text-xl font-bold">มีค่าเสียหายไหม</h2>
+          {extraValues.map((e) => {
+            const noName = tried && !e.description.trim();
+            const bad = e.n === null ? tried : !(e.n > 0);
+            return (
+              <div key={e.key}>
+                <div className="flex items-center gap-2">
+                  {e.fixed ? (
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold">
+                      {e.description}
+                      <input type="hidden" name="extra_desc" value={e.description} />
+                    </span>
+                  ) : (
+                    <input
+                      name="extra_desc"
+                      value={e.description}
+                      onChange={(ev) => editExtra(e.key, { description: ev.target.value })}
+                      className="input h-11 min-w-0 flex-1"
+                      placeholder="ชื่อรายการ"
+                      maxLength={120}
+                      autoFocus
+                      aria-invalid={noName || undefined}
+                      aria-label="ชื่อรายการค่าเสียหาย"
+                    />
+                  )}
+                  <input
+                    name="extra_amount"
+                    value={e.amount}
+                    onChange={(ev) => editExtra(e.key, { amount: ev.target.value })}
+                    className="input tabular h-11 w-28 shrink-0 px-3 text-right font-semibold"
+                    placeholder="บาท"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    autoFocus={e.fixed}
+                    aria-invalid={bad || undefined}
+                    aria-label={`ยอด ${e.description || "รายการ"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setExtras((xs) => xs.filter((x) => x.key !== e.key))}
+                    className="-mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:text-bad"
+                    aria-label={`ลบ ${e.description || "รายการ"}`}
+                  >
+                    <Trash2 className="size-4.5" />
+                  </button>
+                </div>
+                {(noName || bad) && (
+                  <p className="mt-1 text-[13px] font-medium text-bad">{noName ? "ใส่ชื่อรายการ" : `ใส่ยอด${e.fixed ? e.description : ""} หรือกดถังขยะเพื่อลบ`}</p>
+                )}
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap gap-2">
+            {[...PRESETS.filter((p) => !extras.some((e) => e.description === p)), ""].map((p) => (
+              <button
+                key={p || "other"}
+                type="button"
+                onClick={() => addExtra(p)}
+                className="inline-flex h-11 items-center gap-1 rounded-full border-2 border-line px-3 text-sm font-semibold text-ink-2 transition hover:border-ink/30"
+              >
+                <Plus className="size-4" /> {p || "อื่นๆ"}
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        <div id="mo-money" hidden={now !== "money"} className="space-y-4">
+          <Card className="card-dark p-4 sm:p-5">
+            <div className="text-[13px] text-muted">{netLabel}</div>
+            <div className={clsx("tabular flex flex-wrap items-baseline gap-x-2 text-[2rem] leading-tight font-bold", owed > 0 && "text-bad")}>
+              {net} <span className="text-base font-medium">บาท</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[
+                ["เงินประกัน", money(balance)],
+                ["หักทั้งหมด", due > 0 ? `−${money(due)}` : money(0)],
+              ].map(([label, n]) => (
+                <div key={label} className="min-w-0 rounded-xl bg-white/10 px-3 py-2.5">
+                  <div className="text-[13px] text-muted">{label}</div>
+                  <div className="tabular font-bold [overflow-wrap:anywhere] sm:text-lg">{n}</div>
+                </div>
+              ))}
+            </div>
+            {creditCash > 0 && <p className="mt-2.5 text-[13px] text-muted">รวมค่าเช่าที่จ่ายเกิน {money(creditCash)}</p>}
+          </Card>
+
+          {(leftover > 0 || owed > 0 || creditCash > 0) && (
+            <Card className="p-4 sm:p-5">
+              {owed > 0 && <p className="text-[15px]">ยอด {money(owed)} บาท อยู่ในบิล รับเงินได้ที่หน้าบิล</p>}
+              {leftover > 0 ? (
+                <div className={clsx(owed > 0 && "mt-4")}>
+                  <h2 className="font-bold">คืนเงิน {money(back)} บาท ทางไหน</h2>
+                  <input type="hidden" name="refund_method" value={refund} />
+                  <PickChips
+                    label="คืนเงินทางไหน"
+                    options={REFUND.map(([v, label]) => ({ key: v || "later", label, on: refund === v, pick: () => setRefund(v) }))}
+                  />
+                  {refund === "transfer" && (
+                    <input name="refund_reference" className="input mt-3" maxLength={100} placeholder="เลขอ้างอิงการโอน (ไม่บังคับ)" aria-label="เลขอ้างอิงการโอน" />
+                  )}
+                  {refund === "" && <p className="mt-2 text-[13px] text-muted">คืนได้ที่หน้าสัญญา ปุ่ม “คืน / หักเงินประกัน”</p>}
+                </div>
+              ) : (
+                creditCash > 0 && <p className="text-[15px]">คืนค่าเช่าส่วนที่จ่ายเกินให้ผู้เช่าเอง ระบบบันทึกไว้ในใบย้ายออก</p>
+              )}
+            </Card>
+          )}
+
+          <Card className="p-4 sm:p-5">
+            <h2 className="font-bold">หักอะไรบ้าง</h2>
+            <ul className="mt-1 divide-y divide-line">
+              {open.bills.map((u) => (
+                <Line
+                  key={u.id}
+                  label={
+                    <>
+                      บิลที่ค้าง{" "}
+                      <Link href={`/invoices/${u.id}`} className="underline underline-offset-2">
+                        {u.invoice_no}
+                      </Link>
+                    </>
+                  }
+                  sub={
+                    <>
+                      ครบกำหนด {thDate(u.due_date)}
+                      {u.waived > 0 && <span className="block">ไม่เก็บเงินประกันที่ยังไม่จ่าย −{money(u.waived)}</span>}
+                      {u.creditTotal > 0 && <span className="block">หักค่าเช่าหลังวันย้ายออก −{money(u.creditTotal)}</span>}
+                    </>
+                  }
+                >
+                  {u.owed !== u.outstanding && <span className="block text-[13px] font-normal text-muted line-through">{money(u.outstanding)}</span>}
+                  {money(u.owed)}
+                </Line>
+              ))}
+              {late.length > 0 && (
+                <li>
+                  <FormSwitch
+                    name="late_on"
+                    on={lateOn}
+                    set={setLateOn}
+                    label={
+                      <>
+                        ค่าปรับจ่ายช้า <b className="tabular font-semibold">{money(lateAll)}</b>
+                      </>
+                    }
+                    sub={late.map((f) => (
+                      <span key={f.invoice_no} className="block">
+                        {late.length > 1 && `${f.invoice_no} `}
+                        {f.agreed ? `ตกลงกันไว้ ${money(f.amount)} บาท` : `${f.days} วัน × ${money(f.rate)} บาท`}
+                      </span>
+                    ))}
+                  />
+                </li>
+              )}
+              {rent && (
+                <Line
+                  label="ค่าเช่าถึงวันย้ายออก"
+                  sub={
+                    rentBad ? (
+                      <span className="font-medium text-bad">ใส่เป็นตัวเลข</span>
+                    ) : toNum(rentAmount) !== rent.amount ? (
+                      <button type="button" className="min-h-10 underline underline-offset-2" onClick={() => setRentAmount(money(rent.amount))}>
+                        ใช้ยอดที่คำนวณ {money(rent.amount)}
+                      </button>
+                    ) : (
+                      rent.description.match(/\(([^()]*)\)$/)?.[1]
+                    )
+                  }
+                >
+                  <input type="hidden" name="rent_on" value="1" />
                   <input
                     name="rent_amount"
                     value={rentAmount}
                     onChange={(e) => setRentAmount(e.target.value)}
                     inputMode="decimal"
-                    className="input tabular h-10 max-w-40 text-right"
+                    autoComplete="off"
+                    className={amountBox}
                     aria-label="ยอดค่าเช่าถึงวันย้ายออก"
+                    aria-invalid={rentBad || undefined}
                   />
-                  <span className="text-sm text-muted">บาท</span>
-                  {toNum(rentAmount) !== rent.amount && (
-                    <button type="button" className="text-xs underline" onClick={() => setRentAmount(rent.amount.toFixed(2))}>
-                      คืนค่าที่คำนวณ ({money(rent.amount)})
-                    </button>
-                  )}
-                </div>
+                </Line>
               )}
-            </div>
-          )}
-          {credit && (
-            <div className="rounded-xl border border-line p-3">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  name="credit_on"
-                  value="1"
-                  checked={creditOn}
-                  onChange={(e) => setCreditOn(e.target.checked)}
-                  className="mt-0.5 size-4 accent-ink"
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  <b>คืนค่าเช่าหลังวันย้ายออก</b>
-                  <span className="block text-xs text-muted">
-                    ออกบิลค่าเช่าถึง {thDate(credit.billedUntil)} แล้ว · เกินวันย้ายออก{" "}
-                    {[credit.months && `${credit.months} เดือน`, credit.days && `${credit.days} วัน`].filter(Boolean).join(" ")}
-                  </span>
-                </span>
-              </label>
-              {creditOn && (
-                <>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 pl-6.5">
-                    <span className="text-sm text-muted">−</span>
-                    <input
-                      name="credit_amount"
-                      value={creditAmount}
-                      onChange={(e) => setCreditAmount(e.target.value)}
-                      inputMode="decimal"
-                      className={clsx("input tabular h-10 max-w-40 text-right", creditBad && "border-bad")}
-                      aria-label="ยอดค่าเช่าที่คืน"
-                      aria-invalid={creditBad || undefined}
-                    />
-                    <span className="text-sm text-muted">บาท</span>
-                    {toNum(creditAmount) !== credit.amount && (
-                      <button type="button" className="text-xs underline" onClick={() => setCreditAmount(credit.amount.toFixed(2))}>
-                        คืนค่าที่คำนวณ ({money(credit.amount)})
-                      </button>
-                    )}
-                  </div>
-                  <p className={clsx("mt-1 pl-6.5 text-xs", creditBad ? "font-medium text-bad" : "text-muted")}>
-                    {creditBad
-                      ? `ใส่ 0 – ${money(credit.amount)} บาท`
-                      : [
-                          split.discount > 0 && `หักในบิลสุดท้าย ${money(split.discount)}`,
-                          creditOnBills > 0 && `หักจากบิลที่ค้าง ${money(creditOnBills)}`,
-                          creditCash > 0 && `คืนเป็นเงิน ${money(creditCash)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-
-          {meters.map((m, i) => {
-            const x = meterInfo[i];
-            const Icon = ICON[m.kind];
-            const locked = Boolean(m.cur?.billed);
-            return (
-              <div key={m.kind} className="rounded-xl border border-line p-3">
-                <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <Icon className="size-4 text-muted" /> {METER_LABEL[m.kind]}งวดสุดท้าย
-                  </span>
-                  <span className="tabular truncate text-xs text-muted">
-                    {m.prev ? `ครั้งก่อน ${fmtMeter(m.prev.value)} · ${thDate(m.prev.date)}` : "ยังไม่เคยจด"}
-                  </span>
-                </div>
-                <input
-                  name={`meter_${m.kind}`}
-                  value={meterVals[m.kind] ?? ""}
-                  onChange={(e) => setMeterVals((s) => ({ ...s, [m.kind]: e.target.value }))}
-                  disabled={locked}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder={`เลข${METER_WORD[m.kind]}วันย้ายออก`}
-                  aria-label={`เลข${METER_WORD[m.kind]}วันย้ายออก`}
-                  aria-invalid={x.bad || undefined}
-                  className={clsx("input tabular h-11 text-lg font-semibold", x.bad && "border-bad")}
-                />
-                <p className={clsx("mt-1 text-xs", x.bad ? "font-medium text-bad" : "text-muted")}>
-                  {x.note ??
-                    (x.bad && x.v !== null && Number.isNaN(x.v)
-                      ? "ใส่เป็นตัวเลข"
-                      : x.v === null
-                        ? m.pending
-                          ? `ยังไม่ได้เก็บ ${fmtMeter(m.pending.usage)} หน่วย (ถึงเลข ${fmtMeter(m.pending.to)})${m.pending.amount ? ` = ${money(m.pending.amount)} บาท` : ""} · ใส่เลขวันย้ายออกเพื่อคิดถึงวันนี้`
-                          : "ไม่ใส่ = ไม่คิดค่านี้"
-                        : x.usage !== null
-                          ? `ใช้ ${fmtMeter(x.usage)} หน่วย (จาก ${fmtMeter(m.base!.value)} · ${thDate(m.base!.date)})${
-                              m.priced ? ` = ${money(x.amount)} บาท${"min" in x && x.min ? " (ขั้นต่ำ)" : ""}` : " · ยังไม่ได้ตั้งราคา ไม่คิดเงิน"
-                            }`
-                          : "")}
-                </p>
-              </div>
-            );
-          })}
-
-          {late.length > 0 && (
-            <div className="rounded-xl border border-line p-3">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  name="late_on"
-                  value="1"
-                  checked={lateOn}
-                  onChange={(e) => setLateOn(e.target.checked)}
-                  className="mt-0.5 size-4 accent-ink"
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  <b>ค่าปรับจ่ายช้า</b> <span className="tabular font-semibold">{money(late.reduce((a, f) => a + f.amount, 0))}</span>
-                  {late.map((f) => (
-                    <span key={f.invoice_no} className="block text-xs text-muted">
-                      {f.invoice_no}: {f.agreed ? `ตกลงกันไว้ ${money(f.amount)} บาท` : `${f.days} วัน × ${money(f.rate)} บาท`}
-                    </span>
-                  ))}
-                </span>
-              </label>
-            </div>
-          )}
-
-          {/* รายการเพิ่ม: ค่าทำความสะอาด ค่าซ่อม ฯลฯ */}
-          {extraValues.map((e) => (
-            <div key={e.key} className="flex items-start gap-2">
-              <input
-                name="extra_desc"
-                value={e.description}
-                onChange={(ev) => setExtras((xs) => xs.map((x) => (x.key === e.key ? { ...x, description: ev.target.value } : x)))}
-                className="input h-11 min-w-0 flex-1"
-                placeholder="รายการ เช่น ค่าทำความสะอาด"
-                maxLength={120}
-                required
-                aria-label="รายการค่าใช้จ่าย"
-              />
-              <input
-                name="extra_amount"
-                value={e.amount}
-                onChange={(ev) => setExtras((xs) => xs.map((x) => (x.key === e.key ? { ...x, amount: ev.target.value } : x)))}
-                className={clsx("input tabular h-11 w-28 text-right", e.n !== null && !(e.n > 0) && "border-bad")}
-                placeholder="บาท"
-                inputMode="decimal"
-                required
-                aria-label={`ยอด ${e.description || "รายการ"}`}
-              />
-              <button
-                type="button"
-                onClick={() => setExtras((xs) => xs.filter((x) => x.key !== e.key))}
-                className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-muted hover:text-bad"
-                aria-label="ลบรายการ"
-              >
-                <Trash2 className="size-4" />
-              </button>
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            {PRESETS.filter((p) => !extras.some((e) => e.description === p)).map((p) => (
-              <button key={p} type="button" onClick={() => addExtra(p)} className="min-h-9 rounded-full border border-line px-3 text-sm hover:border-ink/40">
-                + {p}
-              </button>
-            ))}
-            <button type="button" onClick={() => addExtra()} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed border-ink/40 px-3 text-sm font-medium">
-              <Plus className="size-3.5" /> รายการอื่น
-            </button>
-          </div>
-
-          <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
-            <span className="font-semibold">รวมบิลสุดท้าย</span>
-            <span className="tabular text-lg font-bold">{money(finalTotal)}</span>
-          </div>
-          {split.discount > 0 && (
-            <p className="-mt-2 text-right text-xs text-muted">หักค่าเช่าที่คืนแล้ว {money(split.discount)}</p>
-          )}
-          {taxed && itemsSum > 0 && (
-            <p className="-mt-2 text-right text-xs text-muted">
-              รวมภาษีตามบิลก่อนหน้าของสัญญานี้ ({[tax.vat && `VAT ${vatRate}%${tax.inclusive ? " รวมในราคา" : ""}`, tax.wht && "หัก ณ ที่จ่าย 5%"].filter(Boolean).join(" · ")}) · รายการรวม {money(itemsSum)}
-            </p>
-          )}
-        </div>
-      </Card>
-
-      {/* 4) เงินประกัน */}
-      <Card id="mo-deposit" className="scroll-mt-40 lg:scroll-mt-28">
-        <CardHeader title={`${unpaid.length ? 4 : 3}. เงินประกันและเงินคืน`} />
-        <div className="space-y-3 p-4 sm:p-5">
-          <div className="flex justify-between gap-3 text-sm">
-            <span className="text-muted">เงินประกันที่ถือไว้</span>
-            <span className="tabular font-semibold">{money(balance)}</span>
-          </div>
-          {balance > 0 ? (
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line p-3 has-checked:border-ink has-checked:bg-brand-soft">
-              <input
-                type="checkbox"
-                name="use_deposit"
-                value="1"
-                checked={useDeposit}
-                onChange={(e) => setUseDeposit(e.target.checked)}
-                className="mt-0.5 size-4 accent-ink"
-              />
-              <span className="text-sm">
-                <b>หักเงินประกันชำระยอดค้างทั้งหมด</b>
-                <span className="block text-xs text-muted">บิลค้างและบิลสุดท้าย ใบเก่าก่อน · บันทึกเป็นการรับชำระ “หักจากเงินประกัน” ให้อัตโนมัติ</span>
-              </span>
-            </label>
-          ) : (
-            <p className="text-sm text-muted">ไม่มีเงินประกันคงเหลือ</p>
-          )}
-
-          <dl className="space-y-1.5 rounded-xl bg-canvas px-3.5 py-3 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted">ยอดที่ต้องชำระทั้งหมด</dt>
-              <dd className="tabular font-medium">{money(r2(oldAll + finalTotal))}</dd>
-            </div>
-            {settle > 0 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">หักจากเงินประกัน</dt>
-                <dd className="tabular font-medium">−{money(settle)}</dd>
-              </div>
-            )}
-            {creditCash > 0 && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">คืนค่าเช่าส่วนที่จ่ายเกิน</dt>
-                <dd className="tabular font-medium">+{money(creditCash)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between gap-3 border-t border-line pt-1.5 text-base font-bold">
-              {owed > 0 ? (
-                <>
-                  <dt className="text-bad">ผู้เช่าต้องจ่ายเพิ่ม</dt>
-                  <dd className="tabular text-bad">{money(owed)}</dd>
-                </>
-              ) : (
-                <>
-                  <dt>{creditCash > 0 ? "คืนเงินให้ผู้เช่า" : "คืนเงินประกันให้ผู้เช่า"}</dt>
-                  <dd className="tabular text-ok">{money(r2(leftover + creditCash))}</dd>
-                </>
-              )}
-            </div>
-          </dl>
-          {owed > 0 && (
-            <p className="text-xs text-muted">
-              บิลที่ยังค้างจะอยู่ในระบบต่อ รับเงินได้ที่หน้าบิลตามปกติ
-            </p>
-          )}
-
-          {leftover <= 0 && owed <= 0 && creditCash > 0 && (
-            <p className="text-xs text-muted">คืนค่าเช่าส่วนที่จ่ายเกินให้ผู้เช่าเอง ระบบบันทึกไว้ในใบสรุปย้ายออก</p>
-          )}
-          {leftover > 0 && (
-            <fieldset>
-              <legend className="label">
-                คืนเงิน {money(r2(leftover + creditCash))} บาท
-                {creditCash > 0 && <span className="font-normal text-muted"> (เงินประกัน {money(leftover)} + ค่าเช่า {money(creditCash)})</span>}
-              </legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    ["transfer", "โอนคืนแล้ว", "transfer"],
-                    ["cash", "คืนเงินสดแล้ว", "cash"],
-                    ["", "ยังไม่คืน (คืนทีหลัง)", "expiring"],
-                  ] as const
-                ).map(([v, label, art]) => (
-                  <label
-                    key={v || "later"}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm has-checked:border-ink has-checked:bg-brand-soft"
-                  >
-                    <input
-                      type="radio"
-                      name="refund_method"
-                      value={v}
-                      checked={refund === v}
-                      onChange={() => setRefund(v)}
-                      className="size-4 shrink-0 accent-ink"
-                    />
-                    <ArtIcon name={art} className="size-7 shrink-0" />
-                    {label}
-                  </label>
+              {meterInfo
+                .filter((x) => x.amount > 0)
+                .map((x) => (
+                  <Line key={x.m.kind} label={METER_LABEL[x.m.kind]} sub={`${fmtMeter(x.usage ?? 0)} หน่วย`}>
+                    {money(x.amount)}
+                  </Line>
                 ))}
-              </div>
-              {refund === "transfer" && (
-                <input name="refund_reference" className="input mt-2" maxLength={100} placeholder="เลขอ้างอิงการโอน / บัญชีที่โอนคืน (ไม่บังคับ)" />
+              {extraValues
+                .filter((e) => e.n && e.n > 0)
+                .map((e) => (
+                  <Line key={e.key} label={e.description || "รายการอื่น"}>
+                    {money(e.n ?? 0)}
+                  </Line>
+                ))}
+              {credit && (
+                <Line
+                  label="คืนค่าเช่าหลังวันย้ายออก"
+                  sub={
+                    creditBad ? (
+                      <span className="font-medium text-bad">ใส่ 0 – {money(credit.amount)}</span>
+                    ) : (
+                      <>
+                        {[credit.months && `${credit.months} เดือน`, credit.days && `${credit.days} วัน`].filter(Boolean).join(" ")}
+                        {creditOnBills > 0 && <span className="block">ลดในบิลที่ค้าง {money(creditOnBills)}</span>}
+                        {creditCash > 0 && <span className="block">คืนเป็นเงิน {money(creditCash)}</span>}
+                        {toNum(creditAmount) !== credit.amount && (
+                          <button type="button" className="block min-h-10 underline underline-offset-2" onClick={() => setCreditAmount(money(credit.amount))}>
+                            ใช้ยอดที่คำนวณ {money(credit.amount)}
+                          </button>
+                        )}
+                      </>
+                    )
+                  }
+                >
+                  <input type="hidden" name="credit_on" value="1" />
+                  <div className="flex items-center gap-1.5">
+                    <span aria-hidden>−</span>
+                  <input
+                    name="credit_amount"
+                    value={creditAmount}
+                    onChange={(e) => setCreditAmount(e.target.value)}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className={amountBox}
+                    aria-label="ยอดค่าเช่าที่คืน"
+                    aria-invalid={creditBad || undefined}
+                  />
+                  </div>
+                </Line>
               )}
-              {refund === "" && <p className="mt-1.5 text-xs text-muted">คืนทีหลังได้ที่หน้าสัญญา ปุ่ม “คืน / หักเงินประกัน”</p>}
-            </fieldset>
-          )}
+              {taxed && itemsSum > 0 && (
+                <Line
+                  label="ภาษีของบิลสุดท้าย"
+                  sub={[tax.vat && `VAT ${vatRate}%${tax.inclusive ? " รวมในราคาแล้ว" : ""}`, tax.wht && "หัก ณ ที่จ่าย 5%"].filter(Boolean).join(" · ")}
+                >
+                  {taxDiff < 0 ? `−${money(-taxDiff)}` : money(taxDiff)}
+                </Line>
+              )}
+              <li className="flex items-baseline justify-between gap-3 py-3 font-bold">
+                <span>รวม</span>
+                <span className="tabular text-lg">{money(due)}</span>
+              </li>
+              {balance > 0 && (
+                <li>
+                  <FormSwitch name="use_deposit" on={useDeposit} set={setUseDeposit} label="หักจากเงินประกัน" sub={useDeposit ? undefined : "คืนเงินประกันเต็ม ผู้เช่าจ่ายบิลเอง"} />
+                </li>
+              )}
+            </ul>
+          </Card>
         </div>
-      </Card>
+      </div>
 
-      {anyBadMeter && <Alert tone="bad">แก้เลขมิเตอร์ที่ขึ้นสีแดงก่อนยืนยัน</Alert>}
-      {creditBad && <Alert tone="bad">แก้ยอดค่าเช่าที่คืนก่อนยืนยัน</Alert>}
-      <Card id="mo-confirm" className="scroll-mt-40 lg:scroll-mt-28 space-y-3 p-4 sm:p-5">
-        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-          <input type="checkbox" name="confirm" value="1" required className="mt-0.5 size-4 accent-ink" />
-          <span>
-            ตรวจรายการแล้ว ยืนยันย้ายออก ห้อง <b>{contract.unit_code}</b> ({contract.tenant_name})
-            <span className="block text-xs text-muted">
-              ระบบจะ{itemsSum > 0 ? "ออกบิลสุดท้าย " : ""}
-              {settle > 0 ? "หักเงินประกัน " : ""}
-              {leftover > 0 && refund ? "บันทึกคืนเงิน " : ""}ปิดสัญญา และห้องกลับเป็นว่าง · ทำย้อนกลับไม่ได้
-            </span>
-          </span>
-        </label>
-        <SubmitButton className="btn btn-danger w-full sm:w-auto" pendingText="กำลังบันทึกการย้ายออก…" disabled={blocked}>
-          <LogOut className="size-4" /> ยืนยันย้ายออก
-        </SubmitButton>
-      </Card>
+      <FormActions>
+        {at > 0 && (
+          <button type="button" onClick={() => goTo(steps[at - 1])} className="btn btn-outline size-12 flex-none! p-0" aria-label="ย้อนกลับ">
+            <ChevronLeft className="size-5" />
+          </button>
+        )}
+        <div className="min-w-0 lg:mr-auto" aria-live="polite">
+          <div className="text-[13px] text-muted">{netLabel}</div>
+          <div className={clsx("tabular text-lg leading-tight font-bold", owed > 0 && "text-bad")}>{net}</div>
+        </div>
+        {now !== "money" ? (
+          <button key="next" type="button" onClick={next} disabled={navPending} className="btn btn-brand min-h-12 flex-none! px-7 text-base">
+            {nextWord}
+          </button>
+        ) : badStep ? (
+          <button key="fix" type="button" onClick={() => (badStep === "money" ? next() : goTo(badStep))} className="btn btn-brand min-h-12 flex-none! px-5 text-base">
+            {badStep === "meter" ? "แก้เลขมิเตอร์" : badStep === "extra" ? "ใส่ค่าเสียหายให้ครบ" : "แก้ยอดเงิน"}
+          </button>
+        ) : (
+          <Sheet
+            key="confirm"
+            title={`ยืนยันย้ายออก ${contract.unit_code}`}
+            description={contract.tenant_name}
+            triggerClassName="btn btn-brand min-h-12 flex-none! px-5 text-base"
+            trigger={
+              <>
+                <LogOut className="size-4.5" /> ย้ายออก
+              </>
+            }
+          >
+            {(close) => (
+              <div className="space-y-4">
+                <ul className="divide-y divide-line">
+                  <Line label="วันย้ายออก">{thDate(date)}</Line>
+                  {owed > 0 && (
+                    <Line label="ผู้เช่าต้องจ่ายเพิ่ม" sub="อยู่ในบิล">
+                      {money(owed)}
+                    </Line>
+                  )}
+                  {(owed <= 0 || leftover > 0) && (
+                    <Line label="คืนเงินให้ผู้เช่า" sub={leftover > 0 ? REFUND.find(([v]) => v === refund)?.[1] : undefined}>
+                      {money(back)}
+                    </Line>
+                  )}
+                </ul>
+                <p className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm">ปิดสัญญาแล้วย้อนกลับไม่ได้</p>
+                <ConfirmButton ended={ended} close={close} />
+              </div>
+            )}
+          </Sheet>
+        )}
+      </FormActions>
     </ActionForm>
   );
 }
