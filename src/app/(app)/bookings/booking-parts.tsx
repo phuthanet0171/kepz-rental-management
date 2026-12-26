@@ -14,7 +14,7 @@ export function BookingStatusBadge({ b }: { b: Pick<BookingView, "status" | "is_
 }
 
 /** แถวการจอง 1 รายการ: ของ ผู้เช่า ช่วงเวลา ยอดค้าง · การจองที่ยังไม่ปิดมีปุ่มโทรหาผู้เช่า */
-export function BookingRow({ b, showBranch }: { b: BookingView; showBranch?: boolean }) {
+export function BookingRow({ b, showBranch, tag }: { b: BookingView; showBranch?: boolean; /** แทนป้ายสถานะ (หัวกลุ่มบอกสถานะแล้ว) */ tag?: { text: string; tone: "bad" | "warn" | "neutral" } }) {
   const call = (b.status === "reserved" || b.status === "out") && b.tenant_phone;
   const late = b.is_overdue ? latePeriods(b.end_at, new Date().toISOString(), b.rate_period) : 0;
   const due = b.status === "reserved" ? Number(b.due_amount) : 0;
@@ -29,6 +29,10 @@ export function BookingRow({ b, showBranch }: { b: BookingView; showBranch?: boo
             {late > 0 ? (
               <Badge tone="bad" className="mt-0.5">
                 ช้า {late} {PERIOD_UNIT[b.rate_period]}
+              </Badge>
+            ) : tag ? (
+              <Badge tone={tag.tone} className="mt-0.5">
+                {tag.text}
               </Badge>
             ) : (
               <BookingStatusBadge b={b} />

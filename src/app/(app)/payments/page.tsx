@@ -184,6 +184,13 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
       <MoneyPath active="got" {...path} branch={scope.id === branch ? null : branch} />
 
       <section className="card overflow-clip p-4 lg:p-5" aria-label="รับแล้ว">
+        {path.due && (
+          <div className="page-actions">
+            <Link href={`/invoices?tab=all${month === thisMonth ? "" : `&month=${month}`}${scope.id === branch ? "" : `&branch=${branch}`}`} className="btn btn-outline">
+              ใบวางบิลทั้งเดือน
+            </Link>
+          </div>
+        )}
         <div className="mb-1 grid gap-2.5">
           <SearchBox
             action="/payments"
@@ -328,13 +335,6 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
               </>
             )}
           </dl>
-        )}
-        {path.due && (
-          <div className="card-foot">
-            <Link href={`/invoices?tab=all${month === thisMonth ? "" : `&month=${month}`}${scope.id === branch ? "" : `&branch=${branch}`}`} className="btn btn-outline">
-              ใบวางบิลทั้งเดือน
-            </Link>
-          </div>
         )}
       </section>
     </div>

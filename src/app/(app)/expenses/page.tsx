@@ -18,6 +18,7 @@ import { BillBoard } from "./bill-board";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
 import { UnitFilter } from "./unit-filter";
 import { place, PlanList, type Names } from "./parts";
+import { PlanToolbar } from "./plan-toolbar";
 import { Receipt } from "./receipt";
 
 export const metadata: Metadata = { title: "รายจ่าย" };
@@ -141,19 +142,24 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
       )}
       <MoneyPath active="out" {...path} branch={scopeId === branchId ? null : branchId} />
 
-      {/* ห้อง/ของ + ปุ่มเพิ่ม */}
-      <div className="mb-3.5 flex items-center justify-end gap-2 md:justify-between lg:mb-4.5">
-        {branchUnits.length > 0 && (
-          <UnitFilter
-            value={unitId ?? ""}
-            label={`เลือก${w.unitsShort}`}
-            allLabel={`ทุก${w.unitsShort}`}
-            options={branchUnits.map((u) => ({ id: u.id, label: `${u.code} · ${u.unit_type_name}` }))}
-            links={Object.fromEntries([["", href({ unit: null })], ...branchUnits.map((u) => [u.id, href({ unit: u.id })])])}
-          />
-        )}
-        <AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} triggerClassName={clsx("btn btn-brand", branchUnits.length ? "shrink-0" : "flex-1 md:ml-auto md:flex-none")} />
-      </div>
+      {/* ห้อง/ของ + รายจ่ายประจำ + ปุ่มเพิ่ม */}
+      <PlanToolbar
+        count={plans.rows.filter((p) => p.is_active).length}
+        filter={
+          branchUnits.length > 0 && (
+            <UnitFilter
+              value={unitId ?? ""}
+              label={`เลือก${w.unitsShort}`}
+              allLabel={`ทุก${w.unitsShort}`}
+              options={branchUnits.map((u) => ({ id: u.id, label: `${u.code} · ${u.unit_type_name}` }))}
+              links={Object.fromEntries([["", href({ unit: null })], ...branchUnits.map((u) => [u.id, href({ unit: u.id })])])}
+            />
+          )
+        }
+        add={<AddExpenseButton ctx={ctx} branchId={branchId ?? undefined} unitId={unitId ?? undefined} triggerClassName="btn btn-brand" />}
+      >
+        <PlanList ctx={ctx} plans={plans.rows} names={names} month={month} branchId={branchId ?? undefined} showBranch={showBranch} />
+      </PlanToolbar>
 
       {/* หน้านี้แสดงเฉพาะรายจ่าย · รายรับหักรายจ่ายดูที่หน้าภาพรวม / หน้าสาขา */}
       <div className="expense-grid">
@@ -171,7 +177,6 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             branches={form.branches.map((b) => ({ id: b.id, name: b.name }))}
             hasPlans={plans.rows.length > 0}
           />
-          <PlanList ctx={ctx} plans={plans.rows} names={names} month={month} branchId={branchId ?? undefined} showBranch={showBranch} />
         </div>
         <Receipt
           key={`${month}:${branchId ?? "all"}:${unitId ?? ""}`}

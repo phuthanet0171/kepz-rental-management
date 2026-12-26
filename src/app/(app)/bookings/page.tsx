@@ -1,33 +1,31 @@
 import clsx from "clsx";
-import { Phone, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Chips, SearchBox } from "@/components/money-path";
 import { RentalSwitch } from "@/components/money-switch";
-import { BAR, TimeList, TimeRow } from "@/components/timeline";
 import { Alert, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { isoToLocal, latePeriods, PERIOD_UNIT, thTime, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { isoToLocal, thTime, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { pageBranch } from "@/lib/branch-scope";
 import { flowOf } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories } from "@/lib/data";
-import { addDays, bahtTrim, daysBetween, shortDay, todayTH } from "@/lib/format";
+import { addDays, shortDay, todayTH } from "@/lib/format";
 import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
-import { dayTicks, span } from "@/lib/timeline";
 import { BookingRow } from "./booking-parts";
 import { RentalTypesButton, type RentalTypeRow } from "./rental-types";
 
 export const metadata: Metadata = { title: "เช่าของรายวัน" };
 
-/** งานเร่งก่อน: สีของแถบและลำดับในรายการ */
+/** งานเร่งก่อน: ลำดับของกลุ่มในรายการ · tone = สีป้ายเวลาในแถว */
 const GROUPS = [
-  { key: "late", label: "คืนช้า", color: BAR.late },
-  { key: "back", label: "รับคืนวันนี้", color: BAR.soon },
-  { key: "send", label: "ส่งของวันนี้", color: BAR.pick },
-  { key: "out", label: "กำลังเช่า", color: BAR.ok },
-  { key: "upcoming", label: "จองล่วงหน้า", color: BAR.next },
+  { key: "late", label: "คืนช้า", tone: "bad" },
+  { key: "back", label: "รับคืนวันนี้", tone: "warn" },
+  { key: "send", label: "ส่งของวันนี้", tone: "warn" },
+  { key: "out", label: "กำลังเช่า", tone: "neutral" },
+  { key: "upcoming", label: "จองล่วงหน้า", tone: "neutral" },
 ] as const;
 type Group = (typeof GROUPS)[number]["key"];
 type View = Group | "all" | "done" | "calendar";
@@ -42,7 +40,7 @@ function groupOf(b: BookingView, today: string): Group {
   return dateOf(b.start_at) <= today ? "send" : "upcoming";
 }
 
-/** การเช่า › สิ่งของ (เจ้าของเลือกแบบ "เส้นทาง" 26 ธ.ค. 2569): แถบ = ช่วงที่ของอยู่กับผู้เช่า เส้นแดง = วันนี้ */
+/** การเช่า › สิ่งของ: รายการแบ่งกลุ่มตามงานที่ต้องทำก่อน (แถบสีเดิมเจ้าของดูแล้วงง) */
 export default async function BookingsPage({ searchParams }: PageProps<"/bookings">) {
   const sp = await searchParams;
   const view: View = VIEWS.includes(sp.view as View) ? (sp.view as View) : "all";
@@ -104,13 +102,6 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const when = ({ b }: { b: BookingView }) => (b.status === "out" ? b.end_at : b.start_at);
   const list = rows.filter((r) => view === "all" || r.g === view).sort((x, y) => rank(x.g) - rank(y.g) || when(x).localeCompare(when(y)));
 
-  // ช่วงของแถบเวลา: กว้างพอดีกับรายการที่แสดง แต่ไม่เกิน 2 สัปดาห์ก่อน ถึง 3 สัปดาห์หลังวันนี้
-  const early = list.map((r) => dateOf(r.b.start_at)).reduce((a, d) => (d < a ? d : a), addDays(today, -3));
-  const later = list.map((r) => dateOf(r.b.end_at)).reduce((a, d) => (d > a ? d : a), addDays(today, 6));
-  const from = early < addDays(today, -14) ? addDays(today, -14) : early;
-  const days = daysBetween(from, later > addDays(today, 21) ? addDays(today, 21) : later) + 1;
-  const now = ((daysBetween(from, today) + 0.5) / days) * 100;
-
   const href = (v: View, keepQ = true) => {
     const u = new URLSearchParams();
     if (v !== "all") u.set("view", v);
@@ -165,6 +156,17 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   return (
     <div className="overview">
       {header}
+      {main && (
+        <div className="page-actions">
+          <Link href={href("calendar", false)} className="btn btn-outline">
+            ตารางว่าง
+          </Link>
+          <Link href={href("done", false)} className="btn btn-outline">
+            เสร็จแล้ว
+          </Link>
+          {owner && <RentalTypesButton variant="fees" types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} triggerClassName="btn btn-outline" />}
+        </div>
+      )}
       <section className="card overflow-clip p-4 lg:p-5" aria-label="เช่าของรายวัน">
         {main ? (
           <>
@@ -174,7 +176,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                 label="กรองการจอง"
                 items={[
                   { href: href("all"), label: "ทั้งหมด", n: rows.length, active: view === "all" },
-                  ...GROUPS.map((g) => ({ href: href(g.key), label: g.label, n: rows.filter((r) => r.g === g.key).length, active: view === g.key, dot: g.color })),
+                  ...GROUPS.map((g) => ({ href: href(g.key), label: g.label, n: rows.filter((r) => r.g === g.key).length, active: view === g.key })),
                 ]}
               />
             </div>
@@ -185,55 +187,26 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                 description={!q && view === "all" ? "กด “จองใหม่” เมื่อมีคนมาเช่า ของชิ้นนั้นจะถูกกันไว้ให้" : undefined}
               />
             ) : (
-              <TimeList ticks={dayTicks(from, days)} now={now}>
-                {list.map(({ b, g }, k) => (
-                  <TimeRow
-                    key={b.id}
-                    k={k}
-                    color={GROUPS[rank(g)].color}
-                    // คืนช้า = ของยังไม่กลับมา แถบจึงยาวถึงวันนี้
-                    bar={span(from, days, dateOf(b.start_at), g === "late" ? today : dateOf(b.end_at), 6)}
-                    title={
-                      <>
-                        <Link href={`/bookings/${b.id}`} className="line-clamp-2 after:absolute after:inset-0 hover:underline">
-                          <b>{b.unit_code}</b> {b.tenant_name}
-                        </Link>
-                        {multiBranch && <span className="block text-[13px] text-muted">{b.branch_name}</span>}
-                      </>
-                    }
-                    side={
-                      <>
-                        <span className={clsx("block", (g === "late" || b.is_late_pickup) && "text-bad")}>{whenText(b, g)}</span>
-                        {b.status === "reserved" && Number(b.due_amount) > 0 && <span className="tabular block text-warn">ค้างรับ {bahtTrim(b.due_amount)}</span>}
-                      </>
-                    }
-                    // มือถือ: ปุ่มโทรเฉพาะที่ต้องตาม (ที่เหลือโทรได้จากหน้าการจอง)
-                    wideAction={g !== "late" && !b.is_late_pickup}
-                    action={
-                      b.tenant_phone && (
-                        <a
-                          href={`tel:${b.tenant_phone}`}
-                          className="grid size-10 place-items-center rounded-full bg-canvas hover:bg-line/60"
-                          aria-label={`โทรหา ${b.tenant_name}`}
-                          title={`โทร ${b.tenant_phone}`}
-                        >
-                          <Phone className="size-4" />
-                        </a>
-                      )
-                    }
-                  />
-                ))}
-              </TimeList>
+              <div className="-mx-4 lg:-mx-5">
+                {GROUPS.map((g) => {
+                  const items = list.filter((r) => r.g === g.key);
+                  if (!items.length) return null;
+                  return (
+                    <section key={g.key} className="border-t border-line pt-3" aria-label={g.label}>
+                      <h2 className={clsx("px-4 font-bold sm:px-5", g.key === "late" && "text-bad")}>
+                        {g.label} <span className="tabular font-normal text-muted">{items.length}</span>
+                      </h2>
+                      <ul className="divide-y divide-line">
+                        {items.map(({ b }) => (
+                          // คืนช้า: แถวบอกจำนวนวันที่ช้าเองอยู่แล้ว
+                          <BookingRow key={b.id} b={b} showBranch={multiBranch} tag={g.key === "late" ? undefined : { text: whenText(b, g.key), tone: b.is_late_pickup ? "bad" : g.tone }} />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
             )}
-            <div className="card-foot">
-              <Link href={href("calendar", false)} className="btn btn-primary">
-                ตารางว่าง
-              </Link>
-              <Link href={href("done", false)} className="btn btn-outline">
-                เสร็จแล้ว
-              </Link>
-              {owner && <RentalTypesButton variant="fees" types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} triggerClassName="btn btn-outline" />}
-            </div>
           </>
         ) : (
           <>
@@ -272,13 +245,9 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   );
 }
 
-/** สิ่งที่ต้องรู้ของแต่ละกลุ่ม: ช้ากี่วัน · กี่โมงวันนี้ · วันที่ต้องคืน/รับ */
+/** สิ่งที่ต้องรู้ของแต่ละกลุ่ม: กี่โมงวันนี้ · วันที่ต้องคืน/รับ */
 function whenText(b: BookingView, g: Group) {
   const day = (iso: string) => shortDay(dateOf(iso)).join(" ");
-  if (g === "late") {
-    const n = latePeriods(b.end_at, new Date().toISOString(), b.rate_period);
-    return n > 0 ? `ช้า ${n} ${PERIOD_UNIT[b.rate_period]}` : "เลยเวลาคืน";
-  }
   if (g === "back") return `คืน ${thTime(b.end_at)}`;
   if (g === "send") return b.is_late_pickup ? "ยังไม่มารับ" : `รับ ${thTime(b.start_at)}`;
   return g === "out" ? `คืน ${day(b.end_at)}` : `รับ ${day(b.start_at)}`;

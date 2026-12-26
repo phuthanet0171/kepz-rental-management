@@ -4,16 +4,15 @@ import Link from "next/link";
 import { BranchChip } from "@/components/branch-chip";
 import { Chips, SearchBox } from "@/components/money-path";
 import { RentalSwitch } from "@/components/money-switch";
+import { CodeTile, isLongCode } from "@/components/code-tile";
 import { ContractStatusBadge } from "@/components/status";
-import { BAR, TimeList, TimeRow } from "@/components/timeline";
-import { EmptyState } from "@/components/ui";
+import { Badge, EmptyState } from "@/components/ui";
 import { pageBranchInfo } from "@/lib/branch-scope";
 import { fetchAll, getBranchName } from "@/lib/data";
 import { bahtTrim, BILLING_CYCLE_LABEL, daysBetween, thDate, todayTH } from "@/lib/format";
 import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
-import { monthTicks, span } from "@/lib/timeline";
 import type { ContractView } from "@/lib/types";
 import { RenewContractButton } from "./[id]/contract-actions";
 
@@ -21,13 +20,11 @@ export const metadata: Metadata = { title: "สัญญาเช่า" };
 
 const TABS = ["active", "expiring", "owe", "ended"] as const;
 type Tab = (typeof TABS)[number];
-/** แถบเวลาแสดงไปข้างหน้า 1 ปี */
-const SPAN = 365;
 
 const expiring = (c: ContractView) => c.is_expiring;
 const owing = (c: ContractView) => Number(c.outstanding) > 0;
 
-/** การเช่า › รายเดือน (เจ้าของเลือกแบบ "เส้นทาง" 26 ธ.ค. 2569): แถบ = เวลาที่เหลือของแต่ละสัญญา หมดก่อนอยู่บน */
+/** การเช่า › รายเดือน: รายการเรียบ หมดสัญญาก่อนอยู่บน · บอกเวลาที่เหลือเป็นตัวหนังสือ (แถบสีเดิมเจ้าของดูแล้วงง) */
 export default async function ContractsPage({ searchParams }: PageProps<"/contracts">) {
   const sp = await searchParams;
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "active";
@@ -73,6 +70,19 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
         </Link>
       </header>
       <RentalSwitch active="month" flows={flows} />
+      {tab !== "ended" && (
+        <div className="page-actions">
+          {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (ที่เดียวนอกจากปุ่ม "ทำรายการใหม่") */}
+          <Link href="/quotations" className="btn btn-outline">
+            ใบเสนอราคา
+          </Link>
+          {endedAll > 0 && (
+            <Link href={qs({ tab: "ended", q: null })} className="btn btn-outline">
+              สัญญาที่จบแล้ว {endedAll}
+            </Link>
+          )}
+        </div>
+      )}
       {pinned && branch && <BranchChip id={branch} name={branchName ?? "สาขาที่เลือก"} clearHref={qs({ branch: null })} />}
 
       <section className="card overflow-clip p-4 lg:p-5" aria-label="สัญญารายเดือน">
@@ -92,95 +102,75 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
           <>
             <div className="mb-2 grid gap-2.5">
               <SearchBox action="/contracts" q={q} placeholder="ค้นหาห้อง ชื่อ หรือเลขสัญญา" keep={{ tab: tab === "active" ? null : tab, branch: pin }} />
-              <Chips
-                label="กรองสัญญา"
-                items={[
-                  { href: qs({ tab: null }), label: "ทั้งหมด", n: active.length, active: tab === "active" },
-                  { href: qs({ tab: "expiring" }), label: "ใกล้หมด", n: active.filter(expiring).length, active: tab === "expiring", dot: BAR.soon },
-                  { href: qs({ tab: "owe" }), label: "ค้างเงิน", n: active.filter(owing).length, active: tab === "owe", dot: BAR.late },
-                  ...(tab === "ended" ? [{ href: qs({ tab: "ended" }), label: "จบแล้ว", n: ended.length, active: true }] : []),
-                ]}
-              />
+              {tab === "ended" ? (
+                <Chips
+                  label="สลับรายการ"
+                  items={[
+                    { href: qs({ tab: null, q: null }), label: "สัญญาปัจจุบัน", active: false },
+                    { href: qs({ tab: "ended" }), label: "จบแล้ว", n: ended.length, active: true },
+                  ]}
+                />
+              ) : (
+                <Chips
+                  label="กรองสัญญา"
+                  items={[
+                    { href: qs({ tab: null }), label: "ทั้งหมด", n: active.length, active: tab === "active" },
+                    { href: qs({ tab: "expiring" }), label: "ใกล้หมด", n: active.filter(expiring).length, active: tab === "expiring" },
+                    { href: qs({ tab: "owe" }), label: "ค้างเงิน", n: active.filter(owing).length, active: tab === "owe" },
+                  ]}
+                />
+              )}
             </div>
             {list.length === 0 ? (
               <EmptyState scene={q ? "find" : "contract"} title={q ? "ไม่พบสัญญาที่ค้นหา" : "ไม่มีสัญญาในรายการนี้"} />
-            ) : tab === "ended" ? (
+            ) : (
               <ul className="divide-y divide-line">
                 {list.map((c) => (
-                  <li key={c.id} className="relative flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <Name c={c} />
-                      <span className="block text-[13px] text-muted">
-                        {thDate(c.start_date)} – {thDate(c.ended_on ?? c.end_date)}
-                        {showBranch && ` · ${c.branch_name}`}
-                      </span>
-                      {owing(c) && <span className="block text-[13px] font-semibold text-bad">ค้าง {bahtTrim(c.outstanding)}</span>}
-                    </div>
-                    <ContractStatusBadge status={c.status} />
-                  </li>
+                  <ContractRow key={c.id} c={c} today={today} showBranch={showBranch} />
                 ))}
               </ul>
-            ) : (
-              <TimeList ticks={monthTicks(today, SPAN)}>
-                {list.map((c, k) => {
-                  const left = daysBetween(today, c.end_date);
-                  return (
-                    <TimeRow
-                      key={c.id}
-                      k={k}
-                      color={left < 0 ? BAR.late : expiring(c) ? BAR.soon : owing(c) ? BAR.late : BAR.ok}
-                      bar={span(today, SPAN, c.start_date > today ? c.start_date : today, c.end_date)}
-                      title={
-                        <>
-                          <Name c={c} />
-                          <span className={showBranch ? "block text-[13px] text-muted" : "hidden text-[13px] text-muted lg:block"}>
-                            {showBranch && c.branch_name}
-                            <span className="max-lg:hidden">
-                              {showBranch && " · "}
-                              {bahtTrim(c.monthly_rent)}/เดือน{c.billing_cycle !== "monthly" && ` · ${BILLING_CYCLE_LABEL[c.billing_cycle]}`}
-                            </span>
-                          </span>
-                        </>
-                      }
-                      side={
-                        <>
-                          {left < 0 ? (
-                            <span className="block text-bad">เลยมา {-left} วัน</span>
-                          ) : expiring(c) ? (
-                            <span className="block text-bad">{left === 0 ? "หมดวันนี้" : `เหลือ ${left} วัน`}</span>
-                          ) : (
-                            !owing(c) && thDate(c.end_date)
-                          )}
-                          {owing(c) && <span className="tabular block text-bad">ค้าง {bahtTrim(c.outstanding)}</span>}
-                        </>
-                      }
-                      // สัญญาใกล้หมด/หมดแล้วแต่ยังไม่ปิด: ต่อสัญญาได้จากรายการเลย
-                      action={expiring(c) && <RenewContractButton contract={c} triggerClassName="btn btn-brand btn-sm min-h-10 [&>svg]:hidden" />}
-                    />
-                  );
-                })}
-              </TimeList>
             )}
           </>
         )}
-        <div className="card-foot">
-          {/* ใบเสนอราคา = ขั้นก่อนทำสัญญา (ที่เดียวนอกจากปุ่ม "ทำรายการใหม่") */}
-          <Link href="/quotations" className="btn btn-outline">
-            ใบเสนอราคา
-          </Link>
-          {tab !== "ended" && endedAll > 0 && (
-            <Link href={qs({ tab: "ended", q: null })} className="btn btn-outline">
-              สัญญาที่จบแล้ว {endedAll}
-            </Link>
-          )}
-        </div>
       </section>
     </div>
   );
 }
 
-const Name = ({ c }: { c: ContractView }) => (
-  <Link href={`/contracts/${c.id}`} className="line-clamp-2 after:absolute after:inset-0 hover:underline">
-    <b>{c.unit_code}</b> {c.tenant_name}
-  </Link>
-);
+/** สัญญา 1 แถว: ห้อง · ชื่อ · วันหมดสัญญา · ขวา = เรื่องที่ต้องรู้ (เหลือกี่วัน / ค้างเท่าไร) */
+function ContractRow({ c, today, showBranch }: { c: ContractView; today: string; showBranch: boolean }) {
+  const active = c.status === "active";
+  const left = daysBetween(today, c.end_date);
+  const renew = active && expiring(c);
+  return (
+    <li className="contract-row relative flex items-center gap-3 py-3">
+      <CodeTile code={c.unit_code} className="self-start" />
+      <div className="min-w-0 flex-1">
+        <Link href={`/contracts/${c.id}`} className="line-clamp-2 font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline">
+          {c.tenant_name}
+        </Link>
+        <span className="block text-[13px] text-ink-2">{active ? `หมดสัญญา ${thDate(c.end_date)}` : `${thDate(c.start_date)} – ${thDate(c.ended_on ?? c.end_date)}`}</span>
+        <span className="block text-[13px] text-muted">
+          {isLongCode(c.unit_code) && `${c.unit_code} · `}
+          {bahtTrim(c.monthly_rent)}/เดือน{c.billing_cycle !== "monthly" && ` · ${BILLING_CYCLE_LABEL[c.billing_cycle]}`}
+          {showBranch && ` · ${c.branch_name}`}
+        </span>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1.5 md:flex-row md:items-center md:gap-3">
+        {!active && <ContractStatusBadge status={c.status} />}
+        {owing(c) && (
+          <Badge tone="bad" className="tabular">
+            ค้าง {bahtTrim(c.outstanding)}
+          </Badge>
+        )}
+        {renew && <Badge tone={left < 0 ? "bad" : "warn"}>{left < 0 ? `เลยมา ${-left} วัน` : left === 0 ? "หมดวันนี้" : `เหลือ ${left} วัน`}</Badge>}
+        {/* สัญญาใกล้หมด/หมดแล้วแต่ยังไม่ปิด: ต่อสัญญาได้จากรายการเลย */}
+        {renew && (
+          <div className="relative z-10">
+            <RenewContractButton contract={c} triggerClassName="btn btn-brand btn-sm min-h-10 [&>svg]:hidden" />
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}

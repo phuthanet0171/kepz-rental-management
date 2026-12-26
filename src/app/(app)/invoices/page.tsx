@@ -101,8 +101,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         {tab === "due" ? (
           due.rows.length === 0 ? (
             <>
+              {meters && <div className="page-actions">{meters}</div>}
               <EmptyState scene="calendar" title="ออกบิลครบแล้ว" description="บิลรอบถัดไปจะขึ้นที่นี่เมื่อถึงเวลาออก" />
-              {meters && <div className="card-foot justify-center">{meters}</div>}
             </>
           ) : (
             <BulkBilling rows={due.rows} today={today} extras={due.extras} taxes={due.taxes} showBranch={!branch}>
@@ -111,6 +111,17 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           )
         ) : (
           <>
+            {(reminders.length > 0 || !owner) && tab === "unpaid" && (
+              <div className="page-actions">
+                {reminders.length > 0 && <RemindOverdue rows={reminders} total={money(reminders.reduce((a, r) => a + r.sum, 0))} />}
+                {/* เจ้าของไปจาก "รับแล้ว" · พนักงานไม่เห็นจุดนั้น จึงมีทางไปบิลที่จ่ายแล้วจากตรงนี้ */}
+                {!owner && (
+                  <Link href="/invoices?tab=all" className="btn btn-outline">
+                    ใบวางบิลทั้งเดือน
+                  </Link>
+                )}
+              </div>
+            )}
             {tab === "all" && (
               <div className="mb-3 flex items-center justify-between gap-2 md:justify-start md:gap-4">
                 <StepArrow dir="prev" href={href({ month: shiftMonth(month, -1) })} label="เดือนก่อน" />
@@ -144,17 +155,6 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                   <InvoiceRow key={i.id} i={i} today={today} all={tab === "all"} showBranch={!branch} receipt={receipts.get(i.id)} />
                 ))}
               </ul>
-            )}
-            {(reminders.length > 0 || !owner) && tab === "unpaid" && (
-              <div className="card-foot">
-                {reminders.length > 0 && <RemindOverdue rows={reminders} total={money(reminders.reduce((a, r) => a + r.sum, 0))} />}
-                {/* เจ้าของไปจาก "รับแล้ว" · พนักงานไม่เห็นจุดนั้น จึงมีทางไปบิลที่จ่ายแล้วจากตรงนี้ */}
-                {!owner && (
-                  <Link href="/invoices?tab=all" className="btn btn-outline">
-                    ใบวางบิลทั้งเดือน
-                  </Link>
-                )}
-              </div>
             )}
           </>
         )}

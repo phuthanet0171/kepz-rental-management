@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** หน้าการเงินแบบ "เส้นทาง" และหน้าการเช่าแบบ "แถบเวลา" (โหมดทดลอง) */
+/** หน้าการเงินแบบ "เส้นทาง" และหน้าการเช่า (โหมดทดลอง) */
 const BRANCH = "/branch/b0000001-0000-4000-8000-000000000001";
 // หน้าก่อนหน้ายังค้างใน DOM แบบซ่อน (Activity): เลือกเฉพาะที่มองเห็น
 const path = (page: Page) => page.locator(".money-path:visible");
@@ -86,31 +86,57 @@ test("ค้างจ่าย: กรองเลยกำหนด ค้น�
   await expect(page.getByRole("dialog").getByText("บันทึกรับเงิน").first()).toBeVisible();
 });
 
-test("สัญญา: แถบเรียงหมดก่อนอยู่บน กรองแล้วจำนวนตรงกับปุ่ม", async ({ page }) => {
+/** ปุ่มงานอื่นของหน้าต้องเห็นในจอแรก ไม่ต้องเลื่อนลงไปหา */
+const inFirstScreen = async (page: Page, name: string | RegExp) => {
+  const b = page.locator(".page-actions:visible").getByText(name);
+  await expect(b).toBeVisible();
+  const box = (await b.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(700);
+};
+
+test("ปุ่มงานอื่นของหน้าอยู่ด้านบน เห็นโดยไม่ต้องเลื่อน", async ({ page }) => {
+  const pages: [string, (string | RegExp)[]][] = [
+    ["/contracts", ["ใบเสนอราคา", /^สัญญาที่จบแล้ว/]],
+    ["/bookings", ["ตารางว่าง", "เสร็จแล้ว", /ค่าปรับ/]],
+    ["/invoices?tab=unpaid", [/ส่งข้อความทวง/]],
+    ["/invoices?tab=due", [/^ออกบิลทั้ง/, /^จดมิเตอร์/]],
+    ["/payments", ["ใบวางบิลทั้งเดือน"]],
+  ];
+  for (const [url, names] of pages) {
+    await page.goto(url);
+    for (const n of names) await inFirstScreen(page, n);
+  }
+});
+
+test("สัญญา: หมดก่อนอยู่บน กรองแล้วจำนวนตรงกับปุ่ม และไปสัญญาที่จบแล้วได้", async ({ page }) => {
   await page.goto("/contracts");
-  const rows = page.locator(".time-row:visible");
+  const rows = page.locator(".contract-row:visible");
   await expect(rows).toHaveCount(await count(page, "ทั้งหมด"));
-  const widths = await rows.locator(".time-track i").evaluateAll((els) => els.map((e) => parseFloat((e as HTMLElement).style.width)));
-  expect(widths).toEqual([...widths].sort((a, b) => a - b));
+  const left = (await rows.allInnerTexts()).flatMap((t) => t.match(/เหลือ (\d+) วัน/)?.[1] ?? []).map(Number);
+  expect(left).toEqual([...left].sort((a, b) => a - b));
   for (const [label, tab] of [["ใกล้หมด", "expiring"], ["ค้างเงิน", "owe"]] as const) {
     const n = await count(page, label);
     await page.locator("main nav:visible a", { hasText: label }).click();
     await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
     await expect(rows).toHaveCount(n);
   }
+  await page.locator(".page-actions:visible").getByRole("link", { name: /สัญญาที่จบแล้ว/ }).click();
+  await expect(page).toHaveURL(/tab=ended/);
+  await expect(rows).toHaveCount(await count(page, "จบแล้ว"));
+  await page.locator("main nav:visible a", { hasText: "สัญญาปัจจุบัน" }).click();
+  await expect(page).toHaveURL(/\/contracts$/);
 });
 
-test("สิ่งของ: จำนวนในแต่ละกลุ่มรวมกันเท่ากับทั้งหมด และเส้นวันนี้อยู่ในแถบ", async ({ page }) => {
+test("สิ่งของ: แต่ละกลุ่มมีหัวและจำนวนตรงกับปุ่มกรอง แล้วเปิดตารางว่างได้", async ({ page }) => {
   await page.goto("/bookings");
-  const labels = ["คืนช้า", "รับคืนวันนี้", "ส่งของวันนี้", "กำลังเช่า", "จองล่วงหน้า"];
   let sum = 0;
-  for (const l of labels) sum += await count(page, l);
+  for (const l of ["คืนช้า", "รับคืนวันนี้", "ส่งของวันนี้", "กำลังเช่า", "จองล่วงหน้า"]) {
+    const n = await count(page, l);
+    sum += n;
+    await expect(page.getByRole("region", { name: l, exact: true }).filter({ visible: true }).getByRole("listitem")).toHaveCount(n);
+  }
   expect(sum).toBe(await count(page, "ทั้งหมด"));
-  await expect(page.locator(".time-row:visible")).toHaveCount(sum);
-  const now = await page.locator(".time-list:visible").evaluate((e) => parseFloat((e as HTMLElement).style.getPropertyValue("--now")));
-  expect(now).toBeGreaterThan(0);
-  expect(now).toBeLessThan(100);
-  await page.locator(".card-foot:visible").getByRole("link", { name: "ตารางว่าง" }).click();
+  await page.locator(".page-actions:visible").getByRole("link", { name: "ตารางว่าง" }).click();
   await expect(page.locator("main table:visible")).toBeVisible();
 });
 

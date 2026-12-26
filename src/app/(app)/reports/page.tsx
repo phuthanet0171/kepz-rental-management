@@ -206,7 +206,15 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <div className="print-report">
       {/* เมนูของตัวเองในกลุ่ม "หลังบ้าน" */}
-      <PageHeader title="รายงาน" subtitle={allBranches.length > 1 ? `ตัวเลขของ${branchName ?? "ทุกสาขารวมกัน"}` : "รายรับ รายจ่าย ยอดค้าง และการเช่า"} />
+      <PageHeader
+        inlineActions
+        actions={
+          <a href="#downloads" className="btn btn-outline no-print">
+            ดาวน์โหลดเอกสาร
+          </a>
+        }
+        title="รายงาน"
+        subtitle={allBranches.length > 1 ? `ตัวเลขของ${branchName ?? "ทุกสาขารวมกัน"}` : "รายรับ รายจ่าย ยอดค้าง และการเช่า"} />
       <p className="mb-4 hidden text-sm text-muted print:block">
         {branchName ? `${branchName} · ` : ""}ปี พ.ศ. {be} · พิมพ์เมื่อ {thDate(today)}
       </p>
@@ -614,6 +622,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       </Section>
 
       {/* ส่งออก */}
+      <span id="downloads" className="block scroll-mt-20" />
       <Section icon={<FileSpreadsheet className="size-4" />} title={`ดาวน์โหลดเอกสาร (PDF / Excel)${branchName ? ` · ${branchName}` : ""}`} className="no-print">
         <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
           <ExportTile

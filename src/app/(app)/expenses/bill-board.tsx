@@ -186,7 +186,7 @@ export function BillBoard({
       </section>
 
       {team.n > 0 && (
-        <details className="card expense-more group overflow-hidden">
+        <details className="card group overflow-hidden">
           <MoreSummary title="ค่าจ้างพนักงาน" sub={team.paidN === team.n ? `จ่ายครบแล้ว ${team.n} คน` : `จ่ายแล้ว ${team.paidN} จาก ${team.n} คน`} />
           <ul className="divide-y divide-line border-t border-line">
             {team.rows.map(({ e, p }) => (
@@ -272,7 +272,7 @@ function Bill({
 }
 
 /** หัวของแถวที่ย่อไว้ แตะเพื่อกางดู */
-export function MoreSummary({ title, sub }: { title: string; sub: string }) {
+function MoreSummary({ title, sub }: { title: string; sub: string }) {
   return (
     <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 sm:px-5 [&::-webkit-details-marker]:hidden">
       <span>

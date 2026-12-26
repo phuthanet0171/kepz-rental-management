@@ -518,9 +518,6 @@
   .expense-side {
     display: contents;
   }
-  .expense-more {
-    order: 9;
-  }
 }
 @media (min-width: 1024px) {
   .expense-grid {
@@ -819,15 +816,23 @@
     font-size: 15px;
   }
 }
-.card-foot {
-  display: flex;
-  flex-wrap: wrap;
+/* ปุ่มงานอื่นของหน้า: อยู่บนรายการเสมอ ไม่ต้องเลื่อนลงไปหา · มือถือกว้างเท่ากันทุกปุ่ม */
+.page-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-line);
+  margin-bottom: 12px;
 }
-.card-foot > * {
-  flex: 1 1 150px;
+.page-actions > .btn {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .page-actions > .btn {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
 }
 .got-day {
   padding-block: 12px 6px;
@@ -851,8 +856,11 @@
   .row-act {
     gap: 8px;
   }
-  .card-foot > * {
-    flex: 0 0 auto;
+  .page-actions {
+    display: flex;
+  }
+  .page-actions > .btn {
+    padding-inline: 18px;
   }
 }
 @media (min-width: 1024px) {
@@ -869,84 +877,6 @@
   .money-value,
   .money-value.is-long {
     font-size: 20px;
-  }
-}
-
-/* การเช่า: แถบเวลา ทุกแถวใช้มาตราส่วนเดียวกับขีดด้านบน */
-.time-axis {
-  position: relative;
-  height: 20px;
-  color: var(--color-muted);
-  font-size: 12px;
-}
-.time-axis span {
-  position: absolute;
-  padding-left: 3px;
-  border-left: 1px solid #ddd7c6;
-  white-space: nowrap;
-}
-.time-row {
-  position: relative;
-  padding-block: 9px;
-  border-top: 1px solid var(--color-line);
-}
-.time-track {
-  position: relative;
-  height: 16px;
-  margin-top: 5px;
-  border-radius: 9px;
-  background: var(--grid), var(--color-canvas);
-}
-.time-track i {
-  position: absolute;
-  inset-block: 0;
-  border: 2px solid #111;
-  border-radius: 9px;
-  transform-origin: left;
-}
-/* เลยขอบของช่วงที่แสดง: ปลายตัดตรง */
-.time-track i[data-before] {
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-.time-track i[data-after] {
-  border-right: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-/* เส้นวันนี้ */
-.time-list[data-now] .time-track::after {
-  content: "";
-  position: absolute;
-  inset-block: -4px;
-  left: var(--now);
-  width: 3px;
-  margin-left: -1px;
-  border-radius: 3px;
-  background: #c62020;
-}
-@media (max-width: 639px), (min-width: 1024px) and (max-width: 1199px) {
-  /* 12 เดือนในช่องแคบ: บอกเดือนเว้นเดือน */
-  .time-axis:has(span:nth-child(9)) span:nth-child(even) {
-    display: none;
-  }
-}
-@media (min-width: 1024px) {
-  .time-axis {
-    margin-left: 370px;
-  }
-  .time-row {
-    display: grid;
-    grid-template-columns: 350px minmax(0, 1fr);
-    gap: 20px;
-    align-items: center;
-  }
-  .time-row:hover {
-    background: rgb(0 0 0 / 0.02);
-  }
-  .time-track {
-    margin-top: 0;
   }
 }
 
@@ -997,9 +927,6 @@
   }
   .bill-stamp {
     animation: bill-stamp 0.35s 0.1s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
-  }
-  .time-track i {
-    animation: time-bar 0.6s calc(var(--k) * 25ms) cubic-bezier(0.3, 1.1, 0.5, 1) backwards;
   }
   .money-path::before {
     animation: money-dash 0.9s linear infinite;
@@ -1126,11 +1053,6 @@
   from {
     opacity: 0;
     transform: rotate(-12deg) scale(2.6);
-  }
-}
-@keyframes time-bar {
-  from {
-    transform: scaleX(0);
   }
 }
 @keyframes money-dash {

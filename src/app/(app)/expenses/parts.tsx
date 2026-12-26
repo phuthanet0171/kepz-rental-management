@@ -6,7 +6,6 @@ import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
 import { HideIfDeleting } from "@/components/ui/toast";
 import { EXPENSE_METHOD_LABEL, type Expense, type ExpensePlan } from "@/lib/expenses";
 import { baht, money, thDate } from "@/lib/format";
-import { MoreSummary } from "./bill-board";
 import { AddPlanButton, EditPlanButton, ExpenseRow, PayPlanButton, PlanActiveSwitch, type ExpenseFormCtx } from "./expense-forms";
 
 type Names = { branch: Map<string, string>; unit: Map<string, string> };
@@ -175,7 +174,7 @@ export function ExpenseList({
   );
 }
 
-/** รายจ่ายประจำทั้งหมด ย่อไว้แถวเดียว แตะเพื่อกางดู (ที่ปิดแล้วแสดงจางๆ) */
+/** รายจ่ายประจำทั้งหมด (ที่ปิดแล้วแสดงจางๆ) */
 export function PlanList({
   ctx,
   plans,
@@ -193,8 +192,10 @@ export function PlanList({
 }) {
   const active = plans.filter((p) => p.is_active);
   return (
-    <details className="card expense-more group overflow-hidden">
-      <MoreSummary title="รายจ่ายประจำ" sub={plans.length ? `${active.length} รายการ รวมเดือนละ ${baht(active.reduce((a, p) => a + Number(p.amount), 0))}` : "ตั้งไว้ครั้งเดียว เตือนให้ทุกเดือน"} />
+    <section className="card overflow-hidden" aria-label="รายจ่ายประจำ">
+      <p className="tabular px-4 py-3 text-sm text-muted sm:px-5">
+        {plans.length ? `${active.length} รายการ รวมเดือนละ ${baht(active.reduce((a, p) => a + Number(p.amount), 0))}` : "ตั้งค่าใช้จ่ายที่จ่ายเท่าเดิมทุกเดือนไว้ครั้งเดียว แล้วบิลจะขึ้นให้กดจ่ายทุกเดือน"}
+      </p>
       {plans.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
           {plans.map((p) => (
@@ -222,7 +223,7 @@ export function PlanList({
       <div className="border-t border-line px-4 py-3 sm:px-5">
         <AddPlanButton ctx={ctx} branchId={branchId} month={month} triggerClassName="btn btn-outline w-full" />
       </div>
-    </details>
+    </section>
   );
 }
 

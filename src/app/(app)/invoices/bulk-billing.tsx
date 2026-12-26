@@ -54,6 +54,55 @@ export function BulkBilling({
 
   return (
     <>
+      {/* อยู่บนรายการและติดใต้หัวจอ: ติ๊กเลือกไปด้วย เห็นจำนวนใบไปด้วย */}
+      <div className="page-actions sticky top-[calc(3.6rem+env(safe-area-inset-top))] z-20 -mx-4 -mt-4 mb-0 border-b border-line bg-surface p-3 px-4 lg:top-0 lg:-mx-5 lg:-mt-5 lg:px-5">
+        {selectable.length > 0 && (
+          <Sheet
+            title={`ออกบิล ${chosen.length} ใบ`}
+            description={`ลงวันที่ ${thDate(today)}`}
+            triggerClassName="btn btn-primary"
+            trigger={all ? `ออกบิลทั้ง ${rows.length} ใบ` : `ออกบิลที่เลือก ${chosen.length} ใบ`}
+          >
+            {(close) => (
+              <ActionForm
+                action={createInvoicesBulk}
+                onSuccess={(s) => {
+                  // รายการที่ออกแล้วหายไปจากหน้านี้ทันที จึงบอกผลเป็นข้อความเด้ง (บางใบไม่สำเร็จ = มี error มาด้วย)
+                  toast(s.error ?? s.message ?? "ออกบิลแล้ว", s.error ? { tone: "bad", ms: 12000 } : { ms: 6000 });
+                  close();
+                }}
+              >
+                {chosen.length === 0 ? (
+                  <p className="text-muted">ยังไม่ได้เลือกบิล ติ๊กที่ป้ายวันที่หน้ารายการก่อน</p>
+                ) : (
+                  <>
+                    {chosen.map((r) => (
+                      <input key={r.contract_id} type="hidden" name="contract_id" value={r.contract_id} />
+                    ))}
+                    <ul className="max-h-[45vh] divide-y divide-line overflow-y-auto">
+                      {chosen.map((r) => (
+                        <li key={r.contract_id} className="flex justify-between gap-3 py-2">
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            <b>{r.unit_code}</b> {r.tenant_name}
+                          </span>
+                          <span className="tabular shrink-0 font-semibold">{bahtTrim(amountOf(r))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="flex justify-between gap-3 border-t-2 border-dashed border-ink pt-3 text-lg font-bold">
+                      รวม <span className="tabular">{bahtTrim(total)}</span>
+                    </p>
+                    <SubmitButton className="btn btn-brand w-full" pendingText="กำลังออกบิล…">
+                      ออกบิล {chosen.length} ใบ
+                    </SubmitButton>
+                  </>
+                )}
+              </ActionForm>
+            )}
+          </Sheet>
+        )}
+        {children}
+      </div>
       <ul className="divide-y divide-line">
         {rows.map((r) => {
           const line = lines.get(r.contract_id);
@@ -107,54 +156,6 @@ export function BulkBilling({
           );
         })}
       </ul>
-      <div className="card-foot">
-        {selectable.length > 0 && (
-          <Sheet
-            title={`ออกบิล ${chosen.length} ใบ`}
-            description={`ลงวันที่ ${thDate(today)}`}
-            triggerClassName="btn btn-primary"
-            trigger={all ? `ออกบิลทั้ง ${rows.length} ใบ` : `ออกบิลที่เลือก ${chosen.length} ใบ`}
-          >
-            {(close) => (
-              <ActionForm
-                action={createInvoicesBulk}
-                onSuccess={(s) => {
-                  // รายการที่ออกแล้วหายไปจากหน้านี้ทันที จึงบอกผลเป็นข้อความเด้ง (บางใบไม่สำเร็จ = มี error มาด้วย)
-                  toast(s.error ?? s.message ?? "ออกบิลแล้ว", s.error ? { tone: "bad", ms: 12000 } : { ms: 6000 });
-                  close();
-                }}
-              >
-                {chosen.length === 0 ? (
-                  <p className="text-muted">ยังไม่ได้เลือกบิล ติ๊กที่ป้ายวันที่หน้ารายการก่อน</p>
-                ) : (
-                  <>
-                    {chosen.map((r) => (
-                      <input key={r.contract_id} type="hidden" name="contract_id" value={r.contract_id} />
-                    ))}
-                    <ul className="max-h-[45vh] divide-y divide-line overflow-y-auto">
-                      {chosen.map((r) => (
-                        <li key={r.contract_id} className="flex justify-between gap-3 py-2">
-                          <span className="min-w-0 [overflow-wrap:anywhere]">
-                            <b>{r.unit_code}</b> {r.tenant_name}
-                          </span>
-                          <span className="tabular shrink-0 font-semibold">{bahtTrim(amountOf(r))}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="flex justify-between gap-3 border-t-2 border-dashed border-ink pt-3 text-lg font-bold">
-                      รวม <span className="tabular">{bahtTrim(total)}</span>
-                    </p>
-                    <SubmitButton className="btn btn-brand w-full" pendingText="กำลังออกบิล…">
-                      ออกบิล {chosen.length} ใบ
-                    </SubmitButton>
-                  </>
-                )}
-              </ActionForm>
-            )}
-          </Sheet>
-        )}
-        {children}
-      </div>
     </>
   );
 }

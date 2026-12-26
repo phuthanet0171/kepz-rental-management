@@ -118,7 +118,7 @@ export function DateTile({ date, late, children }: { date: string; late?: boolea
 }
 
 /** ปุ่มกรองเม็ดเล็กในการ์ด */
-export function Chips({ label, items }: { label: string; items: { href: string; label: string; n?: string | number; active: boolean; /** สีของกลุ่มในแถบเวลา */ dot?: string }[] }) {
+export function Chips({ label, items }: { label: string; items: { href: string; label: string; n?: string | number; active: boolean }[] }) {
   return (
     <nav className="no-scrollbar -mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label={label}>
       {items.map((c) => (
@@ -129,7 +129,6 @@ export function Chips({ label, items }: { label: string; items: { href: string; 
           aria-current={c.active ? "true" : undefined}
           className={clsx("inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition", c.active ? "bg-ink text-white" : "bg-canvas hover:bg-line/60")}
         >
-          {c.dot && <i className="size-2.5 rounded-full border border-black/50" style={{ background: c.dot }} />}
           {c.label}
           {c.n !== undefined && <span className="tabular font-normal">{c.n}</span>}
         </Link>
