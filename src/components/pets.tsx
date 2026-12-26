@@ -43,6 +43,58 @@ export function Eyes({ x1, x2, y, mood }: { x1: number; x2: number; y: number; m
   );
 }
 
+/**
+ * แมวขาวดำลายวัว (แมวจริงของเจ้าของ) ใช้ที่ภาพหน้าเข้าสู่ระบบ: หูและรอบตาดำ แถบขาวกลางหน้าลงมาถึงปาก ตาเหลืองอมเขียว
+ * วาดตาเอง เพราะตาดำของ Eyes จมหายไปกับขนดำ (ตายิ้มจึงเป็นเส้นสีครีม)
+ */
+export function CowCatFace({ line = 0 }: { line?: number }) {
+  const head = <ellipse cx="50" cy="56" rx="43" ry="35" />;
+  const ears = <path d="M11 50L13 13q1-9 9-4l22 14h12L78 9q8-5 9 4l2 37z" />;
+  return (
+    <>
+      <clipPath id="cow-cat-head">{head}</clipPath>
+      {line > 0 && (
+        <g stroke="#111" strokeWidth={line * 2} strokeLinejoin="round">
+          {ears}
+          {head}
+        </g>
+      )}
+      {/* พื้นดำทั้งหัว แล้วทาส่วนขาวทับ (กลับกันจะเห็นเส้นขาวบางๆ ระหว่างหูกับหัว) */}
+      <g fill="#26232a">
+        {ears}
+        {head}
+      </g>
+      <path d="M20 32l1-15 14 10zM80 32l-1-15-14 10z" fill="#ffb9b3" />
+      <path
+        clipPath="url(#cow-cat-head)"
+        d="M49 0h2C51.5 30 54 41 56.5 48 59 57 61 66 73 67 83 67.5 89 63 100 66v34H0V66C11 63 17 67.5 27 67 39 66 41 57 43.5 48 46 41 48.5 30 49 0z"
+        fill="#fffdf8"
+      />
+      <g stroke="#26232a" strokeWidth="1.7" strokeLinecap="round" opacity="0.55">
+        <path d="M17 74L1 71M18 79L3 82M83 74l16-3M82 79l15 3" />
+      </g>
+      <Cheeks x1={24} x2={76} y={74} />
+      <g className="pet-look">
+        <g className="pet-open">
+          <g className="toon-blink">
+            {[31, 69].map((x) => (
+              <g key={x}>
+                <ellipse cx={x} cy="53" rx="10" ry="10.5" fill="#d9dc52" />
+                <ellipse cx={x} cy="53" rx="6.8" ry="8.6" fill="#111" />
+                <circle cx={x + 2.4} cy="49.2" r="3" fill="#fff" />
+                <circle cx={x - 2.4} cy="57" r="1.5" fill="#fff" />
+              </g>
+            ))}
+          </g>
+        </g>
+      </g>
+      <path className="pet-happy" d="M23 56q8-11 16 0M61 56q8-11 16 0" fill="none" stroke="#fff3c4" strokeWidth="4.4" strokeLinecap="round" />
+      <path d="M45.5 63h9l-4.5 5z" fill="#f08a86" stroke="#f08a86" strokeWidth="2" strokeLinejoin="round" />
+      <Mouth />
+    </>
+  );
+}
+
 export function Mouth() {
   return <path d="M41 70q4.5 5 9 0 4.5 5 9 0" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />;
 }
@@ -113,12 +165,15 @@ export function DogFace({ line = 0, mood }: { line?: number; mood?: Mood }) {
   );
 }
 
-/** อุ้งเท้า 1 ข้าง ช่อง 24×20 */
-export function Paw({ pet }: { pet: "cat" | "dog" }) {
+const PAW = { cat: ["#ffb85c", "#e27a1c"], cow: ["#fffdf8", "#a9a4ab"], dog: ["#fff1dc", "#d39a5c"] };
+
+/** อุ้งเท้า 1 ข้าง ช่อง 24×20 · cow = แมวขาวดำ */
+export function Paw({ pet }: { pet: keyof typeof PAW }) {
+  const [fur, toe] = PAW[pet];
   return (
     <>
-      <rect x="1" y="1" width="22" height="18" rx="9" fill={pet === "cat" ? "#ffb85c" : "#fff1dc"} />
-      <path d="M9 11v7M15 11v7" stroke={pet === "cat" ? "#e27a1c" : "#d39a5c"} strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="1" y="1" width="22" height="18" rx="9" fill={fur} />
+      <path d="M9 11v7M15 11v7" stroke={toe} strokeWidth="2.2" strokeLinecap="round" />
     </>
   );
 }

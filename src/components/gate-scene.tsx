@@ -1,4 +1,4 @@
-import { CatFace, DogFace, Paw } from "@/components/pets";
+import { CowCatFace, DogFace, Paw } from "@/components/pets";
 
 const INK = "#111";
 
@@ -24,10 +24,10 @@ export function GateScene() {
             <g stroke="none">
               <g className="gate-pet">
                 <g transform="translate(74 128) scale(.5)">
-                  <CatFace line={3} />
+                  <CowCatFace line={3} />
                 </g>
-                <PawUp pet="cat" x={80} y={147} />
-                <PawUp pet="cat" x={99.5} y={147} />
+                <PawUp pet="cow" x={80} y={147} />
+                <PawUp pet="cow" x={99.5} y={147} />
               </g>
               <g className="gate-pet">
                 <g transform="translate(127 128) scale(.5)">
@@ -85,7 +85,7 @@ export function GateScene() {
   );
 }
 
-function PawUp({ pet, x, y }: { pet: "cat" | "dog"; x: number; y: number }) {
+function PawUp({ pet, x, y }: { pet: "cow" | "dog"; x: number; y: number }) {
   return (
     <g className="gate-paw">
       <g transform={`translate(${x} ${y}) scale(.76)`}>
