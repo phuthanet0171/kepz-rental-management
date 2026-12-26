@@ -3,12 +3,14 @@
 import clsx from "clsx";
 import { ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { DiscountField } from "@/components/discount-field";
 import { HeroCard } from "@/components/hero-card";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { PickChips } from "@/components/ui/pick-chips";
 import { addDays, ITEM_TYPE_LABEL, money, num, thDate } from "@/lib/format";
+import { discountAmount, discountLabel, isAutoLabel, NO_DISCOUNT, type Discount } from "@/lib/discount";
 import { dueDateFor, rentForRange, type DueRule, type RentLine } from "@/lib/due-date";
 import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
@@ -34,6 +36,8 @@ type Row = {
   /** ค่าปรับจ่ายช้าที่ระบบคิดให้ */
   late_ref?: LateRef;
   late_label?: string;
+  /** ส่วนลดที่กรอก: เป็น % = คิดใหม่ทุกครั้งที่ยอดอื่นเปลี่ยน */
+  disc?: Discount;
   /** รายการที่เพิ่มเอง: เปิดช่องกรอกไว้ให้เลย */
   fresh?: boolean;
 };
@@ -91,7 +95,7 @@ export function InvoiceForm({
   const [tax, setTax] = useState<TaxChoice>(defaultTax);
   const [note, setNote] = useState("");
   const rentDesc = (s: string, e: string) => `ค่าเช่า ${unitCode}${s && e ? ` (${thDate(s)} – ${thDate(e)})` : ""}`;
-  const [rows, setRows] = useState<Row[]>(() => {
+  const [entered, setRows] = useState<Row[]>(() => {
     const out: Row[] = [];
     if (nextPeriod) {
       out.push(
@@ -135,7 +139,7 @@ export function InvoiceForm({
     if (!out.length) out.push({ key: 1, item_type: "other", description: "", quantity: "1", unit_price: "", fresh: true });
     return out;
   });
-  const [seq, setSeq] = useState(rows.length + 1);
+  const [seq, setSeq] = useState(entered.length + 1);
   // ค่าปรับที่ระบบคิดให้แล้วถูกลบออก = ยกเว้นค่าปรับช่วงนั้น (ระบบจะไม่เสนออีก)
   const [waived, setWaived] = useState<Row[]>([]);
   const removeRow = (r: Row) => {
@@ -167,7 +171,7 @@ export function InvoiceForm({
       item_type === "late_fee" ? "ค่าปรับชำระล่าช้า" : item_type === "discount" ? "ส่วนลด" : item_type === "rent" ? rentDesc(periodStart, periodEnd) : "";
     setRows((rs) => [
       ...rs,
-      { key: seq, item_type, description, quantity: "1", unit_price: item_type === "rent" ? String(monthlyRent) : "", fresh: true },
+      { key: seq, item_type, description, quantity: "1", unit_price: item_type === "rent" ? String(monthlyRent) : "", fresh: true, ...(item_type === "discount" ? { disc: NO_DISCOUNT } : {}) },
     ]);
     setSeq((s) => s + 1);
   };
@@ -176,6 +180,13 @@ export function InvoiceForm({
     const a = roundMoney((Number(r.quantity) || 0) * (Number(r.unit_price) || 0));
     return r.item_type === "discount" ? -a : a;
   };
+  // ส่วนลดเป็น % คิดจากค่าเช่าอย่างเดียว ไม่ลดค่าน้ำไฟและค่าปรับไปด้วย · บิลไม่มีค่าเช่า = คิดจากทุกรายการ
+  const sumOf = (list: Row[]) => roundMoney(list.reduce((a, r) => a + amountOf(r), 0));
+  const chargeSum = sumOf(entered.filter((r) => r.item_type !== "discount" && r.item_type !== "deposit"));
+  const rentSum = sumOf(entered.filter((r) => r.item_type === "rent"));
+  const discountBase = rentSum || chargeSum;
+  const rows = entered.map((r) => (r.item_type === "discount" && r.disc ? { ...r, quantity: "1", unit_price: String(discountAmount(r.disc, discountBase)) } : r));
+  const changeDiscount = (r: Row, disc: Discount) => update(r.key, { disc, ...(isAutoLabel(r.description) ? { description: discountLabel(disc) } : {}) });
   const depositSum = rows.filter((r) => r.item_type === "deposit").reduce((a, r) => a + amountOf(r), 0);
   const sum = rows.reduce((a, r) => a + amountOf(r), 0) - depositSum;
   const t = computeTax(sum, tax, undefined, depositSum);
@@ -253,7 +264,7 @@ export function InvoiceForm({
               open={r.fresh}
               title={r.description || ITEM_TYPE_LABEL[r.item_type]}
               sub={
-                <>
+                r.disc && r.item_type === "discount" ? null : <>
                   <span className="tabular">
                     {num(Number(r.quantity) || 0)} × {money(Number(r.unit_price) || 0)}
                   </span>
@@ -265,7 +276,10 @@ export function InvoiceForm({
             >
                 <select
                   value={r.item_type}
-                  onChange={(e) => update(r.key, { item_type: e.target.value as ItemType })}
+                  onChange={(e) => {
+                    const item_type = e.target.value as ItemType;
+                    update(r.key, { item_type, disc: item_type === "discount" ? { unit: "baht", text: r.unit_price } : undefined });
+                  }}
                   className="input"
                   aria-label="ประเภทรายการ"
                 >
@@ -286,6 +300,9 @@ export function InvoiceForm({
               {r.auto && <p className="text-xs text-muted">คิดค่าเช่าใหม่ตามวันที่เลือกให้แล้ว แก้ได้</p>}
               {r.late_ref && <p className="text-xs text-muted">ระบบคิดให้: {r.late_label} · ลบรายการนี้ = ยกเว้นค่าปรับช่วงนี้</p>}
               {r.meter_ids && <p className="text-xs text-muted">จากเลขมิเตอร์ที่จดไว้ · ลบรายการนี้ = เก็บไว้คิดในบิลถัดไป</p>}
+              {r.item_type === "discount" ? (
+                <DiscountField base={discountBase} max={chargeSum} of={rentSum ? "ค่าเช่า" : "ยอดบิล"} value={r.disc ?? NO_DISCOUNT} onChange={(d) => changeDiscount(r, d)} />
+              ) : (
               <div className="grid grid-cols-2 gap-3">
                 <Field label={r.item_type === "rent" ? (r.perDay ? "จำนวน (วัน)" : "จำนวน (เดือน)") : "จำนวน"}>
                   <input
@@ -312,6 +329,7 @@ export function InvoiceForm({
                   />
                 </Field>
               </div>
+              )}
               {rows.length > 1 && (
                 <button type="button" onClick={() => removeRow(r)} className="btn btn-ghost w-full text-bad">
                   <Trash2 className="size-4" /> ลบรายการนี้

@@ -25,9 +25,10 @@ import {
   type BookingView,
 } from "@/lib/bookings";
 import { baht, PAYMENT_METHOD_LABEL, thDate, thDateTime } from "@/lib/format";
+import { bookingDiscount } from "@/lib/discount";
 import { createClient } from "@/lib/supabase/server";
 import { BookingSteps } from "./booking-steps";
-import { CancelButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
+import { CancelButton, DiscountButton, ExtendButton, HandOverButton, ReceiveButton, ReturnButton } from "./booking-actions";
 import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "เช่าของรายวัน" };
@@ -37,7 +38,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const supabase = await createClient();
   const { data } = await supabase.from("v_bookings").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const b = data as BookingView;
+  const b = { ...(data as BookingView), discount: await bookingDiscount(supabase, id) };
 
   const paths = [...b.out_photos, ...b.in_photos];
   const urls = new Map<string, string>();
@@ -123,7 +124,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 <span>คืนช้า {lateUnits > 0 ? `${lateUnits} ${PERIOD_UNIT[b.rate_period]}` : "แล้ว"}</span>
                 {lateFeeNow > 0 && <span className="tabular">ค่าปรับตอนนี้ {baht(lateFeeNow)}</span>}
               </div>
-              {lateFeeNow > 0 && <p className="text-[13px]">คิดค่าปรับให้อัตโนมัติตอนกด “รับของคืน”</p>}
+              {lateFeeNow > 0 && <p className="text-[13px]">ลดหรือไม่คิดก็ได้ ตอนกด “รับของคืน”</p>}
             </div>
           )}
 
@@ -148,9 +149,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         {/* ขวา: เงิน รายละเอียด สภาพของ */}
         <div className="space-y-4">
           <Card>
-            <CardHeader title="เงิน" />
+            <CardHeader title="เงิน" action={open && <DiscountButton booking={b} />} />
             <div className="space-y-1 p-4 text-sm sm:p-5">
-              <Line label="ค่าเช่า" value={baht(b.rent_amount)} />
+              <Line label="ค่าเช่า" value={baht(Number(b.rent_amount) + b.discount)} />
+              {b.discount > 0 && <Line label="ส่วนลด" value={<span className="text-bad">− {baht(b.discount)}</span>} />}
               <Line label="มัดจำ" value={baht(b.deposit_amount)} />
               <Line label="รับจากผู้เช่าแล้ว" value={baht(b.received_amount)} strong />
               {open && due > 0 && <Line label="ค้างรับ" value={<span className="text-warn">{baht(due)}</span>} strong />}

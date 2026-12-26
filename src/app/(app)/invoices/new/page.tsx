@@ -146,7 +146,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     late: (ex?.late ?? []).map((f) => ({
       ...lateFeeItem(f),
       late_ref: { invoice_id: f.invoice_id, until: f.until, days: f.days },
-      label: `${f.invoice_no} เลยกำหนด ${f.days} วัน`,
+      label: `${f.invoice_no} ${f.agreed ? "ตามที่ตกลงกัน" : `เลยกำหนด ${f.days} วัน`}`,
     })),
     problems: (ex?.utilities ?? []).filter((u) => u.problem).map((u) => u.problem!),
   };

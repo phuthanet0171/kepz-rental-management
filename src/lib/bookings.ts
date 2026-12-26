@@ -38,6 +38,8 @@ export interface BookingView {
   damage_fee: number;
   refund_amount: number;
   extra_received: number;
+  /** ส่วนลด (0045) อ่านแยกด้วย bookingDiscount() */
+  discount?: number;
   cancelled_at: string | null;
   cancel_reason: string | null;
   note: string | null;
@@ -132,6 +134,14 @@ export function settle({ received, rent, lateFee, damageFee }: { received: numbe
 }
 
 type MoneyLine = { label: string; value: number; strong?: boolean };
+/** ค่าเช่า (rent = หลังหักส่วนลดแล้ว) · มีส่วนลด = แสดงราคาเต็มแล้วหักให้เห็น */
+const rentLines = (rent: number, discount: number): MoneyLine[] =>
+  discount > 0
+    ? [
+        { label: "ค่าเช่า", value: round2(rent + discount) },
+        { label: "ส่วนลด", value: -discount },
+      ]
+    : [{ label: "ค่าเช่า", value: rent }];
 /**
  * ยอดบนใบเสร็จของการจอง 1 ครั้ง (เปลี่ยนตามขั้น)
  * - จองไว้/กำลังเช่า: ค่าเช่า + มัดจำ = ยอดรวม · รับแล้ว · ค้าง
@@ -148,8 +158,11 @@ export function bookingMoney(b: {
   damage_fee: number;
   extra_received: number;
   refund_amount: number;
+  /** ส่วนลด (0045) หักจาก rent_amount แล้ว */
+  discount?: number;
 }) {
   const rent = Number(b.rent_amount);
+  const discount = Number(b.discount) || 0;
   const deposit = Number(b.deposit_amount);
   const received = Number(b.received_amount);
   const extra = Number(b.extra_received);
@@ -173,7 +186,7 @@ export function bookingMoney(b: {
     const paid = round2(received + extra - refund);
     return {
       rows: [
-        { label: "ค่าเช่า", value: rent },
+        ...rentLines(rent, discount),
         ...(late > 0 ? [{ label: "ค่าปรับคืนช้า", value: late }] : []),
         ...(damage > 0 ? [{ label: "ค่าเสียหาย", value: damage }] : []),
       ] as MoneyLine[],
@@ -193,7 +206,7 @@ export function bookingMoney(b: {
   const total = round2(rent + deposit);
   const due = Math.max(round2(total - received), 0);
   return {
-    rows: [{ label: "ค่าเช่า", value: rent }, ...(deposit > 0 ? [{ label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: deposit }] : [])] as MoneyLine[],
+    rows: [...rentLines(rent, discount), ...(deposit > 0 ? [{ label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: deposit }] : [])] as MoneyLine[],
     totalLabel: "ยอดรวม",
     total,
     after: [{ label: "รับแล้ว", value: received }, ...(due > 0 ? [{ label: "คงค้าง", value: due, strong: true }] : [])] as MoneyLine[],
@@ -225,7 +238,7 @@ export const BOOKING_MONEY_LABEL: Record<BookingMoneyKind, string> = { receive: 
  * log = รายการทั้งหมดของการจองนี้ เรียงตามเวลาบันทึก
  */
 export function bookingReceipt(
-  b: { rent_amount: number; deposit_amount: number; received_amount: number; late_fee: number; damage_fee: number },
+  b: { rent_amount: number; deposit_amount: number; received_amount: number; late_fee: number; damage_fee: number; discount?: number },
   log: BookingMoneyRow[],
   paymentId: string,
 ) {
@@ -234,6 +247,7 @@ export function bookingReceipt(
   if (!p || p.kind === "refund") return null;
   const amount = Number(p.amount);
   const rent = Number(b.rent_amount);
+  const discount = Number(b.discount) || 0;
   const deposit = Number(b.deposit_amount);
   if (p.kind === "extra") {
     const late = Number(b.late_fee);
@@ -241,7 +255,7 @@ export function bookingReceipt(
     return {
       payment: p,
       rows: [
-        { label: "ค่าเช่า", value: rent },
+        ...rentLines(rent, discount),
         ...(late > 0 ? [{ label: "ค่าปรับคืนช้า", value: late }] : []),
         ...(damage > 0 ? [{ label: "ค่าเสียหาย", value: damage }] : []),
         { label: "หักเงินที่รับไว้แล้ว", value: -Number(b.received_amount) },
@@ -261,7 +275,8 @@ export function bookingReceipt(
   return {
     payment: p,
     rows: [
-      ...(rentPart > 0 ? [{ label: "ค่าเช่า", value: rentPart }] : []),
+      // รับค่าเช่าครบในครั้งนี้ = โชว์ส่วนลด · รับเป็นงวด = บอกว่ายอดทั้งหมดหักส่วนลดแล้ว (ด้านล่าง)
+      ...(rentPart > 0 ? rentLines(rentPart, rentPart === rent ? discount : 0) : []),
       ...(depositPart > 0 ? [{ label: "เงินมัดจำ (คืนเมื่อคืนของ)", value: depositPart }] : []),
     ] as MoneyLine[],
     totalLabel: whole ? "รับชำระ" : "รับชำระครั้งนี้",
@@ -269,7 +284,7 @@ export function bookingReceipt(
     after: whole
       ? ([] as MoneyLine[])
       : ([
-          { label: deposit > 0 ? "ค่าเช่าและมัดจำทั้งหมด" : "ค่าเช่าทั้งหมด", value: full },
+          { label: `${deposit > 0 ? "ค่าเช่าและมัดจำทั้งหมด" : "ค่าเช่าทั้งหมด"}${discount > 0 ? " (หักส่วนลดแล้ว)" : ""}`, value: full },
           ...(before > 0 ? [{ label: "รับก่อนหน้า", value: before }] : []),
           { label: remaining > 0 ? "คงค้าง" : "คงค้าง (ชำระครบแล้ว)", value: remaining, strong: remaining > 0 },
         ] as MoneyLine[]),

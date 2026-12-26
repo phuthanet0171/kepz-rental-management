@@ -7,6 +7,7 @@ import { hoursAgoIso, nextHourLocal } from "@/lib/bookings";
 import { isOwner } from "@/lib/auth";
 import { categoryOf, flowOf } from "@/lib/categories";
 import { fetchAll, getBranches } from "@/lib/data";
+import { getItemTerms, termsOf } from "@/lib/item-terms";
 import { toPicker } from "@/lib/rental-doc-server";
 import { docFor } from "@/lib/rental-docs";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +52,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   const [allBranches, items, busy, tenants, scope, owner, idReady, licenseReady] = await Promise.all([
     getBranches({ activeOnly: true }),
     codes.length
-      ? fetchAll<ItemOption>((from, to) =>
+      ? fetchAll<Omit<ItemOption, "deposit" | "late_fee">>((from, to) =>
           supabase
             .from("v_units")
             .select("id, code, branch_id, unit_type_code, effective_price, status")
@@ -60,7 +61,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
             .order("code")
             .range(from, to),
         )
-      : Promise.resolve([] as ItemOption[]),
+      : Promise.resolve([] as Omit<ItemOption, "deposit" | "late_fee">[]),
     codes.length
       ? Promise.all([
           fetchAll<BusySlot>((from, to) =>
@@ -116,7 +117,10 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
   const branches = scope.id ? allBranches.filter((b) => b.id === scope.id) : allBranches;
   const activeBranch = new Set(branches.map((b) => b.id));
   const collator = new Intl.Collator("th", { numeric: true });
-  const pieces = items.filter((i) => activeBranch.has(i.branch_id)).sort((a, b) => collator.compare(a.code, b.code));
+  // มัดจำและค่าปรับของแต่ละชิ้น: ตั้งที่ชิ้น (0045) ไม่งั้นใช้ของแบบ
+  const own = await getItemTerms(supabase, items.map((i) => i.id));
+  const typeOf = new Map(types.map((t) => [t.code, t]));
+  const pieces: ItemOption[] = items.map((i) => ({ ...i, ...termsOf(own?.get(i.id), typeOf.get(i.unit_type_code)) })).filter((i) => activeBranch.has(i.branch_id)).sort((a, b) => collator.compare(a.code, b.code));
 
   // สาขานี้ไม่มีของให้จองเลย: บอกตรงๆ พร้อมทางไปต่อ แทนฟอร์มยาวที่กรอกต่อไม่ได้
   if (!pieces.length) {

@@ -1,7 +1,9 @@
 "use client";
 
-import { Camera, CalendarClock, Loader2, PackageCheck, Truck, Wallet, X, XCircle } from "lucide-react";
+import { Camera, CalendarClock, Loader2, PackageCheck, Tag, Truck, Wallet, X, XCircle } from "lucide-react";
 import { useState } from "react";
+import { DiscountField } from "@/components/discount-field";
+import { LATE_AUTO, lateAmount, LateFeeField, type LateChoice } from "@/components/late-fee-field";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Alert, Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
@@ -22,10 +24,11 @@ import {
   thTime,
   type BookingView,
 } from "@/lib/bookings";
+import { discountAmount, NO_DISCOUNT, type Discount } from "@/lib/discount";
 import { baht } from "@/lib/format";
 import { shrinkImage } from "@/lib/image";
 import { createClient } from "@/lib/supabase/client";
-import { cancelBooking, extendBooking, handOver, receivePayment, returnItem } from "../actions";
+import { cancelBooking, extendBooking, handOver, receivePayment, returnItem, setBookingDiscount } from "../actions";
 import type { ActionState } from "@/lib/types";
 
 /** บันทึกแล้วอยู่หน้าเดิม · มีการรับเงิน (action คืน id) = บอกว่ารับแล้ว ใบเสร็จเปิดเมื่อกดปุ่มเอง */
@@ -33,6 +36,59 @@ const saved = (close: () => void) => (s: NonNullable<ActionState>) => {
   close();
   if (s.id) toast("รับเงินแล้ว · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด", { tone: "ok" });
 };
+
+/** ให้ส่วนลด แก้ หรือเอาออก ได้จนกว่าจะรับของคืน */
+export function DiscountButton({ booking: b }: { booking: BookingView }) {
+  const had = Number(b.discount) || 0;
+  const full = round2(Number(b.rent_amount) + had);
+  const [d, setD] = useState<Discount>(had > 0 ? { unit: "baht", text: String(had) } : NO_DISCOUNT);
+  const amount = discountAmount(d, full);
+  return (
+    <Sheet
+      title={had > 0 ? "แก้ส่วนลด" : "ให้ส่วนลด"}
+      description={`ค่าเช่า ${baht(full)}`}
+      triggerClassName="btn btn-outline btn-sm -my-1 min-h-10 shrink-0"
+      trigger={
+        <>
+          <Tag className="size-4" /> {had > 0 ? "แก้ส่วนลด" : "ส่วนลด"}
+        </>
+      }
+    >
+      {(close) => (
+        <div className="space-y-3">
+          <ActionForm
+            action={setBookingDiscount}
+            onSuccess={(s) => {
+              close();
+              toast(s.message ?? "บันทึกส่วนลดแล้ว", { tone: "ok" });
+            }}
+          >
+            <input type="hidden" name="id" value={b.id} />
+            <input type="hidden" name="discount" value={String(amount)} />
+            <DiscountField base={full} value={d} onChange={setD} autoFocus />
+            <SubmitButton className="btn btn-primary w-full" disabled={!(amount > 0) || amount > full}>
+              บันทึกส่วนลด
+            </SubmitButton>
+          </ActionForm>
+          {had > 0 && (
+            <ActionForm
+              action={setBookingDiscount}
+              onSuccess={() => {
+                close();
+                setD(NO_DISCOUNT);
+                toast("เอาส่วนลดออกแล้ว", { tone: "ok" });
+              }}
+            >
+              <input type="hidden" name="id" value={b.id} />
+              <input type="hidden" name="discount" value="0" />
+              <SubmitButton className="btn btn-ghost w-full text-bad">เอาส่วนลดออก</SubmitButton>
+            </ActionForm>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
 
 /** ถ่ายรูป/เลือกรูปสภาพของ อัปโหลดตรงไปที่ storage แล้วส่งเฉพาะ path ไปกับฟอร์ม */
 function PhotoPicker({ bookingId, label }: { bookingId: string; label: string }) {
@@ -180,13 +236,13 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
   const [at, setAt] = useState(nowLocal);
   const lateUnits = isLocalDateTime(at) ? latePeriods(b.end_at, localToIso(at), b.rate_period) : 0;
   const suggested = round2(lateUnits * Number(b.late_fee_rate));
-  const [lateEdit, setLateEdit] = useState<string | null>(null);
+  const [late, setLate] = useState<LateChoice>(LATE_AUTO);
   const [damage, setDamage] = useState("");
-  const late = lateEdit ?? String(suggested);
+  const lateNum = lateAmount(late, suggested);
   const s = settle({
     received: Number(b.received_amount),
     rent: Number(b.rent_amount),
-    lateFee: Number(late) || 0,
+    lateFee: lateNum,
     damageFee: Number(damage) || 0,
   });
 
@@ -202,7 +258,8 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
           value={at}
           onChange={(e) => {
             setAt(e.target.value);
-            setLateEdit(null);
+            // ยอดที่พิมพ์เองคิดจากเวลาเดิม: กลับไปใช้ยอดที่ระบบคิดใหม่ · เลือก "ไม่คิด" ไว้ คงเดิม
+            setLate((l) => (l.mode === "edit" ? LATE_AUTO : l));
           }}
         />
       </Field>
@@ -216,19 +273,29 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
         <textarea name="condition" rows={3} maxLength={1000} className="input" placeholder="เช่น ครบ สภาพดี / ซิปเสีย" />
       </Field>
       <PhotoPicker bookingId={b.id} label="รูปตอนรับคืน" />
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          label="ค่าปรับคืนช้า"
-          hint={lateUnits > 0 ? `ช้า ${lateUnits} ${PERIOD_UNIT[b.rate_period]} × ${baht(b.late_fee_rate)}` : "คืนตรงเวลา"}
-        >
-          <input
-            name="late_fee"
-            inputMode="decimal"
-            className="input tabular"
-            value={late}
-            onChange={(e) => setLateEdit(e.target.value.replace(/[^\d.]/g, ""))}
-          />
-        </Field>
+      <input type="hidden" name="late_fee" value={String(lateNum)} />
+      {suggested > 0 && (
+        <LateFeeField
+          title="ค่าปรับคืนช้า"
+          how={`ช้า ${lateUnits} ${PERIOD_UNIT[b.rate_period]} × ${baht(b.late_fee_rate)}`}
+          auto={suggested}
+          money={baht}
+          value={late}
+          onChange={setLate}
+        />
+      )}
+      <div className={suggested > 0 ? undefined : "grid grid-cols-2 gap-3"}>
+        {!(suggested > 0) && (
+          <Field label="ค่าปรับคืนช้า" hint={lateUnits > 0 ? "ชิ้นนี้ไม่ได้ตั้งค่าปรับไว้" : "คืนตรงเวลา"}>
+            <input
+              inputMode="decimal"
+              placeholder="0"
+              className="input tabular"
+              value={late.mode === "edit" ? late.text : ""}
+              onChange={(e) => setLate({ mode: "edit", text: e.target.value.replace(/[^\d.]/g, "") })}
+            />
+          </Field>
+        )}
         <Field label="ค่าเสียหาย">
           <input
             name="damage_fee"
@@ -243,7 +310,7 @@ function ReturnForm({ b, nowLocal, onDone }: { b: BookingView; nowLocal: string;
       <div className="rounded-2xl bg-canvas p-4 text-sm">
         <Row label="รับจากผู้เช่าแล้ว" value={baht(b.received_amount)} />
         <Row label="ค่าเช่า" value={`− ${baht(b.rent_amount)}`} />
-        {(Number(late) || 0) > 0 && <Row label="ค่าปรับคืนช้า" value={`− ${baht(late)}`} />}
+        {lateNum > 0 && <Row label="ค่าปรับคืนช้า" value={`− ${baht(lateNum)}`} />}
         {(Number(damage) || 0) > 0 && <Row label="ค่าเสียหาย" value={`− ${baht(damage)}`} />}
         <div className="mt-2 flex justify-between border-t border-line pt-2 text-base">
           {s.collect > 0 ? (

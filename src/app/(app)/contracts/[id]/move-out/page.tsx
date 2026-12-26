@@ -152,7 +152,7 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
         unpaid={open.bills}
         rent={rent ? { description: rent.description, amount: rent.amount } : null}
         credit={credit ? { amount: credit.amount, billedUntil, months: credit.months, days: credit.days } : null}
-        late={(late.get(id) ?? []).map((f) => ({ invoice_no: f.invoice_no, days: f.days, rate: f.rate, amount: f.amount }))}
+        late={(late.get(id) ?? []).map((f) => ({ invoice_no: f.invoice_no, days: f.days, rate: f.rate, amount: f.amount, agreed: f.agreed }))}
         meters={meters}
         rates={rate}
         tax={{

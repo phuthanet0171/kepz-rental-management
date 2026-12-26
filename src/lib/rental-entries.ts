@@ -37,6 +37,9 @@ export type KnownType = {
   period: RentalPeriod;
   price: number;
   size: string | null;
+  /** มัดจำและค่าปรับคืนช้าของแบบ (เฉพาะของที่จองรายวัน) */
+  deposit?: number;
+  lateFee?: number;
 };
 
 export const MAX_PER_ENTRY = 500;
@@ -74,8 +77,8 @@ export function entryFromType(t: KnownType, key: string, count: number | null = 
     price: t.price,
     period: t.period,
     size: t.size ?? "",
-    deposit: null,
-    lateFee: null,
+    deposit: t.deposit ?? null,
+    lateFee: t.lateFee ?? null,
     names: null,
   };
 }
@@ -163,5 +166,7 @@ export function toKnownTypes(types: UnitType[]): KnownType[] {
     period: toRatePeriod(t.rate_period) === "day" ? "day" : "month",
     price: Number(t.default_monthly_price),
     size: t.size_label,
+    deposit: Number(t.default_deposit) || 0,
+    lateFee: Number(t.late_fee) || 0,
   }));
 }

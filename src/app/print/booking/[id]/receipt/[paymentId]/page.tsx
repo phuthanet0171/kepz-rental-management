@@ -6,6 +6,7 @@ import { bookingReceipt, durationText, type BookingMoneyRow, type BookingView } 
 import { resolveContractTerms } from "@/lib/contract-template";
 import { docBusiness, getSettings } from "@/lib/data";
 import { money, PAYMENT_METHOD_LABEL, thDateLong, thDateTime } from "@/lib/format";
+import { bookingDiscount } from "@/lib/discount";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Tenant } from "@/lib/types";
 import { Paper } from "../../../../doc";
@@ -25,7 +26,7 @@ export default async function PrintBookingReceiptPage({ params }: PageProps<"/pr
     supabase.from("booking_payments").select("*").eq("booking_id", id).order("created_at"),
   ]);
   if (!data) notFound();
-  const b = data as BookingView;
+  const b = { ...(data as BookingView), discount: await bookingDiscount(supabase, id) };
   const log = (moneyRows ?? []) as BookingMoneyRow[];
   const r = bookingReceipt(b, log, paymentId);
   if (!r) notFound();

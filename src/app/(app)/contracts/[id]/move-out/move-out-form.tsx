@@ -65,7 +65,7 @@ export function MoveOutForm({
   rent: { description: string; amount: number } | null;
   /** ออกบิลค่าเช่าเลยวันย้ายออกไปแล้ว: ค่าเช่าส่วนที่เกิน (คืนให้ผู้เช่า) */
   credit: { amount: number; billedUntil: string; months: number; days: number } | null;
-  late: { invoice_no: string; days: number; rate: number; amount: number }[];
+  late: { invoice_no: string; days: number; rate: number; amount: number; agreed?: boolean }[];
   meters: MoveOutMeter[];
   rates: Rates;
   tax: TaxChoice;
@@ -374,7 +374,7 @@ export function MoveOutForm({
                   <b>ค่าปรับจ่ายช้า</b> <span className="tabular font-semibold">{money(late.reduce((a, f) => a + f.amount, 0))}</span>
                   {late.map((f) => (
                     <span key={f.invoice_no} className="block text-xs text-muted">
-                      {f.invoice_no}: {f.days} วัน × {money(f.rate)} บาท
+                      {f.invoice_no}: {f.agreed ? `ตกลงกันไว้ ${money(f.amount)} บาท` : `${f.days} วัน × ${money(f.rate)} บาท`}
                     </span>
                   ))}
                 </span>

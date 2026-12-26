@@ -6,7 +6,7 @@ import { Chips, SearchBox } from "@/components/money-path";
 import { RentalSwitch } from "@/components/money-switch";
 import { Alert, EmptyState, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { isoToLocal, thTime, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { isoToLocal, thTime, type BookingView } from "@/lib/bookings";
 import { pageBranch } from "@/lib/branch-scope";
 import { flowOf } from "@/lib/categories";
 import { fetchAll, getBranches, getTypeCategories } from "@/lib/data";
@@ -15,7 +15,7 @@ import { flowsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
 import { BookingRow } from "./booking-parts";
-import { RentalTypesButton, type RentalTypeRow } from "./rental-types";
+import type { RentalTypeRow } from "./rental-types";
 
 export const metadata: Metadata = { title: "เช่าของรายวัน" };
 
@@ -164,7 +164,6 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           <Link href={href("done", false)} className="btn btn-outline">
             เสร็จแล้ว
           </Link>
-          {owner && <RentalTypesButton variant="fees" types={shortTypes.map((t) => ({ ...t, rate_period: toRatePeriod(t.rate_period) }))} triggerClassName="btn btn-outline" />}
         </div>
       )}
       <section className="card overflow-clip p-4 lg:p-5" aria-label="เช่าของรายวัน">

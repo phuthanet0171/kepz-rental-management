@@ -108,7 +108,7 @@ const inFirstScreen = async (page: Page, name: string | RegExp) => {
 test("ปุ่มงานอื่นของหน้าอยู่ด้านบน เห็นโดยไม่ต้องเลื่อน", async ({ page }) => {
   const pages: [string, (string | RegExp)[]][] = [
     ["/contracts", ["ใบเสนอราคา", /^สัญญาที่จบแล้ว/]],
-    ["/bookings", ["ตารางว่าง", "เสร็จแล้ว", /ค่าปรับ/]],
+    ["/bookings", ["ตารางว่าง", "เสร็จแล้ว"]],
     ["/invoices?tab=unpaid", [/ส่งข้อความทวง/]],
     ["/invoices?tab=due", [/^ออกบิลทั้ง/, /^จดมิเตอร์/]],
     ["/payments", ["ใบวางบิลทั้งเดือน"]],

@@ -6,9 +6,11 @@ import { useState, type ReactNode } from "react";
 import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { toast } from "@/components/ui/toast";
-import { money } from "@/lib/format";
+import { LATE_AUTO, lateAmount, LateFeeField, type LateChoice } from "@/components/late-fee-field";
+import { daysBetween, money } from "@/lib/format";
+import { roundMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
-import { recordPayment, voidInvoice, voidPayment } from "../actions";
+import { recordPayment, saveLateFee, voidInvoice, voidPayment } from "../actions";
 import { DateInput } from "@/components/ui/date-input";
 import { MoneyInput } from "@/components/ui/money-input";
 
@@ -126,11 +128,75 @@ function MethodAndDetails({ invoiceId }: { invoiceId: string }) {
   );
 }
 
+export type LateInfo = {
+  /** นับค่าปรับตั้งแต่วันนี้ */
+  from: string;
+  rate: number;
+  /** ยอดที่ตกลงกันไว้แล้ว (null = ตามที่ระบบคิด) */
+  agreed: number | null;
+};
+
+/** ค่าปรับจ่ายช้าถึงวันที่จ่าย + เลือกคิดตามนั้น แก้ยอด หรือไม่คิด */
+function LateFeeChoice({ late, asOf }: { late: LateInfo; asOf: string }) {
+  const [choice, setChoice] = useState<LateChoice>(late.agreed === null ? LATE_AUTO : { mode: "edit", text: String(late.agreed) });
+  const days = daysBetween(late.from, asOf);
+  if (!(days > 0)) return null; // จ่ายตั้งแต่ยังไม่เลยกำหนด
+  const auto = roundMoney(days * late.rate);
+  return (
+    <>
+      <input type="hidden" name="late_mode" value={choice.mode} />
+      <input type="hidden" name="late_amount" value={choice.text} />
+      <LateFeeField
+        title="ค่าปรับจ่ายช้า"
+        how={`ช้า ${days} วัน × ${money(late.rate)}`}
+        auto={auto}
+        money={(v) => `${money(v)} บาท`}
+        value={choice}
+        onChange={setChoice}
+        note={lateAmount(choice, auto) > 0 ? "ไม่รวมในยอดที่รับตอนนี้ ระบบใส่ในบิลใบถัดไปให้" : "จะไม่มีค่าปรับนี้ในบิลใบถัดไป"}
+      />
+    </>
+  );
+}
+
+/** ลดหรือไม่คิดค่าปรับจากหน้าบิล (ไม่ต้องรอรับเงิน) */
+export function LateFeeButton({ invoiceId, late, today }: { invoiceId: string; late: LateInfo; today: string }) {
+  return (
+    <Sheet title="ค่าปรับจ่ายช้า" triggerClassName="btn btn-outline btn-sm min-h-10 shrink-0" trigger="ลด / ไม่คิด">
+      {(close) => (
+        <ActionForm
+          action={saveLateFee}
+          onSuccess={() => {
+            close();
+            toast("บันทึกค่าปรับแล้ว", { tone: "ok" });
+          }}
+        >
+          <input type="hidden" name="invoice_id" value={invoiceId} />
+          <LateFeeChoice late={late} asOf={today} />
+          <SubmitButton className="btn btn-primary w-full">บันทึกค่าปรับ</SubmitButton>
+        </ActionForm>
+      )}
+    </Sheet>
+  );
+}
+
+/** เลิกยกเว้น: กลับไปคิดค่าปรับตามที่ระบบคิด */
+export function RestoreLateFeeButton({ invoiceId }: { invoiceId: string }) {
+  return (
+    <ActionForm action={saveLateFee} className="shrink-0" onSuccess={() => toast("กลับไปคิดค่าปรับแล้ว", { tone: "ok" })}>
+      <input type="hidden" name="invoice_id" value={invoiceId} />
+      <input type="hidden" name="late_mode" value="reset" />
+      <SubmitButton className="btn btn-outline btn-sm min-h-10">กลับไปคิด</SubmitButton>
+    </ActionForm>
+  );
+}
+
 /** หน้าต่างเปิดเมื่อกดปุ่มในหน้าบิลเท่านั้น ไม่เด้งเอง (เจ้าของขอ 26 ธ.ค. 2569) · บันทึกรับเงินแล้วอยู่หน้าบิลเดิม · ใบเสร็จเปิดเมื่อกดปุ่มเอง (เจ้าของขอ 24 ธ.ค. 2569: เดิมพาไปหน้าใบเสร็จทันที ใช้ยาก) */
 export function RecordPaymentButton({
   invoiceId,
   outstanding,
   today,
+  late,
   label = "รับเงิน",
   triggerClassName = "btn btn-brand",
   hidden = false,
@@ -138,11 +204,14 @@ export function RecordPaymentButton({
   invoiceId: string;
   outstanding: number;
   today: string;
+  /** ค่าปรับจ่ายช้าของบิลนี้ (เฉพาะเจ้าของ): เลือกลดหรือไม่คิดได้ตอนรับเงิน */
+  late?: LateInfo;
   label?: ReactNode;
   triggerClassName?: string;
   /** ซ่อนปุ่ม (บิลชำระครบแล้ว) แต่ยังคงหน้าต่างไว้ เพื่อให้ปิดหน้าต่างและขึ้นข้อความหลังบันทึกได้ */
   hidden?: boolean;
 }) {
+  const [paidOn, setPaidOn] = useState(today);
   return (
     <Sheet
       title="บันทึกรับเงิน"
@@ -157,9 +226,10 @@ export function RecordPaymentButton({
       {(close) => (
         <ActionForm
           action={recordPayment}
-          onSuccess={() => {
+          onSuccess={(s) => {
             close();
-            toast("รับเงินแล้ว · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด", { tone: "ok" });
+            // มีข้อความกลับมา = รับเงินแล้ว แต่ค่าปรับบันทึกไม่สำเร็จ
+            toast(s.message ?? "รับเงินแล้ว · กดปุ่ม “ใบเสร็จ” เมื่อต้องการเปิด", { tone: s.message ? "bad" : "ok" });
           }}
         >
           <input type="hidden" name="invoice_id" value={invoiceId} />
@@ -175,9 +245,10 @@ export function RecordPaymentButton({
               />
             </Field>
             <Field label="วันที่ชำระ" required>
-              <DateInput name="paid_on" required max={today} defaultValue={today} className="input" />
+              <DateInput name="paid_on" required max={today} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className="input" />
             </Field>
           </div>
+          {late && paidOn && <LateFeeChoice late={late} asOf={paidOn} />}
           <MethodAndDetails invoiceId={invoiceId} />
           <SubmitButton className="btn btn-primary w-full">บันทึกรับเงิน</SubmitButton>
         </ActionForm>

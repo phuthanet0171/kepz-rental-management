@@ -102,7 +102,7 @@ export default async function PrintInvoicePage({ params }: PageProps<"/print/inv
           overdueDays={overdueDays}
         />
       )}
-      {late && <LateFeeNote rate={late.rate} amount={late.amount} />}
+      {late && <LateFeeNote rate={late.rate} amount={late.amount} agreed={late.agreed} />}
 
       <PartyBoxes partyTitle="ผู้เช่า" tenant={tenant} inv={inv} />
       <ItemsTable items={items} foot={foot} />

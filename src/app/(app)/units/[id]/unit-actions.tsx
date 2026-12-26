@@ -6,15 +6,19 @@ import { Field } from "@/components/ui";
 import { ActionForm, Sheet, SubmitButton } from "@/components/ui/client";
 import { baht } from "@/lib/format";
 import type { UnitType, UnitView } from "@/lib/types";
+import { ITEM_TERMS_SQL_TEXT, type ItemTerms } from "@/lib/item-terms";
 import { deleteUnit, updateUnit } from "../actions";
 
 export function EditUnitButton({
   unit,
   unitTypes,
+  terms,
   triggerClassName = "btn btn-outline",
 }: {
   unit: UnitView;
   unitTypes: UnitType[];
+  /** ของที่จองรายวัน: มัดจำ/ค่าปรับของชิ้นนี้ (own null = ยังไม่ได้รัน 0045) และของแบบ */
+  terms?: { own: ItemTerms | null; type: { deposit: number; late_fee: number } };
   triggerClassName?: string;
 }) {
   const occupied = unit.status === "occupied";
@@ -57,6 +61,17 @@ export function EditUnitButton({
               className="input tabular"
             />
           </Field>
+          {terms?.own && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="มัดจำ (บาท)" hint={`เว้นว่าง = ${baht(terms.type.deposit)} ตามแบบ`}>
+                <input name="deposit" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={terms.own.deposit ?? ""} placeholder={String(terms.type.deposit)} className="input tabular" />
+              </Field>
+              <Field label="คืนช้า ปรับวันละ" hint={`เว้นว่าง = ${baht(terms.type.late_fee)} ตามแบบ`}>
+                <input name="late_fee" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={terms.own.late_fee ?? ""} placeholder={String(terms.type.late_fee)} className="input tabular" />
+              </Field>
+            </div>
+          )}
+          {terms && !terms.own && <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] text-warn">{ITEM_TERMS_SQL_TEXT}</p>}
           <Field label="หมายเหตุ">
             <input name="note" defaultValue={unit.note ?? ""} className="input" />
           </Field>

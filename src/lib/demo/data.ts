@@ -160,6 +160,8 @@ function build(t: string): DemoDb {
           unit_type_code: code,
           code: `${typeOf(code).code_prefix}${String(k).padStart(2, "0")}`,
           monthly_price: null,
+          deposit: null,
+          late_fee: null,
           is_maintenance: bi === 1 && code === "M" && k === 6,
           is_active: true,
           note: null,
@@ -182,6 +184,9 @@ function build(t: string): DemoDb {
         unit_type_code: code,
         code: LONG_CODE[plain(code, k)] ?? plain(code, k),
         monthly_price: null,
+        // ชิ้นหนึ่งตั้งมัดจำและค่าปรับเอง ที่เหลือใช้ของแบบ (0045)
+        deposit: code === "MOTO" && k === 3 ? 3000 : null,
+        late_fee: code === "MOTO" && k === 3 ? 400 : null,
         is_maintenance: false,
         is_active: true,
         note: null,
@@ -462,6 +467,7 @@ function build(t: string): DemoDb {
     expenses,
     settings: [settings],
     contract_templates: [],
+    late_fee_charges: [],
     doc_watermark: [{ id: 1, image: null, enabled: false, opacity: 10, size: 60, pos_x: 50, pos_y: 50, show_header: false }],
     unit_types,
     branches,
@@ -544,6 +550,17 @@ function addViews(db: DemoDb, t: string, settings: Row) {
       tenant_name: c.tenant_name,
       tenant_phone: c.tenant_phone,
     };
+  });
+
+  // ค่าปรับจ่ายช้าที่ยังไม่ได้คิด (แบบเดียวกับ v_late_fee_pending ใน 0028)
+  db.v_late_fee_pending = db.v_invoices.flatMap((i) => {
+    const active = contracts.get(i.contract_id as string)?.status === "active";
+    if (!active || i.status === "void" || !db.invoice_items.some((x) => x.invoice_id === i.id && x.item_type === "rent")) return [];
+    const paidOn = db.payments.filter((p) => p.invoice_id === i.id && !p.is_void).map((p) => p.paid_on as string).sort().at(-1);
+    const late_until = i.status === "paid" ? (paidOn ?? t) : t;
+    return late_until > (i.due_date as string)
+      ? [{ invoice_id: i.id, invoice_no: i.invoice_no, contract_id: i.contract_id, due_date: i.due_date, status: i.status, late_from: i.due_date, late_until }]
+      : [];
   });
 
   db.v_units = db.units.map((u) => {
@@ -666,6 +683,7 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
     damage_fee: 0,
     refund_amount: 0,
     extra_received: 0,
+    discount: 0,
     cancelled_at: null,
     cancel_reason: null,
     note: null,
@@ -677,7 +695,7 @@ function demoBookings(units: Row[], tenants: Row[]): Row[] {
     ["D01", -50, -2, 0, "out", 1600, 3100, { picked_up_at: at(-50), out_condition: "ครบชุด สภาพดี" }],
     ["D02", 1, 49, 1, "reserved", 1600, 1500, {}],
     ["D03", -46, 3, 2, "out", 1600, 3100, { picked_up_at: at(-46), out_condition: "ซิปด้านหลังฝืดเล็กน้อย" }],
-    ["D04", 72, 120, 3, "reserved", 1600, 0, { note: "ขอไซซ์ M ส่งที่โรงแรม" }],
+    ["D04", 72, 120, 3, "reserved", 1440, 0, { discount: 160, note: "ขอไซซ์ M ส่งที่โรงแรม" }],
     ["C01", 26, 74, 4, "reserved", 600, 3600, {}],
     ["D05", -170, -122, 5, "returned", 1600, 3100, {
       picked_up_at: at(-170), returned_at: at(-110), out_condition: "ครบชุด", in_condition: "มีคราบไวน์ที่ชายกระโปรง",

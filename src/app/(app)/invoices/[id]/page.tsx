@@ -11,11 +11,14 @@ import { Alert, Badge, Card, CardHeader, FormActions, PageHeader } from "@/compo
 import { IconSteps } from "@/components/ui/icon-steps";
 import { invoiceSteps } from "@/lib/progress-steps";
 import { EXTRA_BILL_LABEL, money, num, PAYMENT_METHOD_LABEL, thDate, thDateTime, todayTH } from "@/lib/format";
-import { lateFeesFor } from "@/lib/bill-extras";
+import { lateFeesFor, lateWaivedUntil } from "@/lib/bill-extras";
+import { isOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
+import { roundMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { InvoiceItem, InvoiceView, Payment } from "@/lib/types";
-import { RecordPaymentButton, VoidInvoiceButton, VoidPaymentButton } from "./payment-actions";
+import { LateFeeButton, RecordPaymentButton, RestoreLateFeeButton, VoidInvoiceButton, VoidPaymentButton, type LateInfo } from "./payment-actions";
+import { BillDiscount } from "./discount-sheet";
 import { InvoiceTaxPanel } from "./tax-panel";
 import { payLinkReady, payUrl } from "@/lib/pay-link";
 import { getInvoiceNotices } from "@/lib/payment-notices";
@@ -50,6 +53,10 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       ? ((await lateFeesFor(supabase, [inv.contract_id], todayTH())).get(inv.contract_id) ?? []).find((f) => f.invoice_id === inv.id)
       : undefined;
 
+  const owner = await isOwner();
+  const lateInfo: LateInfo | undefined = late && owner ? { from: late.from, rate: late.rate, agreed: late.agreed ? late.amount : null } : undefined;
+  const waivedUntil = !late && inv.status !== "void" && inv.contract_id ? await lateWaivedUntil(supabase, inv.id) : null;
+
   const slipPaths = payments.map((p) => p.slip_path).filter((p): p is string => Boolean(p));
   const slipUrls = new Map<string, string>();
   if (slipPaths.length) {
@@ -78,6 +85,21 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         ? "มีการรับชำระแล้ว เปลี่ยนภาษีไม่ได้ (ต้องยกเลิกใบเสร็จก่อน)"
         : null;
 
+  // ส่วนลด: บิลที่ยังจ่ายไม่ครบ (มีภาษีและรับเงินบางส่วนแล้ว = แก้ไม่ได้ เพราะใบเสร็จออกไปแล้ว)
+  const canDiscount = owner && canPay && !((hasVat || hasWht) && hasActivePayments);
+  const discountSheet = (item?: InvoiceItem) => (
+    <BillDiscount
+      key={item ? `${item.id}-${item.amount}-${item.description}` : "new"}
+      invoiceId={inv.id}
+      rent={roundMoney(items.filter((it) => it.item_type === "rent").reduce((a, it) => a + Number(it.amount), 0))}
+      max={roundMoney(itemsSum - (item ? Number(item.amount) : 0))}
+      deposit={depositSum}
+      tax={{ vat: hasVat, inclusive: inv.vat_inclusive, wht: hasWht }}
+      paid={Number(inv.paid_amount)}
+      item={item && { id: item.id, description: item.description, amount: Number(item.amount) }}
+    />
+  );
+
   const steps = invoiceSteps({
     status: inv.status,
     is_overdue: inv.is_overdue,
@@ -99,6 +121,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       invoiceId={inv.id}
       outstanding={Number(inv.outstanding)}
       today={todayTH()}
+      late={lateInfo}
       label={
         <>
           รับเงิน <span className="tabular">{money(inv.outstanding)} บาท</span>
@@ -137,7 +160,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   {money(canPay ? owed : inv.total)}
                 </span>
               }
-              footer={<QuickLinks items={actions} />}
+              footer={<QuickLinks items={actions}>{canDiscount && discountSheet()}</QuickLinks>}
             >
               <div className="mt-1 text-sm text-ink-2">
                 ครบกำหนด <span className={inv.is_overdue ? "font-semibold text-bad" : "font-semibold"}>{thDate(inv.due_date)}</span>
@@ -164,9 +187,21 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                 <span>ค่าปรับจ่ายช้า {late.days} วัน</span>
                 <span className="tabular shrink-0">{money(late.amount)} บาท</span>
               </div>
-              <p className="mt-0.5 text-[13px] text-ink-2">
-                วันละ {money(late.rate)} บาท{late.open ? " จนกว่าจะจ่าย" : ""} · รวมในบิลใบถัดไปให้เอง
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <p className="text-[13px] text-ink-2">
+                  {late.agreed ? "ยอดที่ตกลงกัน" : `วันละ ${money(late.rate)} บาท${late.open ? " จนกว่าจะจ่าย" : ""}`} · รวมในบิลใบถัดไปให้เอง
+                </p>
+                {lateInfo && <LateFeeButton invoiceId={inv.id} late={lateInfo} today={todayTH()} />}
+              </div>
+            </section>
+          )}
+          {waivedUntil && (
+            <section aria-label="ค่าปรับจ่ายช้า" className="order-4 flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3">
+              <p className="text-sm">
+                <b className="font-semibold">ไม่คิดค่าปรับจ่ายช้า</b>
+                <span className="block text-[13px] text-muted">ถึง {thDate(waivedUntil)}</span>
               </p>
+              {owner && <RestoreLateFeeButton invoiceId={inv.id} />}
             </section>
           )}
 
@@ -219,10 +254,13 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                 <li key={it.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
                   <div className="min-w-0">
                     <div className="font-medium">{it.description}</div>
-                    <div className="tabular text-xs text-muted">
-                      {num(it.quantity)} × {money(Math.abs(it.unit_price))}
-                    </div>
+                    {it.item_type !== "discount" && (
+                      <div className="tabular text-xs text-muted">
+                        {num(it.quantity)} × {money(Math.abs(it.unit_price))}
+                      </div>
+                    )}
                   </div>
+                  {it.item_type === "discount" && canDiscount && <div className="ml-auto">{discountSheet(it)}</div>}
                   <span className={`tabular shrink-0 font-medium ${it.amount < 0 ? "text-bad" : ""}`}>{money(it.amount)}</span>
                 </li>
               ))}

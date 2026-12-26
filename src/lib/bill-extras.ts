@@ -1,6 +1,7 @@
 import "server-only";
 import { daysBetween, money } from "./format";
 import { fetchAll } from "./data";
+import { thaiError } from "./errors";
 import { fmtMeter, METER_LABEL, type MeterKind, type Rates, usesMeter, utilityItem } from "./meter-calc";
 import type { createClient } from "./supabase/server";
 import { VAT_RATE } from "./tax";
@@ -34,6 +35,8 @@ export type LateFee = {
   amount: number;
   /** ยังค้างอยู่ (ค่าปรับยังเดินต่อ) */
   open: boolean;
+  /** ตกลงยอดกันไว้ตอนรับเงิน (0045): amount = ยอดนี้ + วันที่ช้าต่อหลังตกลง */
+  agreed?: boolean;
 };
 
 type PendingRow = {
@@ -76,13 +79,16 @@ export async function lateFeesFor(supabase: Supa, contractIds: string[], asOf: s
   if (error) return out; // ยังไม่ได้รัน 0028
   const rows = (data ?? []) as PendingRow[];
   if (!rows.length) return out;
-  const rates = await lateRates(supabase, [...new Set(rows.map((r) => r.contract_id))]);
+  const [rates, deals] = await Promise.all([lateRates(supabase, [...new Set(rows.map((r) => r.contract_id))]), agreedFees(supabase, rows.map((r) => r.invoice_id))]);
   for (const r of rows) {
     const rate = rates.get(r.contract_id) ?? 0;
     if (!(rate > 0)) continue;
     const until = r.status === "paid" ? (r.late_until < asOf ? r.late_until : asOf) : asOf;
     const days = daysBetween(r.late_from, until);
     if (days <= 0) continue;
+    // ยอดที่ตกลงกันใช้ได้จนกว่าจะถูกใส่ในบิล (late_from เลยวันนั้นไปแล้ว = คิดไปแล้ว)
+    const deal = deals.get(r.invoice_id);
+    const agreed = deal && deal.until > r.late_from ? deal : null;
     const list = out.get(r.contract_id) ?? [];
     list.push({
       invoice_id: r.invoice_id,
@@ -92,8 +98,9 @@ export async function lateFeesFor(supabase: Supa, contractIds: string[], asOf: s
       until,
       days,
       rate,
-      amount: roundMoney(days * rate),
+      amount: agreed ? roundMoney(agreed.amount + Math.max(0, daysBetween(agreed.until, until)) * rate) : roundMoney(days * rate),
       open: r.status !== "paid",
+      ...(agreed ? { agreed: true } : {}),
     });
     out.set(r.contract_id, list);
   }
@@ -101,7 +108,70 @@ export async function lateFeesFor(supabase: Supa, contractIds: string[], asOf: s
   return out;
 }
 
+/** ยอดค่าปรับที่ตกลงไว้และยังไม่ได้ใส่ในบิลไหน (ใบละ 1 ยอด ล่าสุด) · ยังไม่ได้รัน 0045 = ไม่มีเลย */
+async function agreedFees(supabase: Supa, invoiceIds: string[]) {
+  const out = new Map<string, { until: string; amount: number }>();
+  const { data, error } = await supabase
+    .from("late_fee_charges")
+    .select("invoice_id, until_date, amount, created_at")
+    .in("invoice_id", invoiceIds)
+    .is("charged_invoice_id", null)
+    .order("created_at");
+  if (error) return out;
+  for (const r of (data ?? []) as { invoice_id: string; until_date: string; amount: number }[]) out.set(r.invoice_id, { until: r.until_date, amount: Number(r.amount) });
+  return out;
+}
+
+/** ไม่คิดค่าปรับของบิลนี้ไว้ถึงวันไหน (เลือก "ไม่คิด" ตอนรับเงิน) */
+export async function lateWaivedUntil(supabase: Supa, invoiceId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("late_fee_charges")
+    .select("until_date")
+    .eq("invoice_id", invoiceId)
+    .eq("charged_invoice_id", invoiceId)
+    .order("until_date", { ascending: false })
+    .limit(1);
+  return ((data ?? [])[0] as { until_date: string } | undefined)?.until_date ?? null;
+}
+
+/**
+ * ตกลงค่าปรับจ่ายช้าของบิลนี้ (เจ้าของเท่านั้น)
+ * "auto" = เลิกยอดที่ตกลงไว้ (ช่วงที่เคยไม่คิดยังไม่คิดตามเดิม) · "reset" = เลิกทั้งหมด กลับไปคิดตั้งแต่วันครบกำหนด
+ * 0 = ไม่คิด: จดว่าคิดไปแล้วในบิลตัวเอง ยอด 0 (ใช้ได้โดยไม่ต้องรัน 0045)
+ * มากกว่า 0 = ยอดที่ตกลง: จดไว้แบบยังไม่มีบิล (0045) บิลรอบถัดไปใช้ยอดนี้แทน
+ */
+export async function agreeLateFee(supabase: Supa, invoiceId: string, asOf: string, amount: number | "auto" | "reset"): Promise<string | null> {
+  let kept: string | null = null;
+  if (typeof amount === "number") {
+    const { data: inv } = await supabase.from("invoices").select("contract_id").eq("id", invoiceId).maybeSingle();
+    const contractId = (inv as { contract_id: string | null } | null)?.contract_id;
+    const f = contractId ? ((await lateFeesFor(supabase, [contractId], asOf)).get(contractId) ?? []).find((x) => x.invoice_id === invoiceId) : undefined;
+    if (!f) return null; // ไม่มีค่าปรับให้ลดแล้ว
+    const { data, error } = await supabase
+      .from("late_fee_charges")
+      .insert({ invoice_id: invoiceId, charged_invoice_id: amount === 0 ? invoiceId : null, until_date: f.until, days: f.days, amount })
+      .select("id")
+      .single();
+    if (error) {
+      if (amount > 0 && (error.code === "23502" || /ไม่พบใบวางบิลนี้/.test(error.message ?? ""))) {
+        return "แก้ยอดค่าปรับไม่ได้ กรุณารันไฟล์ 0045_item_terms.sql ใน Supabase > SQL Editor ก่อน (ตอนนี้เลือก “ไม่คิด” ได้)";
+      }
+      return thaiError(error, "บันทึกค่าปรับไม่สำเร็จ");
+    }
+    kept = String((data as { id: string }).id);
+  }
+  // เหลือยอดที่ตกลงล่าสุดยอดเดียว
+  let old = supabase.from("late_fee_charges").delete().eq("invoice_id", invoiceId);
+  old = amount === "auto" ? old.is("charged_invoice_id", null) : old.or(`charged_invoice_id.is.null,charged_invoice_id.eq.${invoiceId}`);
+  if (kept) old = old.neq("id", kept);
+  const { error } = await old;
+  return error ? thaiError(error, "บันทึกค่าปรับไม่สำเร็จ") : null;
+}
+
 export function lateFeeItem(f: LateFee) {
+  if (f.agreed) {
+    return { item_type: "late_fee" as const, description: `ค่าปรับชำระล่าช้า ${f.invoice_no} (ตามที่ตกลงกัน)`, quantity: 1, unit_price: f.amount };
+  }
   return {
     item_type: "late_fee" as const,
     description: `ค่าปรับชำระล่าช้า ${f.invoice_no} (${f.days} วัน × ${money(f.rate)} บาท)`,

@@ -17,9 +17,11 @@ import {
   type BookingStatus,
   type BookingPeriod,
 } from "@/lib/bookings";
+import { bookingDiscount, DISCOUNT_SQL_TEXT, missingDiscount } from "@/lib/discount";
 import { thaiError } from "@/lib/errors";
 import { isMoney, num, reqStr, str } from "@/lib/form";
 import { docFor, docLabel, type DocKind } from "@/lib/rental-docs";
+import { getItemTerms, termsOf } from "@/lib/item-terms";
 import { createClient } from "@/lib/supabase/server";
 import { cardReady, cardValues, readCard, removeCard, requireCard, uploadCard } from "@/lib/tenant-id-card";
 import { formatPhone, passportError, thaiIdError } from "@/lib/thai-validate";
@@ -171,7 +173,8 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
   let tenantId = reqStr(fd, "tenant_id");
   const start = str(fd, "start_local");
   const end = str(fd, "end_local");
-  const rent = num(fd, "rent_amount");
+  const fullRent = num(fd, "rent_amount");
+  const discount = num(fd, "discount") ?? 0;
   const deposit = num(fd, "deposit_amount") ?? 0;
   const received = num(fd, "received_amount") ?? 0;
 
@@ -180,7 +183,11 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
   const startIso = localToIso(start);
   const endIso = localToIso(end);
   if (Date.parse(endIso) <= Date.parse(startIso)) return { error: "เวลาคืนของต้องหลังเวลารับของ" };
-  if (!isMoney(rent)) return { error: "ค่าเช่าไม่ถูกต้อง" };
+  if (!isMoney(fullRent)) return { error: "ค่าเช่าไม่ถูกต้อง" };
+  if (!isMoney(discount)) return { error: "ส่วนลดไม่ถูกต้อง" };
+  if (discount > fullRent) return { error: "ส่วนลดมากกว่าค่าเช่า" };
+  // ค่าเช่าที่บันทึก = หลังหักส่วนลด (ส่วนลดเก็บแยกไว้แสดงในใบเสร็จ)
+  const rent = round2(fullRent - discount);
   if (!isMoney(deposit)) return { error: "มัดจำไม่ถูกต้อง" };
   if (!isMoney(received)) return { error: "ยอดที่รับเงินแล้วไม่ถูกต้อง" };
   if (received > rent + deposit) return { error: "รับเงินเกินค่าเช่ารวมมัดจำ" };
@@ -207,6 +214,8 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
 
   const clash = await findClash(supabase, unitId, startIso, endIso);
   if (clash) return { error: clash };
+  // ค่าปรับคืนช้า: ของชิ้นนี้ (0045) ไม่งั้นของแบบ
+  const terms = termsOf((await getItemTerms(supabase, [unitId]))?.get(unitId), type);
 
   // บัตรที่ต้องแนบ: รถ = ใบขับขี่ · ของอื่น = บัตรประชาชน
   const doc = docFor(categoryOf(type), type.name);
@@ -237,12 +246,14 @@ export async function createBooking(_: ActionState, fd: FormData): Promise<Actio
       rate: Number(unit.effective_price),
       rent_amount: rent,
       deposit_amount: deposit,
-      late_fee_rate: Number(type.late_fee) || 0,
+      late_fee_rate: terms.late_fee,
       received_amount: received,
       note: str(fd, "note"),
+      ...(discount > 0 ? { discount } : {}),
     })
     .select("id")
     .single();
+  if (discount > 0 && missingDiscount(error)) return { error: DISCOUNT_SQL_TEXT };
   if (error || !data) return { error: bookingError(error, "บันทึกการจองไม่สำเร็จ") };
   await logMoney(supabase, data.id as string, "receive", received, method);
 
@@ -282,6 +293,33 @@ function done(id: string, message: string, receipt?: string): ActionState {
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${id}`);
   return { ok: true, message, id: receipt };
+}
+
+/* ===== ส่วนลดของการจอง (0 = เอาออก) ===== */
+export async function setBookingDiscount(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = reqStr(fd, "id");
+  const discount = num(fd, "discount");
+  if (!isMoney(discount)) return { error: "ส่วนลดไม่ถูกต้อง" };
+  const supabase = await createClient();
+  const res = await loadBooking(supabase, id);
+  if ("error" in res) return { error: res.error };
+  const b = res.booking;
+  if (b.status !== "reserved" && b.status !== "out") return { error: "การจองนี้ปิดไปแล้ว" };
+  const full = round2(Number(b.rent_amount) + (await bookingDiscount(supabase, id)));
+  if (discount > full) return { error: "ส่วนลดมากกว่าค่าเช่า" };
+  const rent = round2(full - discount);
+  // ค่าเช่าต้องยังเป็นยอดที่เพิ่งอ่าน (กันสองเครื่องแก้พร้อมกันแล้วหักส่วนลดซ้ำ)
+  const { data, error } = await supabase
+    .from("bookings")
+    .update({ discount: round2(discount), rent_amount: rent })
+    .eq("id", id)
+    .eq("rent_amount", b.rent_amount)
+    .select("id");
+  if (missingDiscount(error)) return { error: DISCOUNT_SQL_TEXT };
+  if (error) return { error: bookingError(error, "บันทึกส่วนลดไม่สำเร็จ") };
+  if (!data?.length) return { error: "ยอดของการจองนี้เพิ่งเปลี่ยน กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง" };
+  const over = round2(Number(b.received_amount) - rent - Number(b.deposit_amount));
+  return done(id, over > 0 ? `บันทึกส่วนลดแล้ว รับเงินมาเกิน ${over.toLocaleString("th-TH")} บาท ระบบคืนให้ตอนรับของคืน` : "บันทึกส่วนลดแล้ว");
 }
 
 /* ===== ส่งของให้ผู้เช่า ===== */

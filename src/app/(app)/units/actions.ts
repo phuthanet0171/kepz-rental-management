@@ -7,11 +7,12 @@ import { thaiError } from "@/lib/errors";
 import { bool, isMoney, num, reqStr, str } from "@/lib/form";
 import { categoryInfo } from "@/lib/categories";
 import { fetchAll, getUnitTypes } from "@/lib/data";
-import { entryCodes, parseEntries, type RentalEntry } from "@/lib/rental-entries";
+import { entryCodes, hasBookingTerms, parseEntries, type RentalEntry } from "@/lib/rental-entries";
 import { ensureTypes } from "@/lib/rentals-server";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 import { MAX_UNIT_PHOTOS, UNIT_PHOTO_BUCKET, UNIT_PHOTO_SQL_TEXT } from "@/lib/unit-photos";
+import { ITEM_TERMS_SQL_TEXT, missingTerms } from "@/lib/item-terms";
 import { DEMO_SAVE_ERROR } from "@/lib/demo/mode";
 
 export async function updateUnit(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -23,6 +24,10 @@ export async function updateUnit(_: ActionState, fd: FormData): Promise<ActionSt
   if (!code) return { error: "กรุณากรอกรหัสห้อง" };
   if (code.length > 20) return { error: "รหัสห้องยาวได้ไม่เกิน 20 ตัวอักษร" };
   if (price !== null && !isMoney(price)) return { error: "ราคาไม่ถูกต้อง" };
+
+  // มัดจำ/ค่าปรับเฉพาะชิ้น: มีเฉพาะของที่จองรายวัน (0045) · ว่าง = ใช้ของแบบ
+  const terms = fd.has("deposit") ? { deposit: num(fd, "deposit"), late_fee: num(fd, "late_fee") } : {};
+  for (const v of Object.values(terms)) if (v !== null && !isMoney(v)) return { error: "มัดจำหรือค่าปรับไม่ถูกต้อง" };
 
   const supabase = await createClient();
   const isMaintenance = bool(fd, "is_maintenance");
@@ -46,8 +51,10 @@ export async function updateUnit(_: ActionState, fd: FormData): Promise<ActionSt
       is_maintenance: isMaintenance,
       is_active: isActive,
       note: str(fd, "note"),
+      ...terms,
     })
     .eq("id", id);
+  if (missingTerms(error)) return { error: ITEM_TERMS_SQL_TEXT };
   if (error) return { error: thaiError(error, "บันทึกข้อมูลห้องไม่สำเร็จ") };
 
   revalidatePath("/", "layout");
@@ -108,17 +115,27 @@ export async function addRentals(_: ActionState, fd: FormData): Promise<ActionSt
 
   const made = await ensureTypes(supabase, entries);
   if ("error" in made) return { error: made.error };
+  // มัดจำ/ค่าปรับที่ต่างจากของแบบ = เก็บที่ชิ้น (0045) · ไม่มีชิ้นไหนต่างเลย ไม่ส่งช่องนี้ จะได้เพิ่มได้แม้ยังไม่รันไฟล์
+  const typeOf = new Map(types.map((t) => [t.code, t]));
+  const own = entries.map((e) => {
+    const t = e.typeCode ? typeOf.get(e.typeCode) : undefined;
+    const diff = (v: number | null, base: number | undefined) => (t && hasBookingTerms(e) && v !== null && v !== (Number(base) || 0) ? v : null);
+    return { deposit: diff(e.deposit, t?.default_deposit), late_fee: diff(e.lateFee, t?.late_fee) };
+  });
+  const anyOwn = own.some((o) => o.deposit !== null || o.late_fee !== null);
   const rows = entries.flatMap((e, i) =>
     codes.get(e)!.map((code) => ({
       branch_id: branchId,
       unit_type_code: made.codes[i],
       code,
       monthly_price: e.typeCode && e.price !== priceOf.get(e.typeCode) ? e.price : null,
+      ...(anyOwn ? own[i] : {}),
     })),
   );
   const { error } = await supabase.from("units").insert(rows);
   if (error) {
     await made.undo();
+    if (anyOwn && missingTerms(error)) return { error: ITEM_TERMS_SQL_TEXT };
     return { error: thaiError(error, "เพิ่มรายการไม่สำเร็จ") };
   }
   revalidatePath("/", "layout");

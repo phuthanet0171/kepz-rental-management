@@ -7,9 +7,10 @@ import { isDate, isMoney, num, reqStr, str } from "@/lib/form";
 import { todayTH } from "@/lib/format";
 import { dueDateFor, rentLine } from "@/lib/due-date";
 import { dueRulesFor } from "@/lib/due-day";
-import { extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/lib/bill-extras";
+import { agreeLateFee, extrasFor, lateFeeItem, markReadingsBilled, recordLateFees } from "@/lib/bill-extras";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUser } from "@/lib/auth";
+import { DISCOUNT_SQL_TEXT, missingDiscount } from "@/lib/discount";
+import { getCurrentUser, ownerOnlyError } from "@/lib/auth";
 import { defaultTax, type TaxChoice } from "@/lib/tax";
 import type { ActionState, BillingDue, ItemType } from "@/lib/types";
 import { roundMoney } from "@/lib/money";
@@ -288,6 +289,48 @@ export async function voidInvoice(_: ActionState, fd: FormData): Promise<ActionS
   return { ok: true };
 }
 
+/** ค่าปรับที่เลือกในหน้าจอ · null = หน้าจอไม่มีช่องนี้ */
+function readLateChoice(fd: FormData): { amount: number | "auto" | "reset" } | { error: string } | null {
+  const mode = str(fd, "late_mode");
+  if (!mode) return null;
+  if (mode === "none") return { amount: 0 };
+  if (mode !== "edit") return { amount: mode === "reset" ? "reset" : "auto" };
+  const amount = num(fd, "late_amount");
+  return isMoney(amount) ? { amount } : { error: "ยอดค่าปรับไม่ถูกต้อง" };
+}
+
+/** ให้ แก้ หรือเอาส่วนลดออก (amount 0) ในบิลที่ยังจ่ายไม่ครบ · ฐานข้อมูลคิดยอดและภาษีใหม่ให้ (0045) */
+export async function saveInvoiceDiscount(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const amount = num(fd, "amount");
+  if (!isMoney(amount)) return { error: "ส่วนลดไม่ถูกต้อง" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_invoice_discount", {
+    p_invoice_id: reqStr(fd, "invoice_id"),
+    p_item_id: str(fd, "item_id"),
+    p_amount: amount,
+    p_label: str(fd, "label")?.slice(0, 80) ?? null,
+  });
+  if (missingDiscount(error)) return { error: DISCOUNT_SQL_TEXT };
+  if (error) return { error: thaiError(error, "บันทึกส่วนลดไม่สำเร็จ") };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** ลด ไม่คิด หรือกลับไปคิดค่าปรับจ่ายช้าตามระบบ ของบิล 1 ใบ (หน้าบิล) */
+export async function saveLateFee(_: ActionState, fd: FormData): Promise<ActionState> {
+  const denied = await ownerOnlyError();
+  if (denied) return { error: denied };
+  const late = readLateChoice(fd);
+  if (!late) return { error: "กรุณาเลือกค่าปรับ" };
+  if ("error" in late) return late;
+  const problem = await agreeLateFee(await createClient(), reqStr(fd, "invoice_id"), todayTH(), late.amount);
+  if (problem) return { error: problem };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function recordPayment(_: ActionState, fd: FormData): Promise<ActionState> {
   const invoiceId = reqStr(fd, "invoice_id");
   const amount = num(fd, "amount");
@@ -301,6 +344,9 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
 
   const slipPath = str(fd, "slip_path");
   if (slipPath && !slipPath.startsWith(`${invoiceId}/`)) return { error: "ไฟล์สลิปไม่ถูกต้อง" };
+
+  const late = readLateChoice(fd);
+  if (late && "error" in late) return late;
 
   const supabase = await createClient();
   const { data: paymentId, error } = await supabase.rpc("record_payment", {
@@ -320,9 +366,12 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
     return { error: thaiError(error, "บันทึกการชำระไม่สำเร็จ") };
   }
 
+  // ลดหรือไม่คิดค่าปรับจ่ายช้า (เจ้าของเลือกในหน้าต่างรับเงิน) · เงินบันทึกแล้ว ถ้าส่วนนี้พลาดต้องบอก
+  const lateProblem = late && !(await ownerOnlyError()) ? await agreeLateFee(supabase, invoiceId, paidOn, late.amount) : null;
+
   revalidatePath("/", "layout");
   // ส่งเลขใบเสร็จกลับไปให้หน้าจอ
-  return { ok: true, id: String(paymentId) };
+  return { ok: true, id: String(paymentId), ...(lateProblem ? { message: `รับเงินแล้ว แต่${lateProblem}` } : {}) };
 }
 
 /**

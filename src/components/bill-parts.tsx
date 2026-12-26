@@ -207,10 +207,10 @@ export function BillDuePanel({
 }
 
 /** ใบวางบิลที่เลยกำหนด: ค่าปรับที่สะสมแล้ว (แยกจากยอดบิลนี้ เก็บในบิลถัดไป) */
-export function LateFeeNote({ rate, amount }: { rate: number; amount: number }) {
+export function LateFeeNote({ rate, amount, agreed }: { rate: number; amount: number; agreed?: boolean }) {
   return (
     <div className="mt-2 rounded-lg border border-bad/40 bg-bad-soft px-4 py-2 text-[13.5px] text-bad break-inside-avoid">
-      ค่าปรับชำระล่าช้า {money(rate)} บาท/วัน · สะสมถึงวันนี้ <b className="tabular">{money(amount)} บาท</b> (ยังไม่รวมในยอดข้างบน
+      ค่าปรับชำระล่าช้า {agreed ? "ตามที่ตกลงกัน" : `${money(rate)} บาท/วัน · สะสมถึงวันนี้`} <b className="tabular">{money(amount)} บาท</b> (ยังไม่รวมในยอดข้างบน
       จะเรียกเก็บในบิลรอบถัดไป)
     </div>
   );

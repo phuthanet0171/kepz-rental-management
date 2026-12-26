@@ -6,6 +6,7 @@ import { bookingMoney, durationText, type BookingMoneyRow, type BookingView } fr
 import { resolveContractTerms } from "@/lib/contract-template";
 import { docBusiness, getSettings } from "@/lib/data";
 import { dateOfTH, money, PAYMENT_METHOD_LABEL, thDate, thDateLong, thDateTime } from "@/lib/format";
+import { bookingDiscount } from "@/lib/discount";
 import { createClient } from "@/lib/supabase/server";
 import type { Branch, Tenant } from "@/lib/types";
 import { Paper } from "../../../doc";
@@ -24,7 +25,7 @@ export default async function PrintBookingSummaryPage({ params }: PageProps<"/pr
   const supabase = await createClient();
   const { data } = await supabase.from("v_bookings").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const b = data as BookingView;
+  const b = { ...(data as BookingView), discount: await bookingDiscount(supabase, id) };
 
   const [{ data: tenantData }, { data: branchData }, { data: moneyRows }, settings] = await Promise.all([
     supabase.from("tenants").select("*").eq("id", b.tenant_id).maybeSingle(),

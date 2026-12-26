@@ -1,8 +1,9 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Tag } from "lucide-react";
 import { useMemo, useState } from "react";
+import { DiscountField } from "@/components/discount-field";
 import { PayMethodField } from "@/components/pay-method-field";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { PickChips } from "@/components/ui/pick-chips";
@@ -23,6 +24,7 @@ import {
   thTime,
   type ShortPeriod,
 } from "@/lib/bookings";
+import { discountAmount, NO_DISCOUNT, type Discount } from "@/lib/discount";
 import { addDays, baht, todayTH } from "@/lib/format";
 import { DocInputs, RentalDocField } from "@/components/rental-doc-field";
 import { TenantPicker } from "@/components/tenant-picker";
@@ -31,7 +33,7 @@ import { Choice, IdNumberInput } from "../../tenants/tenant-fields";
 import { createBooking } from "../actions";
 
 export type RentalTypeOption = { code: string; name: string; rate_period: ShortPeriod; default_deposit: number; late_fee: number; doc: DocKind | null };
-export type ItemOption = { id: string; code: string; branch_id: string; unit_type_code: string; effective_price: number; status: string };
+export type ItemOption = { id: string; code: string; branch_id: string; unit_type_code: string; effective_price: number; status: string; deposit: number; late_fee: number };
 export type BusySlot = { unit_id: string; start_at: string; end_at: string; booking_no: string; tenant_name: string; status: string };
 type TenantOption = { id: string; full_name: string; phone: string; docs: TenantDocs };
 
@@ -92,6 +94,8 @@ export function BookingForm({
 
   const [rentEdit, setRentEdit] = useState<string | null>(null);
   const [depositEdit, setDepositEdit] = useState<string | null>(null);
+  // ส่วนลด (โปร): null = ยังไม่ได้กด
+  const [discount, setDiscount] = useState<Discount | null>(null);
   const [payNow, setPayNow] = useState<"none" | "deposit" | "all" | "custom">("all");
   const [payCustom, setPayCustom] = useState("");
 
@@ -121,9 +125,11 @@ export function BookingForm({
   const periods = validTime ? billablePeriods(localToIso(start), localToIso(end), period) : 0;
   const autoRent = round2(rate * periods);
   const rent = rentEdit ?? String(autoRent);
-  const deposit = depositEdit ?? String(type.default_deposit);
+  const deposit = depositEdit ?? String(chosen?.deposit ?? type.default_deposit);
   // ยังไม่มีชิ้นที่เลือกได้ = ยังไม่ขึ้นยอดเงิน
-  const rentNum = chosen ? Number(rent) || 0 : 0;
+  const fullRent = chosen ? Number(rent) || 0 : 0;
+  const off = discountAmount(discount, fullRent);
+  const rentNum = Math.max(round2(fullRent - off), 0);
   const depositNum = chosen ? Number(deposit) || 0 : 0;
   const total = round2(rentNum + depositNum);
   const received = payNow === "all" ? total : payNow === "deposit" ? depositNum : payNow === "custom" ? Number(payCustom) || 0 : 0;
@@ -385,6 +391,20 @@ export function BookingForm({
             </Field>
           </div>
 
+          <input type="hidden" name="discount" value={String(off)} />
+          {discount ? (
+            <div className="rounded-2xl border border-line p-3.5">
+              <DiscountField base={fullRent} value={discount} onChange={setDiscount} autoFocus />
+              <button type="button" onClick={() => setDiscount(null)} className="btn btn-ghost btn-sm mt-1 min-h-10 text-bad">
+                ไม่ลดแล้ว
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setDiscount(NO_DISCOUNT)} className="btn btn-outline btn-sm min-h-10">
+              <Tag className="size-4" /> ส่วนลด
+            </button>
+          )}
+
           <fieldset id="booking-pay-now" className="scroll-mt-24">
             <legend className="label">รับเงินตอนนี้</legend>
             <div className="flex flex-wrap gap-2">
@@ -425,6 +445,12 @@ export function BookingForm({
           {received > 0 && <PayMethodField />}
 
           <div className="rounded-2xl bg-canvas p-4 text-sm">
+            {off > 0 && (
+              <div className="mb-1 flex justify-between">
+                <span className="text-muted">ส่วนลด</span>
+                <span className="tabular text-bad">− {baht(off)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-muted">รวมค่าเช่าและมัดจำ</span>
               <b className="tabular">{baht(total)}</b>
@@ -437,9 +463,9 @@ export function BookingForm({
               <span>เก็บเพิ่มตอนส่งของ</span>
               <b className="tabular">{baht(Math.max(total - received, 0))}</b>
             </div>
-            {type.late_fee > 0 && (
+            {chosen && chosen.late_fee > 0 && (
               <p className="mt-2 text-xs text-muted">
-                คืนช้า ปรับ {baht(type.late_fee)} ต่อ{PERIOD_UNIT[period]}
+                คืนช้า ปรับ {baht(chosen.late_fee)} ต่อ{PERIOD_UNIT[period]}
               </p>
             )}
           </div>

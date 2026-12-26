@@ -15,6 +15,7 @@ import { DAILY_MISSING_TEXT, getDailyFees } from "@/lib/daily-fees";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { addDays, baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
 import { periodSuffix, thRange, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { getItemTerms, termsOf } from "@/lib/item-terms";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
@@ -116,6 +117,11 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   const paidToday = fees.rows.filter((f) => f.fee_date === today);
   const photos = (await getUnitPhotos({ ids: [id] })).get(id) ?? [];
 
+  // มัดจำและค่าปรับคืนช้าของชิ้นนี้ (0045) · ไม่ได้ตั้งเอง = ใช้ของแบบ
+  const itemType = unitTypes.find((t) => t.code === unit.unit_type_code);
+  const ownTerms = shortTerm ? await getItemTerms(supabase, [id]) : null;
+  const itemTerms = termsOf(ownTerms?.get(id), itemType);
+
   const Toon = cat ? CATEGORY_ICON[cat] : null;
   const price = { amount: money(unit.effective_price), unit: `บาท${periodSuffix(ratePeriod)}` };
   const place = `${unit.unit_type_name} · ${unit.branch_name}`;
@@ -142,7 +148,12 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
       : [];
   const footer = (
     <QuickLinks items={actions}>
-      <EditUnitButton unit={unit} unitTypes={unitTypes} triggerClassName={QUICK_BUTTON} />
+      <EditUnitButton
+        unit={unit}
+        unitTypes={unitTypes}
+        terms={shortTerm ? { own: ownTerms?.get(id) ?? null, type: termsOf(null, itemType) } : undefined}
+        triggerClassName={QUICK_BUTTON}
+      />
       {owner && photos.length === 0 && <UnitPhotos quick unitId={unit.id} code={unit.code} photos={photos} canEdit />}
     </QuickLinks>
   );
@@ -223,6 +234,12 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               ) : unit.status !== "available" ? (
                 <div className="mt-1 text-sm text-ink-2">กด “แก้ไข” เพื่อเปิดให้เช่า</div>
               ) : null}
+              {shortTerm && (
+                <div className="tabular mt-1 text-sm text-ink-2">
+                  {itemTerms.deposit > 0 ? `มัดจำ ${money(itemTerms.deposit)}` : "ไม่มีมัดจำ"} ·{" "}
+                  {itemTerms.late_fee > 0 ? `คืนช้าปรับวันละ ${money(itemTerms.late_fee)}` : "ไม่คิดค่าปรับคืนช้า"}
+                </div>
+              )}
             </HeroCard>
           )}
 

@@ -325,12 +325,12 @@ function EntryCard({
           </p>
         )}
 
-        {hasBookingTerms(e) && fresh && (
+        {hasBookingTerms(e) && (fresh || !branchPrice) && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="มัดจำต่อชิ้น" hint="เว้นว่าง = ไม่มี">
+            <Field label="มัดจำต่อชิ้น" hint={fresh ? "เว้นว่าง = ไม่มี" : "เว้นว่าง = เท่าของเดิม"}>
               <input type="number" inputMode="decimal" min={0} step="0.01" value={e.deposit ?? ""} onChange={(x) => onChange({ deposit: toNum(x.target.value) })} className="input tabular" />
             </Field>
-            <Field label="คืนช้า ปรับวันละ" hint="เว้นว่าง = ไม่ปรับ">
+            <Field label="คืนช้า ปรับวันละ" hint={fresh ? "เว้นว่าง = ไม่ปรับ" : "เว้นว่าง = เท่าของเดิม"}>
               <input type="number" inputMode="decimal" min={0} step="0.01" value={e.lateFee ?? ""} onChange={(x) => onChange({ lateFee: toNum(x.target.value) })} className="input tabular" />
             </Field>
           </div>
@@ -368,7 +368,7 @@ function EntryCard({
                 <textarea required rows={5} value={e.names} onChange={(x) => onChange({ names: x.target.value })} className="input uppercase" />
               </Field>
             )}
-            {!fresh && <p className="text-xs text-muted">{branchPrice ? "ราคานี้ใช้เฉพาะสาขาใหม่นี้" : "แก้ราคาตรงนี้ = ใช้เฉพาะที่เพิ่มครั้งนี้ ของเดิมราคาเท่าเดิม"}</p>}
+            {!fresh && <p className="text-xs text-muted">{branchPrice ? "ราคานี้ใช้เฉพาะสาขาใหม่นี้" : `แก้ราคา${hasBookingTerms(e) ? " มัดจำ หรือค่าปรับ" : ""}ตรงนี้ = ใช้เฉพาะที่เพิ่มครั้งนี้ ของเดิมเท่าเดิม`}</p>}
           </div>
         </details>
       </div>
