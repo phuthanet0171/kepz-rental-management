@@ -911,6 +911,10 @@
   .overview > * {
     animation: ov-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
   }
+  /* ปุ่มหลักติดล่างจอ: อยู่นิ่งตั้งแต่เปิดหน้า (ลอยตามแล้วรีบแตะจะพลาด) */
+  .overview > .branch-action {
+    animation: none;
+  }
   .overview > :nth-child(2) {
     animation-delay: 0.06s;
   }
