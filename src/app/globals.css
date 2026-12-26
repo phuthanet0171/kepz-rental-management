@@ -633,9 +633,30 @@ dialog::backdrop {
   .print-report section {
     break-inside: avoid;
   }
+  /* การ์ดรวมทุกเรื่องยาวหลายหน้า: ตัดหน้าได้ระหว่างแถว ไม่ตัดกลางแถว */
+  .print-report .print-flow,
+  .print-report .print-flow section {
+    break-inside: auto;
+  }
+  .print-report .print-flow li,
+  .print-report .print-flow tr {
+    break-inside: avoid;
+  }
+  .print-report .print-flow :is(h2, h3) {
+    break-after: avoid;
+  }
+  /* กางตอนพิมพ์ = เริ่มเล่นตอนพิมพ์พอดี ถ้าไม่ปิดจะได้หน้าว่าง */
+  .print-report .edit-row-panel {
+    animation: none !important;
+  }
   /* คอลัมน์ที่ซ่อนบนจอเล็ก ให้แสดงใน PDF ครบ */
   .print-report .print-show {
     display: table-cell !important;
+  }
+  /* ตารางหลายคอลัมน์ให้พอดีกระดาษแนวตั้ง คอลัมน์ขวาไม่โดนตัด */
+  .print-report .table :is(th, td) {
+    padding-inline: 5px;
+    font-size: 11px;
   }
   main:has(.print-report) {
     padding: 0 !important;

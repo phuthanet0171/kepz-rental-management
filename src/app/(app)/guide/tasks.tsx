@@ -449,8 +449,8 @@ export function guideTasks(ctx: NavContext): TaskGroup[] {
         {
           title: "ดูรายงานและดาวน์โหลด",
           when: "สรุปยอดหรือส่งให้บัญชี",
-          steps: [go("/reports"), ctx.multi ? "เลือกสาขาและปีที่จะดู" : "เลือกปีที่จะดู", <>
-              กด <Key>ดาวน์โหลดเอกสาร</Key> แล้วเลือก <Key>PDF</Key> หรือ <Key>CSV</Key> (เปิดใน Excel ได้)
+          steps: [go("/reports"), ctx.multi ? "เลือกสาขาที่แถบบนสุด และเลือกปีข้างชื่อหน้า" : "เลือกปีข้างชื่อหน้า", <>
+              กด <Key>ดาวน์โหลด</Key> แล้วเลือก <Key>PDF</Key> หรือ <Key>Excel</Key>
             </>],
           href: "/reports",
           cta: "ดูรายงาน",

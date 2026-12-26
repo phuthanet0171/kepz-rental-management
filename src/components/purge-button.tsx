@@ -78,7 +78,7 @@ export function PurgeButton({
             <p className="text-sm text-ink-2">ผู้เช่ารายนี้ไม่มีประวัติสัญญา การลบกู้คืนไม่ได้</p>
           )}
           {hasHistory && (
-            <p className="text-xs text-muted">แนะนำให้ส่งออก CSV จากหน้ารายงานเก็บไว้ก่อนลบ</p>
+            <p className="text-xs text-muted">แนะนำให้ดาวน์โหลดไฟล์ Excel จากหน้ารายงานประจำปีเก็บไว้ก่อนลบ</p>
           )}
           {mustType ? (
             <Field label={<>พิมพ์ “{name}” เพื่อยืนยัน</>} required>

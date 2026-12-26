@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /** เมนูที่สลับสาขาแล้วอยู่เมนูเดิมต่อได้ (หน้ารายละเอียดของสาขาเก่า → หน้ารายการของเมนูนั้น) */
-const SECTIONS = ["/contracts", "/bookings", "/units", "/tenants", "/invoices", "/payments", "/expenses", "/staff", "/quotations"];
+const SECTIONS = ["/contracts", "/bookings", "/units", "/tenants", "/invoices", "/payments", "/expenses", "/staff", "/quotations", "/reports"];
 
 function sectionOf(pathname: string) {
   return SECTIONS.find((s) => pathname === s || pathname.startsWith(`${s}/`)) ?? "/";
@@ -103,10 +103,10 @@ export function BranchSwitcher({
             </a>
           ))}
           <div className="my-1 border-t border-line" />
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- สลับสาขาต้องโหลดหน้าใหม่ทั้งหน้า */}
           <a
             role="menuitem"
-            href="/branch/all"
+            // รายงานดูทุกสาขารวมกันได้ จึงอยู่หน้าเดิม · เมนูอื่นไปหน้าภาพรวม
+            href={sectionOf(pathname) === "/reports" ? `/branch/all?next=${next}` : "/branch/all"}
             onClick={close}
             className={clsx("flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-canvas", !current && "font-semibold")}
           >

@@ -138,7 +138,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
     },
     // ไม่มีสัญญารายเดือน = ไม่มีบิล: การเงินเปิดที่ใบเสร็จ
     money: { href: f.month ? "/invoices" : "/payments", label: "การเงิน", icon: "money" },
-    reports: { href: "/reports", label: "รายงาน", icon: "report" },
+    reports: { href: "/reports", label: "รายงานประจำปี", icon: "report" },
     branches: { href: "/branches", label: "สาขา", icon: "branch" },
     expenses: { href: "/expenses", label: "รายจ่าย", icon: "expense" },
     // ข้อมูลพนักงาน (ประวัติ เงินเดือน OT) ของสาขา
@@ -167,7 +167,7 @@ export function buildNav({ role, mode, flows, kinds, multi = false, branchName =
   // แถบล่างมือถือที่แคบ: ใช้คำสั้น "ภาพรวม"
   const homeShort = short(I.home, "ภาพรวม");
   const bottom: NavItem[] = overview
-    ? [homeShort, ...(owner ? [I.branches] : []), I.reports, I.settings, menu]
+    ? [homeShort, ...(owner ? [I.branches] : []), short(I.reports, "รายงาน"), I.settings, menu]
     : onlyBooking
       ? [homeShort, short(I.today, "เช่าของ"), short(I.units, w.unitsShort), I.people, menu]
       : onlyMonth

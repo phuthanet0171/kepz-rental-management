@@ -17,7 +17,7 @@ const ON_PAGE: [path: string, keys: string[]][] = [
   ["/contracts?tab=expiring", ["รายเดือน", "ใกล้หมด", "ต่อสัญญา"]],
   ["/bookings", ["สิ่งของ", "ส่งของวันนี้", "ตารางว่าง"]],
   ["/expenses", ["เพิ่มรายจ่าย"]],
-  ["/reports", ["PDF", "CSV"]],
+  ["/reports", ["ดาวน์โหลด"]],
   ["/staff", ["เพิ่มพนักงาน", "จ่าย"]],
 ];
 
@@ -59,13 +59,19 @@ test("ปุ่ม + มีรายการตรงกับคู่มื�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BRANCH);
   await page.goto("/guide");
+  // หน้าเลือกแบบมือถือ/คอมหลังโหลดสคริปต์เสร็จ อ่านก่อนนั้นจะได้รายการว่าง
+  await expect(page.locator(".guide")).toHaveAttribute("data-device", "phone");
   await openAll(page);
   const keys = (await page.locator(".guide .guide-key:visible").allInnerTexts()).map((k) => k.trim());
   await page.goto("/tenants");
-  await page.getByRole("button", { name: "ทำรายการใหม่" }).filter({ visible: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.getByRole("button", { name: "ทำรายการใหม่" }).filter({ visible: true }).click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
   for (const label of ["เพิ่มผู้เช่า", "เช่ารายเดือน (ทำสัญญา)", "เก็บค่าที่รายวัน", "เช่าของรายวัน (จองใหม่)"]) {
     expect(keys).toContain(label);
-    await expect(page.getByRole("dialog").getByText(label, { exact: true })).toBeVisible();
+    await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   }
 });
 
