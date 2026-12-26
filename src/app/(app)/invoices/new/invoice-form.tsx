@@ -2,12 +2,13 @@
 
 import clsx from "clsx";
 import { ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { HeroCard } from "@/components/hero-card";
 import { TaxPicker, TaxSummary } from "@/components/tax-picker";
 import { Alert, Card, CardHeader, Field, FormActions } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { PickChips } from "@/components/ui/pick-chips";
-import { addDays, ITEM_TYPE_LABEL, money, thDate } from "@/lib/format";
+import { addDays, ITEM_TYPE_LABEL, money, num, thDate } from "@/lib/format";
 import { dueDateFor, rentForRange, type DueRule, type RentLine } from "@/lib/due-date";
 import { computeTax, VAT_RATE, WHT_RATE, type TaxChoice } from "@/lib/tax";
 import type { ItemType } from "@/lib/types";
@@ -33,6 +34,8 @@ type Row = {
   /** ค่าปรับจ่ายช้าที่ระบบคิดให้ */
   late_ref?: LateRef;
   late_label?: string;
+  /** รายการที่เพิ่มเอง: เปิดช่องกรอกไว้ให้เลย */
+  fresh?: boolean;
 };
 
 type Suggested = { item_type: ItemType; description: string; quantity: number; unit_price: number };
@@ -46,6 +49,7 @@ export type InvoiceSuggestions = {
 export function InvoiceForm({
   contractId,
   unitCode,
+  tenantName,
   monthlyRent,
   nextPeriod,
   contractStart,
@@ -59,6 +63,7 @@ export function InvoiceForm({
 }: {
   contractId: string;
   unitCode: string;
+  tenantName: string;
   monthlyRent: number;
   nextPeriod: { start: string; end: string; months: number; partial: boolean } | null;
   contractStart: string;
@@ -84,6 +89,7 @@ export function InvoiceForm({
     if (v && due < v) setDue(v);
   };
   const [tax, setTax] = useState<TaxChoice>(defaultTax);
+  const [note, setNote] = useState("");
   const rentDesc = (s: string, e: string) => `ค่าเช่า ${unitCode}${s && e ? ` (${thDate(s)} – ${thDate(e)})` : ""}`;
   const [rows, setRows] = useState<Row[]>(() => {
     const out: Row[] = [];
@@ -126,7 +132,7 @@ export function InvoiceForm({
         late_ref: l.late_ref,
         late_label: l.label,
       });
-    if (!out.length) out.push({ key: 1, item_type: "other", description: "", quantity: "1", unit_price: "" });
+    if (!out.length) out.push({ key: 1, item_type: "other", description: "", quantity: "1", unit_price: "", fresh: true });
     return out;
   });
   const [seq, setSeq] = useState(rows.length + 1);
@@ -161,7 +167,7 @@ export function InvoiceForm({
       item_type === "late_fee" ? "ค่าปรับชำระล่าช้า" : item_type === "discount" ? "ส่วนลด" : item_type === "rent" ? rentDesc(periodStart, periodEnd) : "";
     setRows((rs) => [
       ...rs,
-      { key: seq, item_type, description, quantity: "1", unit_price: item_type === "rent" ? String(monthlyRent) : "" },
+      { key: seq, item_type, description, quantity: "1", unit_price: item_type === "rent" ? String(monthlyRent) : "", fresh: true },
     ]);
     setSeq((s) => s + 1);
   };
@@ -190,13 +196,27 @@ export function InvoiceForm({
       ...(r.late_ref ? { late_ref: r.late_ref } : {}),
     })),
   );
+  const taxText =
+    [
+        tax.vat && `VAT ${VAT_RATE}%${tax.inclusive ? " รวมในราคา" : ""}`,
+        tax.wht && `หัก ณ ที่จ่าย ${WHT_RATE}%`,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "ไม่มี";
   const waivedJson = JSON.stringify(waived.map((r) => r.late_ref));
 
   return (
-    <ActionForm action={createInvoice} className="space-y-5">
+    <ActionForm action={createInvoice} className="soft-cards space-y-4">
       <input type="hidden" name="contract_id" value={contractId} />
       <input type="hidden" name="items" value={itemsJson} />
       <input type="hidden" name="late_waived" value={waivedJson} />
+
+      {/* ใคร ยอดเท่าไร ครบกำหนดเมื่อไร: ยอดเปลี่ยนตามที่แก้ด้านล่างทันที */}
+      <HeroCard title={tenantName} sub={unitCode} label="ยอดบิลนี้" amount={money(total)}>
+        <div className="mt-1 text-sm text-ink-2">
+          ครบกำหนด <b className="font-semibold">{due ? thDate(due) : "-"}</b>
+        </div>
+      </HeroCard>
 
       {nextPeriod?.partial && rent?.perDay && (
         <Alert tone="info">
@@ -225,8 +245,125 @@ export function InvoiceForm({
       )}
 
       <Card>
-        <CardHeader title="รอบบิลและวันที่" />
-        <div className="space-y-4 p-4 sm:p-5">
+        <CardHeader title="รายการในบิล" description="แตะรายการเพื่อแก้จำนวนหรือราคา" />
+        <div className="divide-y divide-line">
+          {rows.map((r) => (
+            <Fold
+              key={r.key}
+              open={r.fresh}
+              title={r.description || ITEM_TYPE_LABEL[r.item_type]}
+              sub={
+                <>
+                  <span className="tabular">
+                    {num(Number(r.quantity) || 0)} × {money(Number(r.unit_price) || 0)}
+                  </span>
+                  {r.late_ref && ` · ระบบคิดให้ ${r.late_label}`}
+                  {r.meter_ids && " · จากเลขมิเตอร์"}
+                </>
+              }
+              value={<span className={clsx("tabular text-base font-semibold", r.item_type === "discount" && "text-bad")}>{money(amountOf(r))}</span>}
+            >
+                <select
+                  value={r.item_type}
+                  onChange={(e) => update(r.key, { item_type: e.target.value as ItemType })}
+                  className="input"
+                  aria-label="ประเภทรายการ"
+                >
+                  {(Object.keys(ITEM_TYPE_LABEL) as ItemType[]).map((t) => (
+                    <option key={t} value={t}>
+                      {ITEM_TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </select>
+              <input
+                value={r.description}
+                onChange={(e) => update(r.key, { description: e.target.value })}
+                placeholder="รายละเอียด"
+                required
+                className="input"
+                aria-label="รายละเอียด"
+              />
+              {r.auto && <p className="text-xs text-muted">คิดค่าเช่าใหม่ตามวันที่เลือกให้แล้ว แก้ได้</p>}
+              {r.late_ref && <p className="text-xs text-muted">ระบบคิดให้: {r.late_label} · ลบรายการนี้ = ยกเว้นค่าปรับช่วงนี้</p>}
+              {r.meter_ids && <p className="text-xs text-muted">จากเลขมิเตอร์ที่จดไว้ · ลบรายการนี้ = เก็บไว้คิดในบิลถัดไป</p>}
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={r.item_type === "rent" ? (r.perDay ? "จำนวน (วัน)" : "จำนวน (เดือน)") : "จำนวน"}>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0.01}
+                    step="0.01"
+                    required
+                    value={r.quantity}
+                    onChange={(e) => update(r.key, { quantity: e.target.value, edited: true, auto: false })}
+                    className="input tabular"
+                  />
+                </Field>
+                <Field label="ราคาต่อหน่วย (บาท)">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0.01}
+                    step="0.01"
+                    required
+                    value={r.unit_price}
+                    onChange={(e) => update(r.key, { unit_price: e.target.value, edited: true, auto: false })}
+                    className="input tabular"
+                  />
+                </Field>
+              </div>
+              {rows.length > 1 && (
+                <button type="button" onClick={() => removeRow(r)} className="btn btn-ghost w-full text-bad">
+                  <Trash2 className="size-4" /> ลบรายการนี้
+                </button>
+              )}
+            </Fold>
+          ))}
+        </div>
+        {waived.length > 0 && (
+          <div className="space-y-2 border-t border-line bg-canvas/60 px-4 py-3 text-sm sm:px-5">
+            {waived.map((r) => (
+              <div key={r.key} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 text-muted">ยกเว้นค่าปรับ {r.late_label}</span>
+                <button type="button" onClick={() => restoreRow(r)} className="btn btn-ghost btn-sm">
+                  <RotateCcw className="size-3.5" /> ใส่คืน
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3 sm:px-5">
+          {!hasRent && hasPeriod && (
+            <button type="button" onClick={() => addRow("rent")} className="btn btn-outline btn-sm min-h-10">
+              <Plus className="size-3.5" /> ค่าเช่า
+            </button>
+          )}
+          <button type="button" onClick={() => addRow("late_fee")} className="btn btn-outline btn-sm min-h-10">
+            <Plus className="size-3.5" /> ค่าปรับ
+          </button>
+          <button type="button" onClick={() => addRow("other")} className="btn btn-outline btn-sm min-h-10">
+            <Plus className="size-3.5" /> ค่าใช้จ่ายอื่น
+          </button>
+          <button type="button" onClick={() => addRow("discount")} className="btn btn-outline btn-sm min-h-10">
+            <Plus className="size-3.5" /> ส่วนลด
+          </button>
+        </div>
+        <TaxSummary t={t} choice={tax} className="rounded-b-card border-t border-line bg-canvas/60 px-4 py-4 sm:px-5" />
+      </Card>
+
+      {/* ระบบตั้งให้ถูกอยู่แล้วเกือบทุกครั้ง: ย่อเหลืออย่างละบรรทัด แตะเมื่อต้องแก้ */}
+      <Card className="divide-y divide-line">
+        <Fold
+          title="รอบบิลและวันที่"
+          sub={
+            <>
+              {hasPeriod && periodStart && periodEnd ? `รอบ ${thDate(periodStart)} – ${thDate(periodEnd)}` : "ไม่ใช่บิลตามรอบ"}
+              <span className="block">
+                ออกบิล {issue ? thDate(issue) : "-"} · ครบกำหนด {due ? thDate(due) : "-"}
+              </span>
+            </>
+          }
+        >
           <label className="flex items-center gap-3">
             <input
               type="checkbox"
@@ -286,150 +423,41 @@ export function InvoiceForm({
               )}
             </div>
           </div>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="รายการ" />
-        <div className="divide-y divide-line">
-          {rows.map((r) => (
-            <div key={r.key} className="space-y-3 px-4 py-4 sm:px-5">
-              <div className="flex items-center gap-2">
-                <select
-                  value={r.item_type}
-                  onChange={(e) => update(r.key, { item_type: e.target.value as ItemType })}
-                  className="input w-auto"
-                  aria-label="ประเภทรายการ"
-                >
-                  {(Object.keys(ITEM_TYPE_LABEL) as ItemType[]).map((t) => (
-                    <option key={t} value={t}>
-                      {ITEM_TYPE_LABEL[t]}
-                    </option>
-                  ))}
-                </select>
-                <span className={`tabular ml-auto font-semibold ${r.item_type === "discount" ? "text-bad" : ""}`}>
-                  {money(amountOf(r))}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => removeRow(r)}
-                  disabled={rows.length === 1}
-                  className="btn btn-ghost size-10 min-h-0 p-0 text-muted"
-                  aria-label="ลบรายการ"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-              <input
-                value={r.description}
-                onChange={(e) => update(r.key, { description: e.target.value })}
-                placeholder="รายละเอียด"
-                required
-                className="input"
-                aria-label="รายละเอียด"
-              />
-              {r.auto && <p className="text-xs text-muted">คิดค่าเช่าใหม่ตามวันที่เลือกให้แล้ว แก้ได้</p>}
-              {r.late_ref && <p className="text-xs text-muted">ระบบคิดให้: {r.late_label} · ลบรายการนี้ = ยกเว้นค่าปรับช่วงนี้</p>}
-              {r.meter_ids && <p className="text-xs text-muted">จากเลขมิเตอร์ที่จดไว้ · ลบรายการนี้ = เก็บไว้คิดในบิลถัดไป</p>}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={r.item_type === "rent" ? (r.perDay ? "จำนวน (วัน)" : "จำนวน (เดือน)") : "จำนวน"}>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    step="0.01"
-                    required
-                    value={r.quantity}
-                    onChange={(e) => update(r.key, { quantity: e.target.value, edited: true, auto: false })}
-                    className="input tabular"
-                  />
-                </Field>
-                <Field label="ราคาต่อหน่วย (บาท)">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    step="0.01"
-                    required
-                    value={r.unit_price}
-                    onChange={(e) => update(r.key, { unit_price: e.target.value, edited: true, auto: false })}
-                    className="input tabular"
-                  />
-                </Field>
-              </div>
-            </div>
-          ))}
-        </div>
-        {waived.length > 0 && (
-          <div className="space-y-2 border-t border-line bg-canvas/60 px-4 py-3 text-sm sm:px-5">
-            {waived.map((r) => (
-              <div key={r.key} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 text-muted">ยกเว้นค่าปรับ {r.late_label}</span>
-                <button type="button" onClick={() => restoreRow(r)} className="btn btn-ghost btn-sm">
-                  <RotateCcw className="size-3.5" /> ใส่คืน
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3 sm:px-5">
-          {!hasRent && hasPeriod && (
-            <button type="button" onClick={() => addRow("rent")} className="btn btn-outline btn-sm">
-              <Plus className="size-3.5" /> ค่าเช่า
-            </button>
-          )}
-          <button type="button" onClick={() => addRow("late_fee")} className="btn btn-outline btn-sm">
-            <Plus className="size-3.5" /> ค่าปรับ
-          </button>
-          <button type="button" onClick={() => addRow("other")} className="btn btn-outline btn-sm">
-            <Plus className="size-3.5" /> ค่าใช้จ่ายอื่น
-          </button>
-          <button type="button" onClick={() => addRow("discount")} className="btn btn-outline btn-sm">
-            <Plus className="size-3.5" /> ส่วนลด
-          </button>
-        </div>
-        <TaxSummary t={t} choice={tax} className="rounded-b-card border-t border-line bg-canvas/60 px-4 py-4 sm:px-5" />
-      </Card>
-
-      <Card id="invoice-tax" className="scroll-mt-24">
-        <CardHeader title="ภาษี" description="เลือกให้ตรงกับผู้เช่ารายนี้ ใบถัดไปของสัญญานี้จะใช้ค่าเดียวกันให้อัตโนมัติ" />
-        <div className="space-y-3 p-4 sm:p-5">
+        </Fold>
+        <Fold title="ภาษี" sub={taxText}>
           <TaxPicker value={tax} onChange={setTax} />
-          {tax.vat && !hasTaxId && (
-            <Alert tone="warn">ยังไม่ได้กรอกเลขประจำตัวผู้เสียภาษีของกิจการ กรุณากรอกที่ ตั้งค่า → ข้อมูลกิจการ ก่อนออกบิลแบบมี VAT</Alert>
-          )}
-        </div>
+          <p className="text-xs text-muted">ใบถัดไปของสัญญานี้จะใช้ค่าเดียวกันให้เอง</p>
+        </Fold>
+        <Fold title="หมายเหตุในบิล" sub={<span className="line-clamp-1">{note.trim() || "ไม่มี"}</span>}>
+          <textarea name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} aria-label="หมายเหตุในบิล" className="input min-h-0" />
+        </Fold>
       </Card>
+      {tax.vat && !hasTaxId && (
+        <Alert tone="warn">ยังไม่ได้กรอกเลขประจำตัวผู้เสียภาษีของกิจการ กรุณากรอกที่ ตั้งค่า → ข้อมูลกิจการ ก่อนออกบิลแบบมี VAT</Alert>
+      )}
 
-      <Field label="หมายเหตุในใบวางบิล">
-        <textarea name="note" rows={2} className="input min-h-0" />
-      </Field>
-
-      <FormActions
-        summary={
-          // มือถือ: การ์ดภาษีอยู่ท้ายฟอร์ม แต่ปุ่มออกบิลติดล่างจอตั้งแต่แรก จึงบอกภาษีที่เลือกไว้ตรงนี้ แตะเพื่อเลื่อนไปแก้
-          <button
-            type="button"
-            onClick={() => document.getElementById("invoice-tax")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            className="-my-1 flex min-h-9 w-full items-center justify-between gap-3 text-left"
-          >
-            <span className="text-muted">ภาษี</span>
-            <span className="flex min-w-0 items-center gap-1">
-              <b className={clsx("truncate", !tax.vat && !tax.wht && "font-medium text-muted")}>
-                {[
-                  tax.vat ? `VAT ${VAT_RATE}%${tax.inclusive ? " รวมในราคา" : ""}` : "ไม่มี VAT",
-                  tax.wht ? `หัก ณ ที่จ่าย ${WHT_RATE}%` : "ไม่หัก ณ ที่จ่าย",
-                ].join(" · ")}
-              </b>
-              <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
-            </span>
-          </button>
-        }
-      >
-        <SubmitButton className="btn btn-primary sm:min-w-48" pendingText="กำลังออกใบวางบิล…">
-          ออกใบวางบิล {money(total)} บาท
+      <FormActions>
+        <SubmitButton className="btn btn-brand min-h-12 text-base sm:min-w-64" pendingText="กำลังออกบิล…">
+          ออกบิล {money(total)} บาท
         </SubmitButton>
       </FormActions>
     </ActionForm>
+  );
+}
+
+/** แถวพับ: หัวข้อ + ค่าที่ตั้งไว้ แตะแล้วช่องกรอกกางออก · กดออกบิลแล้วช่องข้างในยังไม่ครบ = กางให้เอง (ช่องที่ซ่อนอยู่เบราว์เซอร์เตือนไม่ได้) */
+function Fold({ title, sub, value, open, children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="group" open={open} onInvalidCapture={(e) => (e.currentTarget.open = true)}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 select-none sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium break-words">{title}</span>
+          {sub && <span className="block text-[13px] text-muted">{sub}</span>}
+        </span>
+        {value}
+        <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-4 px-4 pb-4 sm:px-5">{children}</div>
+    </details>
   );
 }

@@ -162,11 +162,6 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
       <PageHeader
         title={hasRentCycle ? "ออกใบวางบิล" : `ออกบิล${EXTRA_BILL_LABEL}`}
         back={{ href: `/contracts/${c.id}`, label: c.contract_no }}
-        subtitle={
-          <>
-            {c.unit_code} · {c.tenant_name} · ค่าเช่า {money(c.monthly_rent)} บาท/เดือน
-          </>
-        }
       />
       {c.status === "cancelled" ? (
         <Card>
@@ -194,6 +189,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
             suggestions={suggestions}
             contractId={c.id}
             unitCode={c.unit_code}
+            tenantName={c.tenant_name}
             monthlyRent={Number(c.monthly_rent)}
             nextPeriod={
               next && c.status === "active"

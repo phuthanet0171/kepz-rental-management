@@ -134,7 +134,7 @@ export function HandOverButton({ b }: { b: BookingView }) {
           <Truck className="size-4" /> ส่งของให้ผู้เช่า
         </>
       }
-      triggerClassName="btn btn-primary"
+      triggerClassName="btn btn-brand min-h-12 w-full text-base"
       title={`ส่ง ${b.unit_code} ให้ ${b.tenant_name}`}
       description={due > 0 ? "บันทึกสภาพของก่อนส่ง และรับเงินที่ค้าง" : "บันทึกสภาพของก่อนส่ง ใช้เทียบตอนรับคืน"}
     >
@@ -167,7 +167,7 @@ export function ReturnButton({ b, nowLocal }: { b: BookingView; nowLocal: string
           <PackageCheck className="size-4" /> รับของคืน
         </>
       }
-      triggerClassName="btn btn-primary"
+      triggerClassName="btn btn-brand min-h-12 w-full text-base"
       title={`รับ ${b.unit_code} คืนจาก ${b.tenant_name}`}
       description="ตรวจสภาพเทียบกับตอนส่ง คิดค่าปรับ แล้วคืนมัดจำส่วนที่เหลือ"
     >

@@ -2,7 +2,7 @@ import { CalendarCheck, PackageCheck, Truck } from "lucide-react";
 import { IconSteps, type IconStep } from "@/components/ui/icon-steps";
 import type { BookingView } from "@/lib/bookings";
 
-/** ขั้นของการเช่ารายวัน: จองไว้ → ส่งของ → รับคืน (ขั้นที่ขยับตรงกับปุ่มดำข้างล่าง) */
+/** ขั้นของการเช่ารายวัน: จองไว้ → ส่งของ → รับคืน (ขั้นที่ขยับตรงกับปุ่มเหลืองของหน้า) */
 export function BookingSteps({ status, late }: { status: BookingView["status"]; late: boolean }) {
   if (status === "cancelled") return null;
   const out = status === "out";
@@ -17,5 +17,5 @@ export function BookingSteps({ status, late }: { status: BookingView["status"]; 
       state: back ? "done" : !out ? "later" : late ? "late" : "now",
     },
   ];
-  return <IconSteps steps={steps} className="mb-5" />;
+  return <IconSteps compact steps={steps} />;
 }

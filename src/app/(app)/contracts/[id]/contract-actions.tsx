@@ -211,6 +211,7 @@ export type EditUnitOption = { id: string; code: string; branch_name: string; un
 export type EditTenantOption = { id: string; full_name: string; phone: string };
 
 export function EditContractInfoButton({
+  triggerClassName = "btn btn-outline",
   contract,
   purpose,
   isParking,
@@ -222,6 +223,7 @@ export function EditContractInfoButton({
   cycleDay,
   category = null,
 }: {
+  triggerClassName?: string;
   contract: ContractView;
   purpose: string | null;
   isParking: boolean;
@@ -242,10 +244,10 @@ export function EditContractInfoButton({
     <Sheet
       title="แก้ไขรายละเอียดสัญญา"
       description={`${contract.contract_no} · แก้แล้วสัญญาที่พิมพ์ใหม่จะใช้ข้อมูลล่าสุด`}
-      triggerClassName="btn btn-outline"
+      triggerClassName={triggerClassName}
       trigger={
         <>
-          <Pencil className="size-4" /> แก้ไขรายละเอียด
+          <Pencil className="size-4" /> แก้ไข
         </>
       }
     >

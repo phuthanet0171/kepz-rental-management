@@ -49,7 +49,7 @@ export async function UnitMoneyCard({
         title={`รายรับ–รายจ่าย${noun}`}
         description="รายรับไม่รวมเงินประกันที่ต้องคืน"
         action={
-          <AddExpenseButton ctx={ctx} branchId={branchId} unitId={unitId} triggerClassName="btn btn-outline btn-sm">
+          <AddExpenseButton ctx={ctx} branchId={branchId} unitId={unitId} triggerClassName="btn btn-outline btn-sm min-h-10">
             <Plus className="size-3.5" /> รายจ่าย
           </AddExpenseButton>
         }

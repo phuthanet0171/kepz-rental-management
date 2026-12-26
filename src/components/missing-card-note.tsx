@@ -21,12 +21,12 @@ export async function MissingCardNote({ tenantId, unitId, on }: { tenantId: stri
   if (status !== "missing" && status !== "expired") return null;
   const label = docLabel(kind, docs);
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-card bg-warn-soft px-4 py-3 text-sm text-warn">
+    <div className="flex items-center gap-3 rounded-card bg-warn-soft px-4 py-3 text-sm text-warn">
       <TriangleAlert className="size-4.5 shrink-0" />
       <span className="min-w-0 flex-1">
         {status === "expired" ? "ใบขับขี่ของผู้เช่าหมดอายุก่อนวันรับรถ" : `ยังไม่มีรูป${label}แนบท้ายสัญญา`}
       </span>
-      <Link href={`/tenants/${tenantId}/info#cards`} className="btn btn-outline btn-sm shrink-0 text-ink">
+      <Link href={`/tenants/${tenantId}/info#cards`} className="btn btn-outline btn-sm min-h-10 shrink-0 text-ink">
         แนบรูป
       </Link>
     </div>

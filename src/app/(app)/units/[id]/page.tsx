@@ -4,14 +4,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookingStatusBadge } from "../../bookings/booking-parts";
-import { ContractStatusBadge, UnitStatusBadge } from "@/components/status";
-import { Alert, Card, CardHeader, DefinitionList, EmptyState, PageHeader } from "@/components/ui";
+import { CATEGORY_ICON } from "@/components/category-icon";
+import { HeroCard } from "@/components/hero-card";
+import { DarkBadge, QUICK_BUTTON, QuickLinks, type Quick } from "@/components/quick-links";
+import { ContractStatusBadge } from "@/components/status";
+import { Alert, Card, CardHeader, DefinitionList, PageHeader } from "@/components/ui";
 import { isOwner } from "@/lib/auth";
-import { categoryInfo, flowOf, kindOf } from "@/lib/categories";
+import { categoryInfo, flowOf } from "@/lib/categories";
 import { DAILY_MISSING_TEXT, getDailyFees } from "@/lib/daily-fees";
 import { getTypeCategories, getUnitTypes } from "@/lib/data";
 import { addDays, baht, BILLING_CYCLE_LABEL, contractCountText, daysBetween, money, thDate, todayTH } from "@/lib/format";
-import { periodSuffix, RATE_PERIOD_LABEL, thRange, toRatePeriod, type BookingView } from "@/lib/bookings";
+import { periodSuffix, thRange, toRatePeriod, type BookingView } from "@/lib/bookings";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +23,6 @@ import { DeleteUnitButton, EditUnitButton } from "./unit-actions";
 import { UnitMoneyCard } from "./unit-money";
 import { UnitPhotos } from "./unit-photos";
 import { getUnitPhotos } from "@/lib/unit-photos";
-import { formatPhone } from "@/lib/thai-validate";
 
 export const metadata: Metadata = { title: "รายละเอียด" };
 
@@ -114,47 +116,161 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
   const paidToday = fees.rows.filter((f) => f.fee_date === today);
   const photos = (await getUnitPhotos({ ids: [id] })).get(id) ?? [];
 
+  const Toon = cat ? CATEGORY_ICON[cat] : null;
+  const price = { amount: money(unit.effective_price), unit: `บาท${periodSuffix(ratePeriod)}` };
+  const place = `${unit.unit_type_name} · ${unit.branch_name}`;
+  const queue = bookings.length;
+  // งานถัดไปของชิ้นนี้ = ปุ่มเหลืองปุ่มเดียว · มียอดค้างให้รับเงินก่อนออกบิลเพิ่ม
+  const next = current
+    ? current.outstanding > 0
+      ? { href: payHref, icon: Wallet, label: `รับเงิน ${money(current.outstanding)} บาท` }
+      : { href: `/invoices/new?contract=${current.id}`, icon: FilePlus2, label: "ออกบิล" }
+    : unit.status !== "available"
+      ? null
+      : dailyPlace
+        ? { href: `/daily?${new URLSearchParams({ branch: unit.branch_id })}`, icon: Store, label: "เก็บค่าเช่า" }
+        : shortTerm
+          ? { href: `/bookings/new?unit=${unit.id}`, icon: CalendarPlus, label: "จองชิ้นนี้" }
+          : { href: `/contracts/new?unit=${unit.id}`, icon: FileSignature, label: `ทำสัญญาเช่า${noun}นี้` };
+  const actions: Quick[] = current
+    ? [
+        ...(current.tenant_phone ? [{ href: `tel:${current.tenant_phone}`, icon: Phone, label: "โทร", main: true }] : []),
+        { href: `/contracts/${current.id}`, icon: FileSignature, label: "ดูสัญญา" },
+      ]
+    : outNow?.tenant_phone
+      ? [{ href: `tel:${outNow.tenant_phone}`, icon: Phone, label: "โทร", main: true }]
+      : [];
+  const footer = (
+    <QuickLinks items={actions}>
+      <EditUnitButton unit={unit} unitTypes={unitTypes} triggerClassName={QUICK_BUTTON} />
+      {owner && photos.length === 0 && <UnitPhotos quick unitId={unit.id} code={unit.code} photos={photos} canEdit />}
+    </QuickLinks>
+  );
+
   return (
     <>
       <OtherBranchNote branchId={unit.branch_id} here={`/units/${unit.id}`} />
       <PageHeader
         back={{ href: backHref, label: cat ? categoryInfo(cat).label : w.units }}
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 break-words">{unit.code}</span>{" "}
-            {/* ของที่อยู่กับผู้เช่าตอนนี้ต้องไม่ขึ้นว่า "ว่าง" */}
-            {outNow ? <BookingStatusBadge b={outNow} /> : <UnitStatusBadge status={unit.status} expiring={unit.is_expiring} />}
-          </span>
-        }
-        subtitle={`${unit.unit_type_name} · ${unit.branch_name}`}
-        actions={<EditUnitButton unit={unit} unitTypes={unitTypes} triggerClassName="btn btn-outline max-lg:hidden" />}
+        title={<span className="break-words">{unit.code}</span>}
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* มือถือ: รูป → ผู้เช่า/คิวจอง (งานที่ทำบ่อย) → ข้อมูล → ประวัติ */}
-        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
-          {/* รูปของชิ้นนี้ (สิ่งของเสมอ · ห้อง/ช่องแสดงเมื่อมีรูปหรือเป็นเจ้าของ) */}
-          {(shortTerm || photos.length > 0 || owner) && (
-            <div className="max-lg:order-0">
-              <UnitPhotos unitId={unit.id} code={unit.code} photos={photos} category={cat} canEdit={owner} />
-            </div>
+      <div className="soft-cards grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        {/* ซ้าย: ตอนนี้ใครเช่า/ว่างไหม ราคา และงานถัดไป */}
+        <div className="space-y-4">
+          {current ? (
+            <HeroCard
+              title={current.tenant_name}
+              href={`/tenants/${current.tenant_id}`}
+              sub={place}
+              badge={
+                daysLeft < 0 ? (
+                  <DarkBadge tone="bad">หมดสัญญาแล้ว</DarkBadge>
+                ) : current.is_expiring ? (
+                  <DarkBadge tone="warn">เหลือ {daysLeft} วัน</DarkBadge>
+                ) : (
+                  <DarkBadge>เช่าอยู่</DarkBadge>
+                )
+              }
+              label="ค่าเช่าต่อเดือน"
+              amount={money(current.monthly_rent)}
+              footer={footer}
+            >
+              <div className="mt-1 text-sm text-ink-2">
+                ถึง <b className="font-semibold">{thDate(current.end_date)}</b> · {daysLeft >= 0 ? `อีก ${daysLeft} วัน` : `เลยมา ${-daysLeft} วัน`}
+              </div>
+              <div className={current.outstanding > 0 ? "tabular text-sm font-semibold text-bad" : "text-sm text-ok"}>
+                {current.outstanding > 0 ? `ค้างจ่าย ${money(current.outstanding)} บาท` : "ไม่มียอดค้าง"}
+              </div>
+            </HeroCard>
+          ) : (
+            <HeroCard
+              icon={
+                Toon && (
+                  <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-soft">
+                    <Toon className="size-11" />
+                  </span>
+                )
+              }
+              title={
+                outNow
+                  ? outNow.tenant_name
+                  : unit.status === "available"
+                    ? "ว่าง พร้อมให้เช่า"
+                    : unit.status === "maintenance"
+                      ? "ปิดปรับปรุงอยู่"
+                      : "ปิดใช้งาน"
+              }
+              href={outNow ? `/bookings/${outNow.id}` : undefined}
+              sub={place}
+              badge={
+                outNow ? (
+                  <DarkBadge tone={outNow.is_overdue ? "bad" : "plain"}>{outNow.is_overdue ? "คืนช้า" : "ถูกเช่าอยู่"}</DarkBadge>
+                ) : unit.status === "available" ? (
+                  <DarkBadge tone="ok">ว่าง</DarkBadge>
+                ) : (
+                  <DarkBadge>ไม่ให้เช่า</DarkBadge>
+                )
+              }
+              label={unit.monthly_price !== null ? `ราคาเฉพาะ${shortTerm ? "ชิ้น" : noun}นี้` : "ราคาของสาขา"}
+              {...price}
+              footer={footer}
+            >
+              {outNow ? (
+                <div className="mt-1 text-sm text-ink-2">{thRange(outNow.start_at, outNow.end_at)}</div>
+              ) : dailyPlace && !fees.missing ? (
+                <div className="mt-1 text-sm text-ink-2">{paidToday.length ? `วันนี้เก็บแล้ว (${paidToday[0].payer_name})` : "วันนี้ยังไม่ได้เก็บ"}</div>
+              ) : unit.status !== "available" ? (
+                <div className="mt-1 text-sm text-ink-2">กด “แก้ไข” เพื่อเปิดให้เช่า</div>
+              ) : null}
+            </HeroCard>
           )}
-          {dailyPlace ? (
-            <Card className="max-lg:order-1">
-              <CardHeader
-                title="ค่าเช่ารายวัน"
-                description={`${baht(unit.effective_price)} ต่อวัน · ${paidToday.length ? `วันนี้เก็บแล้ว (${paidToday[0].payer_name})` : "วันนี้ยังไม่ได้เก็บ"}`}
-                action={
-                  unit.status === "available" && (
-                    <Link
-                      href={`/daily?${new URLSearchParams({ branch: unit.branch_id })}`}
-                      className="btn btn-primary btn-sm"
-                    >
-                      <Store className="size-3.5" /> เก็บค่าเช่า
-                    </Link>
-                  )
-                }
-              />
+
+          {next && (
+            <Link href={next.href} className="btn btn-brand min-h-12 w-full text-base">
+              <next.icon className="size-4" /> {next.label}
+            </Link>
+          )}
+
+          {unit.note && (
+            <Card className="px-4 py-3 text-sm sm:px-5">
+              <span className="text-muted">หมายเหตุ: </span>
+              {unit.note}
+            </Card>
+          )}
+
+          {current && (
+            <Card>
+              <CardHeader title="สัญญา" description={current.contract_no} />
+              <div className="p-4 sm:p-5">
+                <DefinitionList
+                  items={[
+                    { label: "เริ่มเช่า", value: thDate(current.start_date) },
+                    { label: "จ่ายค่าเช่า", value: BILLING_CYCLE_LABEL[current.billing_cycle] },
+                    {
+                      label: "จ่ายล่าสุด",
+                      value: lastPayment ? (
+                        <>
+                          {thDate(lastPayment.paid_on)}
+                          <span className="tabular block text-xs text-muted">{money(lastPayment.amount)} บาท</span>
+                        </>
+                      ) : (
+                        "ยังไม่มี"
+                      ),
+                    },
+                    { label: "เงินประกันที่ถือไว้", value: `${money(current.deposit_balance)} บาท` },
+                  ]}
+                />
+              </div>
+            </Card>
+          )}
+        </div>
+
+        {/* ขวา: รูป คิวจอง/ค่าเช่ารายวัน ประวัติ รายรับรายจ่าย */}
+        <div className="space-y-4">
+          {dailyPlace && (
+            <Card>
+              <CardHeader title="เก็บค่าเช่า 30 วันล่าสุด" />
               {fees.missing ? (
                 <div className="p-4 sm:p-5">
                   <Alert tone="warn">{DAILY_MISSING_TEXT}</Alert>
@@ -182,19 +298,10 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                 </ul>
               )}
             </Card>
-          ) : shortTerm && !current ? (
-            <Card className="max-lg:order-1">
-              <CardHeader
-                title="คิวจอง"
-                description={`${baht(unit.effective_price)} ${RATE_PERIOD_LABEL[ratePeriod]}`}
-                action={
-                  unit.status === "available" && (
-                    <Link href={`/bookings/new?unit=${unit.id}`} className="btn btn-primary shrink-0">
-                      <CalendarPlus className="size-4" /> จองชิ้นนี้
-                    </Link>
-                  )
-                }
-              />
+          )}
+          {shortTerm && !current && (
+            <Card>
+              <CardHeader title="คิวจอง" description={queue ? `${queue} รายการ` : undefined} />
               {bookings.length === 0 ? (
                 <p className="px-4 py-5 text-sm text-muted sm:px-5">ยังไม่มีคิวจอง ว่างทุกช่วงเวลา</p>
               ) : (
@@ -205,101 +312,10 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
                 </ul>
               )}
             </Card>
-          ) : current ? (
-            <Card className="max-lg:order-1">
-              <CardHeader
-                title="ผู้เช่าปัจจุบัน"
-                action={<ContractStatusBadge status={current.status} expiring={current.is_expiring} />}
-              />
-              <div className="p-4 sm:p-5">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <Link href={`/tenants/${current.tenant_id}`} className="-my-1 inline-block py-2 text-xl font-semibold hover:underline">
-                      {current.tenant_name}
-                    </Link>
-                    <a
-                      href={`tel:${current.tenant_phone}`}
-                      className="tap mt-0! flex w-fit gap-1.5 text-sm text-muted hover:text-ink"
-                    >
-                      <Phone className="size-3.5" /> {formatPhone(current.tenant_phone)}
-                    </a>
-                  </div>
-                  <div className="text-right">
-                    <div className="tabular text-2xl font-bold">{baht(current.monthly_rent)}</div>
-                    <div className="text-xs text-muted">ต่อเดือน · ชำระ{BILLING_CYCLE_LABEL[current.billing_cycle]}</div>
-                  </div>
-                </div>
-
-                <DefinitionList
-                  items={[
-                    { label: "เลขที่สัญญา", value: <Link href={`/contracts/${current.id}`} className="underline">{current.contract_no}</Link> },
-                    { label: "ระยะสัญญา", value: `${thDate(current.start_date)} – ${thDate(current.end_date)}` },
-                    {
-                      label: "สัญญาหมดใน",
-                      value: (
-                        <span className={daysLeft <= 30 ? "text-warn" : undefined}>
-                          {daysLeft >= 0 ? `${daysLeft} วัน` : `เลยกำหนด ${-daysLeft} วัน`}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: "ชำระล่าสุด",
-                      value: lastPayment ? `${thDate(lastPayment.paid_on)} (${money(lastPayment.amount)} บาท)` : "ยังไม่มีการชำระ",
-                    },
-                    {
-                      label: "ยอดค้างชำระ",
-                      value: (
-                        <span className={current.outstanding > 0 ? "text-bad" : "text-ok"}>
-                          {current.outstanding > 0 ? `${money(current.outstanding)} บาท` : "ไม่มียอดค้าง"}
-                        </span>
-                      ),
-                    },
-                    { label: "เงินประกันคงเหลือ", value: `${money(current.deposit_balance)} บาท` },
-                  ]}
-                />
-
-                <div className="mt-5 grid grid-cols-2 gap-2 sm:flex">
-                  {/* มียอดค้าง = งานถัดไปคือรับเงิน ไม่ใช่ออกบิลเพิ่ม */}
-                  {current.outstanding > 0 ? (
-                    <Link href={payHref} className="btn btn-brand">
-                      <Wallet className="size-4" /> รับเงิน
-                    </Link>
-                  ) : (
-                    <Link href={`/invoices/new?contract=${current.id}`} className="btn btn-brand">
-                      <FilePlus2 className="size-4" /> ออกใบวางบิล
-                    </Link>
-                  )}
-                  <Link href={`/contracts/${current.id}`} className="btn btn-outline">
-                    <FileSignature className="size-4" /> ดูสัญญา
-                  </Link>
-                </div>
-              </div>
-            </Card>
-          ) : (
-            <Card className="max-lg:order-1">
-              <EmptyState
-                scene={unit.status !== "available" ? "lock" : cat && kindOf(cat) === "place" ? "vacant" : "contract"}
-                title={unit.status === "available" ? "ว่าง พร้อมให้เช่า" : `${noun}ยังไม่พร้อมให้เช่า`}
-                description={
-                  unit.status === "available"
-                    ? `ราคา ${baht(unit.effective_price)}${periodSuffix(ratePeriod)}`
-                    : unit.status === "maintenance"
-                      ? `${noun}อยู่ระหว่างปิดปรับปรุง กด “แก้ไข” เพื่อเปิดให้เช่า`
-                      : `${noun}ถูกปิดใช้งาน`
-                }
-                action={
-                  unit.status === "available" && (
-                    <Link href={`/contracts/new?unit=${unit.id}`} className="btn btn-primary">
-                      <FileSignature className="size-4" /> ทำสัญญาเช่า{noun}นี้
-                    </Link>
-                  )
-                }
-              />
-            </Card>
           )}
-
+          <UnitPhotos unitId={unit.id} code={unit.code} photos={photos} canEdit={owner} />
           {shortTerm && (
-            <Card className="max-lg:order-3">
+            <Card>
               <CardHeader title="ประวัติการจอง" description={`${bookingCount ?? 0} ครั้ง`} />
               {pastBookings.length === 0 ? (
                 <p className="px-5 py-6 text-sm text-muted">ยังไม่มีการจองที่จบแล้ว</p>
@@ -314,7 +330,7 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
           )}
           {/* ร้านเช่ารายวัน: แสดงประวัติสัญญาเฉพาะเมื่อเคยทำสัญญารายเดือนกับชิ้นนี้ */}
           {((!shortTerm && !dailyPlace) || contracts.length > 0) && (
-          <Card className="max-lg:order-3">
+          <Card>
             <CardHeader title="ประวัติการเช่า" description={contractCountText(contracts)} />
             {contracts.length === 0 ? (
               <p className="px-5 py-6 text-sm text-muted">ยังไม่เคยมีสัญญาเช่า</p>
@@ -344,40 +360,10 @@ export default async function UnitPage({ params }: PageProps<"/units/[id]">) {
               branchId={unit.branch_id}
               noun={`${shortTerm ? "ชิ้น" : noun}นี้`}
               unitWord={w.unitsShort}
-              className="max-lg:order-3"
             />
           )}
-        </div>
-
-        <div className="max-lg:contents lg:space-y-4">
-          <Card className="max-lg:order-2">
-            <CardHeader
-              title="ข้อมูล"
-              // มือถือ: ปุ่มแก้ไขอยู่หัวการ์ด (คอมอยู่มุมขวาบนของหน้า)
-              action={<EditUnitButton unit={unit} unitTypes={unitTypes} triggerClassName="btn btn-outline btn-sm lg:hidden" />}
-            />
-            <div className="p-4 sm:p-5">
-              <DefinitionList
-                items={[
-                  {
-                    label: "ราคาเช่า",
-                    value: (
-                      <>
-                        {baht(unit.effective_price)}
-                        {periodSuffix(ratePeriod)}
-                        <span className="block text-xs text-muted">{unit.monthly_price !== null ? `ราคาเฉพาะ${shortTerm ? "ชิ้น" : noun}นี้` : "ราคาของสาขา"}</span>
-                      </>
-                    ),
-                  },
-                  { label: "ประเภท", value: unit.unit_type_name },
-                  { label: "สาขา", value: <Link href={backHref} className="underline">{unit.branch_name}</Link> },
-                  ...(unit.note ? [{ label: "หมายเหตุ", value: unit.note, full: true }] : []),
-                ]}
-              />
-            </div>
-          </Card>
           {owner && contracts.length === 0 && (bookingCount ?? 0) === 0 && (
-            <div className="flex justify-end max-lg:order-4">
+            <div className="flex justify-center lg:justify-end">
               <DeleteUnitButton unit={unit} item={shortTerm} />
             </div>
           )}

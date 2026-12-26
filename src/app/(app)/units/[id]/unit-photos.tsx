@@ -1,13 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import { Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Star, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { CATEGORY_ICON } from "@/components/category-icon";
+import { QUICK_BUTTON } from "@/components/quick-links";
 import { toast } from "@/components/ui/toast";
-import type { Category } from "@/lib/categories";
 import { actionErrorText } from "@/lib/client-errors";
 import { shrinkImage } from "@/lib/image";
 import type { UnitPhoto } from "@/lib/unit-photos";
@@ -23,14 +22,15 @@ export function UnitPhotos({
   unitId,
   code,
   photos,
-  category,
   canEdit,
+  quick,
 }: {
   unitId: string;
   code: string;
   photos: UnitPhoto[];
-  category?: Category | null;
   canEdit: boolean;
+  /** ยังไม่มีรูป: แสดงแค่ปุ่มวงกลม "เพิ่มรูป" บนการ์ดดำ */
+  quick?: boolean;
 }) {
   const router = useRouter();
   const stripRef = useRef<HTMLDivElement>(null);
@@ -38,7 +38,6 @@ export function UnitPhotos({
   const [viewing, setViewing] = useState<number | null>(null);
   const [busy, start] = useTransition();
   const [progress, setProgress] = useState<string | null>(null);
-  const Icon = category ? CATEGORY_ICON[category] : ImagePlus;
   const room = MAX - photos.length;
 
   // ปัดรูปแล้วอัปเดตตัวเลข 1/3 และจุดด้านล่าง
@@ -103,17 +102,16 @@ export function UnitPhotos({
       }
     });
 
-  const addButton = (big: boolean) =>
+  const addButton = () =>
     canEdit &&
     room > 0 && (
       <label
         className={clsx(
-          "cursor-pointer",
-          big ? "btn btn-outline" : "btn btn-sm absolute right-3 bottom-3 bg-white/95 shadow",
+          quick ? QUICK_BUTTON : "btn btn-sm absolute right-3 bottom-3 min-h-10 cursor-pointer bg-white/95 shadow",
           busy && "pointer-events-none opacity-70",
         )}
       >
-        <Camera className={big ? "size-4" : "size-3.5"} /> {progress ?? (big ? "เพิ่มรูป" : `เพิ่มรูป (${photos.length}/${MAX})`)}
+        <Camera className="size-4" /> {quick ? (busy ? "กำลังส่ง…" : "เพิ่มรูป") : (progress ?? `เพิ่มรูป (${photos.length}/${MAX})`)}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -128,24 +126,8 @@ export function UnitPhotos({
       </label>
     );
 
-  if (!photos.length) {
-    if (!canEdit) return null;
-    return (
-      // ยังไม่มีรูป = แถบเตี้ยๆ ไม่แย่งที่คิวจอง
-      <div className="card flex items-center gap-3 px-4 py-3 sm:px-5">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-ink">
-          <Icon className={category ? "size-8" : "size-5.5"} strokeWidth={1.8} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">ยังไม่มีรูป</p>
-          <p className="text-xs text-muted">
-            ถ่ายไว้ หยิบถูกชิ้น<span className="max-sm:hidden"> เห็นสภาพของจริง เลือกได้หลายรูป</span>
-          </p>
-        </div>
-        <div className="shrink-0">{addButton(true)}</div>
-      </div>
-    );
-  }
+  if (quick) return addButton() || null;
+  if (!photos.length) return null;
 
   return (
     <div className="card overflow-hidden">
@@ -186,7 +168,7 @@ export function UnitPhotos({
             </div>
           </>
         )}
-        {addButton(false)}
+        {addButton()}
       </div>
 
       {/* วางที่ body: การ์ด/แอนิเมชันของหน้าสร้างชั้นซ้อน ทำให้พื้นหลังเต็มจอโปร่งทะลุ */}

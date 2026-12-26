@@ -1,11 +1,12 @@
 import { OtherBranchNote } from "@/components/branch-note";
-import { CheckCircle2, FileText, Lock, Paperclip, Phone, Printer, ReceiptText, Send, UserRound, Wallet } from "lucide-react";
+import { FileText, Lock, Paperclip, Phone, Printer, ReceiptText, Send, UserRound, Wallet } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DARK_BADGE, QuickLinks, type Quick } from "@/components/quick-links";
+import { HeroCard } from "@/components/hero-card";
+import { DarkBadge, QuickLinks, type Quick } from "@/components/quick-links";
 import { Alert, Badge, Card, CardHeader, FormActions, PageHeader } from "@/components/ui";
 import { IconSteps } from "@/components/ui/icon-steps";
 import { invoiceSteps } from "@/lib/progress-steps";
@@ -124,21 +125,20 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       {/* มือถือเรียงเป็นแถวเดียวตาม order · คอม: ซ้าย = ยอดและปุ่ม ขวา = รายการและใบเสร็จ */}
       <div className="soft-cards grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <div className="max-lg:contents lg:space-y-4">
-          <Card className="card-dark order-1 overflow-hidden">
-            <div className="p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold">{inv.tenant_name}</div>
-                  <div className="text-[13px] text-muted">{inv.unit_code}</div>
-                </div>
-                <BillBadge inv={inv} />
-              </div>
-              <div className="mt-4 text-[13px] text-muted">{inv.status === "void" ? "ยอดตามบิล" : canPay ? "ยอดค้าง" : "รับเงินครบแล้ว"}</div>
-              <div className="tabular flex items-center gap-2 text-[2rem] leading-tight font-bold">
-                <span className={inv.status === "void" ? "text-muted line-through" : undefined}>{money(canPay ? owed : inv.total)}</span>
-                <span className="text-base font-medium">บาท</span>
-                {inv.status === "paid" && <CheckCircle2 className="size-6 text-ok" aria-hidden />}
-              </div>
+          <div className="order-1">
+            <HeroCard
+              title={inv.tenant_name}
+              href={`/tenants/${inv.tenant_id}`}
+              sub={inv.unit_code}
+              badge={<BillBadge inv={inv} />}
+              label={inv.status === "void" ? "ยอดตามบิล" : canPay ? "ยอดค้าง" : "รับเงินครบแล้ว"}
+              amount={
+                <span className={inv.status === "void" ? "text-muted line-through" : inv.status === "paid" ? "text-ok" : undefined}>
+                  {money(canPay ? owed : inv.total)}
+                </span>
+              }
+              footer={<QuickLinks items={actions} />}
+            >
               <div className="mt-1 text-sm text-ink-2">
                 ครบกำหนด <span className={inv.is_overdue ? "font-semibold text-bad" : "font-semibold"}>{thDate(inv.due_date)}</span>
               </div>
@@ -147,9 +147,8 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   รับแล้ว {money(inv.paid_amount)} จาก {money(inv.total)}
                 </div>
               )}
-            </div>
-            <QuickLinks items={actions} />
-          </Card>
+            </HeroCard>
+          </div>
 
           {inv.status !== "void" && <div className={canPay ? "max-lg:hidden" : "hidden"}>{payButton("btn btn-brand w-full")}</div>}
 
@@ -339,10 +338,10 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 }
 
 function BillBadge({ inv }: { inv: InvoiceView }) {
-  if (inv.status === "paid") return <Badge className={DARK_BADGE}>จ่ายครบ</Badge>;
-  if (inv.status === "void") return <Badge className={DARK_BADGE}>ยกเลิกแล้ว</Badge>;
-  if (inv.is_overdue) return <Badge className="shrink-0 bg-bad! text-[#111]! ring-transparent!">เลยกำหนด {inv.days_overdue} วัน</Badge>;
-  return <Badge className={DARK_BADGE}>{inv.status === "partial" ? "รับแล้วบางส่วน" : "รอรับเงิน"}</Badge>;
+  if (inv.status === "paid") return <DarkBadge tone="ok">จ่ายครบ</DarkBadge>;
+  if (inv.status === "void") return <DarkBadge>ยกเลิกแล้ว</DarkBadge>;
+  if (inv.is_overdue) return <DarkBadge tone="bad">เลยกำหนด {inv.days_overdue} วัน</DarkBadge>;
+  return <DarkBadge>{inv.status === "partial" ? "รับแล้วบางส่วน" : "รอรับเงิน"}</DarkBadge>;
 }
 
 function Info({ label, children }: { label: string; children: ReactNode }) {

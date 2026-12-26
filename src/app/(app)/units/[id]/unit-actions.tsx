@@ -24,7 +24,7 @@ export function EditUnitButton({
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <Pencil className="size-4" /> แก้ไขข้อมูล
+          <Pencil className="size-4" /> แก้ไข
         </>
       }
     >
@@ -101,7 +101,7 @@ export function DeleteUnitButton({ unit, item = false }: { unit: UnitView; item?
   return (
     <Sheet
       title={`ลบ${noun} ${unit.code}`}
-      triggerClassName="btn btn-danger btn-sm"
+      triggerClassName="btn btn-danger btn-sm min-h-10"
       trigger={
         <>
           <Trash2 className="size-3.5" /> ลบ{noun}นี้
