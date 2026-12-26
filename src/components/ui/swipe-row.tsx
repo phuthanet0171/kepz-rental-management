@@ -30,12 +30,15 @@ export function SwipeRow({
   actions,
   title,
   className,
+  itemClassName,
   children,
 }: {
   actions: RowAction[];
   /** หัวเมนูลัด (เช่น ชื่อผู้เช่า · เลขบิล) */
   title: string;
   className?: string;
+  /** คลาสของกรอบนอกสุด (เช่น การ์ดแยกใบ) */
+  itemClassName?: string;
   children: ReactNode;
 }) {
   const [dx, setDx] = useState(0);
@@ -68,9 +71,9 @@ export function SwipeRow({
 
   return (
     <MenuCtx.Provider value={openMenu}>
-      <li className="relative overflow-hidden" data-swipe-open={dx !== 0 || undefined}>
+      <li className={clsx("relative overflow-hidden", itemClassName)} data-swipe-open={dx !== 0 || undefined}>
         {/* ปุ่มที่ซ่อนอยู่ด้านขวา โผล่เมื่อปัดซ้าย */}
-        <div className="absolute inset-y-0 right-0 flex" aria-hidden={dx === 0}>
+        <div className={clsx("absolute inset-y-0 right-0 flex transition-[visibility] duration-200", dx === 0 && "invisible")} aria-hidden={dx === 0}>
           {shown.map((a) => {
             const Icon = ICONS[a.icon];
             return (
@@ -92,7 +95,7 @@ export function SwipeRow({
             เดิมรวมเป็นชั้นเดียว: hover:bg-canvas/60 ของหน้าที่เรียกใช้มาแทนพื้นทึบ เลยเห็นปุ่มปัดทะลุบนคอม (แก้ 21 ธ.ค. 2569) */}
         <div
           className={clsx(
-            "relative bg-surface select-none [-webkit-touch-callout:none] [touch-action:pan-y]",
+            "relative h-full bg-surface select-none [-webkit-touch-callout:none] [touch-action:pan-y]",
             !drag && "transition-transform duration-200 ease-out",
           )}
           style={{ transform: dx ? `translateX(${dx}px)` : undefined }}

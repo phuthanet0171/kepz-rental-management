@@ -1,6 +1,5 @@
 import clsx from "clsx";
 import {
-  Building2,
   CalendarClock,
   CalendarPlus,
   ChevronDown,
@@ -15,7 +14,6 @@ import {
   ReceiptText,
   TriangleAlert,
   UsersRound,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -24,13 +22,14 @@ import { OtherBranchNote } from "@/components/branch-note";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PurgeButton, type PurgePreview } from "@/components/purge-button";
+import { TenantAvatar } from "@/components/tenant-avatar";
 import { ContractStatusBadge, InvoiceStatusBadge } from "@/components/status";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { CopyButton } from "@/components/ui/copy-button";
 import { isOwner } from "@/lib/auth";
 import { thRange, type BookingView } from "@/lib/bookings";
 import { getBranches, getTypeCategories } from "@/lib/data";
-import { baht, contractCountText, initialOf, money, thDate, todayTH } from "@/lib/format";
+import { baht, bahtTrim, contractCountText, money, thDate, todayTH } from "@/lib/format";
 import { docFor } from "@/lib/rental-docs";
 import { wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
@@ -50,7 +49,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: tenantData }, { data: contractData }, { data: invoiceData }, bookingRes, branches, nav, owner, types] = await Promise.all([
+  const [{ data: tenantData }, { data: contractData }, { data: invoiceData }, { data: unpaidData }, bookingRes, branches, nav, owner, types] = await Promise.all([
     supabase.from("tenants").select("*").eq("id", id).maybeSingle(),
     supabase.from("v_contracts").select("*").eq("tenant_id", id).order("start_date", { ascending: false }),
     supabase
@@ -60,6 +59,8 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
       .neq("status", "void")
       .order("issue_date", { ascending: false })
       .limit(20),
+    // บิลค้างทุกใบ (ไม่จำกัด 20 ใบล่าสุด)
+    supabase.from("v_invoices").select("*").eq("tenant_id", id).in("status", ["unpaid", "partial"]).order("due_date"),
     // ของที่จอง/ยืมไป (เช่ารายวัน)
     supabase.from("v_bookings").select("*").eq("tenant_id", id).order("start_at", { ascending: false }).limit(10),
     getBranches(),
@@ -82,16 +83,22 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
   const active = contracts.filter((c) => c.status === "active");
   const openBookings = bookings.filter((b) => b.status === "reserved" || b.status === "out");
   const renting = [...active.map((c) => c.unit_code), ...openBookings.map((b) => b.unit_code)];
-  const owedBills = invoices.filter((i) => i.status === "unpaid" || i.status === "partial");
-  const outstanding = contracts.reduce((a, c) => a + Number(c.outstanding), 0);
-  // มีบิลค้างใบเดียว = เปิดกล่องรับเงินของบิลนั้นเลย · หลายใบ = ไปเลือกในรายการค้างชำระ
-  const payHref =
-    outstanding > 0
-      ? owedBills.length === 1
-        ? `/invoices/${owedBills[0].id}?pay=1`
-        : `/invoices?tab=unpaid&q=${encodeURIComponent(t.full_name)}`
-      : null;
-
+  // ค้างจ่ายอะไรบ้าง: บิลที่ยังไม่ครบ + เงินจองที่ยังรับไม่ครบ · แต่ละรายการมีปุ่มรับเงินของตัวเอง
+  const owed: Owed[] = [
+    ...((unpaidData ?? []) as InvoiceView[]).map((i) => ({
+      href: `/invoices/${i.id}?pay=1`,
+      code: i.unit_code,
+      amount: Number(i.outstanding),
+      note: i.is_overdue ? `เลยกำหนด ${i.days_overdue} วัน` : `ครบกำหนด ${thDate(i.due_date)}`,
+    })),
+    ...openBookings.map((b) => ({
+      href: `/bookings/${b.id}`,
+      code: b.unit_code,
+      amount: Number(b.due_amount),
+      note: `เงินจอง วันรับของ ${thDate(b.start_at.slice(0, 10))}`,
+    })),
+  ].filter((x) => x.amount > 0);
+  const owedSum = owed.reduce((sum, x) => sum + x.amount, 0);
   // บัตร: ผู้เช่าเก่าที่เพิ่มก่อนบังคับ อาจยังไม่มีเลขหรือรูป
   const cardState = t.id_card_path === undefined ? "off" : t.id_card_path ? "has" : "none";
   const missing = [!t.id_number && idNumberLabel(t), !company && cardState === "none" && "รูปบัตร"].filter(Boolean) as string[];
@@ -122,20 +129,18 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
         title="ข้อมูลผู้เช่า"
       />
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="soft-cards grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         {/* ซ้าย: ใคร ติดต่ออย่างไร บัตร */}
         <div className="contents lg:block lg:space-y-4">
-          <Card className="order-1 overflow-hidden">
+          <Card className="card-dark order-1 overflow-hidden">
             <div className="flex items-center gap-4 p-4 sm:p-5">
-              <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-brand text-2xl font-bold">
-                {company ? <Building2 className="size-7" /> : initialOf(t.full_name)}
-              </span>
+              <TenantAvatar tenant={t} large />
               <div className="min-w-0">
                 <h2 className="text-xl leading-snug font-bold break-words">{t.full_name}</h2>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {renting.length ? <Badge tone="ok">เช่าอยู่ {renting.length} รายการ</Badge> : <Badge>ยังไม่ได้เช่า</Badge>}
-                  {company && <Badge>นิติบุคคล</Badge>}
-                  {branchName && <Badge>{branchName}</Badge>}
+                  <Badge className={DARK_BADGE}>{renting.length ? `เช่าอยู่ ${renting.length} รายการ` : "ยังไม่ได้เช่า"}</Badge>
+                  {company && <Badge className={DARK_BADGE}>นิติบุคคล</Badge>}
+                  {branchName && <Badge className={DARK_BADGE}>{branchName}</Badge>}
                 </div>
               </div>
             </div>
@@ -230,31 +235,50 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
 
         {/* ขวา: เงิน แล้วสิ่งที่เช่า */}
         <div className="contents lg:block lg:space-y-4">
-          {payHref ? (
-            <div className="order-2 flex items-center justify-between gap-3 rounded-card border border-bad/25 bg-bad-soft p-4 sm:px-5">
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-bad">
-                  ค้างชำระ{owedBills.length > 1 && ` ${owedBills.length} บิล`}
+          {owed.length > 0 ? (
+            <section aria-label="ค้างจ่าย" className="order-2 rounded-card border border-bad/25 bg-bad-soft px-4 py-3 sm:px-5">
+              {owed.length > 1 && (
+                <div className="flex items-baseline justify-between gap-3 border-b border-bad/15 pb-2 text-bad">
+                  <span className="text-sm font-medium">ค้างจ่าย {owed.length} รายการ</span>
+                  <span className="tabular text-2xl font-bold">{bahtTrim(owedSum)}</span>
                 </div>
-                <div className="tabular text-2xl font-bold text-bad">{baht(outstanding)}</div>
-              </div>
-              <Link href={payHref} className="btn btn-brand shrink-0">
-                <Wallet className="size-4" /> รับเงิน
-              </Link>
-            </div>
+              )}
+              <ul className="divide-y divide-bad/15">
+                {owed.map((x) => (
+                  <li key={x.href} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      {owed.length === 1 && <div className="text-sm font-medium text-bad">ค้างจ่าย</div>}
+                      <div className={clsx("tabular font-bold", owed.length === 1 ? "text-2xl text-bad" : "text-base")}>
+                        {owed.length > 1 && <span className="mr-2 font-semibold">{x.code}</span>}
+                        {bahtTrim(x.amount)}
+                      </div>
+                      <div className="text-[13px] text-ink-2">
+                        {owed.length === 1 && `${x.code} `}
+                        {x.note}
+                      </div>
+                    </div>
+                    <Link href={x.href} className="btn btn-brand shrink-0" aria-label={`รับเงิน ${x.code} ${bahtTrim(x.amount)}`}>
+                      รับเงิน
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : (
             <div className="order-2 flex items-center gap-2 rounded-card border border-ok/20 bg-ok-soft px-4 py-3 text-sm font-medium text-ok sm:px-5">
-              <CircleCheck className="size-4.5 shrink-0" /> ไม่มียอดค้างชำระ
+              <CircleCheck className="size-4.5 shrink-0" /> ไม่มียอดค้างจ่าย
             </div>
           )}
 
+          {/* แตะแล้วเลื่อนไปช่องบัตรเลย (มือถืออยู่ล่างลงไป) */}
           {missing.length > 0 && (
-            <p className="order-2 flex items-start gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-warn sm:px-5">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>
-                ยังขาด <b>{missing.join(" และ ")}</b> · ใส่ให้ครบแล้วสัญญาจะพิมพ์ได้สมบูรณ์
+            <a href="#cards" className="order-2 flex items-center gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-warn transition hover:brightness-95 sm:px-5">
+              <TriangleAlert className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                ยังขาด <b>{missing.join(" และ ")}</b>
               </span>
-            </p>
+              <span className="flex shrink-0 items-center gap-1 font-semibold underline underline-offset-2">ไปเพิ่ม</span>
+            </a>
           )}
 
           {(canContract || contracts.length > 0) && (
@@ -312,7 +336,7 @@ export default async function TenantPage({ params }: PageProps<"/tenants/[id]">)
           )}
 
           {(canContract || invoices.length > 0) && (
-            <Card className="order-6">
+            <Card className="order-3">
               <CardHeader title="บิลล่าสุด" />
               {invoices.length === 0 ? (
                 <p className="flex items-center gap-2 px-4 py-5 text-sm text-muted sm:px-5">
@@ -354,14 +378,19 @@ function lineUrl(id: string) {
 }
 
 const QUICK =
-  "flex min-w-0 flex-1 flex-col items-center gap-1 border-l border-line px-1 py-3 text-xs font-medium first:border-l-0 hover:bg-canvas active:bg-line/50";
+  "group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-1 py-3 text-xs font-medium hover:bg-white/5";
+const DARK_BADGE = "bg-white/12! text-white! ring-transparent!";
+const QUICK_ICON = "grid size-11 place-items-center rounded-full transition group-active:scale-90";
 
+type Owed = { href: string; code: string; amount: number; note: string };
 type Quick = { href: string; icon: LucideIcon; label: string; external?: boolean };
 
 function QuickLink({ href, icon: Icon, label, external }: Quick) {
   const body = (
     <>
-      <Icon className="size-5" strokeWidth={1.8} />
+      <span className={clsx(QUICK_ICON, label === "โทร" ? "bg-brand text-[#111]" : "bg-white/12")}>
+        <Icon className="size-5" strokeWidth={1.8} />
+      </span>
       <span className="truncate">{label}</span>
     </>
   );

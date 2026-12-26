@@ -160,6 +160,20 @@ textarea.input {
   color-scheme: dark;
 }
 
+/* การ์ดแยกใบ เงานุ่ม ไม่มีเส้นขอบ (หน้าผู้เช่า) · .soft-cards = ใช้กับทุกการ์ดข้างใน หัวข้อขีดเหลืองแบบปากกาเน้นคำ */
+.soft-card,
+.soft-cards .card {
+  box-shadow: 0 1px 0 rgb(60 50 10 / 0.05), 0 10px 22px -14px rgb(60 50 10 / 0.32);
+}
+.soft-cards .card {
+  border-color: transparent;
+  border-radius: 1.375rem;
+}
+.soft-cards .card:not(.card-dark) h2 {
+  @apply w-fit pr-1.5 font-bold;
+  background: linear-gradient(transparent 62%, #ffe47a 62% 92%, transparent 92%);
+}
+
 .label {
   @apply mb-1.5 block text-sm font-medium text-ink-2;
 }
@@ -209,6 +223,20 @@ textarea.input {
 dialog::backdrop {
   background: rgb(17 17 17 / 0.45);
   backdrop-filter: blur(2px);
+}
+
+/* รายชื่อผู้เช่า: การ์ดเลื่อนขึ้นทีละใบตอนเปิดหน้า (8 ใบแรกพอ) */
+@media (prefers-reduced-motion: no-preference) {
+  .name-cards > li {
+    animation: card-rise 0.36s ease-out backwards;
+    animation-delay: calc(min(sibling-index(), 8) * 35ms);
+  }
+}
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 /* toast เลื่อนขึ้นจากล่าง */

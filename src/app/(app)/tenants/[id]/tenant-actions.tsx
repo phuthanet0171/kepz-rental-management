@@ -13,7 +13,10 @@ export function EditTenantButton({ tenant, branches, className }: { tenant: Tena
       triggerClassName={className}
       trigger={
         <>
-          <Pencil className="size-5" strokeWidth={1.8} /> แก้ไข
+          <span className="grid size-11 place-items-center rounded-full bg-white/12 transition group-active:scale-90">
+            <Pencil className="size-5" strokeWidth={1.8} />
+          </span>
+          แก้ไข
         </>
       }
     >
