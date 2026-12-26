@@ -1,6 +1,7 @@
 "use client";
 
-import { Camera, Eye, EyeOff, IdCard, Lock, Trash2, X } from "lucide-react";
+import clsx from "clsx";
+import { Camera, Eye, EyeOff, Lock, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -11,26 +12,35 @@ import { actionErrorText } from "@/lib/client-errors";
 import { deleteTenantIdCard, saveTenantIdCard, tenantIdCardUrl } from "../actions";
 import { DocInputs } from "@/components/rental-doc-field";
 import type { DocKind } from "@/lib/rental-docs";
+import type { CardState } from "./cards";
 
 /**
  * รูปบัตร 1 ใบ (บัตรประชาชนหรือใบขับขี่): ดู แนบ เปลี่ยน ลบ
  * รูปไม่ถูกโหลดมากับหน้า: กดดูแล้วค่อยขอลิงก์ชั่วคราว คนที่ยืนข้างหลังจะไม่เห็นบัตรโดยไม่ตั้งใจ
- * state: has = มีรูป · none = ยังไม่แนบ · off = ยังไม่ได้รัน SQL ของบัตรนี้
  */
 export function CardPhoto({
   tenantId,
   kind,
-  photoLabel,
+  label,
+  name,
   state,
   owner,
+  note,
+  expired,
 }: {
   tenantId: string;
   kind: DocKind;
-  /** ชื่อเต็ม เช่น "รูปใบขับขี่" */
-  photoLabel: string;
-  state: "has" | "none" | "off";
+  /** ชื่อบัตร เช่น "ใบขับขี่" */
+  label: string;
+  /** ชื่อผู้เช่าบนหน้าบัตร */
+  name: string;
+  state: CardState;
   owner: boolean;
+  /** เช่น วันหมดอายุ */
+  note?: string;
+  expired?: boolean;
 }) {
+  const photoLabel = `รูป${label}`;
   const router = useRouter();
   const [url, setUrl] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -62,13 +72,13 @@ export function CardPhoto({
       }
     });
 
-  const attach = (label: string, className: string) => (
+  const attach = (text: string, className: string) => (
     <Sheet
       title={photoLabel}
       triggerClassName={className}
       trigger={
         <>
-          <Camera className="size-4" /> {label}
+          <Camera className="size-4" /> {text}
         </>
       }
     >
@@ -82,53 +92,89 @@ export function CardPhoto({
         >
           <input type="hidden" name="id" value={tenantId} />
           <input type="hidden" name="kind" value={kind} />
-          <DocInputs kind={kind} label={photoLabel.replace(/^รูป/, "")} />
+          <DocInputs kind={kind} label={label} />
           <SubmitButton className="btn btn-primary w-full">บันทึกรูป</SubmitButton>
         </ActionForm>
       )}
     </Sheet>
   );
 
+  const face = <CardFace kind={kind} label={label} name={name} />;
   return (
-    <div className="space-y-3">
+    <section aria-label={label}>
+      <div className="mb-2 flex min-h-10 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold">{label}</h3>
+          {note && <p className={expired ? "text-[13px] font-medium text-bad" : "text-[13px] text-muted"}>{note}</p>}
+        </div>
+        {state === "has" && owner && attach("เปลี่ยนรูป", "btn btn-outline btn-sm min-h-10 shrink-0")}
+      </div>
       {state === "has" &&
         (owner ? (
-          <button
-            type="button"
-            onClick={open}
-            disabled={busy}
-            className="group relative flex aspect-[1.586] w-full max-w-sm flex-col justify-between overflow-hidden rounded-2xl bg-ink p-4 text-left text-white transition active:scale-[0.99]"
-          >
-            <span aria-hidden className="absolute -top-10 -right-10 size-36 rounded-full bg-brand" />
-            <IdCard className="relative ml-auto size-7 text-ink" strokeWidth={1.8} />
-            <span className="relative">
-              <span className="flex items-center gap-2 text-base font-semibold">
-                <Eye className="size-4.5" /> {busy ? "กำลังเปิด…" : "แตะเพื่อดูรูป"}
-              </span>
-              <span className="mt-0.5 block text-xs text-white/65">{photoLabel} · เห็นเฉพาะเจ้าของ</span>
+          <button type="button" onClick={open} disabled={busy} className={clsx(CARD_BOX, "text-left transition active:scale-[0.99]", TINT[kind])}>
+            {face}
+            <span className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[13px] font-semibold text-white">
+              <Eye className="size-4" /> {busy ? "กำลังเปิด…" : "ดูรูป"}
             </span>
           </button>
         ) : (
-          <p className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-3 text-sm text-muted">
-            <Lock className="size-4 shrink-0" /> แนบรูปแล้ว · เปิดดูได้เฉพาะเจ้าของกิจการ
-          </p>
+          <div className={clsx(CARD_BOX, TINT[kind])}>
+            {face}
+            <span className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[13px] font-semibold text-white">
+              <Lock className="size-4" /> เจ้าของดูได้คนเดียว
+            </span>
+          </div>
         ))}
 
       {state === "none" && (
-        <div className="rounded-2xl border border-dashed border-ink/25 bg-canvas/60 px-4 py-5 text-center">
-          <IdCard className="mx-auto size-7 text-muted" strokeWidth={1.6} />
-          <p className="mt-2 text-sm font-medium">ยังไม่มี{photoLabel}</p>
-          {owner && <div className="mt-3">{attach("แนบรูป", "btn btn-brand")}</div>}
+        <div className={"grid justify-items-center gap-3 rounded-2xl border-2 border-dashed border-ink/20 bg-canvas/60 px-4 py-6"}>
+          <p className="text-sm font-medium text-muted">ยังไม่มี{photoLabel}</p>
+          {owner && attach("แนบรูป", "btn btn-brand")}
         </div>
       )}
 
       {state === "off" && owner && (
         <p className="rounded-xl bg-warn-soft px-3.5 py-3 text-sm text-warn">เก็บ{photoLabel}ได้หลังรันไฟล์ {kind === "license" ? "0040_tenant_license.sql" : "0039_tenant_id_card.sql"} ใน Supabase</p>
       )}
-      {state === "has" && owner && <div>{attach("เปลี่ยนรูป", "btn btn-outline btn-sm")}</div>}
 
       {url && createPortal(<Viewer url={url} label={photoLabel} busy={busy} onClose={() => setUrl(null)} onDelete={remove} />, document.body)}
-    </div>
+    </section>
+  );
+}
+
+const CARD_BOX = "relative block aspect-[1.586] w-full max-w-md overflow-hidden rounded-2xl";
+const TINT = { id: "bg-[#d6e8fb]", license: "bg-[#ffe9a3]" } as const;
+
+/** หน้าบัตรแบบวาด (ไม่ใช่รูปจริง): บอกว่าเป็นบัตรอะไร ของใคร · รูปจริงเปิดเมื่อกดดูเท่านั้น */
+function CardFace({ kind, label, name }: { kind: DocKind; label: string; name: string }) {
+  return (
+    <span className="flex h-full flex-col p-4 text-ink">
+      <span className="text-[13px] font-bold">{label}</span>
+      <span className="mt-3 flex items-start gap-3.5">
+        <svg viewBox="0 0 56 68" className="w-11 shrink-0 rounded-lg bg-white min-[360px]:w-14" aria-hidden>
+          <circle cx="28" cy="26" r="12" fill="#111" opacity=".78" />
+          <path d="M5 68c1-17 11-25 23-25s22 8 23 25z" fill="#111" opacity=".78" />
+        </svg>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-base leading-snug font-bold [overflow-wrap:anywhere]">{name}</span>
+          <span aria-hidden className="mt-2 block h-1.5 w-4/5 rounded-full bg-ink/12" />
+          <span aria-hidden className="mt-1.5 block h-1.5 w-3/5 rounded-full bg-ink/12" />
+        </span>
+      </span>
+      {kind === "id" ? (
+        <svg viewBox="0 0 40 30" className="mt-auto w-10" aria-hidden fill="none" stroke="#111" strokeWidth="1.6">
+          <rect x="1" y="1" width="38" height="28" rx="6" fill="#ffd21f" />
+          <path d="M1 10h12v10H1M39 10H27v10h12M13 1v28M27 1v28" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 48 28" className="mt-auto w-12" aria-hidden fill="none" stroke="#111" strokeWidth="2" strokeLinejoin="round">
+          <path d="M3 21v-7l7-2 6-8h15l7 8 7 2v7z" fill="#fff" />
+          <path d="M17 12l4-5h8l5 5z" fill="#a9d5f5" />
+          <circle cx="13" cy="21" r="4.5" fill="#111" />
+          <circle cx="35" cy="21" r="4.5" fill="#111" />
+        </svg>
+      )}
+    </span>
   );
 }
 

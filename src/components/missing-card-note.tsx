@@ -26,7 +26,7 @@ export async function MissingCardNote({ tenantId, unitId, on }: { tenantId: stri
       <span className="min-w-0 flex-1">
         {status === "expired" ? "ใบขับขี่ของผู้เช่าหมดอายุก่อนวันรับรถ" : `ยังไม่มีรูป${label}แนบท้ายสัญญา`}
       </span>
-      <Link href={`/tenants/${tenantId}#cards`} className="btn btn-outline btn-sm shrink-0 text-ink">
+      <Link href={`/tenants/${tenantId}/info#cards`} className="btn btn-outline btn-sm shrink-0 text-ink">
         แนบรูป
       </Link>
     </div>

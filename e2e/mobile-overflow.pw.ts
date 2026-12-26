@@ -44,6 +44,7 @@ const ROUTES: { path: string; scope?: "branch" | "all" | "none" }[] = [
   { path: "/tenants" },
   { path: "/tenants/new" },
   { path: `/tenants/${id("t0000001", 15)}` },
+  { path: `/tenants/${id("t0000001", 4)}/info` },
   { path: "/invoices" },
   { path: "/invoices?tab=due", scope: "all" },
   { path: "/invoices?tab=unpaid", scope: "all" },

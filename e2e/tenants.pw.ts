@@ -61,9 +61,19 @@ test("กดรับเงิน โทร และไปเติมบัต
   const box = page.getByRole("region", { name: "ค้างจ่าย" }).filter({ visible: true });
   await expect(box.getByRole("link")).toHaveCount(3);
 
-  // บัตรยังไม่ครบ = แตะแล้วเลื่อนลงไปที่ช่องบัตร
+  // ด้านล่างมีแค่สัญญา การจองของ บิล · การ์ดดำไม่มีปุ่มจองของ
   await page.goto("/tenants?q=L02");
   await page.locator('main li:visible a[href^="/tenants/"]:visible').first().click();
-  await page.locator('a[href="#cards"]:visible').click();
-  await expect(page.locator("#cards:visible")).toBeInViewport();
+  await expect(page).toHaveURL(/\/tenants\/.+/);
+  await expect(page.locator("main h2:visible")).toHaveText([/กิตติ/, "สัญญาเช่า", "การจองของ", "บิล"]);
+  const quick = page.getByRole("navigation", { name: "ทำรายการ" }).filter({ visible: true });
+  await expect(quick.getByRole("link", { name: "จองของ" })).toHaveCount(0);
+
+  // บัตรยังไม่ครบ = มีจุดเตือนบนปุ่มข้อมูลผู้เช่า · ข้างในมีข้อมูลติดต่อและแนบรูปบัตรได้
+  await quick.getByRole("link", { name: /ยังขาด.*ข้อมูลผู้เช่า/ }).click();
+  await expect(page).toHaveURL(/\/info$/);
+  await expect(page.getByRole("heading", { name: "ข้อมูลติดต่อ" }).filter({ visible: true })).toBeVisible();
+  const card = page.getByRole("region", { name: "บัตรประชาชน" }).filter({ visible: true });
+  await card.getByRole("button", { name: "แนบรูป" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });
