@@ -721,7 +721,8 @@ function ResumeForm({
       <Card>
         <CardHeader title="การจ้างงาน" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          {branches.length > 0 && (
+          {/* สาขาเดียว: ผูกให้เอง ไม่ต้องเลือก */}
+          {branches.length > 1 && (
             <Field label="ประจำสาขา" hint="เงินเดือนที่กดจ่ายแล้ว จะนับเป็นรายจ่ายของสาขานี้" className="sm:col-span-2">
               <select className="input" value={f.branchId ?? ""} onChange={(e) => set({ branchId: e.target.value || null })}>
                 <option value="">ยังไม่ระบุ</option>

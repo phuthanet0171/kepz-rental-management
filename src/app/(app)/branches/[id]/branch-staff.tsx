@@ -1,9 +1,10 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
+import { getBranches } from "@/lib/data";
 import { isDemo } from "@/lib/demo/mode";
 import { baht, thMonthLong } from "@/lib/format";
-import { fullName, payroll, sampleStaff, type Employee } from "@/lib/staff";
+import { fullName, payroll, sampleStaff, withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 
 /** เฉพาะช่องที่ต้องใช้คิดเงินเดือน (ไม่ดึงรูปและเอกสาร ซึ่งใหญ่) */
@@ -12,16 +13,19 @@ type StaffLite = Pick<Employee, "id" | "firstName" | "lastName" | "nickname" | "
 export async function getBranchStaff(branchId: string): Promise<StaffLite[] | null> {
   if (isDemo) return sampleStaff().filter((e) => e.branchId === branchId);
   const supabase = await createClient();
-  // พนักงานของกิจการนี้เท่านั้น (กฎแยกกิจการในฐานข้อมูล) ที่ประจำสาขานี้
-  const { data, error } = await supabase
-    .from("staff_members")
-    .select(
-      "id, firstName:data->>firstName, lastName:data->>lastName, nickname:data->>nickname, position:data->>position, salary:data->salary, ot:data->ot, advances:data->advances, paidMonths:data->paidMonths, branchId:data->>branchId",
-    )
-    .eq("data->>branchId", branchId)
-    .order("created_at");
+  // พนักงานของกิจการนี้เท่านั้น (กฎแยกกิจการในฐานข้อมูล) · เลือกสาขาทีหลัง เพราะคนที่ยังไม่ระบุสาขานับเป็นของสาขาเดียวที่มี
+  const [branches, { data, error }] = await Promise.all([
+    getBranches(),
+    supabase
+      .from("staff_members")
+      .select(
+        "id, firstName:data->>firstName, lastName:data->>lastName, nickname:data->>nickname, position:data->>position, salary:data->salary, ot:data->ot, advances:data->advances, paidMonths:data->paidMonths, branchId:data->>branchId",
+      )
+      .order("created_at"),
+  ]);
   if (error) return null; // ยังไม่มีตารางพนักงาน (0024) = ไม่แสดงส่วนนี้
-  return ((data ?? []) as Partial<StaffLite>[]).map((r) => ({
+  const mine = ((data ?? []) as Partial<StaffLite>[]).map((r) => withBranch(r, branches)).filter((r) => r.branchId === branchId);
+  return mine.map((r) => ({
     id: String(r.id),
     firstName: r.firstName ?? "",
     lastName: r.lastName ?? "",

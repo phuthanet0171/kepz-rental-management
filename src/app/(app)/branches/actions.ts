@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { readContractTerms, readUtilityRates } from "@/lib/contract-terms-form";
 import { thaiError } from "@/lib/errors";
+import { getBranches } from "@/lib/data";
 import { isMoney, num, reqStr, str } from "@/lib/form";
 import { entryCodes, parseEntries } from "@/lib/rental-entries";
 import { ensureTypes } from "@/lib/rentals-server";
+import { onlyBranch, withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -41,6 +43,20 @@ async function saveBranchPrices(supabase: Awaited<ReturnType<typeof createClient
 }
 
 /**
+ * ก่อนมีสาขาที่สอง: พนักงานที่ยังไม่ระบุสาขานับเป็นของสาขาเดียวที่มี จึงบันทึกไว้จริง ไม่งั้นพอมีสองสาขาจะหลุดจากสาขาเดิม
+ * ทำไม่สำเร็จ = ไม่ขวางการสร้างสาขา (คนนั้นขึ้นใต้ "ยังไม่ระบุสาขา" ในเมนูพนักงาน)
+ */
+async function keepStaffInBranch(supabase: Awaited<ReturnType<typeof createClient>>, before: Awaited<ReturnType<typeof getBranches>>) {
+  if (!onlyBranch(before)) return;
+  const { data } = await supabase.from("staff_members").select("id, branchId:data->>branchId");
+  const loose = ((data ?? []) as { id: string; branchId: string | null }[]).filter((r) => withBranch(r, before) !== r);
+  for (const { id } of loose) {
+    const { data: row } = await supabase.from("staff_members").select("data").eq("id", id).maybeSingle();
+    if (row) await supabase.from("staff_members").update({ data: withBranch(row.data as Employee, before) }).eq("id", id);
+  }
+}
+
+/**
  * สร้างสาขาพร้อมสิ่งที่ให้เช่า (เลือกแบบเดิม หรือสร้างแบบใหม่ได้ในหน้าเดียว)
  * ลำดับ: สร้างแบบใหม่ → สร้างสาขาและห้องตามจำนวน (create_branch) → ราคาของสาขา → ชิ้นที่ตั้งชื่อเอง
  */
@@ -59,6 +75,7 @@ export async function createBranch(_: ActionState, fd: FormData): Promise<Action
   }
 
   const supabase = await createClient();
+  const before = await getBranches().catch(() => []);
   const made = await ensureTypes(supabase, entries);
   if ("error" in made) return { error: made.error };
 
@@ -74,6 +91,7 @@ export async function createBranch(_: ActionState, fd: FormData): Promise<Action
     return { error: thaiError(error, "สร้างสาขาไม่สำเร็จ") };
   }
   const branchId = id as string;
+  await keepStaffInBranch(supabase, before);
   const priceError = await saveBranchPrices(
     supabase,
     branchId,

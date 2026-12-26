@@ -114,6 +114,22 @@ export function payroll(e: Employee, month: string) {
   };
 }
 
+/** สาขาเดียวที่เปิดใช้งานอยู่ · มีหลายสาขาหรือไม่มีเลย = null (เดาแทนไม่ได้) */
+export function onlyBranch(branches: { id: string; is_active: boolean }[]): string | null {
+  const open = branches.filter((b) => b.is_active);
+  return open.length === 1 ? open[0].id : null;
+}
+
+/**
+ * พนักงานที่ยังไม่ระบุสาขา (หรือสาขาถูกลบไปแล้ว) = อยู่สาขาเดียวที่มี
+ * ทุกหน้าต้องผ่านตัวนี้ ไม่งั้นเมนูพนักงานเห็น แต่หน้าสาขาไม่เห็น และค่าจ้างที่กดจ่ายไม่ลงรายจ่าย
+ */
+export function withBranch<T extends Pick<Employee, "branchId">>(e: T, branches: { id: string; is_active: boolean }[]): T {
+  if (branches.some((b) => b.id === e.branchId)) return e;
+  const only = onlyBranch(branches);
+  return only ? { ...e, branchId: only } : e;
+}
+
 /** เริ่มงานแล้วในเดือนนั้น (ยังไม่เริ่มงาน = ยังไม่มีค่าจ้างของเดือนนั้น) */
 export const employedIn = (e: Pick<Employee, "startDate">, month: string) => !e.startDate || e.startDate.slice(0, 7) <= month;
 

@@ -6,7 +6,7 @@ import { requireOwner } from "@/lib/auth";
 import { loadError } from "@/lib/app-errors";
 import { getBranches } from "@/lib/data";
 import { isDemo } from "@/lib/demo/mode";
-import type { Employee } from "@/lib/staff";
+import { withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { StaffApp } from "./staff-app";
 
@@ -22,7 +22,8 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   const scopeId = scope.multi ? scope.id : null;
   const branchParam = typeof sp.branch === "string" ? sp.branch : scopeId;
   // สาขาของกิจการนี้ (สาขาที่ปิดใช้งานยังแสดง เพราะพนักงานเก่าอาจยังผูกอยู่)
-  const branches = (await getBranches()).map((b) => ({ id: b.id, name: b.is_active ? b.name : `${b.name} (ปิดใช้งาน)` }));
+  const allBranches = await getBranches();
+  const branches = allBranches.map((b) => ({ id: b.id, name: b.is_active ? b.name : `${b.name} (ปิดใช้งาน)` }));
   const initialBranch = branchParam === "none" || branches.some((b) => b.id === branchParam) ? branchParam : null;
   const locked = Boolean(scopeId) && initialBranch === scopeId;
   if (isDemo) return <StaffApp initial={null} branches={branches} initialBranch={initialBranch} locked={locked} />;
@@ -58,5 +59,5 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
     }
     throw loadError("โหลดข้อมูลพนักงาน", error);
   }
-  return <StaffApp initial={(data ?? []).map((r) => r.data as Employee)} branches={branches} initialBranch={initialBranch} locked={locked} />;
+  return <StaffApp initial={(data ?? []).map((r) => withBranch(r.data as Employee, allBranches))} branches={branches} initialBranch={initialBranch} locked={locked} />;
 }

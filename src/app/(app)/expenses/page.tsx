@@ -12,7 +12,7 @@ import { getMoneyPath } from "@/lib/money-path-server";
 import { buildNav, wordsOf } from "@/lib/nav";
 import { getNavContext } from "@/lib/nav-context";
 import { isDemo } from "@/lib/demo/mode";
-import type { Employee } from "@/lib/staff";
+import { withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { BillBoard } from "./bill-board";
 import { AddExpenseButton, type ExpenseFormCtx } from "./expense-forms";
@@ -24,11 +24,11 @@ import { Receipt } from "./receipt";
 export const metadata: Metadata = { title: "รายจ่าย" };
 
 /** พนักงานของกิจการ (โหมดทดลอง = null ให้หน้าเว็บอ่านจากเครื่อง) · ยังไม่มีตาราง/โหลดไม่ได้ = ไม่แสดงส่วนค่าจ้าง */
-async function getStaff(): Promise<Employee[] | null> {
+async function getStaff(branches: Parameters<typeof withBranch>[1]): Promise<Employee[] | null> {
   if (isDemo) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.from("staff_members").select("data").order("created_at");
-  return error ? [] : (data ?? []).map((r) => r.data as Employee);
+  return error ? [] : (data ?? []).map((r) => withBranch(r.data as Employee, branches));
 }
 
 /** รายจ่าย (เงินออก) รายเดือน (เจ้าของเลือกแบบ "บิลหนีบราว" 26 ธ.ค. 2569): บิลที่ต้องจ่ายหนีบไว้บนสุด ที่จ่ายแล้วเป็นใบเสร็จใบยาว */
@@ -50,7 +50,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     getMonthSummary(month, branchId, unitId),
     getExpensePlans(branchId),
     getPaidForPeriod(month),
-    getStaff(),
+    getStaff(form.branches),
     getMoneyPath({ branch: branchId, owner: true, month }),
   ]);
   const plans = { ...allPlans, rows: unitId ? allPlans.rows.filter((p) => p.unit_id === unitId) : allPlans.rows };

@@ -3,9 +3,10 @@
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { ownerOnlyError } from "@/lib/auth";
+import { getBranches } from "@/lib/data";
 import { thaiError } from "@/lib/errors";
 import { addDays, addMonths, thMonth, todayTH } from "@/lib/format";
-import { fullName, payroll, type Employee } from "@/lib/staff";
+import { fullName, payroll, withBranch, type Employee } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -84,11 +85,13 @@ async function syncPayrollExpenses(
 }
 
 /** เพิ่มหรือแก้พนักงาน 1 คน (เฉพาะเจ้าของ · กิจการของผู้ใช้ที่เข้าสู่ระบบเท่านั้น) */
-export async function saveStaffMember(e: Employee): Promise<ActionState> {
+export async function saveStaffMember(input: Employee): Promise<ActionState> {
   const denied = await ownerOnlyError();
   if (denied) return { error: denied };
-  const bad = valid(e);
+  const bad = valid(input);
   if (bad) return { error: bad };
+  // สาขาเดียว = ผูกให้เลย ค่าจ้างที่กดจ่ายจะได้ลงรายจ่าย (โหลดสาขาไม่ได้ = บันทึกตามที่ส่งมา)
+  const e = withBranch(input, await getBranches().catch(() => []));
   if (!Array.isArray(e.paidMonths) || e.paidMonths.some((m) => typeof m !== "string" || !/^\d{4}-\d{2}$/.test(m))) {
     return { error: "ข้อมูลเดือนที่จ่ายเงินเดือนไม่ถูกต้อง" };
   }
@@ -129,10 +132,11 @@ export async function importStaff(list: Employee[]): Promise<ActionState> {
     const bad = valid(e);
     if (bad) return { error: `${e?.firstName || "พนักงาน"}: ${bad}` };
   }
+  const branches = await getBranches().catch(() => []);
   const supabase = await createClient();
   const { error } = await supabase
     .from("staff_members")
-    .upsert(list.map((e) => ({ id: e.id, data: e })), { onConflict: "org_id,id", ignoreDuplicates: true });
+    .upsert(list.map((e) => ({ id: e.id, data: withBranch(e, branches) })), { onConflict: "org_id,id", ignoreDuplicates: true });
   if (error) return { error: staffError(error, "นำเข้าข้อมูลพนักงานไม่สำเร็จ") };
   revalidatePath("/staff");
   return { ok: true, message: `นำเข้าพนักงาน ${list.length} คนแล้ว` };
