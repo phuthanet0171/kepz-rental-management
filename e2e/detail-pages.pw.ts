@@ -28,7 +28,8 @@ test("สัญญา: ค้างจ่าย = ปุ่มรับเงิ
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: /^รับเงิน/ }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/invoices\/i0000001/);
+  // หน้าบิลเปิดครั้งแรกใน next dev ต้องประกอบหน้าก่อน (วัดได้ 4.8 วินาที ชนเพดานปกติ 5 วินาที)
+  await expect(page).toHaveURL(/\/invoices\/i0000001/, { timeout: 30_000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
