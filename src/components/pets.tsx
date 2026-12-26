@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * แมวกับหมาของ Kepz: ใช้ที่โลโก้มุมบน (เล่นโหม่งจุดเหลือง) และเป็นรูปของหมวด "อื่นๆ"
  * หน้าละ 1 ช่อง 100×92 · line = วาดเส้นขอบหนาเท่านี้ (การ์ตูนบนหน้าตั้งค่าเสร็จ)
@@ -44,17 +46,18 @@ export function Eyes({ x1, x2, y, mood }: { x1: number; x2: number; y: number; m
 }
 
 /**
- * แมวขาวดำลายวัว (แมวจริงของเจ้าของ) ใช้ที่ภาพหน้าเข้าสู่ระบบ: หูและรอบตาดำ แถบขาวกลางหน้าลงมาถึงปาก ตาเหลืองอมเขียว
+ * แมวขาวดำลายวัว (แมวจริงของเจ้าของ) ใช้ที่ภาพหน้าเข้าสู่ระบบและโลโก้แบบที่ 2: หูและรอบตาดำ แถบขาวกลางหน้าลงมาถึงปาก ตาเหลืองอมเขียว
  * วาดตาเอง เพราะตาดำของ Eyes จมหายไปกับขนดำ (ตายิ้มจึงเป็นเส้นสีครีม)
  */
-export function CowCatFace({ line = 0 }: { line?: number }) {
+export function CowCatFace({ line = 0, outline = "#111" }: { line?: number; outline?: string }) {
+  const clip = useId();
   const head = <ellipse cx="50" cy="56" rx="43" ry="35" />;
   const ears = <path d="M11 50L13 13q1-9 9-4l22 14h12L78 9q8-5 9 4l2 37z" />;
   return (
     <>
-      <clipPath id="cow-cat-head">{head}</clipPath>
+      <clipPath id={clip}>{head}</clipPath>
       {line > 0 && (
-        <g stroke="#111" strokeWidth={line * 2} strokeLinejoin="round">
+        <g stroke={outline} strokeWidth={line * 2} strokeLinejoin="round">
           {ears}
           {head}
         </g>
@@ -66,7 +69,7 @@ export function CowCatFace({ line = 0 }: { line?: number }) {
       </g>
       <path d="M20 32l1-15 14 10zM80 32l-1-15-14 10z" fill="#ffb9b3" />
       <path
-        clipPath="url(#cow-cat-head)"
+        clipPath={`url(#${clip})`}
         d="M49 0h2C51.5 30 54 41 56.5 48 59 57 61 66 73 67 83 67.5 89 63 100 66v34H0V66C11 63 17 67.5 27 67 39 66 41 57 43.5 48 46 41 48.5 30 49 0z"
         fill="#fffdf8"
       />
@@ -165,9 +168,62 @@ export function DogFace({ line = 0, mood }: { line?: number; mood?: Mood }) {
   );
 }
 
-const PAW = { cat: ["#ffb85c", "#e27a1c"], cow: ["#fffdf8", "#a9a4ab"], dog: ["#fff1dc", "#d39a5c"] };
+const CURLS = [
+  [33, 21, 15],
+  [50, 14, 16],
+  [67, 21, 15],
+  [20, 34, 12],
+  [80, 34, 12],
+];
+const CURLY_EARS = [
+  [13, 46, 13],
+  [9, 60, 13],
+  [15, 73, 12],
+  [87, 46, 13],
+  [91, 60, 13],
+  [85, 73, 12],
+];
 
-/** อุ้งเท้า 1 ข้าง ช่อง 24×20 · cow = แมวขาวดำ */
+/** พุดเดิ้ลสีน้ำตาลหัวฟู คู่กับแมวขาวดำในโลโก้แบบที่ 2 */
+export function PoodleFace({ line = 0, outline = "#111" }: { line?: number; outline?: string }) {
+  const curls = (list: number[][]) => list.map(([x, y, r]) => <circle key={`${x},${y}`} cx={x} cy={y} r={r} />);
+  const head = <ellipse cx="50" cy="54" rx="34" ry="36" />;
+  return (
+    <>
+      {line > 0 && (
+        <g stroke={outline} strokeWidth={line * 2}>
+          {head}
+          {curls(CURLS)}
+          {curls(CURLY_EARS)}
+        </g>
+      )}
+      <g fill="#d9935a">
+        {head}
+        {curls(CURLS)}
+      </g>
+      <g fill="#b06a37">{curls(CURLY_EARS)}</g>
+      <path
+        d="M27 24q3-9 11-7M44 14q5-8 12-2M63 19q8-3 11 5M8 47q5-5 10 0M5 62q5-5 10 0M82 47q5-5 10 0M85 62q5-5 10 0"
+        fill="none"
+        stroke="#8a4d22"
+        strokeOpacity="0.55"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path d="M50 57c-9-7-23 0-23 13 0 11 11 19 23 19s23-8 23-19c0-13-14-20-23-13z" fill="#f8dcb8" />
+      <Cheeks x1={27} x2={73} y={66} />
+      <Eyes x1={36} x2={64} y={49} />
+      <path d="M45 73h10v7a5 5 0 0 1-10 0z" fill="#ff7f86" />
+      <Mouth />
+      <ellipse cx="50" cy="63" rx="7" ry="5" fill={INK} />
+      <ellipse cx="48" cy="61.5" rx="2" ry="1.2" fill="#fff" opacity="0.8" />
+    </>
+  );
+}
+
+const PAW = { poodle: ["#f8dcb8", "#d39a5c"], cat: ["#ffb85c", "#e27a1c"], cow: ["#fffdf8", "#a9a4ab"], dog: ["#fff1dc", "#d39a5c"] };
+
+/** อุ้งเท้า 1 ข้าง ช่อง 24×20 · cow = แมวขาวดำ · poodle = พุดเดิ้ล */
 export function Paw({ pet }: { pet: keyof typeof PAW }) {
   const [fur, toe] = PAW[pet];
   return (

@@ -1,0 +1,670 @@
+/*
+ * ===== โลโก้แบบที่ 2: แมวขาวดำกับพุดเดิ้ลโยนตัวอักษร (components/shell/logo-play.tsx · .kz-two) =====
+ * ต่อจาก logo-play.css (ตำแหน่งและความยาวรอบ 8 วินาทีเท่ากัน) เปลี่ยนแค่จังหวะ
+ * แมวโยน e หมาโยน z → โยนสลับที่ (kzpe) → โยนกลับ → กระโดดเป็นคลื่น แล้วหลบลงไป (วินาทีที่ 6.5 เป็นต้นไป = โลโก้ปกติ)
+ */
+.kz-two .kz-up {
+  /* พุดเดิ้ลหัวฟูสูงกว่าตัวเดิม ต้องหลบลงลึกกว่า */
+  transform: translateY(125%);
+}
+.kz-two .kz-paws svg {
+  width: 0.17em;
+  overflow: visible;
+}
+.kz-two .kz-y {
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kz-two .kz-x,
+  .kz-two .kz-ball {
+    animation-name: none;
+  }
+  .kz-two .kz-l.kz-k {
+    animation-name: k2-k;
+  }
+  .kz-two .kz-l.kz-e {
+    animation-name: k2-e;
+  }
+  .kz-two .kz-l.kz-p {
+    animation-name: k2-p;
+  }
+  .kz-two .kz-l.kz-z {
+    animation-name: k2-z;
+  }
+  .kz-two .kz-y {
+    animation-name: k2-dot;
+  }
+  .kz-two .kz-cat .kz-up {
+    animation-name: k2-cat-up;
+  }
+  .kz-two .kz-dog .kz-up {
+    animation-name: k2-dog-up;
+  }
+  .kz-two .kz-cat .kz-nod {
+    animation-name: k2-cat-nod;
+  }
+  .kz-two .kz-dog .kz-nod {
+    animation-name: k2-dog-nod;
+  }
+  .kz-two .kz-paws.kz-cat svg {
+    animation-name: k2-cat-paw;
+  }
+  .kz-two .kz-paws.kz-dog svg {
+    animation-name: k2-dog-paw;
+  }
+  .kz-two .kz-cat .pet-look {
+    animation-name: k2-cat-look;
+  }
+  .kz-two .kz-dog .pet-look {
+    animation-name: k2-dog-look;
+  }
+  .kz-two .pet-open {
+    animation-name: k2-open;
+  }
+  .kz-two .pet-happy {
+    animation-name: k2-happy;
+  }
+}
+@keyframes k2-k {
+  0% {
+    transform: none;
+  }
+  66.875% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  69.375% {
+    transform: translateY(-0.24em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  71.875% {
+    transform: scale(1.08, 0.86);
+  }
+  73.375%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-e {
+  0%,
+  15% {
+    transform: none;
+  }
+  16.5% {
+    transform: scale(1.12, 0.7);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  20.25% {
+    transform: translateY(-0.72em) rotate(-180deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  24.375% {
+    transform: translateY(0) rotate(-360deg);
+  }
+  25.375% {
+    transform: scale(1.15, 0.7) rotate(-360deg);
+  }
+  27.5%,
+  36.875% {
+    transform: rotate(-360deg);
+  }
+  38.125% {
+    transform: scale(1.12, 0.7) rotate(-360deg);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  41.625% {
+    transform: translate(0.3em, -1em) rotate(-230deg);
+    animation-timing-function: linear;
+  }
+  44.375% {
+    transform: translate(0.8em, -1em) rotate(-110deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  47.75% {
+    transform: translate(1.09em, 0) rotate(0deg);
+  }
+  48.75% {
+    transform: translate(1.09em, 0) scale(1.15, 0.7);
+  }
+  50.625%,
+  53.125% {
+    transform: translate(1.09em, 0);
+  }
+  54.125% {
+    transform: translate(1.09em, 0) scale(1.12, 0.7);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  57.75% {
+    transform: translate(0.8em, -1em) rotate(-110deg);
+    animation-timing-function: linear;
+  }
+  60.5% {
+    transform: translate(0.3em, -1em) rotate(-250deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  63.75% {
+    transform: rotate(-360deg);
+  }
+  64.75% {
+    transform: scale(1.15, 0.7) rotate(-360deg);
+  }
+  66.25% {
+    transform: rotate(-360deg);
+  }
+  66.263%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-p {
+  0% {
+    transform: none;
+  }
+  68.125% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  70.625% {
+    transform: translateY(-0.24em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  73.125% {
+    transform: scale(1.08, 0.86);
+  }
+  74.625%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-z {
+  0%,
+  24.375% {
+    transform: none;
+  }
+  25.875% {
+    transform: scale(1.12, 0.7);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  29.625% {
+    transform: translateY(-0.72em) rotate(180deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  33.75% {
+    transform: translateY(0) rotate(360deg);
+  }
+  34.75% {
+    transform: scale(1.15, 0.7) rotate(360deg);
+  }
+  36.875% {
+    transform: rotate(360deg);
+  }
+  38.125% {
+    transform: scale(1.12, 0.7) rotate(360deg);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  41.25% {
+    transform: translate(-0.15em, -0.45em) rotate(360deg);
+    animation-timing-function: linear;
+  }
+  44% {
+    transform: translate(-0.9em, -0.45em) rotate(360deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  46.25% {
+    transform: translate(-1.09em, 0) rotate(360deg);
+  }
+  47.25% {
+    transform: translate(-1.09em, 0) scale(1.15, 0.7) rotate(360deg);
+  }
+  49.375%,
+  53.125% {
+    transform: translate(-1.09em, 0) rotate(360deg);
+  }
+  54.125% {
+    transform: translate(-1.09em, 0) scale(1.12, 0.7) rotate(360deg);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  57.5% {
+    transform: translate(-0.9em, -0.45em) rotate(360deg);
+    animation-timing-function: linear;
+  }
+  60.25% {
+    transform: translate(-0.15em, -0.45em) rotate(360deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  62.5% {
+    transform: rotate(360deg);
+  }
+  63.5% {
+    transform: scale(1.15, 0.7) rotate(360deg);
+  }
+  65% {
+    transform: rotate(360deg);
+  }
+  65.012%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-dot {
+  0% {
+    transform: none;
+  }
+  66.25% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  68.75% {
+    transform: translateY(-0.4em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  71.5% {
+    transform: scale(1.25, 0.75);
+  }
+  73.25%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-cat-up {
+  0% {
+    transform: translateY(125%);
+  }
+  3.75% {
+    transform: translateY(125%);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  6.5% {
+    transform: translateY(-9%) scale(0.95, 1.06);
+  }
+  8.25% {
+    transform: translateY(3%) scale(1.03, 0.97);
+  }
+  9.75%,
+  75% {
+    transform: none;
+  }
+  76.5% {
+    transform: translateY(-7%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  80%,
+  100% {
+    transform: translateY(125%);
+  }
+}
+@keyframes k2-dog-up {
+  0% {
+    transform: translateY(125%);
+  }
+  7.5% {
+    transform: translateY(125%);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  10.25% {
+    transform: translateY(-9%) scale(0.95, 1.06);
+  }
+  12% {
+    transform: translateY(3%) scale(1.03, 0.97);
+  }
+  13.5%,
+  76.875% {
+    transform: none;
+  }
+  78.375% {
+    transform: translateY(-7%);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  81.875%,
+  100% {
+    transform: translateY(125%);
+  }
+}
+@keyframes k2-cat-nod {
+  0%,
+  15% {
+    transform: none;
+  }
+  16.5% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  18.75% {
+    transform: translateY(-6%);
+  }
+  20.5%,
+  36.625% {
+    transform: none;
+  }
+  38.125% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  40.375% {
+    transform: translateY(-6%);
+  }
+  42.125%,
+  45.25% {
+    transform: none;
+  }
+  46.75% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  49% {
+    transform: translateY(-6%);
+  }
+  50.75%,
+  52.625% {
+    transform: none;
+  }
+  54.125% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  56.375% {
+    transform: translateY(-6%);
+  }
+  58.125%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-dog-nod {
+  0%,
+  24.375% {
+    transform: none;
+  }
+  25.875% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  28.125% {
+    transform: translateY(-6%);
+  }
+  29.875%,
+  36.625% {
+    transform: none;
+  }
+  38.125% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  40.375% {
+    transform: translateY(-6%);
+  }
+  42.125%,
+  46.375% {
+    transform: none;
+  }
+  47.875% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  50.125% {
+    transform: translateY(-6%);
+  }
+  51.875%,
+  52.625% {
+    transform: none;
+  }
+  54.125% {
+    transform: translateY(13%) scale(1.05, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  56.375% {
+    transform: translateY(-6%);
+  }
+  58.125%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-cat-paw {
+  0%,
+  5.25% {
+    transform: scale(0);
+  }
+  7.25% {
+    transform: scale(1.25);
+  }
+  8.75% {
+    transform: none;
+  }
+  14% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  15.5% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  17.25% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  19.5% {
+    transform: none;
+  }
+  35.625% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  37.125% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  38.875% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  41.125% {
+    transform: none;
+  }
+  51.625% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  53.125% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  54.875% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  57.125%,
+  75% {
+    transform: none;
+  }
+  76.75%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes k2-dog-paw {
+  0%,
+  9% {
+    transform: scale(0);
+  }
+  11% {
+    transform: scale(1.25);
+  }
+  12.5% {
+    transform: none;
+  }
+  23.375% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  24.875% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  26.625% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  28.875% {
+    transform: none;
+  }
+  35.625% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  37.125% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  38.875% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  41.125% {
+    transform: none;
+  }
+  51.625% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  53.125% {
+    transform: translateY(-0.26em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  54.875% {
+    transform: translateY(0.16em);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  57.125%,
+  76.875% {
+    transform: none;
+  }
+  78.625%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes k2-cat-look {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: translate(0px, 4px);
+    animation-timing-function: ease-in-out;
+  }
+  20.25% {
+    transform: translate(0px, -4px);
+    animation-timing-function: ease-in-out;
+  }
+  24.375% {
+    transform: translate(0px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  29.625% {
+    transform: translate(5px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  33.75% {
+    transform: translate(5px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  42.5% {
+    transform: translate(5px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  46.875% {
+    transform: translate(5px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  57.5% {
+    transform: translate(4px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  62.5% {
+    transform: translate(0px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  66.25% {
+    transform: translate(0px, 0px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-dog-look {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-5px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  20.25% {
+    transform: translate(-5px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  24.375% {
+    transform: translate(-1px, 4px);
+    animation-timing-function: ease-in-out;
+  }
+  29.625% {
+    transform: translate(0px, -4px);
+    animation-timing-function: ease-in-out;
+  }
+  33.75% {
+    transform: translate(0px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  42.5% {
+    transform: translate(-5px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  46.875% {
+    transform: translate(0px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  57.5% {
+    transform: translate(-4px, -3px);
+    animation-timing-function: ease-in-out;
+  }
+  62.5% {
+    transform: translate(0px, 3px);
+    animation-timing-function: ease-in-out;
+  }
+  66.25% {
+    transform: translate(0px, 0px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes k2-open {
+  0%,
+  66.25% {
+    opacity: 1;
+  }
+  66.375%,
+  74.375% {
+    opacity: 0;
+  }
+  74.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes k2-happy {
+  0%,
+  66.25% {
+    opacity: 0;
+  }
+  66.375%,
+  74.375% {
+    opacity: 1;
+  }
+  74.5%,
+  100% {
+    opacity: 0;
+  }
+}
